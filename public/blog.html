@@ -499,7 +499,7 @@ function switchEditTab(tab){
 document.querySelectorAll("[data-edit-tab]").forEach(button=>button.addEventListener("click",()=>switchEditTab(button.dataset.editTab)));
 function message(id,text,type=""){const node=$(id);node.textContent=text;node.className=type||"muted";}
 let pendingProfilePhoto=null,pendingProfileBanner=null;
-let bannerSourceImage=null,bannerOffsetX=0,bannerOffsetY=0,bannerZoom=1,bannerDrag=null;
+let bannerSourceImage=null,bannerOffsetX=0,bannerOffsetY=0,bannerZoom=1,bannerDrag=null,bannerChanged=false;
 const memberMonths=["Jan.","Fev.","Mar.","Abr.","Mai.","Jun.","Jul.","Ago.","Set.","Out.","Nov.","Dez."];
 function formatMemberSince(value){
   const date=new Date(value);
@@ -602,7 +602,7 @@ function setProfilePreview(){
   $("profileCountry").value=details.country||"";
   document.querySelectorAll('input[name="profileGender"]').forEach(input=>input.checked=input.value===(details.gender||"Não exibir"));
   $("profileCivilStatus").value=details.civilStatus||"";
-  $("profileMotivationInput").value=details.motivation||"";
+  $("profileMotivationInput").value=currentUser?.motivation||details.motivation||"";
   document.querySelectorAll('input[name="profileUnder18"]').forEach(input=>input.checked=input.value===String(details.under18));
   $("profileShowAge").checked=Boolean(details.showAge);
   $("profileChildrenVisibility").value=details.childrenVisibility||"hidden";
@@ -788,7 +788,8 @@ $("profileBannerInput").addEventListener("change",async()=>{
   try{
     const source=await readProfileImage(file,"banner");
     loadBannerForEditor(source);
-    message("profileMessage","Nova bandeira carregada. Ajuste o enquadramento antes de salvar.");
+    bannerChanged=true;
+    message("profileMessage","Novo banner carregado. Ajuste o enquadramento antes de salvar.");
   }catch(e){
     message("profileMessage",e.message,"error");
   }finally{
@@ -817,7 +818,7 @@ function profileText(value){return String(value??"").trim();}
 function renderAboutMe(){
   const d=currentUser?.profileDetails||{},host=$("aboutFields");host.replaceChildren();
   const rows=[
-    ["País",d.country],["Gênero",d.gender==="Não exibir"?"":d.gender],["Estado Civil",d.civilStatus],["Por que escolheu a Anitope Science?",d.motivation],
+    ["País",d.country],["Gênero",d.gender==="Não exibir"?"":d.gender],["Estado Civil",d.civilStatus],["Por que escolheu a Anitope Science?",currentUser?.motivation||d.motivation],
     ["Filhos",d.childrenVisibility==="visible"?String(d.childrenCount??0):""],
     ["Animais de estimação",d.petsVisibility==="visible"?d.petNames:""],
     ["Maioridade",d.showAge?(d.under18?"Menor de 18 anos":"Maior de 18 anos"):""],
@@ -827,7 +828,8 @@ function renderAboutMe(){
   rows.forEach(([label,value])=>{const tr=table.insertRow(),cell=tr.insertCell();cell.append(document.createTextNode(label+": "));const strong=document.createElement("strong");strong.textContent=value;cell.append(strong);});
   if(rows.length)host.append(table);else{const p=document.createElement("p");p.className="about-empty";p.textContent="Preencha as informações do seu perfil.";host.append(p);}
   $("aboutBio").innerHTML=d.biography||"Nenhuma biografia adicionada.";
-  $("profileExtra").textContent=d.country||"";
+  const extra=[d.country?"Nacionalidade: "+d.country:"",d.gender&&d.gender!=="Não exibir"?"Gênero: "+d.gender:"",d.profession?"Profissão: "+d.profession:d.sector?"Setor: "+d.sector:""].filter(Boolean);
+  $("profileExtra").textContent=extra.join("\n");
 }
 function updateConditionalProfileFields(){
   $("profileChildrenCountRow").hidden=$("profileChildrenVisibility").value!=="visible";
@@ -840,7 +842,7 @@ function collectProfileDetails(){
   const age=document.querySelector('input[name="profileUnder18"]:checked')?.value;
   return {
     country:$("profileCountry").value,gender,civilStatus:$("profileCivilStatus").value,
-    motivation:$("profileMotivationInput").value.trim(),under18:age==="true",showAge:$("profileShowAge").checked,
+    under18:age==="true",showAge:$("profileShowAge").checked,
     childrenVisibility:$("profileChildrenVisibility").value,childrenCount:$("profileChildrenVisibility").value==="visible"?Math.max(0,Math.min(30,Number($("profileChildrenCount").value)||0)):null,
     petsVisibility:$("profilePetsVisibility").value,petNames:$("profilePetsVisibility").value==="visible"?$("profilePetNames").value.trim():"",
     biography:sanitizeBiography($("profileBiographyEditor").innerHTML),activities:$("profileActivities").value.trim(),
@@ -913,9 +915,9 @@ $("profilePhotoPick").type="button";
 $("profileForm").addEventListener("submit",async event=>{
   event.preventDefault();const button=$("saveProfile");button.disabled=true;message("profileMessage","Salvando perfil...");
   try{
-    pendingProfileBanner=await exportBannerCrop();
-    const result=await api("/api/auth/profile",{method:"POST",body:JSON.stringify({displayName:$("profileNameInput").value,profilePhoto:pendingProfilePhoto||"",profileBanner:pendingProfileBanner||"",profileDetails:collectProfileDetails()})});
-    currentUser=result.user;pendingProfilePhoto=currentUser.profilePhoto;pendingProfileBanner=currentUser.profileBanner;
+    if(bannerChanged){pendingProfileBanner=await exportBannerCrop();}
+    const result=await api("/api/auth/profile",{method:"POST",body:JSON.stringify({displayName:$("profileNameInput").value,profilePhoto:pendingProfilePhoto||"",profileBanner:pendingProfileBanner||currentUser?.profileBanner||"",motivation:$("profileMotivationInput").value.trim(),profileDetails:collectProfileDetails()})});
+    currentUser=result.user;pendingProfilePhoto=currentUser.profilePhoto;pendingProfileBanner=currentUser.profileBanner;bannerChanged=false;
     setProfilePreview();message("profileMessage","Perfil atualizado com sucesso.","success");
   }catch(error){message("profileMessage",error.message,"error");}
   finally{button.disabled=false;}
