@@ -53,7 +53,7 @@ function tokenHash(token) {
 }
 
 function safeUser(row) {
-  return {id:row.id,employeeName:row.employee_name||row.display_name||null,displayName:(row.display_name&&row.display_name.trim())||row.employee_name||row.username||null,username:row.username||null,userTag:row.username||null,publicCode:row.public_code||null,profilePhoto:row.profile_photo_url||null,profileBanner:row.profile_banner_url||null,bio:row.bio||"",customFields:Array.isArray(row.profile_fields)?row.profile_fields:[],motivation:row.motivation||"",profileComplete:row.profile_complete!==false,credentialsReady:Boolean(row.username&&row.recovery_salt&&row.recovery_hash&&row.recovery_code_salt&&row.recovery_code_hash),role:row.role,createdAt:row.created_at||null,premium:Boolean(row.is_premium),dev:Boolean(row.is_dev)};
+  return {id:row.id,employeeName:row.employee_name||row.display_name||null,displayName:(row.display_name&&row.display_name.trim())||row.employee_name||row.username||null,username:row.username||null,userTag:row.username||null,publicCode:row.public_code||null,profilePhoto:row.profile_photo_url||null,profileBanner:row.profile_banner_url||null,bio:row.bio||"",customFields:[],profileDetails:row.profile_details&&typeof row.profile_details==="object"?row.profile_details:{},motivation:row.motivation||"",profileComplete:row.profile_complete!==false,credentialsReady:Boolean(row.username&&row.recovery_salt&&row.recovery_hash&&row.recovery_code_salt&&row.recovery_code_hash),role:row.role,createdAt:row.created_at||null,premium:Boolean(row.is_premium),dev:Boolean(row.is_dev)};
 }
 function normalizeAnswer(value) {
   return String(value || "").normalize("NFKC").trim().toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").slice(0, 100);
@@ -84,6 +84,7 @@ async function initializeAuthSchema(db) {
     ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS profile_photo_url text;
     ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS profile_banner_url text;
     ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS profile_fields jsonb NOT NULL DEFAULT '[]'::jsonb;
+    ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS profile_details jsonb NOT NULL DEFAULT '{}'::jsonb;
     ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS bio text NOT NULL DEFAULT '';
     ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS motivation text NOT NULL DEFAULT '';
     ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS profile_complete boolean NOT NULL DEFAULT true;
@@ -195,6 +196,35 @@ async function initializeAuthSchema(db) {
   `);
 }
 
+function sanitizeProfileBiography(input) {
+  let html=String(input||"").slice(0,24000);
+  html=html.replace(/<(script|style|object|embed|form|svg|math)[^>]*>[\s\S]*?<\/\1\s*>/gi,"");
+  html=html.replace(/<(script|style|object|embed|form|svg|math)\b[^>]*\/?>/gi,"");
+  html=html.replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi,"");
+  html=html.replace(/\s+srcdoc\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi,"");
+  html=html.replace(/\s+(href|src)\s*=\s*("javascript:[^"]*"|'javascript:[^']*'|javascript:[^\s>]+)/gi,"");
+  html=html.replace(/<iframe\b([^>]*)>/gi,(tag,attrs)=>{
+    const match=attrs.match(/src\s*=\s*("([^"]*)"|'([^']*)')/i),src=match&&(match[2]||match[3])||"";
+    return /^https:\/\/(www\.)?youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]{11}(?:\?[^"'\s>]*)?$/i.test(src)?'<iframe src="'+src.replace(/&/g,"&amp;")+'" title="Vídeo do YouTube" loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>':"";
+  });
+  const allowed=["p","div","br","strong","b","em","i","u","s","strike","ul","ol","li","blockquote","h1","h2","h3","h4","span","a","img","audio","source","iframe"];
+  html=html.replace(/<\/?([a-z0-9]+)\b([^>]*)>/gi,(tag,name,attrs)=>{
+    name=name.toLowerCase();if(!allowed.includes(name))return "";
+    if(tag.startsWith("</"))return "</"+name+">";
+    if(name==="br"||name==="img"||name==="source")return tag;
+    if(name==="a"||name==="img"||name==="audio"||name==="source"){
+      const picked=[];
+      for(const attr of ["href","src","alt","title","controls","preload"]){
+        const m=attrs.match(new RegExp("\\b"+attr+"\\s*=\\s*([\"'])(.*?)\\1","i"));
+        if(m&&(!["href","src"].includes(attr)||/^https:\/\//i.test(m[2])))picked.push(attr+'="'+m[2].replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'"');
+      }
+      return "<"+name+(picked.length?" "+picked.join(" "):"")+">";
+    }
+    return "<"+name+">";
+  });
+  return html.slice(0,20000);
+}
+
 function registerAuthRoutes(app, express, db) {
   app.use("/api", express.json({limit: "2mb"}));
 
@@ -211,7 +241,7 @@ function registerAuthRoutes(app, express, db) {
       const token = readCookie(req, COOKIE);
       if (!/^[a-f0-9]{64}$/.test(token)) return sendError(res, 401, "Faça login para continuar.");
       const result = await db.query(
-        `SELECT u.id,u.display_name,u.employee_name,u.profile_photo_url,u.profile_banner_url,u.bio,u.profile_fields,u.motivation,u.profile_complete,u.username,u.public_code,u.recovery_salt,u.recovery_hash,u.recovery_code_salt,u.recovery_code_hash,u.role,u.is_premium,u.is_dev,u.created_at
+        `SELECT u.id,u.display_name,u.employee_name,u.profile_photo_url,u.profile_banner_url,u.bio,u.profile_fields,u.profile_details,u.motivation,u.profile_complete,u.username,u.public_code,u.recovery_salt,u.recovery_hash,u.recovery_code_salt,u.recovery_code_hash,u.role,u.is_premium,u.is_dev,u.created_at
          FROM anitos_sessions s JOIN anitos_users u ON u.id=s.user_id
          WHERE s.token_hash=$1 AND s.expires_at>now()`,
         [tokenHash(token)]
@@ -372,19 +402,26 @@ function registerAuthRoutes(app, express, db) {
       const displayName=String(req.body?.displayName||"").trim().replace(/\s+/g," ").slice(0,48);
       const profilePhoto=String(req.body?.profilePhoto||"").trim();
       const profileBanner=String(req.body?.profileBanner||"").trim();
-      const bio=String(req.body?.bio||"").trim().slice(0,280);
-      const requestedRole=req.body?.role===undefined?null:String(req.body.role);
-      if(requestedRole!==null&&!["master","player"].includes(requestedRole))return sendError(res,400,"Tipo de perfil inválido.");
-      const submittedFields=Array.isArray(req.body?.customFields)?req.body.customFields:null;
-      if(submittedFields&&submittedFields.length>30)return sendError(res,400,"Você pode adicionar até 30 informações ao perfil.");
-      const customFields=submittedFields===null?null:submittedFields.map(field=>({label:String(field?.label||"").trim().slice(0,32),value:String(field?.value||"").trim().slice(0,120)})).filter(field=>field.label&&field.value);
+      const submitted=req.body?.profileDetails&&typeof req.body.profileDetails==="object"&&!Array.isArray(req.body.profileDetails)?req.body.profileDetails:{};
+      const allowedKeys=["country","gender","civilStatus","motivation","under18","showAge","childrenVisibility","childrenCount","petsVisibility","petNames","biography","activities","education","college","diploma","course","sector","profession"];
+      const profileDetails={};
+      for(const key of allowedKeys){const value=submitted[key];if(typeof value==="string")profileDetails[key]=value.slice(0,key==="biography"?20000:3000);else if(typeof value==="boolean"||value===null||typeof value==="number")profileDetails[key]=value;}
+      if(!["Masculino","Feminino","Não exibir"].includes(profileDetails.gender))profileDetails.gender="Não exibir";
+      if(!["hidden","visible"].includes(profileDetails.childrenVisibility))profileDetails.childrenVisibility="hidden";
+      if(!["hidden","visible"].includes(profileDetails.petsVisibility))profileDetails.petsVisibility="hidden";
+      profileDetails.childrenCount=profileDetails.childrenVisibility==="visible"?Math.max(0,Math.min(30,Number(profileDetails.childrenCount)||0)):null;
+      if(profileDetails.petsVisibility!=="visible")profileDetails.petNames="";
+      profileDetails.showAge=Boolean(profileDetails.showAge);
+      profileDetails.under18=Boolean(profileDetails.under18);
+      profileDetails.biography=sanitizeProfileBiography(profileDetails.biography||"");
+      const bio=profileDetails.biography.replace(/<[^>]*>/g," ").replace(/\s+/g," ").slice(0,280);
       if(displayName.length<2)return sendError(res,400,"Informe um nome de exibição com pelo menos 2 caracteres.");
       for(const [label,image,max] of [["foto",profilePhoto,450000],["banner",profileBanner,900000]]){
         if(!image)continue;
         if(image.length>max)return sendError(res,413,"A imagem de "+label+" excede o limite permitido.");
         if(!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(image))return sendError(res,400,"Envie uma imagem PNG, JPG ou WebP válida para "+label+".");
       }
-      const result=await db.query("UPDATE anitos_users SET display_name=$1,profile_photo_url=$2,profile_banner_url=$3,bio=$4,profile_fields=COALESCE($5::jsonb,profile_fields),profile_complete=true,role=COALESCE($7,role) WHERE id=$6 RETURNING id,display_name,employee_name,profile_photo_url,profile_banner_url,bio,profile_fields,motivation,profile_complete,username,public_code,role,is_premium,is_dev,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash",[displayName,profilePhoto||null,profileBanner||null,bio,customFields===null?null:JSON.stringify(customFields),req.user.id,requestedRole]);
+      const result=await db.query("UPDATE anitos_users SET display_name=$1,profile_photo_url=$2,profile_banner_url=$3,bio=$4,profile_details=$5::jsonb,profile_complete=true WHERE id=$6 RETURNING id,display_name,employee_name,profile_photo_url,profile_banner_url,bio,profile_details,motivation,profile_complete,username,public_code,role,is_premium,is_dev,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash",[displayName,profilePhoto||null,profileBanner||null,bio,JSON.stringify(profileDetails),req.user.id]);
       if(!result.rows[0])return sendError(res,404,"Conta não encontrada.");
       return res.json({ok:true,user:safeUser(result.rows[0])});
     }catch(err){console.error("[auth] Falha ao salvar perfil:",err.message);return sendError(res,500,"Não foi possível salvar o perfil.");}
