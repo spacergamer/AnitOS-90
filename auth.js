@@ -425,6 +425,7 @@ function registerAuthRoutes(app, express, db) {
       const displayName=String(req.body?.displayName||"").trim().replace(/\s+/g," ").slice(0,48);
       const profilePhoto=String(req.body?.profilePhoto||"").trim();
       const profileBanner=String(req.body?.profileBanner||"").trim();
+      const motivation=typeof req.body?.motivation==="string"?req.body.motivation.trim().slice(0,3000):"";
       const submitted=req.body?.profileDetails&&typeof req.body.profileDetails==="object"&&!Array.isArray(req.body.profileDetails)?req.body.profileDetails:{};
       const allowedKeys=["country","gender","civilStatus","motivation","under18","showAge","childrenVisibility","childrenCount","petsVisibility","petNames","biography","activities","education","college","diploma","course","sector","profession"];
       const profileDetails={};
@@ -444,7 +445,7 @@ function registerAuthRoutes(app, express, db) {
         if(image.length>max)return sendError(res,413,"A imagem de "+label+" excede o limite permitido.");
         if(!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(image))return sendError(res,400,"Envie uma imagem PNG, JPG ou WebP válida para "+label+".");
       }
-      const result=await db.query("UPDATE anitos_users SET display_name=$1,profile_photo_url=$2,profile_banner_url=$3,bio=$4,profile_details=$5::jsonb,profile_complete=true WHERE id=$6 RETURNING id,display_name,employee_name,profile_photo_url,profile_banner_url,bio,profile_details,motivation,profile_complete,username,public_code,role,is_premium,is_dev,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash",[displayName,profilePhoto||null,profileBanner||null,bio,JSON.stringify(profileDetails),req.user.id]);
+      const result=await db.query("UPDATE anitos_users SET display_name=$1,profile_photo_url=$2,profile_banner_url=$3,bio=$4,motivation=$5,profile_details=$6::jsonb,profile_complete=true WHERE id=$7 RETURNING id,display_name,employee_name,profile_photo_url,profile_banner_url,bio,profile_details,motivation,profile_complete,username,public_code,role,is_premium,is_dev,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash",[displayName,profilePhoto||null,profileBanner||null,bio,motivation,JSON.stringify(profileDetails),req.user.id]);
       if(!result.rows[0])return sendError(res,404,"Conta não encontrada.");
       return res.json({ok:true,user:safeUser(result.rows[0])});
     }catch(err){console.error("[auth] Falha ao salvar perfil:",err.message);return sendError(res,500,"Não foi possível salvar o perfil.");}
