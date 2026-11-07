@@ -609,6 +609,7 @@ function setProfilePreview(){
   $("profileChildrenCount").value=Number.isInteger(details.childrenCount)?details.childrenCount:0;
   $("profilePetsVisibility").value=details.petsVisibility||"hidden";
   $("profilePetNames").value=details.petNames||"";
+  updateConditionalProfileFields();
   $("profileBiographyEditor").innerHTML=details.biography||"";
   $("profileActivities").value=details.activities||"";
   $("profileEducation").value=details.education||"";
@@ -816,11 +817,11 @@ function profileText(value){return String(value??"").trim();}
 function renderAboutMe(){
   const d=currentUser?.profileDetails||{},host=$("aboutFields");host.replaceChildren();
   const rows=[
-    ["País",d.country],["Gênero",d.gender==="Não exibir"?"":d.gender],["Estado Civil",d.civilStatus],
+    ["País",d.country],["Gênero",d.gender==="Não exibir"?"":d.gender],["Estado Civil",d.civilStatus],["Por que escolheu a Anitope Science?",d.motivation],
     ["Filhos",d.childrenVisibility==="visible"?String(d.childrenCount??0):""],
     ["Animais de estimação",d.petsVisibility==="visible"?d.petNames:""],
     ["Maioridade",d.showAge?(d.under18?"Menor de 18 anos":"Maior de 18 anos"):""],
-    ["Grau de escolaridade",d.education],["Faculdade",d.college],["Diploma",d.diploma],["Curso",d.course],["Setor",d.sector],["Profissão",d.profession]
+    ["Atividades",d.activities],["Grau de escolaridade",d.education],["Faculdade",d.college],["Diploma",d.diploma],["Curso",d.course],["Setor",d.sector],["Profissão",d.profession]
   ].filter(row=>profileText(row[1]));
   const table=document.createElement("table");table.className="about-fields";
   rows.forEach(([label,value])=>{const tr=table.insertRow(),cell=tr.insertCell();cell.append(document.createTextNode(label+": "));const strong=document.createElement("strong");strong.textContent=value;cell.append(strong);});
