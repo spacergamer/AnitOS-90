@@ -245,7 +245,7 @@ function sanitizeProfileBiography(input) {
     const style=safeStyle(readAttr("style"));if(style)picked.push('style="'+style+'"');
     return "<"+name+(picked.length?" "+picked.join(" "):"")+">";
   });
-  return html.slice(0,20000);
+  return html.slice(0,1100000);
 }
 
 function registerAuthRoutes(app, express, db) {
