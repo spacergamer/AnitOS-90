@@ -198,29 +198,51 @@ async function initializeAuthSchema(db) {
 
 function sanitizeProfileBiography(input) {
   let html=String(input||"").slice(0,24000);
-  html=html.replace(/<(script|style|object|embed|form|svg|math)[^>]*>[\s\S]*?<\/\1\s*>/gi,"");
-  html=html.replace(/<(script|style|object|embed|form|svg|math)\b[^>]*\/?>/gi,"");
-  html=html.replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi,"");
-  html=html.replace(/\s+srcdoc\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi,"");
-  html=html.replace(/\s+(href|src)\s*=\s*("javascript:[^"]*"|'javascript:[^']*'|javascript:[^\s>]+)/gi,"");
-  html=html.replace(/<iframe\b([^>]*)>/gi,(tag,attrs)=>{
-    const match=attrs.match(/src\s*=\s*("([^"]*)"|'([^']*)')/i),src=match&&(match[2]||match[3])||"";
-    return /^https:\/\/(www\.)?youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]{11}(?:\?[^"'\s>]*)?$/i.test(src)?'<iframe src="'+src.replace(/&/g,"&amp;")+'" title="Vídeo do YouTube" loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>':"";
-  });
-  const allowed=["p","div","br","strong","b","em","i","u","s","strike","ul","ol","li","blockquote","h1","h2","h3","h4","span","a","img","audio","source","iframe"];
-  html=html.replace(/<\/?([a-z0-9]+)\b([^>]*)>/gi,(tag,name,attrs)=>{
-    name=name.toLowerCase();if(!allowed.includes(name))return "";
-    if(tag.startsWith("</"))return "</"+name+">";
-    if(name==="br"||name==="img"||name==="source")return tag;
-    if(name==="a"||name==="img"||name==="audio"||name==="source"){
-      const picked=[];
-      for(const attr of ["href","src","alt","title","controls","preload"]){
-        const m=attrs.match(new RegExp("\\b"+attr+"\\s*=\\s*([\"'])(.*?)\\1","i"));
-        if(m&&(!["href","src"].includes(attr)||/^https:\/\//i.test(m[2])))picked.push(attr+'="'+m[2].replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'"');
-      }
-      return "<"+name+(picked.length?" "+picked.join(" "):"")+">";
+  html=html.replace(/<(script|style|object|embed|form|svg|math)[^>]*>[\\s\\S]*?<\\/\\1\\s*>/gi,"");
+  html=html.replace(/<(script|style|object|embed|form|svg|math)\\b[^>]*\\/?>/gi,"");
+  html=html.replace(/\\s+on[a-z]+\\s*=\\s*("[^"]*"|'[^']*'|[^\\s>]+)/gi,"");
+  html=html.replace(/\\s+srcdoc\\s*=\\s*("[^"]*"|'[^']*'|[^\\s>]+)/gi,"");
+  const allowed=["p","div","br","strong","b","em","i","u","s","strike","ul","ol","li","blockquote","h1","h2","h3","h4","span","font","a","img","audio","source","iframe"];
+  const safeUrl=value=>/^https:\\/\\//i.test(value||"");
+  const safeStyle=value=>{
+    const rules=[];
+    for(const part of String(value||"").split(";")){
+      const colon=part.indexOf(":");if(colon<0)continue;
+      const key=part.slice(0,colon).trim().toLowerCase(),val=part.slice(colon+1).trim();
+      if(key==="text-align"&&/^(left|right|center|justify)$/i.test(val))rules.push(key+":"+val);
+      else if(key==="font-family"&&/^[a-z0-9 ,'"-]{1,80}$/i.test(val))rules.push(key+":"+val);
+      else if(key==="color"&&/^#[0-9a-f]{3,8}$/i.test(val))rules.push(key+":"+val);
+      else if(key==="font-size"&&/^\\d{1,3}(px|pt|em|rem|%)$/i.test(val))rules.push(key+":"+val);
     }
-    return "<"+name+">";
+    return rules.join(";");
+  };
+  html=html.replace(/<\\/?([a-z0-9]+)\\b([^>]*)>/gi,(tag,rawName,attrs)=>{
+    const name=rawName.toLowerCase();if(!allowed.includes(name))return "";
+    if(tag.startsWith("</"))return "</"+name+">";
+    if(name==="br")return "<br>";
+    const picked=[];
+    const readAttr=attr=>{const match=attrs.match(new RegExp("\\\\b"+attr+"\\\\s*=\\\\s*([\"'])(.*?)\\\\1","i"));return match?match[2]:"";};
+    if(name==="iframe"){
+      const src=readAttr("src");
+      if(!/^https:\\/\\/(www\\.)?youtube-nocookie\\.com\\/embed\\/[A-Za-z0-9_-]{11}(?:\\?[^"'\\s>]*)?$/i.test(src))return "";
+      return '<iframe src="'+src.replace(/&/g,"&amp;")+'" title="Vídeo do YouTube" loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>';
+    }
+    if(name==="img"||name==="audio"||name==="source"){
+      const src=readAttr("src");if(!safeUrl(src))return "";
+      picked.push('src="'+src.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'"');
+      for(const attr of ["alt","title"]){const val=readAttr(attr);if(val)picked.push(attr+'="'+val.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'"');}
+      if(name==="audio"){picked.push("controls","preload=\"none\"");}
+      return "<"+name+" "+picked.join(" ")+">";
+    }
+    if(name==="a"){
+      const href=readAttr("href");if(!safeUrl(href))return "<span>";
+      return '<a href="'+href.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'" target="_blank" rel="noopener noreferrer">';
+    }
+    if(name==="font"){
+      for(const attr of ["face","color"]){const val=readAttr(attr);if(attr==="face"&&/^[a-z0-9 ,'"-]{1,80}$/i.test(val)||attr==="color"&&/^#[0-9a-f]{3,8}$/i.test(val))picked.push(attr+'="'+val.replace(/"/g,"")+'"');}
+    }
+    const style=safeStyle(readAttr("style"));if(style)picked.push('style="'+style+'"');
+    return "<"+name+(picked.length?" "+picked.join(" "):"")+">";
   });
   return html.slice(0,20000);
 }
