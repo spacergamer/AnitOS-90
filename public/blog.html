@@ -323,7 +323,7 @@ button:disabled{opacity:.6;cursor:wait}
               <button type="button" data-command="justifyLeft" title="Alinhar à esquerda">⇤</button><button type="button" data-command="justifyRight" title="Alinhar à direita">⇥</button><button type="button" data-command="justifyCenter" title="Centralizar">☷</button><button type="button" data-command="justifyFull" title="Justificar">▤</button>
               <select id="bioFont" aria-label="Fonte"><option value="VT323">VT323</option><option value="Arial">Arial</option><option value="Georgia">Georgia</option><option value="Verdana">Verdana</option><option value="Times New Roman">Times New Roman</option><option value="Courier New">Courier New</option></select>
               <input type="color" id="bioColor" value="#111111" aria-label="Cor da fonte">
-              <button type="button" id="bioInsertImage">Inserir imagem</button><button type="button" id="bioInsertYoutube">URL do YouTube</button><button type="button" id="bioInsertAudio">Inserir áudio</button>
+              <button type="button" id="bioInsertImage">Inserir imagem</button><button type="button" id="bioInsertYoutube">URL do YouTube</button><button type="button" id="bioInsertAudio">Inserir áudio</button><input id="bioAudioFile" type="file" accept="audio/mpeg,audio/ogg,audio/wav,audio/mp4,audio/webm" hidden>
             </div>
             <div id="profileBiographyEditor" class="rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Biografia"></div>
             <small>Use a barra para formatar seu texto e adicionar mídia.</small>
@@ -863,7 +863,7 @@ function sanitizeBiography(html){
       else{node.setAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");node.setAttribute("loading","lazy");}
     }
   });
-  return template.innerHTML.slice(0,20000);
+  return template.innerHTML.slice(0,1100000);
 }
 function runBioCommand(command,value=null){
   $("profileBiographyEditor").focus();document.execCommand(command,false,value);
@@ -883,11 +883,23 @@ $("bioInsertYoutube").addEventListener("click",()=>{
   const frame=document.createElement("iframe");frame.src="https://www.youtube-nocookie.com/embed/"+id;frame.title="Vídeo do YouTube";frame.width="560";frame.height="315";frame.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";frame.allowFullscreen=true;
   $("profileBiographyEditor").focus();const selection=window.getSelection();if(selection?.rangeCount){const range=selection.getRangeAt(0);range.deleteContents();range.insertNode(frame);range.setStartAfter(frame);range.collapse(true);selection.removeAllRanges();selection.addRange(range);}else $("profileBiographyEditor").append(frame);
 });
-$("bioInsertAudio").addEventListener("click",()=>{
-  const url=window.prompt("URL HTTPS do arquivo de áudio:");if(!url)return;
-  if(!/^https:\/\//i.test(url))return message("profileMessage","Use uma URL HTTPS para o áudio.","error");
-  const audio=document.createElement("audio");audio.controls=true;audio.src=url;audio.preload="none";
-  $("profileBiographyEditor").focus();const selection=window.getSelection();if(selection?.rangeCount){const range=selection.getRangeAt(0);range.deleteContents();range.insertNode(audio);range.setStartAfter(audio);range.collapse(true);selection.removeAllRanges();selection.addRange(range);}else $("profileBiographyEditor").append(audio);
+$("bioInsertAudio").addEventListener("click",()=>$("bioAudioFile").click());
+$("bioAudioFile").addEventListener("change",()=>{
+  const file=$("bioAudioFile").files[0];if(!file)return;
+  const allowed=["audio/mpeg","audio/ogg","audio/wav","audio/mp4","audio/webm"];
+  if(!allowed.includes(file.type)){message("profileMessage","Use MP3, OGG, WAV, M4A ou WebM.","error");$("bioAudioFile").value="";return;}
+  if(file.size>500000){message("profileMessage","O áudio deve ter no máximo 500 KB.","error");$("bioAudioFile").value="";return;}
+  const reader=new FileReader();
+  reader.onerror=()=>message("profileMessage","Não foi possível ler o áudio.","error");
+  reader.onload=()=>{
+    const audio=document.createElement("audio");audio.controls=true;audio.preload="none";audio.src=reader.result;
+    $("profileBiographyEditor").focus();const selection=window.getSelection();
+    if(selection?.rangeCount){const range=selection.getRangeAt(0);range.deleteContents();range.insertNode(audio);range.setStartAfter(audio);range.collapse(true);selection.removeAllRanges();selection.addRange(range);}
+    else $("profileBiographyEditor").append(audio);
+    message("profileMessage","Áudio inserido na biografia.");
+    $("bioAudioFile").value="";
+  };
+  reader.readAsDataURL(file);
 });
 $("profilePhotoPick").addEventListener("click",()=>$("profilePhotoInput").click());
 $("profileBannerPick").addEventListener("click",()=>$("profileBannerInput").click());
