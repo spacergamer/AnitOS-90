@@ -225,7 +225,7 @@ function sanitizeProfileBiography(input) {
     if(name==="iframe"){
       const src=readAttr("src");
       if(!/^https:\/\/(www\.)?youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]{11}(?:\?[^"'\s>]*)?$/i.test(src))return "";
-      return '<iframe src="'+src.replace(/&/g,"&amp;")+'" title="Vídeo do YouTube" loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>';
+      return '<iframe src="'+src.replace(/&/g,"&amp;")+'" title="Vídeo do YouTube" loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation">';
     }
     if(name==="img"||name==="audio"||name==="source"){
       const src=readAttr("src");if(!safeUrl(src))return "";
