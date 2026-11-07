@@ -198,12 +198,12 @@ async function initializeAuthSchema(db) {
 
 function sanitizeProfileBiography(input) {
   let html=String(input||"").slice(0,24000);
-  html=html.replace(/<(script|style|object|embed|form|svg|math)[^>]*>[\\s\\S]*?<\\/\\1\\s*>/gi,"");
-  html=html.replace(/<(script|style|object|embed|form|svg|math)\\b[^>]*\\/?>/gi,"");
-  html=html.replace(/\\s+on[a-z]+\\s*=\\s*("[^"]*"|'[^']*'|[^\\s>]+)/gi,"");
-  html=html.replace(/\\s+srcdoc\\s*=\\s*("[^"]*"|'[^']*'|[^\\s>]+)/gi,"");
+  html=html.replace(/<(script|style|object|embed|form|svg|math)[^>]*>[\s\S]*?<\/\1\s*>/gi,"");
+  html=html.replace(/<(script|style|object|embed|form|svg|math)\b[^>]*\/?>/gi,"");
+  html=html.replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi,"");
+  html=html.replace(/\s+srcdoc\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi,"");
   const allowed=["p","div","br","strong","b","em","i","u","s","strike","ul","ol","li","blockquote","h1","h2","h3","h4","span","font","a","img","audio","source","iframe"];
-  const safeUrl=value=>/^https:\\/\\//i.test(value||"");
+  const safeUrl=value=>/^https:\/\//i.test(value||"");
   const safeStyle=value=>{
     const rules=[];
     for(const part of String(value||"").split(";")){
@@ -212,26 +212,26 @@ function sanitizeProfileBiography(input) {
       if(key==="text-align"&&/^(left|right|center|justify)$/i.test(val))rules.push(key+":"+val);
       else if(key==="font-family"&&/^[a-z0-9 ,'"-]{1,80}$/i.test(val))rules.push(key+":"+val);
       else if(key==="color"&&/^#[0-9a-f]{3,8}$/i.test(val))rules.push(key+":"+val);
-      else if(key==="font-size"&&/^\\d{1,3}(px|pt|em|rem|%)$/i.test(val))rules.push(key+":"+val);
+      else if(key==="font-size"&&/^\d{1,3}(px|pt|em|rem|%)$/i.test(val))rules.push(key+":"+val);
     }
     return rules.join(";");
   };
-  html=html.replace(/<\\/?([a-z0-9]+)\\b([^>]*)>/gi,(tag,rawName,attrs)=>{
+  html=html.replace(/<\/?([a-z0-9]+)\b([^>]*)>/gi,(tag,rawName,attrs)=>{
     const name=rawName.toLowerCase();if(!allowed.includes(name))return "";
     if(tag.startsWith("</"))return "</"+name+">";
     if(name==="br")return "<br>";
     const picked=[];
-    const readAttr=attr=>{const match=attrs.match(new RegExp("\\\\b"+attr+"\\\\s*=\\\\s*([\"'])(.*?)\\\\1","i"));return match?match[2]:"";};
+    const readAttr=attr=>{const match=attrs.match(new RegExp("\\b"+attr+"\\s*=\\s*([\"'])(.*?)\\1","i"));return match?match[2]:"";};
     if(name==="iframe"){
       const src=readAttr("src");
-      if(!/^https:\\/\\/(www\\.)?youtube-nocookie\\.com\\/embed\\/[A-Za-z0-9_-]{11}(?:\\?[^"'\\s>]*)?$/i.test(src))return "";
+      if(!/^https:\/\/(www\.)?youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]{11}(?:\?[^"'\s>]*)?$/i.test(src))return "";
       return '<iframe src="'+src.replace(/&/g,"&amp;")+'" title="Vídeo do YouTube" loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>';
     }
     if(name==="img"||name==="audio"||name==="source"){
       const src=readAttr("src");if(!safeUrl(src))return "";
       picked.push('src="'+src.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'"');
       for(const attr of ["alt","title"]){const val=readAttr(attr);if(val)picked.push(attr+'="'+val.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'"');}
-      if(name==="audio"){picked.push("controls","preload=\"none\"");}
+      if(name==="audio")picked.push("controls",'preload="none"');
       return "<"+name+" "+picked.join(" ")+">";
     }
     if(name==="a"){
@@ -239,7 +239,7 @@ function sanitizeProfileBiography(input) {
       return '<a href="'+href.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'" target="_blank" rel="noopener noreferrer">';
     }
     if(name==="font"){
-      for(const attr of ["face","color"]){const val=readAttr(attr);if(attr==="face"&&/^[a-z0-9 ,'"-]{1,80}$/i.test(val)||attr==="color"&&/^#[0-9a-f]{3,8}$/i.test(val))picked.push(attr+'="'+val.replace(/"/g,"")+'"');}
+      for(const attr of ["face","color"]){const val=readAttr(attr);if((attr==="face"&&/^[a-z0-9 ,'"-]{1,80}$/i.test(val))||(attr==="color"&&/^#[0-9a-f]{3,8}$/i.test(val)))picked.push(attr+'="'+val.replace(/"/g,"")+'"');}
     }
     const style=safeStyle(readAttr("style"));if(style)picked.push('style="'+style+'"');
     return "<"+name+(picked.length?" "+picked.join(" "):"")+">";
