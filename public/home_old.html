@@ -179,7 +179,7 @@ function message(id, text, type = "") {
   node.textContent = text;
   node.className = type || "muted";
 }
-$("openProfile").addEventListener("click",()=>{window.location.href="/blog.html";});
+$("openProfile").addEventListener("click",()=>{window.location.href="/home.html?view=profile";});
 
 function openMembership() {
   $("membershipModal").hidden = false;
