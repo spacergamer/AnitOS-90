@@ -69,7 +69,7 @@ async function main() {
     assert.equal(registration.status,201,"registration should succeed without an email");
     const created=await registration.json();
     assert.equal(created.userTag,"ash_carter");
-    assert.match(created.user.publicCode,/^\\d{4}$/,"new accounts should receive a permanent four-digit public code");
+    assert.match(created.user.publicCode,/^\d{4}$/,"new accounts should receive a permanent four-digit public code");
     assert.match(created.recoveryCode,/^[A-Z2-9]{16}$/);
     assert.equal(created.user.credentialsReady,true);
     assert.equal(created.user.profileComplete,false);
