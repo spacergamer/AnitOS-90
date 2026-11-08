@@ -12,8 +12,8 @@ async function main() {
         const user = {
           id:params[0], display_name:params[1], employee_name:params[2], role:"player",
           password_salt:params[3], password_hash:params[4], is_premium:false, is_dev:false,
-          username:params[5], recovery_salt:params[6], recovery_hash:params[7],
-          recovery_code_salt:params[8], recovery_code_hash:params[9], profile_complete:false
+          username:params[5], public_code:params[6], recovery_salt:params[7], recovery_hash:params[8],
+          recovery_code_salt:params[9], recovery_code_hash:params[10], profile_complete:false
         };
         users.set(user.id,user);
         return {rows:[{...user}]};
@@ -69,6 +69,7 @@ async function main() {
     assert.equal(registration.status,201,"registration should succeed without an email");
     const created=await registration.json();
     assert.equal(created.userTag,"ash_carter");
+    assert.match(created.user.publicCode,/^\\d{4}$/,"new accounts should receive a permanent four-digit public code");
     assert.match(created.recoveryCode,/^[A-Z2-9]{16}$/);
     assert.equal(created.user.credentialsReady,true);
     assert.equal(created.user.profileComplete,false);
