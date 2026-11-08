@@ -581,7 +581,7 @@ function registerAuthRoutes(app, express, db) {
          WHERE p.visibility='public' OR p.user_id=$1
          ORDER BY p.created_at DESC LIMIT 40`,[req.user.id]
       );
-      res.json({posts: result.rows});
+      res.json({posts: result.rows.map(post=>({...post,content:sanitizeProfileBiography(post.content)}))});
     } catch (err) {
       console.error("[posts] Falha ao listar:", err.message);
       sendError(res, 500, "Não foi possível carregar as postagens.");
