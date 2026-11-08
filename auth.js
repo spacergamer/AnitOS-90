@@ -276,6 +276,24 @@ function sanitizeProfileBiography(input) {
   return html.slice(0,1600000);
 }
 
+
+function getPostVisibleText(html) {
+  return String(html||"")
+    .replace(/<br\\s*\\/?s*>/gi," ")
+    .replace(/<\\/p\\s*>|<\\/div\\s*>|<\\/li\\s*>|<\\/blockquote\\s*>/gi," ")
+    .replace(/<[^>]*>/g," ")
+    .replace(/&nbsp;|&#160;/gi," ")
+    .replace(/&amp;/gi,"&")
+    .replace(/&lt;/gi,"<")
+    .replace(/&gt;/gi,">")
+    .replace(/&quot;/gi,'"')
+    .replace(/&#39;|&apos;/gi,"'")
+    .replace(/&#(\\d+);/g,(_,n)=>String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16)))
+    .replace(/\\s+/g," ")
+    .trim();
+}
+
 function registerAuthRoutes(app, express, db) {
   app.use("/api", express.json({limit: "3mb"}));
 
@@ -593,7 +611,7 @@ function registerAuthRoutes(app, express, db) {
     const content = sanitizeProfileBiography(rawContent).trim();
     const visibleText = content.replace(/<[^>]*>/g,"").replace(/&nbsp;|&#160;/gi,"").trim();
     if (!visibleText && !/<(img|audio|iframe)\b/i.test(content)) return sendError(res, 400, "Escreva algo ou adicione uma mídia antes de postar.");
-    if (content.length > 1600000) return sendError(res, 400, "A publicação ultrapassou o limite de tamanho.");
+    if (Array.from(visibleText).length > 500) return sendError(res, 400, "A publicação deve ter no máximo 500 caracteres.");
     const visibility = req.body?.visibility === "private" ? "private" : "public";
     try {
       const id = crypto.randomUUID();
@@ -611,9 +629,9 @@ function registerAuthRoutes(app, express, db) {
   app.patch("/api/posts/:id", requireAuth, async (req,res) => {
     const rawContent=typeof req.body?.content==="string"?req.body.content.trim():"";
     const content=sanitizeProfileBiography(rawContent).trim();
-    const visibleText=content.replace(/<[^>]*>/g,"").replace(/&nbsp;|&#160;/gi,"").trim();
+    const visibleText=getPostVisibleText(content);
     if(!visibleText&&!/<(img|audio|iframe)\b/i.test(content))return sendError(res,400,"A postagem não pode ficar vazia.");
-    if(content.length>1600000)return sendError(res,400,"A publicação ultrapassou o limite de tamanho.");
+    if(Array.from(visibleText).length>500)return sendError(res,400,"A publicação deve ter no máximo 500 caracteres.");
     try{
       const result=await db.query("UPDATE anitos_posts SET content=$1 WHERE id=$2 AND user_id=$3 RETURNING id,content,created_at,visibility",[content,req.params.id,req.user.id]);
       if(!result.rows[0])return sendError(res,404,"Postagem não encontrada ou você não é o autor.");
