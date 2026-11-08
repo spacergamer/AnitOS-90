@@ -26,7 +26,7 @@ main{width:min(1600px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
 .brand-copy{min-width:0;display:flex;flex-direction:column}
 .brand-title{font-size:29px;line-height:1;color:#fff;text-shadow:1px 1px #000}
 .brand-subtitle{font-size:18px;line-height:1;color:#ddd}
-.site-nav{display:flex;align-items:flex-end;justify-content:space-between;gap:3px;flex-wrap:wrap;padding:7px 5px 0;background:var(--win);border-top:2px groove #fff;border-left:0;border-right:0;border-bottom:0}.site-nav-group{display:flex;align-items:flex-end;gap:3px;flex-wrap:wrap}.site-nav-right{margin-left:auto;justify-content:flex-end}
+.site-nav{display:flex;align-items:flex-end;justify-content:space-between;gap:3px;flex-wrap:wrap;padding:7px 5px 0;background:var(--win);border-top:2px groove #fff;border-left:0;border-right:0;border-bottom:0}.site-nav-group{display:flex;align-items:flex-end;gap:3px;flex-wrap:wrap}.site-nav-right{margin-left:auto;margin-right:14px;justify-content:flex-end}.site-search-input{box-sizing:border-box;width:174px;min-width:130px;height:31px;padding:4px 8px;background:#fff;color:#111;border:2px inset #808080;border-radius:0;font:19px VT323,monospace;outline-offset:1px}.site-search-input::placeholder{color:#666;opacity:1}
 .site-tab{flex:0 1 auto;min-width:78px;text-align:center;padding:5px 13px 4px;background:#c0c0c0;color:#111;border:2px outset #fff;border-bottom:0;font-size:21px;line-height:1;cursor:pointer;text-decoration:none}
 .site-tab:hover{background:#dedede;text-decoration:none}
 .site-tab:active{border-style:inset}
@@ -230,7 +230,7 @@ button:disabled{opacity:.6;cursor:wait}
     <div class="site-nav-group site-nav-right">
       <a class="site-tab" href="/home.html?open=membership">Seja Membro</a>
       <button class="site-tab exit" type="button" id="navLogout">Sair</button>
-      <button class="site-tab" type="button" data-nav="search">Pesquisar</button>
+      <input class="site-search-input" id="siteSearchInput" type="search" placeholder="Pesquisar..." aria-label="Pesquisar">
     </div>
   </nav>
   <div id="navMessage" class="nav-message" role="status" aria-live="polite"></div>
@@ -713,7 +713,7 @@ document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventLis
   notice.classList.add("visible");
 }));
 document.querySelectorAll("[data-nav]").forEach(button=>button.addEventListener("click",()=>{
-  const labels={mail:"Correio",friends:"Amigos",community:"Comunidade",campaigns:"Campanhas",notifications:"Notificações",search:"Pesquisa"};
+  const labels={mail:"Correio",friends:"Amigos",community:"Comunidade",campaigns:"Campanhas",notifications:"Notificações"};
   const feature=labels[button.dataset.nav]||"Esta área";
   const notice=$("navMessage");
   notice.textContent=feature+" ainda não está disponível. Esta área será adicionada futuramente.";
