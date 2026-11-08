@@ -201,6 +201,22 @@ async function initializeAuthSchema(db) {
       created_at timestamptz NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS anitos_posts_created_idx ON anitos_posts(created_at DESC);
+    ALTER TABLE anitos_posts ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'public';
+    CREATE TABLE IF NOT EXISTS anitos_post_replies (
+      id text PRIMARY KEY,
+      post_id text NOT NULL REFERENCES anitos_posts(id) ON DELETE CASCADE,
+      user_id text NOT NULL REFERENCES anitos_users(id) ON DELETE CASCADE,
+      content text NOT NULL CHECK (char_length(content) BETWEEN 1 AND 1000),
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS anitos_post_replies_created_idx ON anitos_post_replies(post_id,created_at);
+    CREATE TABLE IF NOT EXISTS anitos_post_reactions (
+      post_id text NOT NULL REFERENCES anitos_posts(id) ON DELETE CASCADE,
+      user_id text NOT NULL REFERENCES anitos_users(id) ON DELETE CASCADE,
+      reaction text NOT NULL DEFAULT 'like',
+      created_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY(post_id,user_id)
+    );
   `);
 }
 
@@ -548,15 +564,19 @@ function registerAuthRoutes(app, express, db) {
     }
   });
 
-  app.get("/api/posts", requireAuth, async (_req, res) => {
+  app.get("/api/posts", requireAuth, async (req, res) => {
     try {
       const result = await db.query(
-        `SELECT p.id,p.content,p.created_at,u.id AS user_id,
+        `SELECT p.id,p.content,p.created_at,p.visibility,p.user_id,
           coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,
           split_part(coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário'),' ',1) AS short_name,
-          u.username,u.profile_photo_url
+          u.username,u.profile_photo_url,
+          (SELECT count(*)::int FROM anitos_post_replies r WHERE r.post_id=p.id) AS reply_count,
+          (SELECT count(*)::int FROM anitos_post_reactions x WHERE x.post_id=p.id) AS reaction_count,
+          EXISTS(SELECT 1 FROM anitos_post_reactions x WHERE x.post_id=p.id AND x.user_id=$1) AS reacted
          FROM anitos_posts p JOIN anitos_users u ON u.id=p.user_id
-         ORDER BY p.created_at DESC LIMIT 40`
+         WHERE p.visibility='public' OR p.user_id=$1
+         ORDER BY p.created_at DESC LIMIT 40`,[req.user.id]
       );
       res.json({posts: result.rows});
     } catch (err) {
@@ -569,21 +589,75 @@ function registerAuthRoutes(app, express, db) {
     const content = typeof req.body?.content === "string" ? req.body.content.trim() : "";
     if (!content) return sendError(res, 400, "Escreva algo antes de postar.");
     if (content.length > 2000) return sendError(res, 400, "A postagem deve ter no máximo 2.000 caracteres.");
+    const visibility = req.body?.visibility === "private" ? "private" : "public";
     try {
       const id = crypto.randomUUID();
       const result = await db.query(
-        "INSERT INTO anitos_posts(id,user_id,content) VALUES($1,$2,$3) RETURNING id,content,created_at",
-        [id, req.user.id, content]
+        "INSERT INTO anitos_posts(id,user_id,content,visibility) VALUES($1,$2,$3,$4) RETURNING id,content,created_at,visibility",
+        [id, req.user.id, content, visibility]
       );
-      res.status(201).json({post: {
-        ...result.rows[0], user_id: req.user.id,
-        display_name: req.user.displayName, short_name: req.user.shortName,
-        username: req.user.username, profile_photo_url: req.user.profilePhoto
-      }});
+      res.status(201).json({post: {...result.rows[0],user_id:req.user.id,display_name:req.user.displayName,short_name:req.user.shortName,username:req.user.username,profile_photo_url:req.user.profilePhoto}});
     } catch (err) {
       console.error("[posts] Falha ao criar:", err.message);
       sendError(res, 500, "Não foi possível publicar sua postagem.");
     }
+  });
+
+  app.patch("/api/posts/:id", requireAuth, async (req,res) => {
+    const content=typeof req.body?.content==="string"?req.body.content.trim():"";
+    if(!content)return sendError(res,400,"A postagem não pode ficar vazia.");
+    if(content.length>2000)return sendError(res,400,"A postagem deve ter no máximo 2.000 caracteres.");
+    try{
+      const result=await db.query("UPDATE anitos_posts SET content=$1 WHERE id=$2 AND user_id=$3 RETURNING id,content,created_at,visibility",[content,req.params.id,req.user.id]);
+      if(!result.rows[0])return sendError(res,404,"Postagem não encontrada ou você não é o autor.");
+      res.json({post:result.rows[0]});
+    }catch(err){console.error("[posts] Falha ao editar:",err.message);sendError(res,500,"Não foi possível editar a postagem.");}
+  });
+
+  app.delete("/api/posts/:id", requireAuth, async (req,res) => {
+    try{
+      const result=await db.query("DELETE FROM anitos_posts WHERE id=$1 AND user_id=$2 RETURNING id",[req.params.id,req.user.id]);
+      if(!result.rows[0])return sendError(res,404,"Postagem não encontrada ou você não é o autor.");
+      res.json({ok:true});
+    }catch(err){console.error("[posts] Falha ao excluir:",err.message);sendError(res,500,"Não foi possível excluir a postagem.");}
+  });
+
+  app.get("/api/posts/:id/replies", requireAuth, async (req,res) => {
+    try{
+      const visible=await db.query("SELECT id FROM anitos_posts WHERE id=$1 AND (visibility='public' OR user_id=$2)",[req.params.id,req.user.id]);
+      if(!visible.rows[0])return sendError(res,404,"Postagem não encontrada.");
+      const result=await db.query(`SELECT r.id,r.content,r.created_at,r.user_id,
+        coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,u.profile_photo_url
+        FROM anitos_post_replies r JOIN anitos_users u ON u.id=r.user_id
+        WHERE r.post_id=$1 ORDER BY r.created_at ASC LIMIT 100`,[req.params.id]);
+      res.json({replies:result.rows});
+    }catch(err){console.error("[posts] Falha ao listar respostas:",err.message);sendError(res,500,"Não foi possível carregar as respostas.");}
+  });
+
+  app.post("/api/posts/:id/replies", requireAuth, async (req,res) => {
+    const content=typeof req.body?.content==="string"?req.body.content.trim():"";
+    if(!content)return sendError(res,400,"Escreva uma resposta.");
+    if(content.length>1000)return sendError(res,400,"A resposta deve ter no máximo 1.000 caracteres.");
+    try{
+      const visible=await db.query("SELECT id FROM anitos_posts WHERE id=$1 AND (visibility='public' OR user_id=$2)",[req.params.id,req.user.id]);
+      if(!visible.rows[0])return sendError(res,404,"Postagem não encontrada.");
+      const id=crypto.randomUUID();
+      const result=await db.query("INSERT INTO anitos_post_replies(id,post_id,user_id,content) VALUES($1,$2,$3,$4) RETURNING id,content,created_at,user_id",[id,req.params.id,req.user.id,content]);
+      res.status(201).json({reply:{...result.rows[0],display_name:req.user.displayName,profile_photo_url:req.user.profilePhoto}});
+    }catch(err){console.error("[posts] Falha ao responder:",err.message);sendError(res,500,"Não foi possível enviar a resposta.");}
+  });
+
+  app.post("/api/posts/:id/react", requireAuth, async (req,res) => {
+    try{
+      const visible=await db.query("SELECT id FROM anitos_posts WHERE id=$1 AND (visibility='public' OR user_id=$2)",[req.params.id,req.user.id]);
+      if(!visible.rows[0])return sendError(res,404,"Postagem não encontrada.");
+      const existing=await db.query("SELECT 1 FROM anitos_post_reactions WHERE post_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+      let reacted;
+      if(existing.rows[0]){await db.query("DELETE FROM anitos_post_reactions WHERE post_id=$1 AND user_id=$2",[req.params.id,req.user.id]);reacted=false;}
+      else{await db.query("INSERT INTO anitos_post_reactions(post_id,user_id,reaction) VALUES($1,$2,'like')",[req.params.id,req.user.id]);reacted=true;}
+      const count=await db.query("SELECT count(*)::int AS count FROM anitos_post_reactions WHERE post_id=$1",[req.params.id]);
+      res.json({reacted,count:count.rows[0].count});
+    }catch(err){console.error("[posts] Falha ao reagir:",err.message);sendError(res,500,"Não foi possível registrar sua reação.");}
   });
 
   app.get("/api/campaigns", requireAuth, async (req, res) => {
