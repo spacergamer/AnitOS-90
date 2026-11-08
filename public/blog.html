@@ -218,8 +218,8 @@ button:disabled{opacity:.6;cursor:wait}
     <div class="brand-copy"><div class="brand-title">ANITOPE NETWORK</div><div class="brand-subtitle">A Ciência Salvando Vidas desde 1972.</div></div>
   </div>
   <nav class="site-nav" aria-label="Navegação principal">
-    <a class="site-tab" href="/home.html">Inicio</a>
-    <a class="site-tab active" href="/blog.html" aria-current="page">Perfil</a>
+    <a class="site-tab" id="navHomeTab" href="/blog.html?view=home">Inicio</a>
+    <a class="site-tab active" id="navProfileTab" href="/blog.html?view=profile" aria-current="page">Perfil</a>
     <button class="site-tab" type="button" data-nav="friends">Amigos</button>
     <button class="site-tab" type="button" data-nav="chat">Bate-papo</button>
     <a class="site-tab" href="/room.html">Salas Online</a>
@@ -248,8 +248,7 @@ button:disabled{opacity:.6;cursor:wait}
           <button class="profile-menu-item" type="button" id="openProfileEditor">editar perfil</button>
         </div>
         <div class="profile-menu-section">
-          <a class="profile-menu-item active" href="/blog.html" id="profileHomeButton">perfil</a>
-          <button class="profile-menu-item" type="button" id="aboutMeButton">sobre mim</button>
+          <button class="profile-menu-item active" type="button" id="profileHomeButton">perfil</button>
           <button class="profile-menu-item" type="button" data-panel-nav="correio">correio</button>
           <a class="profile-menu-item" href="#campaignsPanel">campanhas</a>
         </div>
@@ -477,21 +476,25 @@ async function api(url, options = {}) {
 
 function openProfileEditor(){
   $("summaryPanel").hidden=true;$("requestsStack").hidden=true;$("aboutView").hidden=true;$("editProfilePanel").hidden=false;
-  $("openProfileEditor").classList.add("active");$("aboutMeButton").classList.remove("active");$("profileHomeButton").classList.remove("active");
+  $("openProfileEditor").classList.add("active");$("profileHomeButton").classList.remove("active");
+  $("navHomeTab").classList.remove("active");$("navProfileTab").classList.remove("active");
   setProfilePreview();loadBannerForEditor(currentUser?.profileBanner||"");
   requestAnimationFrame(()=>{syncBannerPreviewRatio();layoutBannerCrop();});
   switchEditTab("general");
   $("profileNameInput").focus();
 }
-function closeProfileEditor(){showDashboardView("profile");}
+function closeProfileEditor(){showDashboardView("about");}
 $("openProfileEditor").addEventListener("click",openProfileEditor);
 function showDashboardView(view){
-  const about=view==="about";
-  $("summaryPanel").hidden=about;$("requestsStack").hidden=about;$("aboutView").hidden=!about;$("editProfilePanel").hidden=true;
-  $("aboutMeButton").classList.toggle("active",about);$("profileHomeButton").classList.toggle("active",!about);$("openProfileEditor").classList.remove("active");
+  const profile=view==="about";
+  const home=!profile;
+  $("summaryPanel").hidden=!home;$("requestsStack").hidden=!home;$("aboutView").hidden=!profile;$("editProfilePanel").hidden=true;
+  $("profileHomeButton").classList.toggle("active",profile);$("openProfileEditor").classList.remove("active");
+  $("navHomeTab").classList.toggle("active",home);$("navProfileTab").classList.toggle("active",profile);
 }
-$("aboutMeButton").addEventListener("click",()=>showDashboardView("about"));
-$("profileHomeButton").addEventListener("click",event=>{event.preventDefault();showDashboardView("profile");});
+$("profileHomeButton").addEventListener("click",()=>showDashboardView("about"));
+$("navHomeTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("home");history.replaceState(null,"","/blog.html?view=home");});
+$("navProfileTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("about");history.replaceState(null,"","/blog.html?view=profile");});
 $("cancelProfileEdit").addEventListener("click",closeProfileEditor);
 function switchEditTab(tab){
   document.querySelectorAll("[data-edit-tab]").forEach(button=>button.classList.toggle("active",button.dataset.editTab===tab));
@@ -941,7 +944,7 @@ $("profileForm").addEventListener("submit",async event=>{
   }
 })();
 renderDemoFriends();
-(async function bootBlog(){try{const result=await api("/api/auth/me");currentUser=result.user;pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();}catch{window.location.replace("/login.html?reason=session");}})();
+(async function bootBlog(){try{const result=await api("/api/auth/me");currentUser=result.user;pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();const requestedView=new URLSearchParams(location.search).get("view");showDashboardView(requestedView==="home"?"home":"about");}catch{window.location.replace("/login.html?reason=session");}})();
 </script>
 </body>
 </html>
