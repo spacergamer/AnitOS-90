@@ -89,7 +89,7 @@ assert.doesNotMatch(auth, /FROM anitos_campaigns c\s+LEFT JOIN anitos_campaign_m
 assert.match(server, /app\.get\("\/room\.html"/);
 assert.match(server, /app\.get\("\/login\.html",\(_q,r\)=>r\.sendFile\(path\.join\(__dirname,"public","login\.html"\)\)\)/);
 assert.match(server, /app\.get\("\/home\.html",\(_q,r\)=>r\.sendFile\(path\.join\(__dirname,"public","home\.html"\)\)\)/);
-assert.match(server, /app\.get\("\/",\(_q,r\)=>r\.sendFile\(path\.join\(__dirname,"public","login\.html"\)\)\)/);
+assert.match(server, /app\.get\("\/",\(_q,r\)=>r\.redirect\(302,"\/home\.html\?view=home"\)\)/);
 assert.match(server, /app\.get\("\/account",\(_q,r\)=>r\.redirect\(302,"\/login\.html"\)\)/);
 assert.match(server, /app\.get\("\/board\.html",\(_q,r\)=>r\.sendFile\(path\.join\(__dirname,"public","board\.html"\)\)\)/);
 assert.match(server, /app\.get\("\/anitopeboard\/",\(_q,r\)=>r\.sendFile\(path\.join\(__dirname,"public","board\.html"\)\)\)/);
