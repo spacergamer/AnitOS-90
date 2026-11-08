@@ -458,7 +458,7 @@ function registerAuthRoutes(app, express, db) {
       const profileBanner=String(req.body?.profileBanner||"").trim();
       const motivation=typeof req.body?.motivation==="string"?req.body.motivation.trim().slice(0,3000):"";
       const submitted=req.body?.profileDetails&&typeof req.body.profileDetails==="object"&&!Array.isArray(req.body.profileDetails)?req.body.profileDetails:{};
-      const submittedFields=Array.isArray(req.body?.customFields)?req.body.customFields:[];
+      const submittedFields=Array.isArray(req.body?.customFields)?req.body.customFields:(Array.isArray(req.user.customFields)?req.user.customFields:[]);
       if(submittedFields.length>40)return sendError(res,400,"Você pode adicionar no máximo 40 informações ao perfil.");
       const customFields=submittedFields.map(field=>({label:String(field?.label||"").trim().slice(0,40),value:String(field?.value||"").trim().slice(0,120)})).filter(field=>field.label&&field.value);
       const allowedKeys=["country","gender","civilStatus","motivation","under18","showAge","childrenVisibility","childrenCount","petsVisibility","petNames","biography","activities","education","college","diploma","course","sector","profession"];
