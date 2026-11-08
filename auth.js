@@ -202,6 +202,9 @@ async function initializeAuthSchema(db) {
     );
     CREATE INDEX IF NOT EXISTS anitos_posts_created_idx ON anitos_posts(created_at DESC);
     ALTER TABLE anitos_posts ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'public';
+    ALTER TABLE anitos_posts DROP CONSTRAINT IF EXISTS anitos_posts_content_check;
+    ALTER TABLE anitos_posts DROP CONSTRAINT IF EXISTS anitos_posts_content_length_check;
+    ALTER TABLE anitos_posts ADD CONSTRAINT anitos_posts_content_length_check CHECK (char_length(content) BETWEEN 1 AND 1600000);
     CREATE TABLE IF NOT EXISTS anitos_post_replies (
       id text PRIMARY KEY,
       post_id text NOT NULL REFERENCES anitos_posts(id) ON DELETE CASCADE,
@@ -586,9 +589,11 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/posts", requireAuth, async (req, res) => {
-    const content = typeof req.body?.content === "string" ? req.body.content.trim() : "";
-    if (!content) return sendError(res, 400, "Escreva algo antes de postar.");
-    if (content.length > 2000) return sendError(res, 400, "A postagem deve ter no máximo 2.000 caracteres.");
+    const rawContent = typeof req.body?.content === "string" ? req.body.content.trim() : "";
+    const content = sanitizeProfileBiography(rawContent).trim();
+    const visibleText = content.replace(/<[^>]*>/g,"").replace(/&nbsp;|&#160;/gi,"").trim();
+    if (!visibleText && !/<(img|audio|iframe)\\b/i.test(content)) return sendError(res, 400, "Escreva algo ou adicione uma mídia antes de postar.");
+    if (content.length > 1600000) return sendError(res, 400, "A publicação ultrapassou o limite de tamanho.");
     const visibility = req.body?.visibility === "private" ? "private" : "public";
     try {
       const id = crypto.randomUUID();
@@ -604,9 +609,11 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.patch("/api/posts/:id", requireAuth, async (req,res) => {
-    const content=typeof req.body?.content==="string"?req.body.content.trim():"";
-    if(!content)return sendError(res,400,"A postagem não pode ficar vazia.");
-    if(content.length>2000)return sendError(res,400,"A postagem deve ter no máximo 2.000 caracteres.");
+    const rawContent=typeof req.body?.content==="string"?req.body.content.trim():"";
+    const content=sanitizeProfileBiography(rawContent).trim();
+    const visibleText=content.replace(/<[^>]*>/g,"").replace(/&nbsp;|&#160;/gi,"").trim();
+    if(!visibleText&&!/<(img|audio|iframe)\\b/i.test(content))return sendError(res,400,"A postagem não pode ficar vazia.");
+    if(content.length>1600000)return sendError(res,400,"A publicação ultrapassou o limite de tamanho.");
     try{
       const result=await db.query("UPDATE anitos_posts SET content=$1 WHERE id=$2 AND user_id=$3 RETURNING id,content,created_at,visibility",[content,req.params.id,req.user.id]);
       if(!result.rows[0])return sendError(res,404,"Postagem não encontrada ou você não é o autor.");
