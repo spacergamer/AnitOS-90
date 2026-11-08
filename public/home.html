@@ -218,8 +218,8 @@ button:disabled{opacity:.6;cursor:wait}
     <div class="brand-copy"><div class="brand-title">ANITOPE NETWORK</div><div class="brand-subtitle">A Ciência Salvando Vidas desde 1972.</div></div>
   </div>
   <nav class="site-nav" aria-label="Navegação principal">
-    <a class="site-tab" id="navHomeTab" href="/blog.html?view=home">Inicio</a>
-    <a class="site-tab active" id="navProfileTab" href="/blog.html?view=profile" aria-current="page">Perfil</a>
+    <a class="site-tab" id="navHomeTab" href="/home.html?view=home">Inicio</a>
+    <a class="site-tab active" id="navProfileTab" href="/home.html?view=profile" aria-current="page">Perfil</a>
     <button class="site-tab" type="button" data-nav="friends">Amigos</button>
     <button class="site-tab" type="button" data-nav="chat">Bate-papo</button>
     <a class="site-tab" href="/room.html">Salas Online</a>
@@ -493,7 +493,7 @@ function showDashboardView(view){
   $("summaryPanel").hidden=!home;$("requestsStack").hidden=!home;$("aboutView").hidden=!profile;$("editProfilePanel").hidden=true;
   $("profileHomeButton").classList.toggle("active",profile);$("openProfileEditor").classList.remove("active");
   $("navHomeTab").classList.toggle("active",home);$("navProfileTab").classList.toggle("active",profile);
-  history.replaceState(null,"","/blog.html?view="+(home?"home":"profile"));
+  history.replaceState(null,"","/home.html?view="+(home?"home":"profile"));
 }
 $("profileHomeButton").addEventListener("click",()=>showDashboardView("about"));
 $("navHomeTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("home");});
@@ -925,7 +925,7 @@ $("profileBannerInput").addEventListener("change",async()=>{
 });
 $("profilePhotoPick").type="button";
 $("profileForm").addEventListener("submit",async event=>{
-  event.preventDefault();const button=$("saveProfile");button.disabled=true;message("profileMessage","Salvando perfil...");
+  event.preventDefault();const button=$("saveProfile");button.disabled=true;
   try{
     if(bannerChanged){pendingProfileBanner=await exportBannerCrop();}
     const result=await api("/api/auth/profile",{method:"POST",body:JSON.stringify({displayName:$("profileNameInput").value,profilePhoto:pendingProfilePhoto||"",profileBanner:pendingProfileBanner||currentUser?.profileBanner||"",motivation:$("profileMotivationInput").value.trim(),profileDetails:collectProfileDetails()})});
@@ -947,7 +947,7 @@ $("profileForm").addEventListener("submit",async event=>{
   }
 })();
 renderDemoFriends();
-(async function bootBlog(){try{const result=await api("/api/auth/me");currentUser=result.user;pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();const requestedView=new URLSearchParams(location.search).get("view");showDashboardView(requestedView==="home"?"home":"about");}catch{window.location.replace("/login.html?reason=session");}})();
+(async function bootBlog(){try{const result=await api("/api/auth/me");currentUser=result.user;pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();const requestedView=new URLSearchParams(location.search).get("view");showDashboardView(requestedView==="profile"?"about":"home");}catch{window.location.replace("/login.html?reason=session");}})();
 </script>
 </body>
 </html>
