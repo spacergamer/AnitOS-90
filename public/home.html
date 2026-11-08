@@ -26,7 +26,7 @@ main{width:min(1600px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
 .brand-copy{min-width:0;display:flex;flex-direction:column}
 .brand-title{font-size:29px;line-height:1;color:#fff;text-shadow:1px 1px #000}
 .brand-subtitle{font-size:18px;line-height:1;color:#ddd}
-.site-nav{display:flex;align-items:flex-end;gap:3px;flex-wrap:wrap;padding:7px 5px 0;background:var(--win);border-top:2px groove #fff;border-left:0;border-right:0;border-bottom:0}
+.site-nav{display:flex;align-items:flex-end;justify-content:space-between;gap:3px;flex-wrap:wrap;padding:7px 5px 0;background:var(--win);border-top:2px groove #fff;border-left:0;border-right:0;border-bottom:0}.site-nav-group{display:flex;align-items:flex-end;gap:3px;flex-wrap:wrap}.site-nav-right{margin-left:auto;justify-content:flex-end}
 .site-tab{flex:0 1 auto;min-width:78px;text-align:center;padding:5px 13px 4px;background:#c0c0c0;color:#111;border:2px outset #fff;border-bottom:0;font-size:21px;line-height:1;cursor:pointer;text-decoration:none}
 .site-tab:hover{background:#dedede;text-decoration:none}
 .site-tab:active{border-style:inset}
@@ -218,13 +218,20 @@ button:disabled{opacity:.6;cursor:wait}
     <div class="brand-copy"><div class="brand-title">ANITOPE NETWORK</div><div class="brand-subtitle">A Ciência Salvando Vidas desde 1972.</div></div>
   </div>
   <nav class="site-nav" aria-label="Navegação principal">
-    <a class="site-tab" id="navHomeTab" href="/home.html?view=home">Inicio</a>
-    <a class="site-tab active" id="navProfileTab" href="/home.html?view=profile" aria-current="page">Perfil</a>
-    <button class="site-tab" type="button" data-nav="friends">Amigos</button>
-    <button class="site-tab" type="button" data-nav="chat">Bate-papo</button>
-    <a class="site-tab" href="/room.html">Salas Online</a>
-    <a class="site-tab" href="/home.html?open=membership">Seja Membro</a>
-    <button class="site-tab exit" type="button" id="navLogout">Sair</button>
+    <div class="site-nav-group site-nav-left">
+      <a class="site-tab" id="navHomeTab" href="/home.html?view=home">Inicio</a>
+      <a class="site-tab active" id="navProfileTab" href="/home.html?view=profile" aria-current="page">Perfil</a>
+      <button class="site-tab" type="button" data-nav="mail">Correio</button>
+      <button class="site-tab" type="button" data-nav="friends">Amigos</button>
+      <button class="site-tab" type="button" data-nav="community">Comunidade</button>
+      <button class="site-tab" type="button" data-nav="campaigns">Campanhas</button>
+      <button class="site-tab" type="button" data-nav="notifications">Notificações</button>
+    </div>
+    <div class="site-nav-group site-nav-right">
+      <a class="site-tab" href="/home.html?open=membership">Seja Membro</a>
+      <button class="site-tab exit" type="button" id="navLogout">Sair</button>
+      <button class="site-tab" type="button" data-nav="search">Pesquisar</button>
+    </div>
   </nav>
   <div id="navMessage" class="nav-message" role="status" aria-live="polite"></div>
 </header>
@@ -706,7 +713,8 @@ document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventLis
   notice.classList.add("visible");
 }));
 document.querySelectorAll("[data-nav]").forEach(button=>button.addEventListener("click",()=>{
-  const feature=button.dataset.nav==="friends"?"Amigos":"Bate-papo";
+  const labels={mail:"Correio",friends:"Amigos",community:"Comunidade",campaigns:"Campanhas",notifications:"Notificações",search:"Pesquisa"};
+  const feature=labels[button.dataset.nav]||"Esta área";
   const notice=$("navMessage");
   notice.textContent=feature+" ainda não está disponível. Esta área será adicionada futuramente.";
   notice.classList.add("visible");
