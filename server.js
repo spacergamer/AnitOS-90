@@ -7,8 +7,9 @@ const path=require("node:path");
 const {initializeAuthSchema,registerAuthRoutes}=require("./auth");
 
 const app=express();
+app.set("trust proxy",1);
 const server=http.createServer(app);
-const io=new Server(server);
+const io=new Server(server,{maxHttpBufferSize:1e6,perMessageDeflate:false,connectTimeout:10000});
 const PORT=process.env.PORT||3000;
 const db=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_SSL==="disable"?false:{rejectUnauthorized:false}}):null;
 const rooms=new Map();
@@ -115,21 +116,19 @@ async function initializePersistence(){
 function error(s,m){s.emit("app:error",m)}
 function allowEvent(s,event,limit,windowMs,scope="socket"){
  const now=Date.now();
- const identity=scope==="ip"?(s.handshake.address||"unknown"):s.id;
- const key=scope+":"+identity+":"+event;
- let bucket=rateBuckets.get(key);
- if(!bucket||now-bucket.start>=windowMs){
-  bucket={start:now,count:0};
-  rateBuckets.set(key,bucket);
- }
- if(bucket.count>=limit){
-  error(s,"Muitas ações em pouco tempo. Aguarde um instante e tente novamente.");
-  return false;
- }
- bucket.count++;
- if(++rateChecks%250===0){
-  for(const [k,v] of rateBuckets)if(now-v.start>120_000)rateBuckets.delete(k);
- }
+ const check=(bucketScope,identity,max)=>{
+  const key=bucketScope+":"+identity+":"+event;
+  let bucket=rateBuckets.get(key);
+  if(!bucket||now-bucket.start>=windowMs){bucket={start:now,count:0};rateBuckets.set(key,bucket);}
+  if(bucket.count>=max)return false;
+  bucket.count++;return true;
+ };
+ const socketAllowed=scope!=="socket"||check("socket",s.id,limit);
+ const ipLimit=Math.max(limit*4,scope==="ip"?limit:limit*4);
+ const ipAllowed=scope==="ip"?check("ip",s.handshake.address||"unknown",limit):check("ip",s.handshake.address||"unknown",ipLimit);
+ if(!socketAllowed||!ipAllowed){error(s,"Muitas ações em pouco tempo. Aguarde um instante e tente novamente.");return false;}
+ if(rateBuckets.size>10000){for(const [key,bucket] of rateBuckets)if(now-bucket.start>120000)rateBuckets.delete(key);}
+ if(++rateChecks%250===0){for(const [key,bucket] of rateBuckets)if(now-bucket.start>120000)rateBuckets.delete(key);}
  return true;
 }
 function promoteAdmin(r){
@@ -202,7 +201,7 @@ async function canAccessCampaign(userId,campaignId){
 }
 
 io.on("connection",s=>{
- s.on("system:ping",(_sentAt,ack)=>{if(typeof ack==="function")ack(Date.now())});
+ s.on("system:ping",(_sentAt,ack)=>{if(!allowEvent(s,"system:ping",30,60_000))return;if(typeof ack==="function")ack(Date.now())});
  s.on("room:create",async p=>{
   if(!allowEvent(s,"room:create",3,60_000)||!allowEvent(s,"room:create",10,60_000,"ip"))return;
   if(rooms.size>=MAX_ROOMS)return error(s,"O servidor atingiu o limite de salas. Tente novamente mais tarde.");
