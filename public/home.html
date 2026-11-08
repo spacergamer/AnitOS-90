@@ -540,9 +540,10 @@ function renderPosts(posts){
   posts.forEach(post=>{
     const card=document.createElement("article");card.className="post-card";card.dataset.postId=post.id;
     const controls=document.createElement("div");controls.className="post-card-controls";
-    if(post.user_id===currentUser?.id){
-      [["−","edit","Editar postagem"],["+","expand","Expandir respostas"],["×","delete","Excluir postagem"]].forEach(([label,action,title])=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.action=action;b.title=title;b.setAttribute("aria-label",title);controls.append(b);});
-    }
+    const makeControl=(label,action,title)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.action=action;b.title=title;b.setAttribute("aria-label",title);controls.append(b);return b;};
+    if(post.user_id===currentUser?.id)makeControl("−","edit","Editar postagem");
+    const expandControl=makeControl("+","expand","Expandir respostas");
+    if(post.user_id===currentUser?.id)makeControl("×","delete","Excluir postagem");
     
     const head=document.createElement("div");head.className="post-card-head";
     const avatar=document.createElement("img");avatar.className="post-card-avatar";avatar.src=postAvatar(post.profile_photo_url,post.display_name);avatar.alt="Foto de "+(post.display_name||"usuário");
