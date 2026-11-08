@@ -237,9 +237,14 @@ async function initializeAuthSchema(db) {
     const version=file.replace(/\\.sql$/,""),done=await db.query("SELECT 1 FROM anitos_schema_migrations WHERE version=$1",[version]);
     if(done.rows.length)continue;
     const sql=fs.readFileSync(path.join(dir,file),"utf8");
-    await db.query("BEGIN");
-    try{await db.query(sql);await db.query("INSERT INTO anitos_schema_migrations(version) VALUES($1)",[version]);await db.query("COMMIT");}
-    catch(error){await db.query("ROLLBACK");throw error;}
+    const client=await db.connect();
+    try{
+      await client.query("BEGIN");
+      await client.query(sql);
+      await client.query("INSERT INTO anitos_schema_migrations(version) VALUES($1)",[version]);
+      await client.query("COMMIT");
+    }catch(error){await client.query("ROLLBACK");throw error;}
+    finally{client.release();}
   }
 }
 
