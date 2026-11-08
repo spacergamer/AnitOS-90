@@ -6,6 +6,7 @@ const scrypt = promisify(crypto.scrypt);
 const COOKIE = "anitos_session";
 const SESSION_DAYS = 30;
 const authAttempts = new Map();
+const apiAttempts = new Map();
 
 function sendError(res, status, message) {
   return res.status(status).json({error: message});
@@ -46,6 +47,17 @@ function limitAuthAttempts(req, res, next) {
   if (authAttempts.size > 5000) {
     for (const [entry, value] of authAttempts) if (now - value.startedAt >= 15 * 60 * 1000) authAttempts.delete(entry);
   }
+  next();
+}
+
+function limitApiRequests(req,res,next) {
+  const key=String(req.ip||req.socket?.remoteAddress||"unknown");
+  const now=Date.now(),windowMs=60_000,limit=120;
+  let bucket=apiAttempts.get(key);
+  if(!bucket||now-bucket.startedAt>=windowMs){bucket={startedAt:now,count:0};apiAttempts.set(key,bucket);}
+  if(bucket.count>=limit)return sendError(res,429,"Muitas requisições. Aguarde um minuto e tente novamente.");
+  bucket.count++;
+  if(apiAttempts.size>5000)for(const [entry,value] of apiAttempts)if(now-value.startedAt>=windowMs)apiAttempts.delete(entry);
   next();
 }
 
@@ -279,7 +291,7 @@ function getPostVisibleText(html) {
 }
 
 function registerAuthRoutes(app, express, db) {
-  app.use("/api", express.json({limit: "3mb"}));
+  app.use("/api", limitApiRequests, express.json({limit: "3mb"}));
 
   app.get("/account", (_req, res) => res.sendFile(require("node:path").join(__dirname, "public", "account.html")));
 
