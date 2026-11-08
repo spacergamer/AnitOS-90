@@ -740,7 +740,7 @@ $("postInsertYoutube").addEventListener("click",()=>{const raw=window.prompt("Co
 $("postComposerForm").addEventListener("submit",async event=>{event.preventDefault();const editor=$("postRichEditor"),button=$("postSubmitButton"),feedback=$("postFeedback"),content=editor.innerHTML.trim(),plain=editor.innerText.trim();if(!plain&&!/<(img|audio|iframe)\b/i.test(content)){$("postModalHint").textContent="Escreva algo ou adicione uma mídia antes de publicar.";return;}if(Array.from(plain).length>500){$("postModalHint").textContent="A publicação deve ter no máximo 500 caracteres.";return;}button.disabled=true;feedback.textContent="";$("postModalHint").textContent="Publicando...";try{await api("/api/posts",{method:"POST",body:JSON.stringify({subject:$("postSubject").value.trim(),content,visibility:$("postVisibility").value})});closePostModal();feedback.textContent="Postagem publicada.";await loadPosts();}catch(error){$("postModalHint").textContent=error.message;}finally{button.disabled=false;}});
 
 function openProfileEditor(){
-  $("summaryPanel").hidden=true;$("requestsStack").hidden=true;$("aboutView").hidden=true;$("editProfilePanel").hidden=false;
+  $("summaryPanel").hidden=true;$("requestsStack").hidden=true;$("aboutView").hidden=true;$("editProfilePanel").hidden=false;$("postComposerOpen").hidden=true;$("postFeedback").hidden=true;$("postFeed").hidden=true;
   $("openProfileEditor").classList.add("active");$("profileHomeButton").classList.remove("active");
   $("navHomeTab").classList.remove("active");$("navProfileTab").classList.remove("active");
   setProfilePreview();loadBannerForEditor(currentUser?.profileBanner||"");
