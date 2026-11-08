@@ -53,7 +53,8 @@ function tokenHash(token) {
 }
 
 function safeUser(row) {
-  return {id:row.id,employeeName:row.employee_name||row.display_name||null,displayName:(row.display_name&&row.display_name.trim())||row.employee_name||row.username||null,username:row.username||null,userTag:row.username||null,publicCode:row.public_code||null,profilePhoto:row.profile_photo_url||null,profileBanner:row.profile_banner_url||null,bio:row.bio||"",customFields:[],profileDetails:row.profile_details&&typeof row.profile_details==="object"?row.profile_details:{},motivation:row.motivation||"",profileComplete:row.profile_complete!==false,credentialsReady:Boolean(row.username&&row.recovery_salt&&row.recovery_hash&&row.recovery_code_salt&&row.recovery_code_hash),role:row.role,createdAt:row.created_at||null,premium:Boolean(row.is_premium),dev:Boolean(row.is_dev)};
+  const displayName=(row.display_name&&row.display_name.trim())||row.employee_name||row.username||"Usuário";
+  return {id:row.id,employeeName:row.employee_name||displayName,displayName,shortName:displayName.trim().split(/\s+/)[0]||"Usuário",username:row.username||null,userTag:row.username||null,publicCode:row.public_code||null,profilePhoto:row.profile_photo_url||null,profileBanner:row.profile_banner_url||null,bio:row.bio||"",customFields:[],profileDetails:row.profile_details&&typeof row.profile_details==="object"?row.profile_details:{},motivation:row.motivation||"",profileComplete:row.profile_complete!==false,credentialsReady:Boolean(row.username&&row.recovery_salt&&row.recovery_hash&&row.recovery_code_salt&&row.recovery_code_hash),role:row.role,createdAt:row.created_at||null,premium:Boolean(row.is_premium),dev:Boolean(row.is_dev)};
 }
 function normalizeAnswer(value) {
   return String(value || "").normalize("NFKC").trim().toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").slice(0, 100);
@@ -193,6 +194,13 @@ async function initializeAuthSchema(db) {
     CREATE UNIQUE INDEX IF NOT EXISTS anitos_characters_one_player_per_campaign_idx
       ON anitos_characters(campaign_id, assigned_player_id)
       WHERE assigned_player_id IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS anitos_posts (
+      id text PRIMARY KEY,
+      user_id text NOT NULL REFERENCES anitos_users(id) ON DELETE CASCADE,
+      content text NOT NULL CHECK (char_length(content) BETWEEN 1 AND 2000),
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS anitos_posts_created_idx ON anitos_posts(created_at DESC);
   `);
 }
 
@@ -537,6 +545,44 @@ function registerAuthRoutes(app, express, db) {
     } catch (err) {
       console.error("[auth] Falha ao sair:", err.message);
       sendError(res, 500, "Não foi possível encerrar a sessão.");
+    }
+  });
+
+  app.get("/api/posts", requireAuth, async (_req, res) => {
+    try {
+      const result = await db.query(
+        `SELECT p.id,p.content,p.created_at,u.id AS user_id,
+          coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,
+          split_part(coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário'),' ',1) AS short_name,
+          u.username,u.profile_photo_url
+         FROM anitos_posts p JOIN anitos_users u ON u.id=p.user_id
+         ORDER BY p.created_at DESC LIMIT 40`
+      );
+      res.json({posts: result.rows});
+    } catch (err) {
+      console.error("[posts] Falha ao listar:", err.message);
+      sendError(res, 500, "Não foi possível carregar as postagens.");
+    }
+  });
+
+  app.post("/api/posts", requireAuth, async (req, res) => {
+    const content = typeof req.body?.content === "string" ? req.body.content.trim() : "";
+    if (!content) return sendError(res, 400, "Escreva algo antes de postar.");
+    if (content.length > 2000) return sendError(res, 400, "A postagem deve ter no máximo 2.000 caracteres.");
+    try {
+      const id = crypto.randomUUID();
+      const result = await db.query(
+        "INSERT INTO anitos_posts(id,user_id,content) VALUES($1,$2,$3) RETURNING id,content,created_at",
+        [id, req.user.id, content]
+      );
+      res.status(201).json({post: {
+        ...result.rows[0], user_id: req.user.id,
+        display_name: req.user.displayName, short_name: req.user.shortName,
+        username: req.user.username, profile_photo_url: req.user.profilePhoto
+      }});
+    } catch (err) {
+      console.error("[posts] Falha ao criar:", err.message);
+      sendError(res, 500, "Não foi possível publicar sua postagem.");
     }
   });
 
