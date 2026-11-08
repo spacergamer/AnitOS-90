@@ -708,7 +708,7 @@ function updateTimeGreeting(){
   const now=new Date();
   const minutes=clockOverrideMinutes===null?now.getHours()*60+now.getMinutes():clockOverrideMinutes;
   const greeting=minutes>=270&&minutes<720?"Bom dia":minutes>=720&&minutes<1110?"Boa tarde":"Boa noite";
-  const userName=currentUser?.displayName||"usuário";
+  const userName=currentUser?.shortName||shortUserName(currentUser)||"usuário";
   let needsSleep=forceSleepMessage;
   if(!needsSleep&&minutes>=120&&minutes<240){
     const dayKey="anitos-sleep-message-"+now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
