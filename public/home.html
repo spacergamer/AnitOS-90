@@ -21,7 +21,7 @@ a{color:var(--blue);text-decoration:none}
 a:hover{text-decoration:underline}
 main{width:min(1600px,100%);margin:0 auto;padding:0 18px 18px;position:relative;z-index:1}
 .site-window{position:sticky;top:0;z-index:2;width:100%;background:var(--win);border-top:3px solid var(--light);border-left:3px solid var(--light);border-right:3px solid var(--black);border-bottom:3px solid var(--black);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);padding:4px;margin:0 0 14px}
-.site-header{display:flex;align-items:center;gap:8px;padding:4px 8px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff}
+.brand-home-link{display:flex;align-items:center;color:inherit;text-decoration:none;flex:0 0 auto}.brand-title-home-link{align-self:flex-start}.site-header{display:flex;align-items:center;gap:8px;padding:4px 8px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff}
 .brand-logo{display:block;width:38px;height:38px;object-fit:contain;background:#fff;border:1px solid #777;padding:1px;flex:0 0 38px}
 .brand-copy{min-width:0;display:flex;flex-direction:column}
 .brand-title-logo{display:block;height:29px;width:auto;max-width:260px;object-fit:contain;object-position:left center}
@@ -214,8 +214,8 @@ button:disabled{opacity:.6;cursor:wait}
 <body>
 <header class="site-window">
   <div class="site-header">
-    <img class="brand-logo" src="/anitopeboard/img/as.png" alt="Anitope Science">
-    <div class="brand-copy"><img class="brand-title-logo" src="/img/ANET_LOGO.png" alt="Anitope Network"><div class="brand-subtitle">A Ciência Salvando Vidas desde 1972.</div></div>
+    <a class="brand-home-link" href="/home.html?view=home" aria-label="Ir para Início"><img class="brand-logo" src="/anitopeboard/img/as.png" alt="Anitope Science"></a>
+    <div class="brand-copy"><a class="brand-home-link brand-title-home-link" href="/home.html?view=home" aria-label="Ir para Início"><img class="brand-title-logo" src="/img/ANET_LOGO.png" alt="Anitope Network"></a><div class="brand-subtitle">A Ciência Salvando Vidas desde 1972.</div></div>
   </div>
   <nav class="site-nav" aria-label="Navegação principal">
     <div class="site-nav-group site-nav-left">
