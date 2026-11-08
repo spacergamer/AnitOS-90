@@ -112,14 +112,18 @@ button:disabled{opacity:.6;cursor:wait}
 .post-composer-button{flex:0 0 auto;min-width:82px;height:40px}
 .post-visibility-select{height:34px;max-width:100px;font:18px 'VT323',monospace;border:2px inset #888;background:#fff}
 .post-feed{display:grid;gap:12px;min-width:0}
-.post-card{position:relative;background:#c0c0c0;border:2px outset #fff;box-shadow:1px 1px 0 #555;padding:10px;min-width:0}
-.post-card-head{display:flex;align-items:center;gap:11px;margin:0 90px 9px 0;min-height:76px}
+.post-card{background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);padding:4px;min-width:0}
+.post-card-titlebar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px;padding:3px 5px 3px 8px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;font-weight:bold;text-shadow:1px 1px #000}
+.post-card-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.post-card-controls{display:flex;gap:3px;flex:0 0 auto}
+.post-card-controls button{width:23px;height:22px;padding:0;background:var(--win);border:2px outset var(--light);box-shadow:inset -1px -1px var(--dark);color:#111;font:bold 19px/16px 'VT323',monospace;cursor:pointer;text-shadow:none}
+.post-card-controls button:active{border:2px inset var(--dark)}
+.post-card-body{margin-top:4px;padding:9px;background:#e5e5e5;border:2px inset #777}
+.post-card-head{display:flex;align-items:center;gap:11px;margin:0 0 9px;min-height:76px}
 .post-card-avatar{width:72px;height:72px;flex:0 0 72px;object-fit:cover;background:#ddd;border:2px solid #fff;box-shadow:1px 1px 2px #555}
 .post-card-author{font-weight:bold;color:var(--blue);font-size:22px;line-height:1.05}
 .post-card-time{font-size:17px;color:#444;margin-top:3px}
-.post-card-content{margin:0 0 9px;padding:10px;background:#e5e5e5;border:2px inset #888;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.2;min-height:38px}
-.post-card-controls{position:absolute;right:9px;top:9px;display:flex;gap:4px}
-.post-card-controls button{width:25px;height:25px;padding:0;font:22px/20px 'VT323',monospace;cursor:pointer}
+.post-card-content{margin:0 0 9px;padding:10px;background:#fff;border:2px inset #888;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.2;min-height:38px}
 .post-card-actions{display:flex;gap:16px;border-top:1px solid #888;padding-top:7px}
 .post-card-actions button,.post-replies-toggle{border:0;background:none;color:#000080;text-decoration:underline;font:19px 'VT323',monospace;cursor:pointer;padding:0}
 .post-card-actions button:disabled{opacity:.55;cursor:default}
@@ -134,7 +138,7 @@ button:disabled{opacity:.6;cursor:wait}
 .post-edit-form{display:grid;gap:6px;margin-bottom:8px}
 .post-edit-input{width:100%;min-height:70px;resize:vertical;padding:7px;border:2px inset #888;font:19px 'VT323',monospace}
 .post-feedback{margin:0;padding:0 4px;font-size:18px}
-@media(max-width:520px){.post-composer{align-items:flex-start}.post-composer-avatar{width:40px;height:40px;flex-basis:40px}.post-composer-form{flex-wrap:wrap}.post-composer-button{margin-left:auto}.post-card-head{margin-right:88px}.post-card-avatar{width:58px;height:58px;flex-basis:58px}.post-card-controls{gap:2px}.post-card-controls button{width:23px}}
+@media(max-width:520px){.post-composer{align-items:flex-start}.post-composer-avatar{width:40px;height:40px;flex-basis:40px}.post-composer-form{flex-wrap:wrap}.post-composer-button{margin-left:auto}.post-card-head{margin-right:0}.post-card-avatar{width:58px;height:58px;flex-basis:58px}.post-card-controls{gap:2px}.post-card-controls button{width:22px}}
 .about-view{display:grid;gap:14px;align-content:start}.about-view[hidden]{display:none}
 .about-fields{width:100%;border-collapse:collapse;font:20px 'VT323',monospace;text-align:left}
 .about-fields td{padding:3px 7px;vertical-align:top;line-height:1.15;text-align:left}
@@ -318,15 +322,6 @@ button:disabled{opacity:.6;cursor:wait}
           </div>
         </div>
       </section>
-      <div class="requests-stack" id="requestsStack">
-      <section class="orkut-box dashboard-widget" id="requestsPanel">
-        <div class="orkut-box-title">Pedidos</div>
-        <div class="orkut-box-content">
-          <h2>Novos pedidos de amizade (<span id="friendRequestCount">0</span>)</h2>
-          <div id="friendRequestList"><p class="empty-state">Você ainda não recebeu pedidos de amizade.</p></div>
-        </div>
-      </section>
-      </div>
       <section class="post-composer" aria-label="Criar postagem">
         <img class="post-composer-avatar" id="postComposerAvatar" alt="Sua foto de perfil">
         <form class="post-composer-form" id="postComposerForm">
@@ -336,6 +331,15 @@ button:disabled{opacity:.6;cursor:wait}
         </form>
       </section>
       <p class="post-feedback" id="postFeedback" role="status" aria-live="polite"></p>
+      <div class="requests-stack" id="requestsStack">
+        <section class="orkut-box dashboard-widget" id="requestsPanel">
+          <div class="orkut-box-title">Pedidos</div>
+          <div class="orkut-box-content">
+            <h2>Novos pedidos de amizade (<span id="friendRequestCount">0</span>)</h2>
+            <div id="friendRequestList"><p class="empty-state">Você ainda não recebeu pedidos de amizade.</p></div>
+          </div>
+        </section>
+      </div>
       <section class="post-feed" id="postFeed" aria-label="Postagens">
         <p class="empty-state">Carregando postagens...</p>
       </section>
@@ -539,12 +543,15 @@ function renderPosts(posts){
   if(!Array.isArray(posts)||!posts.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Ainda não há postagens. Seja o primeiro a publicar!";feed.append(empty);return;}
   posts.forEach(post=>{
     const card=document.createElement("article");card.className="post-card";card.dataset.postId=post.id;
+    const titlebar=document.createElement("div");titlebar.className="post-card-titlebar";
+    const title=document.createElement("span");title.className="post-card-title";title.textContent="Publicação";
     const controls=document.createElement("div");controls.className="post-card-controls";
-    const makeControl=(label,action,title)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.action=action;b.title=title;b.setAttribute("aria-label",title);controls.append(b);return b;};
+    const makeControl=(label,action,titleText)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.action=action;b.title=titleText;b.setAttribute("aria-label",titleText);controls.append(b);return b;};
     if(post.user_id===currentUser?.id)makeControl("−","edit","Editar postagem");
-    const expandControl=makeControl("+","expand","Expandir respostas");
+    makeControl("+","expand","Expandir ou recolher respostas");
     if(post.user_id===currentUser?.id)makeControl("×","delete","Excluir postagem");
-    
+    titlebar.append(title,controls);
+    const body=document.createElement("div");body.className="post-card-body";
     const head=document.createElement("div");head.className="post-card-head";
     const avatar=document.createElement("img");avatar.className="post-card-avatar";avatar.src=postAvatar(post.profile_photo_url,post.display_name);avatar.alt="Foto de "+(post.display_name||"usuário");
     const identity=document.createElement("div");
@@ -553,12 +560,12 @@ function renderPosts(posts){
     const date=new Date(post.created_at);const stamp=Number.isNaN(date.getTime())?"":[String(date.getDate()).padStart(2,"0"),String(date.getMonth()+1).padStart(2,"0"),date.getFullYear()].join("-")+" "+[String(date.getHours()).padStart(2,"0"),String(date.getMinutes()).padStart(2,"0")].join(":");
     time.textContent=stamp+" · "+(post.visibility==="private"?"Privado":"Público");
     identity.append(author,time);head.append(avatar,identity);
-    const content=document.createElement("p");content.className="post-card-content";content.textContent="Post: "+(post.content||"");
+    const content=document.createElement("p");content.className="post-card-content";content.textContent=post.content||"";
     const actions=document.createElement("div");actions.className="post-card-actions";
     const reply=document.createElement("button");reply.type="button";reply.dataset.action="reply";reply.textContent="Responder";
     const react=document.createElement("button");react.type="button";react.dataset.action="react";react.textContent=(post.reacted?"Reagido":"Reagir")+" ("+(post.reaction_count||0)+")";
     actions.append(reply,react);
-    card.append(controls,head,content,actions);feed.append(card);
+    body.append(head,content,actions);card.append(titlebar,body);feed.append(card);
   });
 }
 async function loadPosts(){try{const result=await api("/api/posts");renderPosts(result.posts||[]);}catch(error){$("postFeed").textContent=error.message;}}
@@ -578,12 +585,12 @@ $("postFeed").addEventListener("click",async event=>{
   const action=button.dataset.action,postId=card.dataset.postId;
   button.disabled=true;
   try{
-    if(action==="expand"){const panel=card.querySelector(".post-replies");if(panel){panel.remove();button.textContent="+";}else{await showPostReplies(card);button.textContent="−";}}
-    else if(action==="reply"){await showPostReplies(card,true);const toggle=card.querySelector('[data-action="expand"]');if(toggle)toggle.textContent="−";}
+    if(action==="expand"){const panel=card.querySelector(".post-replies");if(panel){panel.remove();button.title="Expandir respostas";}else{await showPostReplies(card);button.title="Recolher respostas";}}
+    else if(action==="reply"){await showPostReplies(card,true);const toggle=card.querySelector('[data-action="expand"]');if(toggle)toggle.title="Recolher respostas";}
     else if(action==="react"){await api("/api/posts/"+encodeURIComponent(postId)+"/react",{method:"POST",body:"{}"});await loadPosts();}
     else if(action==="delete"){if(!confirm("Excluir esta postagem?"))return;await api("/api/posts/"+encodeURIComponent(postId),{method:"DELETE"});await loadPosts();}
     else if(action==="edit"){
-      const content=card.querySelector(".post-card-content");const original=content.textContent.replace(/^Post: /,"");
+      const content=card.querySelector(".post-card-content");const original=content.textContent;
       const form=document.createElement("form");form.className="post-edit-form";
       const input=document.createElement("textarea");input.className="post-edit-input";input.maxLength=2000;input.value=original;input.required=true;
       const save=document.createElement("button");save.type="submit";save.className="primary-button";save.textContent="Salvar edição";
