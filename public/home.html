@@ -133,7 +133,7 @@ button:disabled{opacity:.6;cursor:wait}
 .post-rich-editor img{display:inline-block;max-width:100%;height:auto}.post-rich-editor .post-media-align{display:block;width:100%;margin:8px 0;text-align:left}.post-rich-editor .post-media-align img{display:inline-block;vertical-align:middle}.post-rich-editor .post-media-align iframe{display:inline-block;vertical-align:middle}
 .post-rich-editor audio{display:block;max-width:100%;margin:8px 0}
 .post-rich-editor iframe{display:block;width:min(560px,100%);aspect-ratio:16/9;max-width:100%;border:0;margin:8px 0}
-.post-modal-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.post-modal-footer{display:flex;align-items:center;justify-content:flex-start;gap:10px;flex-wrap:wrap}.post-char-count{margin-right:auto;white-space:nowrap}.post-publish-button{margin-left:auto}
 .post-modal-hint{font-size:18px;color:#444}
 .post-publish-button{min-width:110px}
 .post-card-content{display:block}
@@ -142,14 +142,14 @@ button:disabled{opacity:.6;cursor:wait}
 .post-card-content audio{display:block;max-width:100%;margin:8px 0}
 .post-card-content iframe{display:block;width:min(560px,100%);aspect-ratio:16/9;max-width:100%;border:0;margin:8px 0}
 .post-media-align{position:relative}
-.post-media-expand{position:absolute;right:7px;top:7px;z-index:2;width:34px;height:30px;padding:0;background:rgba(0,0,0,.78);color:#fff;border:1px solid #aaa;font:24px/26px 'VT323',monospace;opacity:.85}
+.post-media-expand{position:absolute;right:7px;bottom:7px;top:auto;z-index:2;width:34px;height:30px;padding:0;background:rgba(0,0,0,.78);color:#fff;border:1px solid #aaa;font:24px/26px 'VT323',monospace;opacity:.85}
 .post-media-expand:hover{background:#000;opacity:1;color:#fff}
 .video-immersive-backdrop{position:fixed;inset:0;z-index:10020;display:flex;align-items:center;justify-content:center;padding:24px;background:#000}
 .video-immersive-backdrop[hidden]{display:none}
 .video-immersive-backdrop::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.3) 50%);background-size:100% 4px;animation:scroll-lines 8s linear infinite}
 .video-immersive-stage{position:relative;z-index:2;width:min( min(100%, 1280px), calc((100vh - 48px) * 16 / 9));aspect-ratio:16/9;max-height:calc(100vh - 48px);display:flex;align-items:center;justify-content:center}
 .video-immersive-stage .post-media-align{width:100%;height:100%;margin:0!important;display:flex;align-items:center;justify-content:center;text-align:center!important}
-.video-immersive-stage iframe{display:block;width:100%!important;height:100%!important;max-width:none!important;aspect-ratio:16/9;border:0;margin:0!important}
+.video-immersive-stage iframe,.video-immersive-stage video{display:block;width:100%!important;height:100%!important;max-width:none!important;aspect-ratio:16/9;border:0;margin:0!important;object-fit:contain}
 .video-immersive-close{position:absolute;right:0;top:-38px;z-index:4;width:34px;height:30px;padding:0;font-size:24px}
 @media(max-width:700px){.video-immersive-backdrop{padding:12px}.video-immersive-stage{width:100%;max-height:calc(100vh - 24px)}.video-immersive-close{top:-34px}}
 @media(prefers-reduced-motion:reduce){.video-immersive-backdrop::after{animation:none}}
@@ -632,8 +632,8 @@ function openImmersiveVideo(wrapper){
 }
 function enhancePostVideos(root){
   root.querySelectorAll(".post-media-align").forEach(wrapper=>{
-    const frame=wrapper.querySelector("iframe[src*='youtube-nocookie.com/embed/']");
-    if(!frame||wrapper.querySelector(".post-media-expand"))return;
+    const video=wrapper.querySelector("video, iframe[src*='youtube-nocookie.com/embed/']");
+    if(!video||wrapper.querySelector(".post-media-expand"))return;
     const button=document.createElement("button");button.type="button";button.className="post-media-expand";button.textContent="⛶";button.title="Assistir em tela cheia com CRT";button.setAttribute("aria-label","Assistir em tela cheia com CRT");
     button.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();openImmersiveVideo(wrapper);});
     wrapper.append(button);
