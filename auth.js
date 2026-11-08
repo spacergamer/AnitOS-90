@@ -591,7 +591,7 @@ function registerAuthRoutes(app, express, db) {
   app.get("/api/posts", requireAuth, async (req, res) => {
     try {
       const result = await db.query(
-        `SELECT p.id,p.content,p.created_at,p.visibility,p.user_id,
+        `SELECT p.id,p.subject,p.content,p.created_at,p.visibility,p.user_id,
           coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,
           split_part(coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário'),' ',1) AS short_name,
           u.username,u.profile_photo_url,
@@ -610,6 +610,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/posts", requireAuth, async (req, res) => {
+    const subject = typeof req.body?.subject === "string" ? req.body.subject.trim().slice(0,50) : "";
     const rawContent = typeof req.body?.content === "string" ? req.body.content.trim() : "";
     const content = sanitizeProfileBiography(rawContent).trim();
     const visibleText = getPostVisibleText(content);
@@ -619,8 +620,8 @@ function registerAuthRoutes(app, express, db) {
     try {
       const id = crypto.randomUUID();
       const result = await db.query(
-        "INSERT INTO anitos_posts(id,user_id,content,visibility) VALUES($1,$2,$3,$4) RETURNING id,content,created_at,visibility",
-        [id, req.user.id, content, visibility]
+        "INSERT INTO anitos_posts(id,user_id,subject,content,visibility) VALUES($1,$2,$3,$4,$5) RETURNING id,subject,content,created_at,visibility",
+        [id, req.user.id, subject, content, visibility]
       );
       res.status(201).json({post: {...result.rows[0],user_id:req.user.id,display_name:req.user.displayName,short_name:req.user.shortName,username:req.user.username,profile_photo_url:req.user.profilePhoto}});
     } catch (err) {
@@ -630,13 +631,14 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.patch("/api/posts/:id", requireAuth, async (req,res) => {
+    const subject=typeof req.body?.subject==="string"?req.body.subject.trim().slice(0,50):"";
     const rawContent=typeof req.body?.content==="string"?req.body.content.trim():"";
     const content=sanitizeProfileBiography(rawContent).trim();
     const visibleText=getPostVisibleText(content);
     if(!visibleText&&!/<(img|audio|iframe)\b/i.test(content))return sendError(res,400,"A postagem não pode ficar vazia.");
     if(Array.from(visibleText).length>500)return sendError(res,400,"A publicação deve ter no máximo 500 caracteres.");
     try{
-      const result=await db.query("UPDATE anitos_posts SET content=$1 WHERE id=$2 AND user_id=$3 RETURNING id,content,created_at,visibility",[content,req.params.id,req.user.id]);
+      const result=await db.query("UPDATE anitos_posts SET subject=$1,content=$2 WHERE id=$3 AND user_id=$4 RETURNING id,subject,content,created_at,visibility",[subject,content,req.params.id,req.user.id]);
       if(!result.rows[0])return sendError(res,404,"Postagem não encontrada ou você não é o autor.");
       res.json({post:result.rows[0]});
     }catch(err){console.error("[posts] Falha ao editar:",err.message);sendError(res,500,"Não foi possível editar a postagem.");}
