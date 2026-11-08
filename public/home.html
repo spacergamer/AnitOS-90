@@ -631,9 +631,13 @@ function openImmersiveVideo(wrapper){
   if(backdrop.requestFullscreen)backdrop.requestFullscreen().catch(()=>{});
 }
 function enhancePostVideos(root){
-  root.querySelectorAll(".post-media-align").forEach(wrapper=>{
-    const video=wrapper.querySelector("video, iframe[src*='youtube-nocookie.com/embed/']");
-    if(!video||wrapper.querySelector(".post-media-expand"))return;
+  root.querySelectorAll("video, iframe[src*='youtube-nocookie.com/embed/']").forEach(media=>{
+    let wrapper=media.closest(".post-media-align");
+    if(!wrapper){
+      wrapper=document.createElement("div");wrapper.className="post-media-align";
+      media.parentNode.insertBefore(wrapper,media);wrapper.append(media);
+    }
+    if(wrapper.querySelector(".post-media-expand"))return;
     const button=document.createElement("button");button.type="button";button.className="post-media-expand";button.textContent="⛶";button.title="Assistir em tela cheia com CRT";button.setAttribute("aria-label","Assistir em tela cheia com CRT");
     button.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();openImmersiveVideo(wrapper);});
     wrapper.append(button);
