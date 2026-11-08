@@ -592,7 +592,7 @@ function registerAuthRoutes(app, express, db) {
     const rawContent = typeof req.body?.content === "string" ? req.body.content.trim() : "";
     const content = sanitizeProfileBiography(rawContent).trim();
     const visibleText = content.replace(/<[^>]*>/g,"").replace(/&nbsp;|&#160;/gi,"").trim();
-    if (!visibleText && !/<(img|audio|iframe)\\b/i.test(content)) return sendError(res, 400, "Escreva algo ou adicione uma mídia antes de postar.");
+    if (!visibleText && !/<(img|audio|iframe)\b/i.test(content)) return sendError(res, 400, "Escreva algo ou adicione uma mídia antes de postar.");
     if (content.length > 1600000) return sendError(res, 400, "A publicação ultrapassou o limite de tamanho.");
     const visibility = req.body?.visibility === "private" ? "private" : "public";
     try {
@@ -612,7 +612,7 @@ function registerAuthRoutes(app, express, db) {
     const rawContent=typeof req.body?.content==="string"?req.body.content.trim():"";
     const content=sanitizeProfileBiography(rawContent).trim();
     const visibleText=content.replace(/<[^>]*>/g,"").replace(/&nbsp;|&#160;/gi,"").trim();
-    if(!visibleText&&!/<(img|audio|iframe)\\b/i.test(content))return sendError(res,400,"A postagem não pode ficar vazia.");
+    if(!visibleText&&!/<(img|audio|iframe)\b/i.test(content))return sendError(res,400,"A postagem não pode ficar vazia.");
     if(content.length>1600000)return sendError(res,400,"A publicação ultrapassou o limite de tamanho.");
     try{
       const result=await db.query("UPDATE anitos_posts SET content=$1 WHERE id=$2 AND user_id=$3 RETURNING id,content,created_at,visibility",[content,req.params.id,req.user.id]);
