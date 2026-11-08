@@ -233,8 +233,8 @@ async function initializeAuthSchema(db) {
   }
   const fs=require("node:fs"),path=require("node:path"),dir=path.join(__dirname,"migrations");
   if(!fs.existsSync(dir))return;
-  for(const file of fs.readdirSync(dir).filter(name=>/^\\d+_.+\\.sql$/.test(name)).sort()){
-    const version=file.replace(/\\.sql$/,""),done=await db.query("SELECT 1 FROM anitos_schema_migrations WHERE version=$1",[version]);
+  for(const file of fs.readdirSync(dir).filter(name=>/^\d+_.+\.sql$/.test(name)).sort()){
+    const version=file.replace(/\.sql$/,""),done=await db.query("SELECT 1 FROM anitos_schema_migrations WHERE version=$1",[version]);
     if(done.rows.length)continue;
     const sql=fs.readFileSync(path.join(dir,file),"utf8");
     const client=await db.connect();
