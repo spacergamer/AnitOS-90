@@ -1091,10 +1091,12 @@ function renderAboutMe(){
     ["Animais de estimação",d.petsVisibility==="visible"?d.petNames:""],
     ["Maioridade",d.showAge?(d.under18?"Menor de 18 anos":"Maior de 18 anos"):""],
     ["Atividades",d.activities],["Grau de escolaridade",d.education],["Faculdade",d.college],["Diploma",d.diploma],["Curso",d.course],["Setor",d.sector],["Profissão",d.profession]
-  ].filter(row=>profileText(row[1]));
+  ];
+  if(Array.isArray(currentUser?.customFields))currentUser.customFields.forEach(field=>{const label=profileText(field?.label),value=profileText(field?.value);if(label&&value)rows.push([label,value]);});
+  const visibleRows=rows.filter(row=>profileText(row[1]));
   const table=document.createElement("table");table.className="about-fields";
-  rows.forEach(([label,value])=>{const tr=table.insertRow(),cell=tr.insertCell();cell.append(document.createTextNode(label+": "));const strong=document.createElement("strong");strong.textContent=value;cell.append(strong);});
-  if(rows.length)host.append(table);else{const p=document.createElement("p");p.className="about-empty";p.textContent="Preencha as informações do seu perfil.";host.append(p);}
+  visibleRows.forEach(([label,value])=>{const tr=table.insertRow(),cell=tr.insertCell();cell.append(document.createTextNode(label+": "));const strong=document.createElement("strong");strong.textContent=value;cell.append(strong);});
+  if(visibleRows.length)host.append(table);else{const p=document.createElement("p");p.className="about-empty";p.textContent="Preencha as informações do seu perfil.";host.append(p);}
   $("aboutBio").innerHTML=d.biography||"Nenhuma biografia adicionada.";
   const extra=[d.country?"Nacionalidade: "+d.country:"",d.gender&&d.gender!=="Não exibir"?"Gênero: "+d.gender:"",d.profession?"Profissão: "+d.profession:d.sector?"Setor: "+d.sector:""].filter(Boolean);
   $("profileExtra").textContent=extra.join("\n");
