@@ -67,7 +67,10 @@ function tokenHash(token) {
 
 function safeUser(row) {
   const displayName=(row.display_name&&row.display_name.trim())||row.employee_name||row.username||"Usuário";
-  return {id:row.id,employeeName:row.employee_name||displayName,displayName,shortName:displayName.trim().split(/\s+/)[0]||"Usuário",username:row.username||null,userTag:row.username||null,publicCode:row.public_code||null,profilePhoto:row.profile_photo_url||null,profileBanner:row.profile_banner_url||null,bio:row.bio||"",customFields:Array.isArray(row.profile_fields)?row.profile_fields:[],profileDetails:row.profile_details&&typeof row.profile_details==="object"?row.profile_details:{},motivation:row.motivation||"",profileComplete:row.profile_complete!==false,credentialsReady:Boolean(row.username&&row.recovery_salt&&row.recovery_hash&&row.recovery_code_salt&&row.recovery_code_hash),role:row.role,createdAt:row.created_at||null,premium:Boolean(row.is_premium),dev:Boolean(row.is_dev)};
+  const profileDetails=row.profile_details&&typeof row.profile_details==="object"&&!Array.isArray(row.profile_details)?{...row.profile_details}:{};
+  if(typeof profileDetails.biography==="string")profileDetails.biography=sanitizeProfileBiography(profileDetails.biography);
+  const customFields=Array.isArray(row.profile_fields)?row.profile_fields.slice(0,40).map(field=>({label:String(field?.label||"").trim().slice(0,40),value:String(field?.value||"").trim().slice(0,120)})).filter(field=>field.label&&field.value):[];
+  return {id:row.id,employeeName:row.employee_name||displayName,displayName,shortName:displayName.trim().split(/\s+/)[0]||"Usuário",username:row.username||null,userTag:row.username||null,publicCode:row.public_code||null,profilePhoto:row.profile_photo_url||null,profileBanner:row.profile_banner_url||null,bio:row.bio||"",customFields,profileDetails,motivation:row.motivation||"",profileComplete:row.profile_complete!==false,credentialsReady:Boolean(row.username&&row.recovery_salt&&row.recovery_hash&&row.recovery_code_salt&&row.recovery_code_hash),role:row.role,createdAt:row.created_at||null,premium:Boolean(row.is_premium),dev:Boolean(row.is_dev)};
 }
 function normalizeAnswer(value) {
   return String(value || "").normalize("NFKC").trim().toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").slice(0, 100);
