@@ -146,13 +146,13 @@ button:disabled{opacity:.6;cursor:wait}
 .post-media-expand:hover{background:#000;opacity:1;color:#fff}
 .video-immersive-backdrop{position:fixed;inset:0;z-index:10020;display:flex;align-items:center;justify-content:center;padding:24px;background:#000}
 .video-immersive-backdrop[hidden]{display:none}
-.video-immersive-backdrop::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.3) 50%);background-size:100% 4px;animation:scroll-lines 8s linear infinite}
+.video-immersive-backdrop::before,.video-immersive-backdrop::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.25) 50%);background-size:100% 4px}.video-immersive-backdrop::before{z-index:3;animation:scroll-lines 8s linear infinite}.video-immersive-backdrop::after{z-index:2}
 .video-immersive-stage{position:relative;z-index:2;width:min( min(100%, 1280px), calc((100vh - 48px) * 16 / 9));aspect-ratio:16/9;max-height:calc(100vh - 48px);display:flex;align-items:center;justify-content:center}
 .video-immersive-stage .post-media-align{width:100%;height:100%;margin:0!important;display:flex;align-items:center;justify-content:center;text-align:center!important}
 .video-immersive-stage iframe,.video-immersive-stage video{display:block;width:100%!important;height:100%!important;max-width:none!important;aspect-ratio:16/9;border:0;margin:0!important;object-fit:contain}
 .video-immersive-close{position:absolute;right:0;top:-38px;z-index:4;width:34px;height:30px;padding:0;font-size:24px}
 @media(max-width:700px){.video-immersive-backdrop{padding:12px}.video-immersive-stage{width:100%;max-height:calc(100vh - 24px)}.video-immersive-close{top:-34px}}
-@media(prefers-reduced-motion:reduce){.video-immersive-backdrop::after{animation:none}}
+@media(prefers-reduced-motion:reduce){.video-immersive-backdrop::before{animation:none}}
 @media(max-width:520px){.post-composer{align-items:center}.post-composer-prompt{font-size:18px}.post-rich-editor{min-height:220px}.post-modal-content{padding:8px}.post-rich-toolbar{gap:3px}.post-rich-toolbar button{padding:4px 6px}}
 
 .post-card{background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);padding:4px;min-width:0}
