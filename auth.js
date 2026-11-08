@@ -197,7 +197,7 @@ async function initializeAuthSchema(db) {
 }
 
 function sanitizeProfileBiography(input) {
-  let html=String(input||"").slice(0,1100000);
+  let html=String(input||"").slice(0,1600000);
   html=html.replace(/<(script|style|object|embed|form|svg|math)[^>]*>[\s\S]*?<\/\1\s*>/gi,"");
   html=html.replace(/<(script|style|object|embed|form|svg|math)\b[^>]*\/?>/gi,"");
   html=html.replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi,"");
@@ -205,6 +205,7 @@ function sanitizeProfileBiography(input) {
   const allowed=["p","div","br","strong","b","em","i","u","s","strike","ul","ol","li","blockquote","h1","h2","h3","h4","span","font","a","img","audio","source","iframe"];
   const safeUrl=value=>/^https:\/\//i.test(value||"");
   const safeAudio=value=>safeUrl(value)||/^data:audio\/(?:mpeg|ogg|wav|mp4|webm);base64,[A-Za-z0-9+/]+=*$/i.test(value||"");
+  const safeImage=value=>safeUrl(value)||/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/i.test(value||"");
   const safeStyle=value=>{
     const rules=[];
     for(const part of String(value||"").split(";")){
@@ -229,7 +230,7 @@ function sanitizeProfileBiography(input) {
       return '<iframe src="'+src.replace(/&/g,"&amp;")+'" title="Vídeo do YouTube" loading="lazy" sandbox="allow-scripts allow-same-origin allow-presentation">';
     }
     if(name==="img"||name==="audio"||name==="source"){
-      const src=readAttr("src");if(name==="audio"?!safeAudio(src):!safeUrl(src))return "";
+      const src=readAttr("src");if(name==="audio"?!safeAudio(src):name==="img"?!safeImage(src):!safeAudio(src))return "";
       picked.push('src="'+src.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'"');
       for(const attr of ["alt","title"]){const val=readAttr(attr);if(val)picked.push(attr+'="'+val.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'"');}
       if(name==="audio")picked.push("controls",'preload="none"');
@@ -245,7 +246,7 @@ function sanitizeProfileBiography(input) {
     const style=safeStyle(readAttr("style"));if(style)picked.push('style="'+style+'"');
     return "<"+name+(picked.length?" "+picked.join(" "):"")+">";
   });
-  return html.slice(0,1100000);
+  return html.slice(0,1600000);
 }
 
 function registerAuthRoutes(app, express, db) {
@@ -429,7 +430,7 @@ function registerAuthRoutes(app, express, db) {
       const submitted=req.body?.profileDetails&&typeof req.body.profileDetails==="object"&&!Array.isArray(req.body.profileDetails)?req.body.profileDetails:{};
       const allowedKeys=["country","gender","civilStatus","motivation","under18","showAge","childrenVisibility","childrenCount","petsVisibility","petNames","biography","activities","education","college","diploma","course","sector","profession"];
       const profileDetails={};
-      for(const key of allowedKeys){const value=submitted[key];if(typeof value==="string")profileDetails[key]=value.slice(0,key==="biography"?1100000:3000);else if(typeof value==="boolean"||value===null||typeof value==="number")profileDetails[key]=value;}
+      for(const key of allowedKeys){const value=submitted[key];if(typeof value==="string")profileDetails[key]=value.slice(0,key==="biography"?1600000:3000);else if(typeof value==="boolean"||value===null||typeof value==="number")profileDetails[key]=value;}
       if(!["Masculino","Feminino","Não exibir"].includes(profileDetails.gender))profileDetails.gender="Não exibir";
       if(!["hidden","visible"].includes(profileDetails.childrenVisibility))profileDetails.childrenVisibility="hidden";
       if(!["hidden","visible"].includes(profileDetails.petsVisibility))profileDetails.petsVisibility="hidden";
