@@ -526,6 +526,11 @@ button:disabled{opacity:.6;cursor:wait}
 
 </main>
 
+<div id="videoImmersiveBackdrop" class="video-immersive-backdrop" hidden aria-label="Vídeo em tela cheia">
+  <div id="videoImmersiveStage" class="video-immersive-stage">
+    <button type="button" class="video-immersive-close" aria-label="Fechar tela cheia" title="Fechar">×</button>
+  </div>
+</div>
 <script>
 const $ = id => document.getElementById(id);
 let currentUser = null;
@@ -1200,10 +1205,5 @@ $("profileForm").addEventListener("submit",async event=>{
 renderDemoFriends();
 (async function bootBlog(){try{const result=await api("/api/auth/me");currentUser=result.user;pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const requestedView=new URLSearchParams(location.search).get("view");showDashboardView(requestedView==="profile"?"about":"home");}catch{window.location.replace("/login.html?reason=session");}})();
 </script>
-<div id="videoImmersiveBackdrop" class="video-immersive-backdrop" hidden aria-label="Vídeo em tela cheia">
-  <div id="videoImmersiveStage" class="video-immersive-stage">
-    <button type="button" class="video-immersive-close" aria-label="Fechar tela cheia" title="Fechar">×</button>
-  </div>
-</div>
 </body>
 </html>
