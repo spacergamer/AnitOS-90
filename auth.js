@@ -270,7 +270,7 @@ function sanitizeProfileBiography(input) {
     if(name==="font"){
       for(const attr of ["face","color"]){const val=readAttr(attr);if((attr==="face"&&/^[a-z0-9 ,'"-]{1,80}$/i.test(val))||(attr==="color"&&/^#[0-9a-f]{3,8}$/i.test(val)))picked.push(attr+'="'+val.replace(/"/g,"")+'"');}
     }
-    const style=safeStyle(readAttr("style"));if(style)picked.push('style="'+style+'"');
+    const className=readAttr("class");if(name==="div"&&className==="post-media-align")picked.push('class="post-media-align"');const style=safeStyle(readAttr("style"));if(style)picked.push('style="'+style+'"');
     return "<"+name+(picked.length?" "+picked.join(" "):"")+">";
   });
   return html.slice(0,1600000);
