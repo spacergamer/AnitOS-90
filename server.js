@@ -203,7 +203,7 @@ async function canAccessCampaign(userId,campaignId){
 io.on("connection",s=>{
  s.on("system:ping",(_sentAt,ack)=>{if(!allowEvent(s,"system:ping",30,60_000))return;if(typeof ack==="function")ack(Date.now())});
  s.on("room:create",async p=>{
-  if(!allowEvent(s,"room:create",3,60_000)||!allowEvent(s,"room:create",10,60_000,"ip"))return;
+  if(!allowEvent(s,"room:create",3,60_000))return;
   if(rooms.size>=MAX_ROOMS)return error(s,"O servidor atingiu o limite de salas. Tente novamente mais tarde.");
   if(!db||!s.data.userId)return error(s,"Entre na sua conta e ative o ANITOS PREMIUM para criar salas.");
   const membership=await db.query("SELECT is_premium FROM anitos_users WHERE id=$1",[s.data.userId]);
@@ -236,7 +236,7 @@ io.on("connection",s=>{
   connectPlayer(s,r,player);
  });
  s.on("room:join",async p=>{
-  if(!allowEvent(s,"room:join",10,60_000)||!allowEvent(s,"room:join",30,60_000,"ip"))return;
+  if(!allowEvent(s,"room:join",10,60_000))return;
   if(!db||!s.data.userId)return error(s,"Entre na sua conta para acessar o RGN.");
   const c=String(p?.code||"").trim().toUpperCase(),r=rooms.get(c);
   if(!r)return error(s,"Sala não encontrada. Confira o código.");
