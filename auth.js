@@ -356,7 +356,7 @@ function registerAuthRoutes(app, express, db) {
       const password=typeof req.body?.password==="string"?req.body.password:"";
       if(!username||!password)return sendError(res,400,"Informe seu nome de usuário e senha.");
       if(!/^[a-z0-9_.-]{2,32}$/.test(username))return sendError(res,400,"Informe um nome de usuário válido.");
-      const result=await db.query("SELECT id,display_name,employee_name,profile_photo_url,bio,motivation,profile_complete,role,is_premium,is_dev,username,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash,password_salt,password_hash FROM anitos_users WHERE lower(username)=$1",[username]);
+      const result=await db.query("SELECT id,display_name,employee_name,profile_photo_url,profile_banner_url,bio,profile_fields,profile_details,motivation,profile_complete,role,is_premium,is_dev,username,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash,password_salt,password_hash FROM anitos_users WHERE lower(username)=$1",[username]);
       const user=result.rows[0];
       if(!user)return sendError(res,401,"Nome de usuário ou senha incorretos.");
       const candidate=await scrypt(password,user.password_salt,64),expected=Buffer.from(user.password_hash,"hex");
