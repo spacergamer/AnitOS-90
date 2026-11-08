@@ -1,4 +1,5 @@
 const crypto = require("node:crypto");
+const sanitizeHtml = require("sanitize-html");
 const {promisify} = require("node:util");
 
 const scrypt = promisify(crypto.scrypt);
@@ -54,7 +55,7 @@ function tokenHash(token) {
 
 function safeUser(row) {
   const displayName=(row.display_name&&row.display_name.trim())||row.employee_name||row.username||"Usuário";
-  return {id:row.id,employeeName:row.employee_name||displayName,displayName,shortName:displayName.trim().split(/\s+/)[0]||"Usuário",username:row.username||null,userTag:row.username||null,publicCode:row.public_code||null,profilePhoto:row.profile_photo_url||null,profileBanner:row.profile_banner_url||null,bio:row.bio||"",customFields:[],profileDetails:row.profile_details&&typeof row.profile_details==="object"?row.profile_details:{},motivation:row.motivation||"",profileComplete:row.profile_complete!==false,credentialsReady:Boolean(row.username&&row.recovery_salt&&row.recovery_hash&&row.recovery_code_salt&&row.recovery_code_hash),role:row.role,createdAt:row.created_at||null,premium:Boolean(row.is_premium),dev:Boolean(row.is_dev)};
+  return {id:row.id,employeeName:row.employee_name||displayName,displayName,shortName:displayName.trim().split(/\s+/)[0]||"Usuário",username:row.username||null,userTag:row.username||null,publicCode:row.public_code||null,profilePhoto:row.profile_photo_url||null,profileBanner:row.profile_banner_url||null,bio:row.bio||"",customFields:Array.isArray(row.profile_fields)?row.profile_fields:[],profileDetails:row.profile_details&&typeof row.profile_details==="object"?row.profile_details:{},motivation:row.motivation||"",profileComplete:row.profile_complete!==false,credentialsReady:Boolean(row.username&&row.recovery_salt&&row.recovery_hash&&row.recovery_code_salt&&row.recovery_code_hash),role:row.role,createdAt:row.created_at||null,premium:Boolean(row.is_premium),dev:Boolean(row.is_dev)};
 }
 function normalizeAnswer(value) {
   return String(value || "").normalize("NFKC").trim().toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").slice(0, 100);
@@ -224,56 +225,15 @@ async function initializeAuthSchema(db) {
 }
 
 function sanitizeProfileBiography(input) {
-  let html=String(input||"").slice(0,1600000);
-  html=html.replace(/<(script|style|object|embed|form|svg|math)[^>]*>[\s\S]*?<\/\1\s*>/gi,"");
-  html=html.replace(/<(script|style|object|embed|form|svg|math)\b[^>]*\/?>/gi,"");
-  html=html.replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi,"");
-  html=html.replace(/\s+srcdoc\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi,"");
-  const allowed=["p","div","br","strong","b","em","i","u","s","strike","ul","ol","li","blockquote","h1","h2","h3","h4","span","font","a","img","audio","source","iframe"];
-  const safeUrl=value=>/^https:\/\//i.test(value||"");
-  const safeAudio=value=>safeUrl(value)||/^data:audio\/(?:mpeg|ogg|wav|mp4|webm);base64,[A-Za-z0-9+/]+=*$/i.test(value||"");
-  const safeImage=value=>safeUrl(value)||/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/i.test(value||"");
-  const safeStyle=value=>{
-    const rules=[];
-    for(const part of String(value||"").split(";")){
-      const colon=part.indexOf(":");if(colon<0)continue;
-      const key=part.slice(0,colon).trim().toLowerCase(),val=part.slice(colon+1).trim();
-      if(key==="text-align"&&/^(left|right|center|justify)$/i.test(val))rules.push(key+":"+val);
-      else if(key==="font-family"&&/^[a-z0-9 ,'"-]{1,80}$/i.test(val))rules.push(key+":"+val);
-      else if(key==="color"&&/^#[0-9a-f]{3,8}$/i.test(val))rules.push(key+":"+val);
-      else if(key==="font-size"&&/^\d{1,3}(px|pt|em|rem|%)$/i.test(val))rules.push(key+":"+val);
-    }
-    return rules.join(";");
-  };
-  html=html.replace(/<\/?([a-z0-9]+)\b([^>]*)>/gi,(tag,rawName,attrs)=>{
-    const name=rawName.toLowerCase();if(!allowed.includes(name))return "";
-    if(tag.startsWith("</"))return "</"+name+">";
-    if(name==="br")return "<br>";
-    const picked=[];
-    const readAttr=attr=>{const match=attrs.match(new RegExp("\\b"+attr+"\\s*=\\s*([\"'])(.*?)\\1","i"));return match?match[2]:"";};
-    if(name==="iframe"){
-      const src=readAttr("src");
-      if(!/^https:\/\/(www\.)?youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]{11}(?:\?[^"'\s>]*)?$/i.test(src))return "";
-      return '<iframe src="'+src.replace(/&/g,"&amp;")+'" title="Vídeo do YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen sandbox="allow-scripts allow-same-origin allow-presentation">';
-    }
-    if(name==="img"||name==="audio"||name==="source"){
-      const src=readAttr("src");if(name==="audio"?!safeAudio(src):name==="img"?!safeImage(src):!safeAudio(src))return "";
-      picked.push('src="'+src.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'"');
-      for(const attr of ["alt","title"]){const val=readAttr(attr);if(val)picked.push(attr+'="'+val.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'"');}
-      if(name==="audio")picked.push("controls",'preload="none"');
-      return "<"+name+" "+picked.join(" ")+">";
-    }
-    if(name==="a"){
-      const href=readAttr("href");if(!safeUrl(href))return "<span>";
-      return '<a href="'+href.replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'" target="_blank" rel="noopener noreferrer">';
-    }
-    if(name==="font"){
-      for(const attr of ["face","color"]){const val=readAttr(attr);if((attr==="face"&&/^[a-z0-9 ,'"-]{1,80}$/i.test(val))||(attr==="color"&&/^#[0-9a-f]{3,8}$/i.test(val)))picked.push(attr+'="'+val.replace(/"/g,"")+'"');}
-    }
-    const className=readAttr("class");if(name==="div"&&className==="post-media-align")picked.push('class="post-media-align"');const style=safeStyle(readAttr("style"));if(style)picked.push('style="'+style+'"');
-    return "<"+name+(picked.length?" "+picked.join(" "):"")+">";
+  return sanitizeHtml(typeof input==="string"?input.slice(0,1600000):"",{
+    allowedTags:["p","div","br","strong","b","em","i","u","s","strike","ul","ol","li","blockquote","h1","h2","h3","h4","span","font","a","img","audio","source","iframe"],
+    allowedAttributes:{a:["href","target","rel"],img:["src","alt","title"],audio:["src","controls","preload"],source:["src"],iframe:["src","title","width","height","allow","allowfullscreen","loading","sandbox"],div:["class","style"],p:["style"],span:["style"],font:["face","color"]},
+    allowedClasses:{div:["post-media-align"]},
+    allowedStyles:{"*":{"text-align":[/^left$/i,/^right$/i,/^center$/i,/^justify$/i],"font-family":[/^[a-z0-9 ,\x27"-]{1,80}$/i],"color":[/^#[0-9a-f]{3,8}$/i],"font-size":[/^\d{1,3}(px|pt|em|rem|%)$/i]}},
+    allowedSchemes:["https","data"],allowedSchemesByTag:{img:["https","data"],audio:["https","data"],source:["https","data"],a:["https"]},
+    allowedIframeHostnames:["www.youtube-nocookie.com"],
+    transformTags:{a:sanitizeHtml.simpleTransform("a",{target:"_blank",rel:"noopener noreferrer"}),iframe:(tag,attrs)=>{const src=String(attrs.src||"");if(!/^https:\/\/www\.youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]{11}(?:\?[^\s]*)?$/i.test(src))return {tagName:"span",attribs:{}};return {tagName:"iframe",attribs:{src,title:"Vídeo do YouTube",loading:"lazy",sandbox:"allow-scripts allow-same-origin allow-presentation",allow:"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen",allowfullscreen:""}};}}
   });
-  return html.slice(0,1600000);
 }
 
 
@@ -346,14 +306,15 @@ function registerAuthRoutes(app, express, db) {
       if(password.length<8||password.length>200)return sendError(res,400,"A senha deve ter pelo menos 8 caracteres e no máximo 200.");
       if(password!==confirmPassword)return sendError(res,400,"As senhas não coincidem.");
       const id=crypto.randomUUID(),passwordSalt=crypto.randomBytes(16).toString("hex");
+      const publicCode=String(crypto.randomInt(0,10000)).padStart(4,"0");
       const passwordHash=(await scrypt(password,passwordSalt,64)).toString("hex");
       const recoverySalt=crypto.randomBytes(16).toString("hex");
       const recoveryHash=(await scrypt(food+"\u0000"+animal,recoverySalt,64)).toString("hex");
       const recoveryCode=makeRecoveryCode(),recoveryCodeSalt=crypto.randomBytes(16).toString("hex");
       const recoveryCodeHash=(await scrypt(recoveryCode,recoveryCodeSalt,64)).toString("hex");
       const result=await db.query(
-        "INSERT INTO anitos_users(id,display_name,employee_name,role,password_salt,password_hash,username,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash,profile_complete) VALUES($1,$2,$3,'player',$4,$5,$6,$7,$8,$9,$10,false) RETURNING id,display_name,employee_name,role,is_premium,is_dev,username,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash,profile_complete",
-        [id,employeeName,employeeName,passwordSalt,passwordHash,username,recoverySalt,recoveryHash,recoveryCodeSalt,recoveryCodeHash]
+        "INSERT INTO anitos_users(id,display_name,employee_name,role,password_salt,password_hash,username,public_code,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash,profile_complete) VALUES($1,$2,$3,'player',$4,$5,$6,$7,$8,$9,$10,$11,false) RETURNING id,display_name,employee_name,role,is_premium,is_dev,username,public_code,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash,profile_complete",
+        [id,employeeName,employeeName,passwordSalt,passwordHash,username,publicCode,recoverySalt,recoveryHash,recoveryCodeSalt,recoveryCodeHash]
       );
       await createSession(id,res);
       return res.status(201).json({user:safeUser(result.rows[0]),recoveryCode,userTag:username});
@@ -473,6 +434,9 @@ function registerAuthRoutes(app, express, db) {
       const profileBanner=String(req.body?.profileBanner||"").trim();
       const motivation=typeof req.body?.motivation==="string"?req.body.motivation.trim().slice(0,3000):"";
       const submitted=req.body?.profileDetails&&typeof req.body.profileDetails==="object"&&!Array.isArray(req.body.profileDetails)?req.body.profileDetails:{};
+      const submittedFields=Array.isArray(req.body?.customFields)?req.body.customFields:[];
+      if(submittedFields.length>40)return sendError(res,400,"Você pode adicionar no máximo 40 informações ao perfil.");
+      const customFields=submittedFields.map(field=>({label:String(field?.label||"").trim().slice(0,40),value:String(field?.value||"").trim().slice(0,120)})).filter(field=>field.label&&field.value);
       const allowedKeys=["country","gender","civilStatus","motivation","under18","showAge","childrenVisibility","childrenCount","petsVisibility","petNames","biography","activities","education","college","diploma","course","sector","profession"];
       const profileDetails={};
       for(const key of allowedKeys){const value=submitted[key];if(typeof value==="string")profileDetails[key]=value.slice(0,key==="biography"?1600000:3000);else if(typeof value==="boolean"||value===null||typeof value==="number")profileDetails[key]=value;}
@@ -491,7 +455,7 @@ function registerAuthRoutes(app, express, db) {
         if(image.length>max)return sendError(res,413,"A imagem de "+label+" excede o limite permitido.");
         if(!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(image))return sendError(res,400,"Envie uma imagem PNG, JPG ou WebP válida para "+label+".");
       }
-      const result=await db.query("UPDATE anitos_users SET display_name=$1,profile_photo_url=$2,profile_banner_url=$3,bio=$4,motivation=$5,profile_details=$6::jsonb,profile_complete=true WHERE id=$7 RETURNING id,display_name,employee_name,profile_photo_url,profile_banner_url,bio,profile_details,motivation,profile_complete,username,public_code,role,is_premium,is_dev,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash",[displayName,profilePhoto||null,profileBanner||null,bio,motivation,JSON.stringify(profileDetails),req.user.id]);
+      const result=await db.query("UPDATE anitos_users SET display_name=$1,profile_photo_url=$2,profile_banner_url=$3,bio=$4,motivation=$5,profile_details=$6::jsonb,profile_fields=$7::jsonb,profile_complete=true WHERE id=$8 RETURNING id,display_name,employee_name,profile_photo_url,profile_banner_url,bio,profile_fields,profile_details,motivation,profile_complete,username,public_code,role,is_premium,is_dev,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash",[displayName,profilePhoto||null,profileBanner||null,bio,motivation,JSON.stringify(profileDetails),JSON.stringify(customFields),req.user.id]);
       if(!result.rows[0])return sendError(res,404,"Conta não encontrada.");
       return res.json({ok:true,user:safeUser(result.rows[0])});
     }catch(err){console.error("[auth] Falha ao salvar perfil:",err.message);return sendError(res,500,"Não foi possível salvar o perfil.");}
@@ -609,7 +573,7 @@ function registerAuthRoutes(app, express, db) {
   app.post("/api/posts", requireAuth, async (req, res) => {
     const rawContent = typeof req.body?.content === "string" ? req.body.content.trim() : "";
     const content = sanitizeProfileBiography(rawContent).trim();
-    const visibleText = content.replace(/<[^>]*>/g,"").replace(/&nbsp;|&#160;/gi,"").trim();
+    const visibleText = getPostVisibleText(content);
     if (!visibleText && !/<(img|audio|iframe)\b/i.test(content)) return sendError(res, 400, "Escreva algo ou adicione uma mídia antes de postar.");
     if (Array.from(visibleText).length > 500) return sendError(res, 400, "A publicação deve ter no máximo 500 caracteres.");
     const visibility = req.body?.visibility === "private" ? "private" : "public";
