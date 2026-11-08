@@ -66,7 +66,7 @@ function makeRecoveryCode() {
   while (result.length < 16) result += alphabet[crypto.randomInt(alphabet.length)];
   return result;
 }
-async function initializeAuthSchema(db) {
+async function applyLegacyAuthSchema(db) {
   await db.query(`
     CREATE TABLE IF NOT EXISTS anitos_users (
       id text PRIMARY KEY,
@@ -222,6 +222,25 @@ async function initializeAuthSchema(db) {
       PRIMARY KEY(post_id,user_id)
     );
   `);
+}
+
+async function initializeAuthSchema(db) {
+  await db.query("CREATE TABLE IF NOT EXISTS anitos_schema_migrations (version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())");
+  const legacy=await db.query("SELECT 1 FROM anitos_schema_migrations WHERE version=$1",["0001_legacy_schema"]);
+  if(!legacy.rows.length){
+    await applyLegacyAuthSchema(db);
+    await db.query("INSERT INTO anitos_schema_migrations(version) VALUES($1) ON CONFLICT DO NOTHING",["0001_legacy_schema"]);
+  }
+  const fs=require("node:fs"),path=require("node:path"),dir=path.join(__dirname,"migrations");
+  if(!fs.existsSync(dir))return;
+  for(const file of fs.readdirSync(dir).filter(name=>/^\\d+_.+\\.sql$/.test(name)).sort()){
+    const version=file.replace(/\\.sql$/,""),done=await db.query("SELECT 1 FROM anitos_schema_migrations WHERE version=$1",[version]);
+    if(done.rows.length)continue;
+    const sql=fs.readFileSync(path.join(dir,file),"utf8");
+    await db.query("BEGIN");
+    try{await db.query(sql);await db.query("INSERT INTO anitos_schema_migrations(version) VALUES($1)",[version]);await db.query("COMMIT");}
+    catch(error){await db.query("ROLLBACK");throw error;}
+  }
 }
 
 function sanitizeProfileBiography(input) {
