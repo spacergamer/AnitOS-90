@@ -141,6 +141,18 @@ button:disabled{opacity:.6;cursor:wait}
 .post-card-content img{max-width:100%;height:auto}.post-card-content .post-media-align{display:block;width:100%;margin:8px 0;text-align:left}.post-card-content .post-media-align img{display:inline-block;vertical-align:middle}.post-card-content .post-media-align iframe{display:inline-block;vertical-align:middle}
 .post-card-content audio{display:block;max-width:100%;margin:8px 0}
 .post-card-content iframe{display:block;width:min(560px,100%);aspect-ratio:16/9;max-width:100%;border:0;margin:8px 0}
+.post-media-align{position:relative}
+.post-media-expand{position:absolute;right:7px;top:7px;z-index:2;width:34px;height:30px;padding:0;background:rgba(0,0,0,.78);color:#fff;border:1px solid #aaa;font:24px/26px 'VT323',monospace;opacity:.85}
+.post-media-expand:hover{background:#000;opacity:1;color:#fff}
+.video-immersive-backdrop{position:fixed;inset:0;z-index:10020;display:flex;align-items:center;justify-content:center;padding:24px;background:#000}
+.video-immersive-backdrop[hidden]{display:none}
+.video-immersive-backdrop::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.3) 50%);background-size:100% 4px;animation:scroll-lines 8s linear infinite}
+.video-immersive-stage{position:relative;z-index:2;width:min( min(100%, 1280px), calc((100vh - 48px) * 16 / 9));aspect-ratio:16/9;max-height:calc(100vh - 48px);display:flex;align-items:center;justify-content:center}
+.video-immersive-stage .post-media-align{width:100%;height:100%;margin:0!important;display:flex;align-items:center;justify-content:center;text-align:center!important}
+.video-immersive-stage iframe{display:block;width:100%!important;height:100%!important;max-width:none!important;aspect-ratio:16/9;border:0;margin:0!important}
+.video-immersive-close{position:absolute;right:0;top:-38px;z-index:4;width:34px;height:30px;padding:0;font-size:24px}
+@media(max-width:700px){.video-immersive-backdrop{padding:12px}.video-immersive-stage{width:100%;max-height:calc(100vh - 24px)}.video-immersive-close{top:-34px}}
+@media(prefers-reduced-motion:reduce){.video-immersive-backdrop::after{animation:none}}
 @media(max-width:520px){.post-composer{align-items:center}.post-composer-prompt{font-size:18px}.post-rich-editor{min-height:220px}.post-modal-content{padding:8px}.post-rich-toolbar{gap:3px}.post-rich-toolbar button{padding:4px 6px}}
 
 .post-card{background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);padding:4px;min-width:0}
@@ -589,6 +601,41 @@ function postAvatar(photo,name){
   const initials=String(name||"U").trim().split(/\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase();
   return demoPhoto(initials||"U");
 }
+let activeImmersiveVideo=null;
+let immersiveVideoOrigin=null;
+let immersiveVideoNextSibling=null;
+function closeImmersiveVideo(){
+  if(!activeImmersiveVideo)return;
+  const wrapper=activeImmersiveVideo;
+  const backdrop=$("videoImmersiveBackdrop");
+  if(immersiveVideoOrigin){
+    if(immersiveVideoNextSibling&&immersiveVideoNextSibling.parentNode===immersiveVideoOrigin)immersiveVideoOrigin.insertBefore(wrapper,immersiveVideoNextSibling);
+    else immersiveVideoOrigin.append(wrapper);
+  }
+  backdrop.hidden=true;
+  activeImmersiveVideo=null;immersiveVideoOrigin=null;immersiveVideoNextSibling=null;
+  if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
+}
+$("videoImmersiveBackdrop").addEventListener("click",event=>{if(event.target===$("videoImmersiveBackdrop")||event.target===$("videoImmersiveStage"))closeImmersiveVideo();});
+$("videoImmersiveStage").querySelector(".video-immersive-close").addEventListener("click",closeImmersiveVideo);
+function openImmersiveVideo(wrapper){
+  if(activeImmersiveVideo)closeImmersiveVideo();
+  const backdrop=$("videoImmersiveBackdrop"),stage=$("videoImmersiveStage");
+  immersiveVideoOrigin=wrapper.parentNode;immersiveVideoNextSibling=wrapper.nextSibling;
+  activeImmersiveVideo=wrapper;stage.insertBefore(wrapper,stage.firstChild);backdrop.hidden=false;
+  if(backdrop.requestFullscreen)backdrop.requestFullscreen().catch(()=>{});
+}
+function enhancePostVideos(root){
+  root.querySelectorAll(".post-media-align").forEach(wrapper=>{
+    const frame=wrapper.querySelector("iframe[src*='youtube-nocookie.com/embed/']");
+    if(!frame||wrapper.querySelector(".post-media-expand"))return;
+    const button=document.createElement("button");button.type="button";button.className="post-media-expand";button.textContent="⛶";button.title="Assistir em tela cheia com CRT";button.setAttribute("aria-label","Assistir em tela cheia com CRT");
+    button.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();openImmersiveVideo(wrapper);});
+    wrapper.append(button);
+  });
+}
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&activeImmersiveVideo)closeImmersiveVideo();});
+document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&activeImmersiveVideo)closeImmersiveVideo();});
 function renderPosts(posts){
   const feed=$("postFeed");if(!feed)return;feed.replaceChildren();
   if(!Array.isArray(posts)||!posts.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Ainda não há postagens. Seja o primeiro a publicar!";feed.append(empty);return;}
@@ -616,7 +663,7 @@ function renderPosts(posts){
     const reply=document.createElement("button");reply.type="button";reply.dataset.action="reply";reply.textContent="Responder";
     const react=document.createElement("button");react.type="button";react.dataset.action="react";react.textContent=(post.reacted?"Reagido":"Reagir")+" ("+(post.reaction_count||0)+")";
     actions.append(reply,react);
-    body.append(head,content,actions);card.append(titlebar,body);feed.append(card);
+    body.append(head,content,actions);card.append(titlebar,body);feed.append(card);enhancePostVideos(content);
   });
 }
 async function loadPosts(){try{const result=await api("/api/posts");renderPosts(result.posts||[]);}catch(error){const feed=$("postFeed");if(feed)feed.textContent=error.message;}}
@@ -1153,5 +1200,10 @@ $("profileForm").addEventListener("submit",async event=>{
 renderDemoFriends();
 (async function bootBlog(){try{const result=await api("/api/auth/me");currentUser=result.user;pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const requestedView=new URLSearchParams(location.search).get("view");showDashboardView(requestedView==="profile"?"about":"home");}catch{window.location.replace("/login.html?reason=session");}})();
 </script>
+<div id="videoImmersiveBackdrop" class="video-immersive-backdrop" hidden aria-label="Vídeo em tela cheia">
+  <div id="videoImmersiveStage" class="video-immersive-stage">
+    <button type="button" class="video-immersive-close" aria-label="Fechar tela cheia" title="Fechar">×</button>
+  </div>
+</div>
 </body>
 </html>
