@@ -1,7 +1,8 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
-const home = fs.readFileSync("public/home.html", "utf8");
+// Campaign creation and membership forms remain on the preserved legacy page.
+const home = fs.readFileSync("public/home_old.html", "utf8");
 const board = fs.readFileSync("public/board.html", "utf8");
 const room = fs.readFileSync("public/room.html", "utf8");
 const server = fs.readFileSync("server.js", "utf8");
