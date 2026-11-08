@@ -491,10 +491,11 @@ function showDashboardView(view){
   $("summaryPanel").hidden=!home;$("requestsStack").hidden=!home;$("aboutView").hidden=!profile;$("editProfilePanel").hidden=true;
   $("profileHomeButton").classList.toggle("active",profile);$("openProfileEditor").classList.remove("active");
   $("navHomeTab").classList.toggle("active",home);$("navProfileTab").classList.toggle("active",profile);
+  history.replaceState(null,"","/blog.html?view="+(home?"home":"profile"));
 }
 $("profileHomeButton").addEventListener("click",()=>showDashboardView("about"));
-$("navHomeTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("home");history.replaceState(null,"","/blog.html?view=home");});
-$("navProfileTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("about");history.replaceState(null,"","/blog.html?view=profile");});
+$("navHomeTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("home");});
+$("navProfileTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("about");});
 $("cancelProfileEdit").addEventListener("click",closeProfileEditor);
 function switchEditTab(tab){
   document.querySelectorAll("[data-edit-tab]").forEach(button=>button.classList.toggle("active",button.dataset.editTab===tab));
