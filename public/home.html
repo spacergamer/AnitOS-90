@@ -525,7 +525,7 @@ let demoFriendRequests=[];
 let demoFriends=[];
 let demoCampaigns=[];
 window.loadedCampaigns=[];
-function showDemoNotice(text){const n=$("dashboardNotice");n.textContent=text;n.classList.add("visible");}
+function showDemoNotice(text){const n=$("dashboardNotice");if(!n)return;n.textContent=text;n.classList.add("visible");}
 function demoPhoto(initials){
   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" fill="#008080"/><rect x="7" y="7" width="82" height="82" fill="#c0c0c0" stroke="#fff" stroke-width="3"/><circle cx="48" cy="35" r="16" fill="#000080"/><path d="M19 80c2-18 14-27 29-27s27 9 29 27" fill="#000080"/><text x="48" y="91" text-anchor="middle" font-family="monospace" font-size="9" fill="#fff">'+initials+'</text></svg>';
   return "data:image/svg+xml;charset=UTF-8,"+encodeURIComponent(svg);
@@ -590,7 +590,7 @@ function postAvatar(photo,name){
   return demoPhoto(initials||"U");
 }
 function renderPosts(posts){
-  const feed=$("postFeed");feed.replaceChildren();
+  const feed=$("postFeed");if(!feed)return;feed.replaceChildren();
   if(!Array.isArray(posts)||!posts.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Ainda não há postagens. Seja o primeiro a publicar!";feed.append(empty);return;}
   posts.forEach(post=>{
     const card=document.createElement("article");card.className="post-card";card.dataset.postId=post.id;
@@ -641,7 +641,7 @@ $("postFeed").addEventListener("click",async event=>{
     else if(action==="react"){await api("/api/posts/"+encodeURIComponent(postId)+"/react",{method:"POST",body:"{}"});await loadPosts();}
     else if(action==="delete"){if(!confirm("Excluir esta postagem?"))return;await api("/api/posts/"+encodeURIComponent(postId),{method:"DELETE"});await loadPosts();}
     else if(action==="edit"){
-      const content=card.querySelector(".post-card-content");const original=content.textContent;
+      const content=card.querySelector(".post-card-content");if(!content)return;const original=content.textContent;
       const form=document.createElement("form");form.className="post-edit-form";
       const input=document.createElement("textarea");input.className="post-edit-input";input.maxLength=2000;input.value=original;input.required=true;
       const save=document.createElement("button");save.type="submit";save.className="primary-button";save.textContent="Salvar edição";
