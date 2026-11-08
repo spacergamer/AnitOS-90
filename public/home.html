@@ -651,7 +651,7 @@ function renderPosts(posts){
   const feed=$("postFeed");if(!feed)return;feed.replaceChildren();
   if(!Array.isArray(posts)||!posts.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Ainda não há postagens. Seja o primeiro a publicar!";feed.append(empty);return;}
   posts.forEach(post=>{
-    const card=document.createElement("article");card.className="post-card";card.dataset.postId=post.id;
+    const card=document.createElement("article");card.className="post-card";card.dataset.postId=post.id;card.dataset.subject=post.subject||"";
     const titlebar=document.createElement("div");titlebar.className="post-card-titlebar";
     const title=document.createElement("span");title.className="post-card-title";title.textContent=post.subject||"Publicação";
     const controls=document.createElement("div");controls.className="post-card-controls";
@@ -701,11 +701,12 @@ $("postFeed").addEventListener("click",async event=>{
     else if(action==="edit"){
       const content=card.querySelector(".post-card-content");if(!content)return;const original=content.textContent;
       const form=document.createElement("form");form.className="post-edit-form";
+      const subjectInput=document.createElement("input");subjectInput.type="text";subjectInput.maxLength=50;subjectInput.placeholder="Assunto (até 50 caracteres)";subjectInput.value=card.dataset.subject||"";
       const input=document.createElement("textarea");input.className="post-edit-input";input.maxLength=500;input.value=original;input.required=true;
       const save=document.createElement("button");save.type="submit";save.className="primary-button";save.textContent="Salvar edição";
       const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancelar";cancel.addEventListener("click",()=>form.remove());
-      form.append(input,save,cancel);content.replaceWith(form);
-      form.addEventListener("submit",async e=>{e.preventDefault();save.disabled=true;try{await api("/api/posts/"+encodeURIComponent(postId),{method:"PATCH",body:JSON.stringify({content:input.value})});await loadPosts();}catch(error){alert(error.message);}finally{save.disabled=false;}});
+      form.append(subjectInput,input,save,cancel);content.replaceWith(form);
+      form.addEventListener("submit",async e=>{e.preventDefault();save.disabled=true;try{await api("/api/posts/"+encodeURIComponent(postId),{method:"PATCH",body:JSON.stringify({subject:subjectInput.value.trim(),content:input.value})});await loadPosts();}catch(error){alert(error.message);}finally{save.disabled=false;}});
       input.focus();return;
     }
   }catch(error){const feedback=$("postFeedback");if(feedback)feedback.textContent=error.message;}
