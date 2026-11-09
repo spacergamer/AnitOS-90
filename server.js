@@ -40,7 +40,7 @@ app.get("/account",(_q,r)=>r.redirect(302,"/login.html"));
 app.get("/login.html",(_q,r)=>r.sendFile(path.join(__dirname,"public","login.html")));
 app.get("/home",(_q,r)=>r.sendFile(path.join(__dirname,"public","home.html")));
 app.get("/mailbox",(_q,r)=>r.sendFile(path.join(__dirname,"public","mail.html")));
-app.get("/friends",(_q,r)=>r.sendFile(path.join(__dirname,"public","friends.html")));
+app.get("/friends",(_q,r)=>r.redirect(302,"/home?view=friends"));
 app.get("/home.html",(q,r)=>r.redirect(302,"/home"+(q.url.includes("?")?q.url.slice(q.url.indexOf("?")):"")));
 app.get("/mail.html",(_q,r)=>r.redirect(302,"/mailbox"));
 app.get("/profiles/:username",(_q,r)=>r.sendFile(path.join(__dirname,"public","profiles.html")));
