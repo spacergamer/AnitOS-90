@@ -290,7 +290,7 @@ button:disabled{opacity:.6;cursor:wait}
 .profile-link{border:0;background:none;padding:0;color:var(--blue);font:inherit;font-weight:bold;text-decoration:none;cursor:pointer}.profile-link:hover{color:#0000cc;text-decoration:underline}
 .reply-thread{margin-left:22px;padding-left:10px;border-left:2px solid #aaa}.post-reply-tools{display:flex;gap:12px;margin-top:4px}.post-reply-tools button{border:0;background:none;padding:0;color:var(--blue);font:17px 'VT323',monospace;text-decoration:underline;cursor:pointer}.post-reply-children{display:grid;gap:7px;margin-top:7px}
 .public-profile-testimonials{display:grid;gap:8px;margin:8px 0}.public-testimonial{background:#fff;border:1px solid #aaa;padding:7px}.public-testimonial-form{display:flex;gap:7px}.public-testimonial-form input{min-width:0;flex:1}
-.emoji-picker-trigger{min-width:34px!important;width:36px;height:32px;padding:3px!important;display:inline-flex;align-items:center;justify-content:center}.emoji-picker-trigger img{width:24px;height:24px}.emoji-picker{position:fixed;z-index:10040;display:grid;grid-template-columns:repeat(5,minmax(70px,1fr));gap:4px;padding:7px;background:#c0c0c0;border:2px outset #eee;box-shadow:3px 3px #000;max-width:min(420px,calc(100vw - 24px));max-height:260px;overflow:auto}.emoji-picker[hidden]{display:none}.emoji-picker button{min-height:42px;padding:4px 6px;display:flex;align-items:center;gap:5px;background:#eee;border:1px outset #fff;cursor:pointer;font:12px Arial,sans-serif}.emoji-picker button:hover{background:#fff;border-style:inset}.emoji-picker img{width:26px;height:26px;object-fit:contain;flex:none}.emoji-picker span{overflow-wrap:anywhere}.anitope-emoji{display:inline-block;width:1.35em;height:1.35em;object-fit:contain;vertical-align:-.28em;margin:0 .04em}.post-reaction-picker{position:absolute;z-index:50;display:flex;flex-wrap:wrap;gap:4px;max-width:290px;padding:6px;background:#c0c0c0;border:2px outset #eee;box-shadow:3px 3px #000}.post-reaction-picker button{display:flex;align-items:center;gap:4px;padding:4px 6px;background:#eee;border:1px outset #fff;cursor:pointer;font:12px Arial,sans-serif}.post-reaction-picker button:hover{background:#fff;border-style:inset}.post-reaction-picker img{width:24px;height:24px;object-fit:contain}.post-reaction-picker span{white-space:nowrap}</style>
+.emoji-picker-trigger{min-width:34px!important;width:36px;height:32px;padding:3px!important;display:inline-flex;align-items:center;justify-content:center}.emoji-picker-trigger img{width:24px;height:24px}.emoji-picker{position:fixed;z-index:10040;display:grid;grid-template-columns:repeat(5,minmax(70px,1fr));gap:4px;padding:7px;background:#c0c0c0;border:2px outset #eee;box-shadow:3px 3px #000;max-width:min(420px,calc(100vw - 24px));max-height:260px;overflow:auto}.emoji-picker[hidden]{display:none}.emoji-picker button{min-height:42px;padding:4px 6px;display:flex;align-items:center;gap:5px;background:#eee;border:1px outset #fff;cursor:pointer;font:12px Arial,sans-serif}.emoji-picker button:hover{background:#fff;border-style:inset}.emoji-picker img{width:26px;height:26px;object-fit:contain;flex:none}.emoji-picker span{overflow-wrap:anywhere}.anitope-emoji{display:inline-block;width:1.35em;height:1.35em;object-fit:contain;vertical-align:-.28em;margin:0 .04em}.post-reaction-picker{position:absolute;z-index:50;display:flex;flex-wrap:nowrap;gap:7px;padding:5px 7px;background:#c0c0c0;border:2px outset #eee;box-shadow:3px 3px #000}.post-reaction-picker button{display:flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;background:transparent;border:0;cursor:pointer}.post-reaction-picker button:hover{background:#eee;outline:1px dotted #555}.post-reaction-picker img{width:25px;height:25px;object-fit:contain}.post-reaction-picker span{display:none}.post-reaction-bar{display:flex;align-items:center;gap:10px;margin:0 0 8px;font:16px 'VT323',monospace}.post-reaction-item{display:inline-flex;align-items:center;gap:3px;color:#333}.post-reaction-item img{width:19px;height:19px;object-fit:contain}.post-reaction-own{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;margin-right:-9px;border:0;background:transparent;cursor:pointer}.post-reaction-own img{width:21px;height:21px;object-fit:contain}.post-reaction-own[hidden]{display:none}.testimonial-card{background:#e5e5e5;border:2px inset #777;padding:9px;margin:0 0 10px}.testimonial-head{display:flex;align-items:center;gap:10px;margin-bottom:7px}.testimonial-avatar{width:48px;height:48px;object-fit:cover;background:#ddd;border:2px solid #fff;box-shadow:1px 1px 2px #555}.testimonial-author{font-weight:bold;color:var(--blue);font: bold 20px 'VT323',monospace}.testimonial-time{font:15px 'VT323',monospace;color:#444}.testimonial-content{font:18px 'VT323',monospace;white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head>
 <body>
 <header class="site-window">
@@ -674,12 +674,15 @@ function renderPosts(posts){
     time.textContent=stamp+" · "+(post.visibility==="private"?"Privado":"Público");
     identity.append(author,time);head.append(avatar,identity);
     const content=document.createElement("div");content.className="post-card-content";content.innerHTML=post.content||"";
-    const actions=document.createElement("div");actions.className="post-card-actions";
-    const reply=document.createElement("button");reply.type="button";reply.dataset.action="reply";reply.textContent="Responder";
-    const react=document.createElement("button");react.type="button";react.dataset.action="react";react.textContent=(post.reacted?"Reagido":"Reagir")+" ("+(post.reaction_count||0)+")";react.dataset.currentReaction=post.user_reaction||"";
-    actions.append(reply,react);
+    const reactionBar=document.createElement("div");reactionBar.className="post-reaction-bar";
+     (post.reaction_summary||[]).forEach(item=>{const entry=document.createElement("span");entry.className="post-reaction-item";const image=makeAnitopeEmoji(item.reaction);image.alt=item.reaction;const count=document.createElement("span");count.textContent=String(item.count);entry.append(image,count);reactionBar.append(entry);});
+     const actions=document.createElement("div");actions.className="post-card-actions";
+     const reply=document.createElement("button");reply.type="button";reply.dataset.action="reply";reply.textContent="Responder";
+     const ownReaction=document.createElement("button");ownReaction.type="button";ownReaction.className="post-reaction-own";ownReaction.title="Remover sua reação";ownReaction.hidden=!post.user_reaction;ownReaction.dataset.action="remove-reaction";if(post.user_reaction){const ownImage=makeAnitopeEmoji(post.user_reaction);ownImage.alt=post.user_reaction;ownReaction.append(ownImage);}
+     const react=document.createElement("button");react.type="button";react.dataset.action="react";react.textContent="Reagir";
+     actions.append(reply,ownReaction,react);
     if(content.querySelector("video, iframe[src*='youtube-nocookie.com/embed/']")){const immersive=document.createElement("button");immersive.type="button";immersive.className="post-immersive-action";immersive.textContent="Modo imersão";immersive.addEventListener("click",()=>{const wrapper=content.querySelector(".post-media-align");if(wrapper)openImmersiveVideo(wrapper);});actions.append(immersive);}
-    body.append(head,content,actions);card.append(titlebar,body);feed.append(card);enhancePostVideos(content);
+    body.append(head,content);if(reactionBar.childElementCount)body.append(reactionBar);body.append(actions);card.append(titlebar,body);feed.append(card);enhancePostVideos(content);
   });
 }
 const POST_REACTIONS=["smile","heart","LMAO","wub","cool","cry","shocked","wassat","VERY-ANGRY"];
@@ -689,12 +692,7 @@ function openPostReactionPicker(card,button,postId){
   POST_REACTIONS.forEach(name=>{
     const option=document.createElement("button");option.type="button";option.title=ANITOPE_EMOJI_NAMES[name]||name;
     const img=makeAnitopeEmoji(name);img.alt=name;option.append(img);
-    const label=document.createElement("span");label.textContent=ANITOPE_EMOJI_NAMES[name]||name;option.append(label);
-    option.addEventListener("click",async()=>{
-      option.disabled=true;
-      try{await api("/api/posts/"+encodeURIComponent(postId)+"/react",{method:"POST",body:JSON.stringify({reaction:name})});picker.remove();await loadPosts();}
-      catch(error){label.textContent=error.message;option.disabled=false;}
-    });
+    option.addEventListener("click",async()=>{option.disabled=true;try{await api("/api/posts/"+encodeURIComponent(postId)+"/react",{method:"POST",body:JSON.stringify({reaction:name})});picker.remove();await loadPosts();}catch(error){option.title=error.message;option.disabled=false;}});
     picker.append(option);
   });
   const rect=button.getBoundingClientRect();picker.style.left=Math.max(8,Math.min(rect.left,innerWidth-300))+"px";picker.style.top=Math.max(8,Math.min(rect.bottom+4,innerHeight-190))+"px";
@@ -749,6 +747,7 @@ $("postFeed").addEventListener("click",async event=>{
     if(action==="expand"){const panel=card.querySelector(".post-replies");if(panel){panel.remove();button.title="Expandir respostas";}else{await showPostReplies(card);button.title="Recolher respostas";}}
     else if(action==="reply"){await showPostReplies(card,true);const toggle=card.querySelector('[data-action="expand"]');if(toggle)toggle.title="Recolher respostas";}
     else if(action==="react"){openPostReactionPicker(card,button,postId);}
+    else if(action==="remove-reaction"){const reaction=button.querySelector("img")?.alt;if(reaction){await api("/api/posts/"+encodeURIComponent(postId)+"/react",{method:"POST",body:JSON.stringify({reaction})});await loadPosts();}}
     else if(action==="delete"){if(!confirm("Excluir esta postagem?"))return;await api("/api/posts/"+encodeURIComponent(postId),{method:"DELETE"});await loadPosts();}
     else if(action==="edit"){
       const content=card.querySelector(".post-card-content");if(!content)return;
@@ -794,7 +793,7 @@ async function loadPublicProfilePage(username){
 function renderPublicTestimonials(items){
   const host=$("profileTestimonials");host.replaceChildren();
   if(!items.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="Ainda não há depoimentos.";host.append(empty);return;}
-  items.forEach(t=>{const item=document.createElement("div");item.className="public-testimonial";const author=document.createElement("button");author.type="button";author.className="profile-link";author.dataset.profile=t.username||"";author.textContent=t.display_name||"Usuário";const body=document.createElement("div");body.textContent=t.content;item.append(author,body);host.append(item);});
+  items.forEach(t=>{const item=document.createElement("article");item.className="testimonial-card";const head=document.createElement("div");head.className="testimonial-head";const avatar=document.createElement("img");avatar.className="testimonial-avatar";avatar.src=postAvatar(t.profile_photo_url,t.display_name);avatar.alt="Foto de "+(t.display_name||"usuário");const identity=document.createElement("div");const author=document.createElement("button");author.type="button";author.className="profile-link testimonial-author";author.dataset.profile=t.username||"";author.textContent=t.display_name||"Usuário";const time=document.createElement("div");time.className="testimonial-time";const date=new Date(t.created_at);time.textContent=Number.isNaN(date.getTime())?"":([String(date.getDate()).padStart(2,"0"),String(date.getMonth()+1).padStart(2,"0"),date.getFullYear()].join("-")+" "+[String(date.getHours()).padStart(2,"0"),String(date.getMinutes()).padStart(2,"0")].join(":")+" · Público");identity.append(author,time);head.append(avatar,identity);const body=document.createElement("div");body.className="testimonial-content";body.textContent=t.content;item.append(head,body);host.append(item);});
 }
 $("profileTestimonials").addEventListener("click",event=>{const link=event.target.closest("[data-profile]");if(link?.dataset.profile)openPublicProfile(link.dataset.profile);});
 $("profileTestimonialForm").addEventListener("submit",async event=>{
@@ -883,7 +882,7 @@ function showDashboardView(view){
 }
 $("profileHomeButton").addEventListener("click",()=>showDashboardView("about"));
 $("navHomeTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("home");});
-$("navProfileTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("about");});
+$("navProfileTab").addEventListener("click",event=>{event.preventDefault();if(profileViewUser){openPublicProfile(profileViewUser.username);return;}showDashboardView("about");});
 $("cancelProfileEdit").addEventListener("click",closeProfileEditor);
 function switchEditTab(tab){
   document.querySelectorAll("[data-edit-tab]").forEach(button=>button.classList.toggle("active",button.dataset.editTab===tab));
