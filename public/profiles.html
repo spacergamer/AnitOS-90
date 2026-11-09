@@ -922,7 +922,7 @@ function showDashboardView(view){
   $("profileHomeButton").classList.toggle("active",profile);$("openProfileEditor").classList.remove("active");
   document.querySelector('[data-panel-nav="postagens"]')?.classList.toggle("active",posts);
   $("navHomeTab").classList.toggle("active",home);$("navProfileTab").classList.toggle("active",profile||posts);
-  history.replaceState(null,"","/home.html?view="+(posts?"posts":home?"home":"profile"));
+  history.replaceState(null,"",profile&&location.pathname.startsWith("/profiles/")?location.pathname:"/home.html?view="+(posts?"posts":home?"home":"profile"));
   if(posts)loadPosts(true);
 }
 $("profileHomeButton").addEventListener("click",()=>{if(profileViewUser){openPublicProfile(profileViewUser.username);return;}if(currentUser?.username){openPublicProfile(currentUser.username);return;}showDashboardView("about");});
