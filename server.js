@@ -97,6 +97,8 @@ async function initializePersistence(){
  if(!db){console.warn("[persistence] DATABASE_URL não definido; usando apenas memória.");return;}
  await db.query(`CREATE TABLE IF NOT EXISTS anitos_state(id smallint PRIMARY KEY CHECK(id=1),state jsonb NOT NULL,updated_at timestamptz NOT NULL DEFAULT NOW())`);
  await initializeAuthSchema(db);
+ await db.query(`CREATE TABLE IF NOT EXISTS anitos_room_sessions (room_code text PRIMARY KEY, user_id text NOT NULL REFERENCES anitos_users(id) ON DELETE CASCADE, created_at timestamptz NOT NULL DEFAULT NOW())`);
+ await db.query("CREATE INDEX IF NOT EXISTS anitos_room_sessions_user_created_idx ON anitos_room_sessions(user_id,created_at DESC)");
  const result=await db.query("SELECT state FROM anitos_state WHERE id=1");
  const saved=result.rows[0]?.state;
  if(Array.isArray(saved)){
@@ -213,6 +215,8 @@ io.on("connection",s=>{
   if(campaignId&&!await canAccessCampaign(s.data.userId,campaignId))return error(s,"Entre na campanha com sua conta antes de criar uma sala.");
   leave(s);
   const c=code();
+  try{await db.query("INSERT INTO anitos_room_sessions(room_code,user_id) VALUES($1,$2)",[c,s.data.userId]);}
+  catch(err){console.error("[sessions] Falha ao registrar sala criada:",err.message);return error(s,"Não foi possível registrar a sessão. Tente novamente.");}
   const r={
    code:c,
    title:String(p?.title||"Sessão sem título").trim().slice(0,36)||"Sessão sem título",
