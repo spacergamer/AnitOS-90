@@ -371,7 +371,7 @@ button:disabled{opacity:.6;cursor:wait}
           </div>
           <div class="summary-details">
             <p><strong>Membro desde:</strong> <span id="memberSince">carregando...</span></p>
-            <p><strong>Resumo dos últimos 30 dias:</strong> <span id="monthlySummary">0 curtidas, 0 respostas e 0 reações</span></p>
+            <p><strong>Resumo dos últimos 30 dias:</strong> <span id="monthlySummary">0 sessões, 0 respostas e 0 reações</span></p>
             <p><strong>Frase do dia:</strong> <span id="dailyPhrase"></span></p>
           </div>
         </div>
@@ -737,6 +737,16 @@ function openPostReactionPicker(card,button,postId){
   picker.style.top=(button.offsetTop-picker.offsetHeight-6)+"px";
   const close=e=>{if(!picker.contains(e.target)&&e.target!==button){picker.remove();document.removeEventListener("pointerdown",close);}};
   setTimeout(()=>document.addEventListener("pointerdown",close),0);
+}
+async function loadMonthlySummary(){
+ try{
+  const summary=await api("/api/profile/monthly-summary",{cache:"no-store"});
+  const target=$("monthlySummary");
+  if(target)target.textContent=Number(summary.sessions||0)+" sessões, "+Number(summary.replies||0)+" respostas e "+Number(summary.reactions||0)+" reações";
+ }catch(error){
+  const target=$("monthlySummary");
+  if(target)target.textContent="Não foi possível carregar o resumo.";
+ }
 }
 async function loadPosts(ownOnly=false){const showOwn=ownOnly||$("ownPostsPanel")?.hidden===false;const feed=$(showOwn?"postFeed":"homePostFeed");try{const result=await api("/api/posts"+(showOwn?"?scope=own":""));renderPosts(result.posts||[],showOwn);const count=String(Number(result.own_post_count)||0);const counter=$("summaryPostCount");if(counter)counter.textContent=count;const ownCounter=$("ownPostsCount");if(ownCounter)ownCounter.textContent=count;const displayName=$("ownPostsDisplayName");if(displayName)displayName.textContent=currentUser?.displayName||currentUser?.username||"Usuário";}catch(error){if(feed)feed.textContent=error.message;}}
 async function showPostReplies(card,focusInput=false){
@@ -1414,7 +1424,7 @@ $("profileForm").addEventListener("submit",async event=>{
   }
 })();
 renderDemoFriends();
-(async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\/profiles\/([^/]+)\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");showDashboardView(requestedView==="profile"?"about":"home");}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
+(async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;loadMonthlySummary();pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\/profiles\/([^/]+)\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");showDashboardView(requestedView==="profile"?"about":"home");}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
 </script>
 </body>
 </html>
