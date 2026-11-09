@@ -409,6 +409,7 @@ button:disabled{opacity:.6;cursor:wait}
           </div>
         </section>
       </div>
+      <div class="orkut-box-title" id="postingsHeading" hidden>Postagens</div>
       <section class="post-feed" id="postFeed" aria-label="Postagens">
         <p class="empty-state">Carregando postagens...</p>
       </section>
@@ -653,7 +654,7 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&activeImmer
 document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&activeImmersiveVideo)closeImmersiveVideo();});
 function renderPosts(posts){
   const feed=$("postFeed");if(!feed)return;feed.replaceChildren();
-  if(!Array.isArray(posts)||!posts.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Ainda não há postagens. Seja o primeiro a publicar!";feed.append(empty);return;}
+  if(!Array.isArray(posts)||!posts.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent=$("postingsHeading")?.hidden===false?"Você ainda não publicou nada.":"Ainda não há postagens. Seja o primeiro a publicar!";feed.append(empty);return;}
   posts.forEach(post=>{
     const card=document.createElement("article");card.className="post-card";card.dataset.postId=post.id;card.dataset.subject=post.subject||"";
     const titlebar=document.createElement("div");titlebar.className="post-card-titlebar";
@@ -700,7 +701,7 @@ function openPostReactionPicker(card,button,postId){
   const close=e=>{if(!picker.contains(e.target)&&e.target!==button){picker.remove();document.removeEventListener("pointerdown",close);}};
   setTimeout(()=>document.addEventListener("pointerdown",close),0);
 }
-async function loadPosts(){try{const result=await api("/api/posts");renderPosts(result.posts||[]);const counter=$("summaryPostCount");if(counter)counter.textContent=String(Number(result.own_post_count)||0);}catch(error){const feed=$("postFeed");if(feed)feed.textContent=error.message;}}
+async function loadPosts(ownOnly=false){try{const result=await api("/api/posts"+(ownOnly?"?scope=own":""));renderPosts(result.posts||[]);const counter=$("summaryPostCount");if(counter)counter.textContent=String(Number(result.own_post_count)||0);}catch(error){const feed=$("postFeed");if(feed)feed.textContent=error.message;}}
 async function showPostReplies(card,focusInput=false){
   const postId=card.dataset.postId;let panel=card.querySelector(".post-replies");
   if(!panel){panel=document.createElement("section");panel.className="post-replies";panel.innerHTML='<div class="post-reply-list"></div><form class="post-reply-form"><input class="post-reply-input" maxlength="1000" placeholder="Escreva uma resposta..." required><button class="primary-button" type="submit">Enviar</button></form>';card.append(panel);
@@ -891,12 +892,16 @@ function restoreOwnProfileView(){
 }
 function showDashboardView(view){
   restoreOwnProfileView();
-  const profile=view==="about";
-  const home=!profile;
-  $("summaryPanel").hidden=!home;$("requestsStack").hidden=!home;$("aboutView").hidden=!profile;$("editProfilePanel").hidden=true;$("postComposerOpen").hidden=!home;$("postFeedback").hidden=!home;$("postFeed").hidden=!home;
+  const profile=view==="about",posts=view==="posts";
+  const home=!profile&&!posts;
+  $("summaryPanel").hidden=!home;$("requestsStack").hidden=!home;$("aboutView").hidden=!profile;$("editProfilePanel").hidden=true;
+  $("postComposerOpen").hidden=profile;$("postFeedback").hidden=profile;$("postFeed").hidden=profile;
+  $("postingsHeading").hidden=!posts;
   $("profileHomeButton").classList.toggle("active",profile);$("openProfileEditor").classList.remove("active");
-  $("navHomeTab").classList.toggle("active",home);$("navProfileTab").classList.toggle("active",profile);
-  history.replaceState(null,"","/home.html?view="+(home?"home":"profile"));
+  document.querySelector('[data-panel-nav="postagens"]')?.classList.toggle("active",posts);
+  $("navHomeTab").classList.toggle("active",home);$("navProfileTab").classList.toggle("active",profile||posts);
+  history.replaceState(null,"","/home.html?view="+(posts?"posts":home?"home":"profile"));
+  if(posts)loadPosts(true);
 }
 $("profileHomeButton").addEventListener("click",()=>{if(profileViewUser){openPublicProfile(profileViewUser.username);return;}showDashboardView("about");});
 $("navHomeTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("home");});
@@ -1104,6 +1109,7 @@ document.addEventListener("keydown",event=>{
 
 
 document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventListener("click",()=>{
+  if(button.dataset.panelNav==="postagens"){showDashboardView("posts");return;}
   const notice=$("dashboardNotice");
   notice.textContent=button.dataset.panelNav+" ainda não está disponível. Esta área será adicionada futuramente.";
   notice.classList.add("visible");
