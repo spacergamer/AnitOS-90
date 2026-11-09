@@ -861,7 +861,19 @@ function openProfileEditor(){
 }
 function closeProfileEditor(){showDashboardView("about");}
 $("openProfileEditor").addEventListener("click",openProfileEditor);
+function restoreOwnProfileView(){
+  if(!profileViewUser)return;
+  profileViewUser=null;
+  setProfilePreview();
+  document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);
+  document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);
+  $("openProfileEditor").hidden=false;
+  $("profileTestimonialForm").hidden=true;
+  $("profileTestimonialForm").dataset.username="";
+  $("profileTestimonials").replaceChildren();
+}
 function showDashboardView(view){
+  restoreOwnProfileView();
   const profile=view==="about";
   const home=!profile;
   $("summaryPanel").hidden=!home;$("requestsStack").hidden=!home;$("aboutView").hidden=!profile;$("editProfilePanel").hidden=true;$("postComposerOpen").hidden=!home;$("postFeedback").hidden=!home;$("postFeed").hidden=!home;
