@@ -601,8 +601,8 @@ function registerAuthRoutes(app, express, db) {
            (SELECT x.reaction FROM anitos_post_reactions x WHERE x.post_id=p.id AND x.user_id=$1) AS user_reaction,
           EXISTS(SELECT 1 FROM anitos_post_reactions x WHERE x.post_id=p.id AND x.user_id=$1) AS reacted
          FROM anitos_posts p JOIN anitos_users u ON u.id=p.user_id
-         WHERE p.visibility='public' OR p.user_id=$1
-         ORDER BY p.created_at DESC LIMIT 40`,[req.user.id]
+         WHERE ${req.query.scope === "own" ? "p.user_id=$1" : "(p.visibility='public' OR p.user_id=$1)"}
+         ORDER BY p.created_at DESC ${req.query.scope === "own" ? "" : "LIMIT 40"}`,[req.user.id]
       );
       const ownPostCount=await db.query("SELECT count(*)::int AS count FROM anitos_posts WHERE user_id=$1",[req.user.id]);
       res.json({posts: result.rows.map(post=>({...post,content:sanitizeProfileBiography(post.content)})),own_post_count:ownPostCount.rows[0]?.count||0});
