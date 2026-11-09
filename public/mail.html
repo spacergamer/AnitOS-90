@@ -329,7 +329,7 @@ button:disabled{opacity:.6;cursor:wait}
       <a class="site-tab" id="navHomeTab" href="/home">Inicio</a>
       <a class="site-tab active" id="navProfileTab" href="/home?view=profile" aria-current="page">Perfil</a>
       <a class="site-tab" id="navMailTab" href="/mailbox" aria-current="page">Correio</a>
-      <button class="site-tab" type="button" data-nav="friends">Amigos</button>
+      <a class="site-tab" id="navFriendsTab" href="/home?view=friends">Amigos</a>
       <button class="site-tab" type="button" data-nav="community">Comunidade</button>
       <button class="site-tab" type="button" data-nav="campaigns">Campanhas</button>
       <button class="site-tab" type="button" data-nav="notifications">Notificações</button>
@@ -1256,7 +1256,7 @@ document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventLis
   notice?.classList.add("visible");
 }));
 document.querySelectorAll("[data-nav]").forEach(button=>button.addEventListener("click",()=>{
-  if(button.dataset.nav==="friends"){location.href="/home?view=friends";return;}
+  if(button.dataset.nav==="friends"){window.location.assign("/home?view=friends");return;}
   if(button.dataset.nav==="mail"){location.href="/mailbox";return;}
   const labels={mail:"Correio",friends:"Amigos",community:"Comunidade",campaigns:"Campanhas",notifications:"Notificações"};
   const feature=labels[button.dataset.nav]||"Esta área";
