@@ -672,7 +672,7 @@ function renderPosts(posts){
     const author=document.createElement("button");author.type="button";author.className="post-card-author profile-link";author.dataset.profile=post.username||"";author.textContent=post.display_name||"Usuário";
     const time=document.createElement("div");time.className="post-card-time";
     const date=new Date(post.created_at);const stamp=Number.isNaN(date.getTime())?"":[String(date.getDate()).padStart(2,"0"),String(date.getMonth()+1).padStart(2,"0"),date.getFullYear()].join("-")+" "+[String(date.getHours()).padStart(2,"0"),String(date.getMinutes()).padStart(2,"0")].join(":");
-    time.textContent=stamp+" · "+(post.visibility==="private"?"Privado":"Público");
+    time.textContent=stamp+" · "+(post.visibility==="private"?"Privado":"Público")+(post.edited_at?" - (editado)":"");
     identity.append(author,time);head.append(avatar,identity);
     const content=document.createElement("div");content.className="post-card-content";content.innerHTML=post.content||"";
     const reactionBar=document.createElement("div");reactionBar.className="post-reaction-bar";
