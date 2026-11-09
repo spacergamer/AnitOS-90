@@ -358,7 +358,7 @@ button:disabled{opacity:.6;cursor:wait}
           <h1 class="summary-greeting" id="summaryGreeting">Bom dia!</h1>
           <div class="summary-counters">
             <div><strong>recados</strong><span>—</span></div>
-            <div><strong>postagens</strong><span>—</span></div>
+            <div><strong>postagens</strong><span id="summaryPostCount">0</span></div>
             <div><strong>mesas</strong><span>—</span></div>
             <div><strong>mensagens</strong><span>—</span></div>
           </div>
@@ -700,7 +700,7 @@ function openPostReactionPicker(card,button,postId){
   const close=e=>{if(!picker.contains(e.target)&&e.target!==button){picker.remove();document.removeEventListener("pointerdown",close);}};
   setTimeout(()=>document.addEventListener("pointerdown",close),0);
 }
-async function loadPosts(){try{const result=await api("/api/posts");renderPosts(result.posts||[]);}catch(error){const feed=$("postFeed");if(feed)feed.textContent=error.message;}}
+async function loadPosts(){try{const result=await api("/api/posts");renderPosts(result.posts||[]);const counter=$("summaryPostCount");if(counter)counter.textContent=String(Number(result.own_post_count)||0);}catch(error){const feed=$("postFeed");if(feed)feed.textContent=error.message;}}
 async function showPostReplies(card,focusInput=false){
   const postId=card.dataset.postId;let panel=card.querySelector(".post-replies");
   if(!panel){panel=document.createElement("section");panel.className="post-replies";panel.innerHTML='<div class="post-reply-list"></div><form class="post-reply-form"><input class="post-reply-input" maxlength="1000" placeholder="Escreva uma resposta..." required><button class="primary-button" type="submit">Enviar</button></form>';card.append(panel);
