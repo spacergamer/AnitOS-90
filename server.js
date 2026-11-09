@@ -38,11 +38,13 @@ app.use("/anitopeboard",express.static(boardDir));
 app.get("/health",(_q,r)=>r.json({ok:true}));
 app.get("/account",(_q,r)=>r.redirect(302,"/login.html"));
 app.get("/login.html",(_q,r)=>r.sendFile(path.join(__dirname,"public","login.html")));
-app.get("/home.html",(_q,r)=>r.sendFile(path.join(__dirname,"public","home.html")));
-app.get("/mail.html",(_q,r)=>r.sendFile(path.join(__dirname,"public","mail.html")));
+app.get("/home",(_q,r)=>r.sendFile(path.join(__dirname,"public","home.html")));
+app.get("/mailbox",(_q,r)=>r.sendFile(path.join(__dirname,"public","mail.html")));
+app.get("/home.html",(q,r)=>r.redirect(302,"/home"+(q.url.includes("?")?q.url.slice(q.url.indexOf("?")):"")));
+app.get("/mail.html",(_q,r)=>r.redirect(302,"/mailbox"));
 app.get("/profiles/:username",(_q,r)=>r.sendFile(path.join(__dirname,"public","profiles.html")));
 app.get("/home_old.html",(_q,r)=>r.sendFile(path.join(__dirname,"public","home_old.html")));
-app.get("/blog.html",(_q,r)=>r.redirect(302,"/home.html?view=home"));
+app.get("/blog.html",(_q,r)=>r.redirect(302,"/home"));
 app.get("/board.html",(_q,r)=>r.sendFile(path.join(__dirname,"public","board.html")));
 app.get("/room.html",async(q,r)=>{
  try{
@@ -57,7 +59,7 @@ app.get("/room.html",async(q,r)=>{
  }catch(err){console.error("[auth] Falha ao proteger RGN:",err.message);return r.redirect(302,"/login.html")}
 });
 app.get("/rgn",(_q,r)=>r.redirect(302,"/room.html"));
-app.get("/",(_q,r)=>r.redirect(302,"/home.html?view=home"));
+app.get("/",(_q,r)=>r.redirect(302,"/home"));
 
 function code(){
  let c;
