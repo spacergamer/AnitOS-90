@@ -916,7 +916,7 @@ function showDashboardView(view){
   const home=!profile&&!posts;
   $("summaryPanel").hidden=!home;$("requestsStack").hidden=!home;$("aboutView").hidden=!profile;$("ownPostsPanel").hidden=!posts;$("editProfilePanel").hidden=true;
   $("postComposerOpen").hidden=profile;$("postFeedback").hidden=profile;$("postFeed").hidden=profile;
-  $("postingsHeading").hidden=!posts;
+  const postingsHeading=$("postingsHeading");if(postingsHeading)postingsHeading.hidden=!posts;
   $("profileHomeButton").classList.toggle("active",profile);$("openProfileEditor").classList.remove("active");
   document.querySelector('[data-panel-nav="postagens"]')?.classList.toggle("active",posts);
   $("navHomeTab").classList.toggle("active",home);$("navProfileTab").classList.toggle("active",profile||posts);
