@@ -66,7 +66,7 @@ assert.doesNotMatch(loginPage, /FOTO \(URL da imagem\)|id="profilePhoto" type="u
 assert.match(loginPage, /id="registrationCredentialsModal"/);
 assert.doesNotMatch(loginPage, /window\.alert\(/);
 assert.match(loginPage, /scroll-lines/);
-assert.match(loginPage, /window\.location\.replace\("\/home\.html"\)/);
+assert.match(loginPage, /window\.location\.replace\("\/home"\)/);
 assert.doesNotMatch(loginPage, /recoveryEmail|playerEmail|email address/i);
 assert.doesNotMatch(loginPage, /id="roleField"/);
 assert.match(room, /pingTimeoutTimer=setTimeout\(\(\)=>\{/);
@@ -88,8 +88,11 @@ assert.doesNotMatch(auth, /FROM anitos_campaigns c\s+LEFT JOIN anitos_campaign_m
 // The integrated pages must resolve to the same server-side routes.
 assert.match(server, /app\.get\("\/room\.html"/);
 assert.match(server, /app\.get\("\/login\.html",\(_q,r\)=>r\.sendFile\(path\.join\(__dirname,"public","login\.html"\)\)\)/);
-assert.match(server, /app\.get\("\/home\.html",\(_q,r\)=>r\.sendFile\(path\.join\(__dirname,"public","home\.html"\)\)\)/);
-assert.match(server, /app\.get\("\/",\(_q,r\)=>r\.redirect\(302,"\/home\.html\?view=home"\)\)/);
+assert.match(server, /app\.get\("\/home",\(_q,r\)=>r\.sendFile\(path\.join\(__dirname,"public","home\.html"\)\)\)/);
+assert.match(server, /app\.get\("\/mailbox",\(_q,r\)=>r\.sendFile\(path\.join\(__dirname,"public","mail\.html"\)\)\)/);
+assert.match(server, /app\.get\("\/home\.html",\(q,r\)=>r\.redirect\(302,"\/home"/);
+assert.match(server, /app\.get\("\/mail\.html",\(_q,r\)=>r\.redirect\(302,"\/mailbox"\)\)/);
+assert.match(server, /app\.get\("\/",\(_q,r\)=>r\.redirect\(302,"\/home"\)\)/);
 assert.match(server, /app\.get\("\/account",\(_q,r\)=>r\.redirect\(302,"\/login\.html"\)\)/);
 assert.match(server, /app\.get\("\/board\.html",\(_q,r\)=>r\.sendFile\(path\.join\(__dirname,"public","board\.html"\)\)\)/);
 assert.match(server, /app\.get\("\/anitopeboard\/",\(_q,r\)=>r\.sendFile\(path\.join\(__dirname,"public","board\.html"\)\)\)/);
