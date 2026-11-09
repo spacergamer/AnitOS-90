@@ -898,9 +898,8 @@ $("postInsertYoutube").addEventListener("click",()=>{const raw=window.prompt("Co
 $("postComposerForm").addEventListener("submit",async event=>{event.preventDefault();const editor=$("postRichEditor"),button=$("postSubmitButton"),feedback=$("postFeedback"),content=editor.innerHTML.trim(),plain=editor.innerText.trim();if(!plain&&!/<(img|audio|iframe|video)\b/i.test(content)){$("postModalHint").textContent="Escreva algo ou adicione uma mídia antes de publicar.";return;}if(Array.from(plain).length>500){$("postModalHint").textContent="A publicação deve ter no máximo 500 caracteres.";return;}button.disabled=true;feedback.textContent="";$("postModalHint").textContent=editingPostId?"Salvando edição...":"Publicando...";try{if(editingPostId){await api("/api/posts/"+encodeURIComponent(editingPostId),{method:"PATCH",body:JSON.stringify({subject:$("postSubject").value.trim(),content})});}else{await api("/api/posts",{method:"POST",body:JSON.stringify({subject:$("postSubject").value.trim(),content,visibility:$("postVisibility").value})});}closePostModal();feedback.textContent="";await loadPosts();}catch(error){$("postModalHint").textContent=error.message;}finally{button.disabled=false;}});
 
 function openProfileEditor(){
-  $("summaryPanel").hidden=true;$("requestsStack").hidden=true;$("aboutView").hidden=true;$("editProfilePanel").hidden=false;$("postComposerOpen").hidden=true;$("postFeedback").hidden=true;$("postFeed").hidden=true;
-  $("openProfileEditor").classList.add("active");$("profileHomeButton").classList.remove("active");
-  $("navHomeTab").classList.remove("active");$("navProfileTab").classList.remove("active");
+  showDashboardView("edit");
+  $("openProfileEditor").classList.add("active");
   setProfilePreview();loadBannerForEditor(currentUser?.profileBanner||"");
   requestAnimationFrame(()=>{syncBannerPreviewRatio();layoutBannerCrop();});
   switchEditTab("general");
@@ -921,12 +920,15 @@ function restoreOwnProfileView(){
 }
 function showDashboardView(view){
   restoreOwnProfileView();
-  const profile=view==="about",posts=view==="posts";
-  const home=!profile&&!posts;
-  $("summaryPanel").hidden=!home;$("requestsStack").hidden=!home;$("aboutView").hidden=!profile;$("ownPostsPanel").hidden=!posts;$("editProfilePanel").hidden=true;
-  $("postComposerOpen").hidden=profile;$("postFeedback").hidden=profile;$("homePostFeed").hidden=!home;$("postFeed").hidden=!posts;
+  const profile=view==="about",posts=view==="posts",editing=view==="edit";
+  const home=!profile&&!posts&&!editing;
+  $("summaryPanel").hidden=!home;$("requestsStack").hidden=!home;$("aboutView").hidden=!profile;
+  $("ownPostsPanel").hidden=!posts;$("editProfilePanel").hidden=!editing;
+  $("postComposerOpen").hidden=profile||editing;$("postFeedback").hidden=profile||editing;
+  $("homePostFeed").hidden=!home;$("postFeed").hidden=!posts;
   const postingsHeading=$("postingsHeading");if(postingsHeading)postingsHeading.hidden=!posts;
-  $("profileHomeButton").classList.toggle("active",profile);$("openProfileEditor").classList.remove("active");
+  $("profileHomeButton").classList.toggle("active",profile);
+  $("openProfileEditor").classList.toggle("active",editing);
   document.querySelector('[data-panel-nav="postagens"]')?.classList.toggle("active",posts);
   $("navHomeTab").classList.toggle("active",home);$("navProfileTab").classList.toggle("active",profile||posts);
   history.replaceState(null,"",profile&&location.pathname.startsWith("/profiles/")?location.pathname:"/home.html?view="+(posts?"posts":home?"home":"profile"));
