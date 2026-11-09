@@ -1237,6 +1237,7 @@ document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventLis
   notice.classList.add("visible");
 }));
 document.querySelectorAll("[data-nav]").forEach(button=>button.addEventListener("click",()=>{
+  if(button.dataset.nav==="friends"){showDashboardView("friends");return;}
   if(button.dataset.nav==="mail"){location.href="/mailbox";return;}
   const labels={mail:"Correio",friends:"Amigos",community:"Comunidade",campaigns:"Campanhas",notifications:"Notificações"};
   const feature=labels[button.dataset.nav]||"Esta área";
