@@ -287,9 +287,9 @@ button:disabled{opacity:.6;cursor:wait}
 @media(max-width:760px){.site-footer{margin:18px 0 20px;padding:9px 7px;gap:6px 9px;font-size:18px}}
 
 
-.profile-link{border:0;background:none;padding:0;color:var(--blue);font:inherit;font-weight:bold;text-decoration:underline;cursor:pointer}.profile-link:hover{color:#0000cc}
+.profile-link{border:0;background:none;padding:0;color:var(--blue);font:inherit;font-weight:bold;text-decoration:none;cursor:pointer}.profile-link:hover{color:#0000cc;text-decoration:underline}
 .reply-thread{margin-left:22px;padding-left:10px;border-left:2px solid #aaa}.post-reply-tools{display:flex;gap:12px;margin-top:4px}.post-reply-tools button{border:0;background:none;padding:0;color:var(--blue);font:17px 'VT323',monospace;text-decoration:underline;cursor:pointer}.post-reply-children{display:grid;gap:7px;margin-top:7px}
-.public-profile-backdrop{position:fixed;inset:0;z-index:10030;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:12px}.public-profile-modal{width:min(760px,100%);max-height:calc(100dvh - 24px);overflow:auto;background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:5px 5px #000;padding:5px}.public-profile-cover{height:150px;background:linear-gradient(120deg,#008080,#000080);background-size:cover;background-position:center;border:2px inset #888}.public-profile-identity{display:flex;align-items:flex-end;gap:12px;margin-top:-30px;padding:0 10px 10px;position:relative}.public-profile-avatar{width:82px;height:82px;object-fit:cover;border:3px solid #fff;background:#ddd}.public-profile-details{background:#e5e5e5;border:2px inset #888;padding:10px;margin-top:8px}.public-profile-testimonials{display:grid;gap:8px;margin:8px 0}.public-testimonial{background:#fff;border:1px solid #aaa;padding:7px}.public-testimonial-form{display:flex;gap:7px}.public-testimonial-form input{min-width:0;flex:1}.public-profile-close{float:right}
+.public-profile-testimonials{display:grid;gap:8px;margin:8px 0}.public-testimonial{background:#fff;border:1px solid #aaa;padding:7px}.public-testimonial-form{display:flex;gap:7px}.public-testimonial-form input{min-width:0;flex:1}
 .emoji-picker-trigger{min-width:34px!important;width:36px;height:32px;padding:3px!important;display:inline-flex;align-items:center;justify-content:center}.emoji-picker-trigger img{width:24px;height:24px}.emoji-picker{position:fixed;z-index:10040;display:grid;grid-template-columns:repeat(8,34px);gap:4px;padding:7px;background:#c0c0c0;border:2px outset #eee;box-shadow:3px 3px #000;max-width:calc(100vw - 24px);max-height:220px;overflow:auto}.emoji-picker[hidden]{display:none}.emoji-picker button{width:34px;height:34px;padding:3px;background:#eee;border:1px outset #fff;cursor:pointer}.emoji-picker button:hover{background:#fff;border-style:inset}.emoji-picker img{width:26px;height:26px;object-fit:contain}.anitope-emoji{display:inline-block;width:1.35em;height:1.35em;object-fit:contain;vertical-align:-.28em;margin:0 .04em}</style>
 </head>
 <body>
@@ -472,6 +472,7 @@ button:disabled{opacity:.6;cursor:wait}
       <div class="about-view" id="aboutView" hidden>
         <section class="orkut-box"><div class="orkut-box-title">Sobre mim</div><div class="orkut-box-content"><div id="aboutFields"><p class="about-empty">Nenhuma informação adicionada ainda.</p></div></div></section>
         <section class="orkut-box"><div class="orkut-box-title">Biografia</div><div class="orkut-box-content"><div class="profile-bio" id="aboutBio">Nenhuma biografia adicionada.</div></div></section>
+        <section class="orkut-box" id="profileTestimonialsPanel"><div class="orkut-box-title">Depoimentos</div><div class="orkut-box-content"><div id="profileTestimonials" class="public-profile-testimonials"></div><form id="profileTestimonialForm" class="public-testimonial-form" hidden><input id="profileTestimonialInput" maxlength="1000" placeholder="Escreva um depoimento..." required><button class="primary-button" type="submit">Enviar</button></form><p id="profileTestimonialFeedback" class="muted"></p></div></section>
       </div>
     </section>
     <div class="social-side-stack">
@@ -537,19 +538,11 @@ button:disabled{opacity:.6;cursor:wait}
     <button type="button" class="video-immersive-close" aria-label="Fechar tela cheia" title="Fechar">×</button>
   </div>
 </div>
-<div id="publicProfileBackdrop" class="public-profile-backdrop" hidden>
-  <section class="public-profile-modal" role="dialog" aria-modal="true" aria-label="Perfil público">
-    <div class="post-modal-titlebar"><span id="publicProfileTitle">Perfil</span><button id="publicProfileClose" class="post-modal-close" type="button" aria-label="Fechar">×</button></div>
-    <div class="public-profile-cover" id="publicProfileCover"></div>
-    <div class="public-profile-identity"><img id="publicProfileAvatar" class="public-profile-avatar" alt=""><div><strong id="publicProfileName"></strong><div id="publicProfileHandle" class="profile-handle"></div></div></div>
-    <div class="public-profile-details"><div id="publicProfileFields"></div><div id="publicProfileBio" class="profile-bio"></div></div>
-    <div class="public-profile-details"><strong>Depoimentos</strong><div id="publicTestimonials" class="public-profile-testimonials"></div><form id="publicTestimonialForm" class="public-testimonial-form"><input id="publicTestimonialInput" maxlength="1000" placeholder="Escreva um depoimento..." required><button class="primary-button" type="submit">Enviar</button></form><p id="publicTestimonialFeedback" class="muted"></p></div>
-  </section>
-</div>
 <div id="anitopeEmojiPicker" class="emoji-picker" hidden></div>
 <script>
 const $ = id => document.getElementById(id);
 let currentUser = null;
+let profileViewUser = null;
 let clockOverrideMinutes = null;
 let forceSleepMessage = false;
 
@@ -746,34 +739,49 @@ $("postFeed").addEventListener("click",async event=>{
 });
 async function openPublicProfile(username){
   if(!username)return;
-  const backdrop=$("publicProfileBackdrop");backdrop.hidden=false;$("publicProfileTitle").textContent="Carregando perfil...";$("publicTestimonials").replaceChildren();$("publicProfileFields").textContent="";$("publicProfileBio").textContent="";
-  try{
-    const result=await api("/api/public-profile/"+encodeURIComponent(username));const p=result.profile;
-    $("publicProfileTitle").textContent="Perfil de "+p.displayName;$("publicProfileName").textContent=p.displayName;$("publicProfileHandle").textContent="@"+p.username;
-    $("publicProfileAvatar").src=postAvatar(p.profilePhoto,p.displayName);$("publicProfileCover").style.backgroundImage=p.profileBanner?"url("+JSON.stringify(p.profileBanner)+")":"";
-    const fields=$("publicProfileFields");const rows=Array.isArray(p.customFields)?p.customFields:[];
-    const details=p.profileDetails||{};[["País",details.country],["Gênero",details.gender==="Não exibir"?"":details.gender],["Estado Civil",details.civilStatus],["Atividades",details.activities],["Escolaridade",details.education],["Curso",details.course],["Profissão",details.profession]].forEach(([k,v])=>{if(v)rows.push({label:k,value:v});});
-    rows.forEach(f=>{if(f.label&&f.value){const line=document.createElement("p");line.textContent=f.label+": ";const strong=document.createElement("strong");strong.textContent=f.value;line.append(strong);fields.append(line);}});
-    $("publicProfileBio").innerHTML=details.biography||"";
-    const testimonials=await api("/api/public-profile/"+encodeURIComponent(username)+"/testimonials");renderPublicTestimonials(testimonials.testimonials||[]);
-    $("publicTestimonialForm").dataset.username=username;
-    $("publicTestimonialForm").hidden=p.id===currentUser?.id;
-    $("publicTestimonialFeedback").textContent="";
-  }catch(error){$("publicProfileTitle").textContent="Perfil indisponível";$("publicProfileFields").textContent=error.message;$("publicTestimonialForm").hidden=true;}
+  window.location.href="/home.html?view=profile&user="+encodeURIComponent(username);
+}
+async function loadPublicProfilePage(username){
+  profileViewUser=null;
+  $("aboutFields").textContent="Carregando perfil...";
+  $("aboutBio").textContent="";
+  $("profileTestimonials").replaceChildren();
+  $("profileTestimonialForm").hidden=true;
+  const result=await api("/api/public-profile/"+encodeURIComponent(username));
+  const p=result.profile;
+  profileViewUser={...p,profileDetails:p.profileDetails||{},customFields:p.customFields||[]};
+  $("profileDisplayName").textContent=p.displayName||p.username;
+  $("profileHandle").textContent="@"+p.username;
+  $("profileAvatar").src=postAvatar(p.profilePhoto,p.displayName);
+  $("profileCover").style.backgroundImage=p.profileBanner?"url("+JSON.stringify(p.profileBanner)+")":"";
+  $("profileExtra").textContent="";
+  $("openProfileEditor").hidden=true;
+  $("openProfileEditor").classList.remove("active");
+  document.querySelectorAll(".profile-menu-section").forEach((section,index)=>{if(index===0)section.hidden=true;});
+  document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=true);
+  $("aboutView").hidden=false;
+  $("summaryPanel").hidden=true;$("requestsStack").hidden=true;$("postComposerOpen").hidden=true;$("postFeedback").hidden=true;$("postFeed").hidden=true;$("editProfilePanel").hidden=true;
+  $("profileHomeButton").classList.add("active");
+  $("navHomeTab").classList.remove("active");$("navProfileTab").classList.add("active");
+  history.replaceState(null,"","/home.html?view=profile&user="+encodeURIComponent(p.username));
+  renderAboutMe();
+  const testimonials=await api("/api/public-profile/"+encodeURIComponent(p.username)+"/testimonials");
+  renderPublicTestimonials(testimonials.testimonials||[]);
+  $("profileTestimonialForm").dataset.username=p.username;
+  $("profileTestimonialForm").hidden=p.id===currentUser?.id;
+  $("profileTestimonialFeedback").textContent="";
 }
 function renderPublicTestimonials(items){
-  const host=$("publicTestimonials");host.replaceChildren();
+  const host=$("profileTestimonials");host.replaceChildren();
   if(!items.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="Ainda não há depoimentos.";host.append(empty);return;}
   items.forEach(t=>{const item=document.createElement("div");item.className="public-testimonial";const author=document.createElement("button");author.type="button";author.className="profile-link";author.dataset.profile=t.username||"";author.textContent=t.display_name||"Usuário";const body=document.createElement("div");body.textContent=t.content;item.append(author,body);host.append(item);});
 }
-$("publicProfileClose").addEventListener("click",()=>{$("publicProfileBackdrop").hidden=true;});
-$("publicProfileBackdrop").addEventListener("click",event=>{if(event.target===$("publicProfileBackdrop"))$("publicProfileBackdrop").hidden=true;});
-$("publicTestimonials").addEventListener("click",event=>{const link=event.target.closest("[data-profile]");if(link?.dataset.profile)openPublicProfile(link.dataset.profile);});
-$("publicTestimonialForm").addEventListener("submit",async event=>{
-  event.preventDefault();const form=event.currentTarget,input=$("publicTestimonialInput"),button=form.querySelector("button"),username=form.dataset.username,content=input.value.trim();if(!content||!username)return;
+$("profileTestimonials").addEventListener("click",event=>{const link=event.target.closest("[data-profile]");if(link?.dataset.profile)openPublicProfile(link.dataset.profile);});
+$("profileTestimonialForm").addEventListener("submit",async event=>{
+  event.preventDefault();const form=event.currentTarget,input=$("profileTestimonialInput"),button=form.querySelector("button"),username=form.dataset.username,content=input.value.trim();if(!content||!username)return;
   button.disabled=true;
-  try{await api("/api/public-profile/"+encodeURIComponent(username)+"/testimonials",{method:"POST",body:JSON.stringify({content})});input.value="";const result=await api("/api/public-profile/"+encodeURIComponent(username)+"/testimonials");renderPublicTestimonials(result.testimonials||[]);$("publicTestimonialFeedback").textContent="";}
-  catch(error){$("publicTestimonialFeedback").textContent=error.message;}
+  try{await api("/api/public-profile/"+encodeURIComponent(username)+"/testimonials",{method:"POST",body:JSON.stringify({content})});input.value="";const result=await api("/api/public-profile/"+encodeURIComponent(username)+"/testimonials");renderPublicTestimonials(result.testimonials||[]);$("profileTestimonialFeedback").textContent="";}
+  catch(error){$("profileTestimonialFeedback").textContent=error.message;}
   finally{button.disabled=false;}
 });
 const ANITOPE_EMOJI_FILES=["LMAO","VERY-ANGRY","alien","angel","angry","bigeyed","blush","cheerful","cool","cry","devil","dizzy","ermm","getlost","grin","happy","heart","kissing","laughing","ninja","noface","orkut-bigsmile","orkut-confused","orkut-cool","orkut-funny","orkut-pacman","orkut-sad","orkut-smile","orkut-surprised","orkut-wink","pacman","pinch","pouty","sad","shocked","sick","sideways","silly","sleeping","smile","tongue","unsure","w00t","wassat","whistling","wink","wub"];
@@ -1169,15 +1177,16 @@ $("profileBannerPreview").addEventListener("pointercancel",()=>{bannerDrag=null;
 window.addEventListener("resize",()=>{syncBannerPreviewRatio();layoutBannerCrop();});
 function profileText(value){return String(value??"").trim();}
 function renderAboutMe(){
-  const d=currentUser?.profileDetails||{},host=$("aboutFields");host.replaceChildren();
+  const profileUser=profileViewUser||currentUser;
+  const d=profileUser?.profileDetails||{},host=$("aboutFields");host.replaceChildren();
   const rows=[
-    ["País",d.country],["Gênero",d.gender==="Não exibir"?"":d.gender],["Estado Civil",d.civilStatus],["Por que escolheu a Anitope Science?",currentUser?.motivation||d.motivation],
+    ["País",d.country],["Gênero",d.gender==="Não exibir"?"":d.gender],["Estado Civil",d.civilStatus],["Por que escolheu a Anitope Science?",profileUser?.motivation||d.motivation],
     ["Filhos",d.childrenVisibility==="visible"?String(d.childrenCount??0):""],
     ["Animais de estimação",d.petsVisibility==="visible"?d.petNames:""],
     ["Maioridade",d.showAge?(d.under18?"Menor de 18 anos":"Maior de 18 anos"):""],
     ["Atividades",d.activities],["Grau de escolaridade",d.education],["Faculdade",d.college],["Diploma",d.diploma],["Curso",d.course],["Setor",d.sector],["Profissão",d.profession]
   ];
-  if(Array.isArray(currentUser?.customFields))currentUser.customFields.forEach(field=>{const label=profileText(field?.label),value=profileText(field?.value);if(label&&value)rows.push([label,value]);});
+  if(Array.isArray(profileUser?.customFields))profileUser.customFields.forEach(field=>{const label=profileText(field?.label),value=profileText(field?.value);if(label&&value)rows.push([label,value]);});
   const visibleRows=rows.filter(row=>profileText(row[1]));
   const table=document.createElement("table");table.className="about-fields";
   visibleRows.forEach(([label,value])=>{const tr=table.insertRow(),cell=tr.insertCell();cell.append(document.createTextNode(label+": "));const strong=document.createElement("strong");strong.textContent=value;cell.append(strong);});
@@ -1296,7 +1305,7 @@ $("profileForm").addEventListener("submit",async event=>{
   }
 })();
 renderDemoFriends();
-(async function bootBlog(){try{const result=await api("/api/auth/me");currentUser=result.user;pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const requestedView=new URLSearchParams(location.search).get("view");showDashboardView(requestedView==="profile"?"about":"home");}catch{window.location.replace("/login.html?reason=session");}})();
+(async function bootBlog(){try{const result=await api("/api/auth/me");currentUser=result.user;pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),username=params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");showDashboardView(requestedView==="profile"?"about":"home");}}catch(error){if(new URLSearchParams(location.search).has("user")){const notice=$("dashboardNotice");notice.textContent="Não foi possível carregar este perfil: "+error.message;notice.classList.add("visible");}else window.location.replace("/login.html?reason=session");}})();
 </script>
 </body>
 </html>
