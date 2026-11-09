@@ -528,7 +528,6 @@ function registerAuthRoutes(app, express, db) {
 
   app.get("/api/profile/monthly-summary", requireAuth, async (req,res) => {
     try{
-      const since="30 days";
       const [sessionRows,replies,reactions]=await Promise.all([
         db.query("SELECT created_at FROM anitos_room_sessions WHERE user_id=$1 AND created_at>=now()-interval '30 days' ORDER BY created_at ASC",[req.user.id]),
         db.query("SELECT count(*)::int AS count FROM anitos_post_replies r JOIN anitos_posts p ON p.id=r.post_id WHERE p.user_id=$1 AND r.user_id<>$1 AND r.created_at>=now()-interval '30 days'",[req.user.id]),
