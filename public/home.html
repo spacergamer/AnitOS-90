@@ -374,6 +374,15 @@ button:disabled{opacity:.6;cursor:wait}
         <span class="post-composer-prompt" id="postComposerPrompt">O que você está pensando?</span>
       </button>
       <p class="post-feedback" id="postFeedback" role="status" aria-live="polite"></p>
+      <div class="requests-stack" id="requestsStack">
+        <section class="orkut-box dashboard-widget" id="requestsPanel">
+          <div class="orkut-box-title">Pedidos</div>
+          <div class="orkut-box-content">
+            <h2>Novos pedidos de amizade (<span id="friendRequestCount">0</span>)</h2>
+            <div id="friendRequestList"><p class="empty-state">Você ainda não recebeu pedidos de amizade.</p></div>
+          </div>
+        </section>
+      </div>
       <section class="post-feed home-post-feed" id="homePostFeed" aria-label="Feed de publicações"><p class="empty-state">Carregando postagens...</p></section>
       <div class="post-modal-backdrop" id="postModalBackdrop" hidden></div>
       <section class="post-modal orkut-box" id="postModal" role="dialog" aria-modal="true" aria-labelledby="postModalTitle" hidden>
@@ -401,15 +410,6 @@ button:disabled{opacity:.6;cursor:wait}
           <div class="post-modal-footer"><span class="post-modal-hint" id="postModalHint" role="status"></span><span class="post-char-count" id="postCharCount">0/500</span><button class="primary-button post-publish-button" id="postSubmitButton" type="submit">Publicar</button></div>
         </form>
       </section>
-      <div class="requests-stack" id="requestsStack">
-        <section class="orkut-box dashboard-widget" id="requestsPanel">
-          <div class="orkut-box-title">Pedidos</div>
-          <div class="orkut-box-content">
-            <h2>Novos pedidos de amizade (<span id="friendRequestCount">0</span>)</h2>
-            <div id="friendRequestList"><p class="empty-state">Você ainda não recebeu pedidos de amizade.</p></div>
-          </div>
-        </section>
-      </div>
       <section class="orkut-box own-posts-panel" id="ownPostsPanel" hidden>
         <div class="orkut-box-title">Suas postagens (<span id="ownPostsCount">0</span>)</div>
         <div class="orkut-box-content own-posts-content">
