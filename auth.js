@@ -540,8 +540,10 @@ function registerAuthRoutes(app, express, db) {
     if(!req.user.dev)return sendError(res,403,"Somente contas DEV podem publicar atualizações no Correio.");
     const category=req.body?.category==="account"?"account":"site";
     const title=typeof req.body?.title==="string"?req.body.title.trim().slice(0,120):"";
-    const content=typeof req.body?.content==="string"?req.body.content.trim().slice(0,12000):"";
+    const rawContent=typeof req.body?.content==="string"?req.body.content.trim():"";
+    const content=sanitizeProfileBiography(rawContent).trim();
     if(!title||!content)return sendError(res,400,"Informe o título e o texto da atualização.");
+    if(Array.from(getPostVisibleText(content)).length>12000)return sendError(res,400,"O comunicado deve ter no máximo 12.000 caracteres.");
     try{
       const id=crypto.randomUUID();
       const result=await db.query(
