@@ -335,9 +335,9 @@ button:disabled{opacity:.6;cursor:wait}
   <nav class="site-nav" aria-label="Navegação principal">
     <div class="site-nav-group site-nav-left">
       <a class="site-tab" id="navHomeTab" href="/home">Inicio</a>
-      <a class="site-tab active" id="navProfileTab" href="/home?view=profile" aria-current="page">Perfil</a>
+      <a class="site-tab active" id="navProfileTab" href="/profiles" aria-current="page">Perfil</a>
       <a class="site-tab" href="/mailbox">Correio</a>
-      <a class="site-tab" id="navFriendsTab" href="/home?view=friends">Amigos</a>
+      <a class="site-tab" id="navFriendsTab" href="/friends">Amigos</a>
       <button class="site-tab" type="button" data-nav="community">Comunidade</button>
       <button class="site-tab" type="button" data-nav="campaigns">Campanhas</button>
       <button class="site-tab" type="button" data-nav="notifications">Notificações</button>
@@ -1020,13 +1020,13 @@ function showDashboardView(view){
   $("navHomeTab").classList.toggle("active",home);
   $("navProfileTab").classList.toggle("active",profile||posts||editing);
   $("navFriendsTab").classList.toggle("active",friends);
-  history.replaceState(null,"","/home?view="+(friends?"friends":profile?"profile":posts?"posts":home?"home":"profile"));
+  if(!friends&&!profile&&!posts&&!editing)history.replaceState(null,"","/home");
   if(posts)loadPosts(true);
 }
 $("profileHomeButton").addEventListener("click",()=>showDashboardView("about"));
 $("navHomeTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("home");});
-$("navProfileTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("about");});
-$("navFriendsTab").addEventListener("click",event=>{event.preventDefault();window.location.assign("/home?view=friends");});
+
+
 $("cancelProfileEdit").addEventListener("click",closeProfileEditor);
 function switchEditTab(tab){
   document.querySelectorAll("[data-edit-tab]").forEach(button=>button.classList.toggle("active",button.dataset.editTab===tab));
@@ -1237,7 +1237,7 @@ document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventLis
   notice.classList.add("visible");
 }));
 document.querySelectorAll("[data-nav]").forEach(button=>button.addEventListener("click",()=>{
-  if(button.dataset.nav==="friends"){window.location.assign("/home?view=friends");return;}
+  if(button.dataset.nav==="friends"){window.location.assign("/friends");return;}
   if(button.dataset.nav==="mail"){location.href="/mailbox";return;}
   const labels={mail:"Correio",friends:"Amigos",community:"Comunidade",campaigns:"Campanhas",notifications:"Notificações"};
   const feature=labels[button.dataset.nav]||"Esta área";
