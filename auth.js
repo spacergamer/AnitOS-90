@@ -529,7 +529,7 @@ function registerAuthRoutes(app, express, db) {
   app.get("/api/mail/updates", requireAuth, async (_req,res) => {
     try{
       const result=await db.query("SELECT id,category,title,content,author_name,created_at FROM anitos_mail_updates ORDER BY created_at DESC LIMIT 200");
-      res.json({updates:result.rows});
+      res.json({updates:result.rows.map(update=>({...update,content:sanitizeProfileBiography(update.content)}))});
     }catch(err){
       console.error("[mail] Falha ao listar atualizações:",err.message);
       sendError(res,500,"Não foi possível carregar o Correio.");
