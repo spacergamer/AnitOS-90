@@ -776,7 +776,7 @@ async function showPostReplies(card,focusInput=false){
   list.querySelectorAll(".post-reply-tools [data-reply-react]").forEach(button=>button.addEventListener("click",async()=>{button.disabled=true;try{await api("/api/posts/"+encodeURIComponent(postId)+"/replies/"+encodeURIComponent(button.dataset.replyReact)+"/react",{method:"POST",body:JSON.stringify({reaction:button.dataset.ownReaction||"smile"})});await showPostReplies(card);}catch(error){button.disabled=false;button.title=error.message;}}));
   if(focusInput)panel.querySelector(".post-reply-input").focus();
 }
-$("postFeed").addEventListener("click",async event=>{
+["postFeed","homePostFeed"].forEach(feedId=>$(feedId).addEventListener("click",async event=>{
   const profileLink=event.target.closest("[data-profile]");
   if(profileLink?.dataset.profile){event.preventDefault();openPublicProfile(profileLink.dataset.profile);return;}
   const button=event.target.closest("button[data-action]");if(!button)return;
@@ -795,7 +795,7 @@ $("postFeed").addEventListener("click",async event=>{
     }
   }catch(error){const feedback=$("postFeedback");if(feedback)feedback.textContent=error.message;}
   finally{button.disabled=false;}
-});
+}));
 async function openPublicProfile(username){
   if(!username)return;
   window.location.href="/profiles/"+encodeURIComponent(username);
