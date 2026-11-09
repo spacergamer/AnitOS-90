@@ -920,13 +920,13 @@ async function loadPublicProfilePage(username){
   $("profileExtra").textContent="";
   const isOwnProfile=p.id===currentUser?.id;
   $("openProfileEditor").hidden=!isOwnProfile;
-  $("openProfileEditor").classList.remove("active");
+  $("openProfileEditor")?.classList.remove("active");
   document.querySelectorAll(".profile-menu-section").forEach((section,index)=>{if(index===0)section.hidden=!isOwnProfile;});
   document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=true);
   $("aboutView").hidden=false;
   $("summaryPanel").hidden=true;$("requestsStack").hidden=true;$("postComposerOpen").hidden=true;$("postFeedback").hidden=true;$("homePostFeed").hidden=true;$("postFeed").hidden=true;$("ownPostsPanel").hidden=true;$("editProfilePanel").hidden=true;
-  $("profileHomeButton").classList.add("active");
-  $("navHomeTab").classList.remove("active");$("navProfileTab").classList.add("active");
+  $("profileHomeButton")?.classList.add("active");
+  $("navHomeTab")?.classList.remove("active");$("navProfileTab")?.classList.add("active");
   history.replaceState(null,"","/profiles/"+encodeURIComponent(p.username));
   renderAboutMe();
   const testimonials=await api("/api/public-profile/"+encodeURIComponent(p.username)+"/testimonials");
@@ -1026,19 +1026,19 @@ function showDashboardView(view){
   restoreOwnProfileView();
   const profile=view==="about",posts=view==="posts",editing=view==="edit",mail=view==="mail";
   const home=!profile&&!posts&&!editing&&!mail;
-  $("dashboardGrid").classList.toggle("mail-view",mail);
+  $("dashboardGrid")?.classList.toggle("mail-view",mail);
   $("summaryPanel").hidden=!home;$("requestsStack").hidden=!home;$("aboutView").hidden=!profile;
   $("ownPostsPanel").hidden=!posts;$("editProfilePanel").hidden=!editing;$("mailPanel").hidden=!mail;
   
   $("postComposerOpen").hidden=profile||editing||mail;$("postFeedback").hidden=profile||editing||mail;
   $("homePostFeed").hidden=!home;$("postFeed").hidden=!posts;
   const postingsHeading=$("postingsHeading");if(postingsHeading)postingsHeading.hidden=!posts;
-  $("profileHomeButton").classList.toggle("active",profile);
-  $("openProfileEditor").classList.toggle("active",editing);
+  $("profileHomeButton")?.classList.toggle("active",profile);
+  $("openProfileEditor")?.classList.toggle("active",editing);
   document.querySelector('[data-panel-nav="postagens"]')?.classList.toggle("active",posts);
   
   
-  $("navHomeTab").classList.toggle("active",home);$("navProfileTab").classList.toggle("active",profile||posts);
+  $("navHomeTab")?.classList.toggle("active",home);$("navProfileTab")?.classList.toggle("active",profile||posts);
   if(mail)history.replaceState(null,"","/mail.html");else history.replaceState(null,"",profile&&location.pathname.startsWith("/profiles/")?location.pathname:"/home.html?view="+(posts?"posts":home?"home":"profile"));
   if(posts)loadPosts(true);
   if(mail){$("mailDevComposer").hidden=!currentUser?.dev;loadMailUpdates();}
@@ -1253,7 +1253,7 @@ document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventLis
   if(button.dataset.panelNav==="correio"){location.href="/mail.html";return;}
   const notice=$("dashboardNotice");
   notice.textContent=button.dataset.panelNav+" ainda não está disponível. Esta área será adicionada futuramente.";
-  notice.classList.add("visible");
+  notice?.classList.add("visible");
 }));
 document.querySelectorAll("[data-nav]").forEach(button=>button.addEventListener("click",()=>{
   if(button.dataset.nav==="mail"){location.href="/mail.html";return;}
