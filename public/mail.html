@@ -328,7 +328,7 @@ button:disabled{opacity:.6;cursor:wait}
     <div class="site-nav-group site-nav-left">
       <a class="site-tab" id="navHomeTab" href="/home.html?view=home">Inicio</a>
       <a class="site-tab active" id="navProfileTab" href="/home.html?view=profile" aria-current="page">Perfil</a>
-      <a class="site-tab" href="/mail.html">Correio</a>
+      <a class="site-tab" id="navMailTab" href="/mail.html" aria-current="page">Correio</a>
       <button class="site-tab" type="button" data-nav="friends">Amigos</button>
       <button class="site-tab" type="button" data-nav="community">Comunidade</button>
       <button class="site-tab" type="button" data-nav="campaigns">Campanhas</button>
@@ -515,7 +515,7 @@ button:disabled{opacity:.6;cursor:wait}
       </div>
     </section>
       <section class="orkut-box mail-panel" id="mailPanel" hidden>
-        <div class="orkut-box-title">Atualizações</div>
+        <div class="orkut-box-title">Correio</div>
         <div class="orkut-box-content mail-panel-content">
           <p class="mail-intro">Atualizações oficiais do site e da sua conta.</p>
           <section class="mail-dev-composer" id="mailDevComposer" hidden>
@@ -1038,7 +1038,7 @@ function showDashboardView(view){
   document.querySelector('[data-panel-nav="postagens"]')?.classList.toggle("active",posts);
   
   
-  $("navHomeTab")?.classList.toggle("active",home);$("navProfileTab")?.classList.toggle("active",profile||posts);
+  $("navHomeTab")?.classList.toggle("active",home);$("navProfileTab")?.classList.toggle("active",profile||posts);$("navMailTab")?.classList.toggle("active",mail);
   if(mail)history.replaceState(null,"","/mail.html");else history.replaceState(null,"",profile&&location.pathname.startsWith("/profiles/")?location.pathname:"/home.html?view="+(posts?"posts":home?"home":"profile"));
   if(posts)loadPosts(true);
   if(mail){$("mailDevComposer").hidden=!currentUser?.dev;loadMailUpdates();}
