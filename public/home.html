@@ -103,6 +103,12 @@ button:disabled{opacity:.6;cursor:wait}
 .profile-banner-panel .profile-cover{height:170px;width:100%;background:linear-gradient(120deg,#008080,#000080);background-size:cover;background-position:center;border:2px inset var(--dark)}
 .profile-panel{grid-area:auto}
 .dashboard-main{grid-area:center;display:grid;gap:14px;align-content:start;min-width:0}
+.dashboard-grid.friends-mode{grid-template-columns:260px minmax(0,1fr);grid-template-areas:"profile center"}
+.dashboard-grid.friends-mode .social-side-stack{display:none!important}
+.dashboard-grid.friends-mode .dashboard-main>:not(#friendsPagePanel){display:none!important}
+.friends-page-panel{min-width:0}.friends-page-tabs{display:flex;flex-wrap:wrap;gap:3px;margin:0 0 12px;border-bottom:2px solid #555}.friends-page-tab{padding:6px 13px;background:#c0c0c0;border:2px outset #fff;border-bottom:0;color:#111;font:21px VT323,monospace;cursor:pointer}.friends-page-tab[aria-selected=true]{background:#e5e5e5;font-weight:bold;position:relative;top:1px;border-bottom:2px solid #e5e5e5}.friends-page-heading{margin:0 0 12px;font-size:25px;font-weight:normal}.friends-page-album{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #999}.friends-page-empty{grid-column:1/-1;padding:24px 12px;text-align:center;color:#555;background:#dedede;border:1px dashed #999;margin:0}
+@media(max-width:760px){.dashboard-grid.friends-mode{grid-template-columns:1fr}.dashboard-grid.friends-mode .profile-sidebar{grid-template-columns:minmax(0,280px)}.friends-page-album{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:460px){.friends-page-album{grid-template-columns:1fr}}
 .summary-panel{margin:0}.own-posts-panel{margin:0}.own-posts-content{display:grid;gap:10px}.own-posts-display-name{margin:0;color:#111;font-weight:bold}.own-posts-feed{display:grid;gap:12px;min-width:0}
 .requests-stack{display:grid;gap:0;align-content:start;min-width:0}
 .post-composer{display:flex;align-items:center;gap:10px;padding:9px;background:#e5e5e5;border:2px inset #777;min-width:0}
@@ -328,7 +334,7 @@ button:disabled{opacity:.6;cursor:wait}
       <a class="site-tab" id="navHomeTab" href="/home">Inicio</a>
       <a class="site-tab active" id="navProfileTab" href="/home?view=profile" aria-current="page">Perfil</a>
       <a class="site-tab" href="/mailbox">Correio</a>
-      <a class="site-tab" href="/friends">Amigos</a>
+      <a class="site-tab" id="navFriendsTab" href="/home?view=friends">Amigos</a>
       <button class="site-tab" type="button" data-nav="community">Comunidade</button>
       <button class="site-tab" type="button" data-nav="campaigns">Campanhas</button>
       <button class="site-tab" type="button" data-nav="notifications">Notificações</button>
@@ -342,7 +348,7 @@ button:disabled{opacity:.6;cursor:wait}
   <div id="navMessage" class="nav-message" role="status" aria-live="polite"></div>
 </header>
 <main>
-  <div class="dashboard-grid">
+  <div class="dashboard-grid" id="dashboardGrid">
     <div class="profile-sidebar">
       <aside class="profile-panel orkut-box">
       <div class="orkut-box-title">Perfil</div>
@@ -512,6 +518,21 @@ button:disabled{opacity:.6;cursor:wait}
         <section class="orkut-box"><div class="orkut-box-title">Biografia</div><div class="orkut-box-content"><div class="profile-bio" id="aboutBio">Nenhuma biografia adicionada.</div></div></section>
         <section class="orkut-box" id="profileTestimonialsPanel"><div class="orkut-box-title">Depoimentos</div><div class="orkut-box-content"><div id="profileTestimonials" class="public-profile-testimonials"></div><form id="profileTestimonialForm" class="public-testimonial-form" hidden><input id="profileTestimonialInput" maxlength="1000" placeholder="Escreva um depoimento..." required><button class="primary-button" type="submit">Enviar</button></form><p id="profileTestimonialFeedback" class="muted"></p></div></section>
       </div>
+      <section class="orkut-box friends-page-panel" id="friendsPagePanel" hidden aria-labelledby="friendsPageTitle">
+        <div class="orkut-box-title" id="friendsPageTitle">Amigos</div>
+        <div class="orkut-box-content">
+          <nav class="friends-page-tabs" aria-label="Categorias de amigos" role="tablist">
+            <button class="friends-page-tab" type="button" role="tab" aria-selected="true" aria-controls="friendsPageContent" id="friendsPageTabFriends" data-friends-view="friends">Amigos</button>
+            <button class="friends-page-tab" type="button" role="tab" aria-selected="false" aria-controls="friendsPageContent" id="friendsPageTabBlocked" data-friends-view="blocked">Bloqueados</button>
+            <button class="friends-page-tab" type="button" role="tab" aria-selected="false" aria-controls="friendsPageContent" id="friendsPageTabReceived" data-friends-view="received">Pedidos recebidos</button>
+            <button class="friends-page-tab" type="button" role="tab" aria-selected="false" aria-controls="friendsPageContent" id="friendsPageTabSent" data-friends-view="sent">Pedidos enviados</button>
+          </nav>
+          <h2 class="friends-page-heading" id="friendsPageHeading">Meus amigos</h2>
+          <div id="friendsPageContent" role="tabpanel" aria-labelledby="friendsPageTabFriends" tabindex="0">
+            <div class="friends-page-album" id="friendsPageAlbum"><p class="friends-page-empty">Sua lista de amigos aparecerá aqui.</p></div>
+          </div>
+        </div>
+      </section>
     </section>
     <div class="social-side-stack">
       <section class="orkut-box profile-banner-panel" id="bannerPanel" aria-label="Bandeira">
@@ -969,23 +990,33 @@ function restoreOwnProfileView(){
   $("profileTestimonialForm").dataset.username="";
   $("profileTestimonials").replaceChildren();
 }
+document.querySelectorAll("[data-friends-view]").forEach(tab=>tab.addEventListener("click",()=>{
+  document.querySelectorAll("[data-friends-view]").forEach(item=>item.setAttribute("aria-selected",String(item===tab)));
+  const view=tab.dataset.friendsView;
+  const headings={friends:"Meus amigos",blocked:"Pessoas bloqueadas",received:"Pedidos recebidos",sent:"Pedidos enviados"};
+  const messages={friends:"Sua lista de amigos aparecerá aqui.",blocked:"Você ainda não bloqueou ninguém.",received:"Você não tem pedidos de amizade recebidos.",sent:"Você não enviou pedidos de amizade."};
+  $("friendsPageHeading").textContent=headings[view];
+  const empty=document.createElement("p");empty.className="friends-page-empty";empty.textContent=messages[view];
+  $("friendsPageAlbum").replaceChildren(empty);
+  $("friendsPageContent").setAttribute("aria-labelledby",tab.id);
+}));
 function showDashboardView(view){
   restoreOwnProfileView();
-  const profile=view==="about",posts=view==="posts",editing=view==="edit";
-  const home=!profile&&!posts&&!editing;
+  const profile=view==="about",posts=view==="posts",editing=view==="edit",friends=view==="friends";
+  const home=!profile&&!posts&&!editing&&!friends;
   $("summaryPanel").hidden=!home;$("requestsStack").hidden=!home;$("aboutView").hidden=!profile;
-  $("ownPostsPanel").hidden=!posts;$("editProfilePanel").hidden=!editing;
-  
-  $("postComposerOpen").hidden=profile||editing;$("postFeedback").hidden=profile||editing;
+  $("ownPostsPanel").hidden=!posts;$("editProfilePanel").hidden=!editing;$("friendsPagePanel").hidden=!friends;
+  $("postComposerOpen").hidden=profile||editing||friends;$("postFeedback").hidden=profile||editing||friends;
   $("homePostFeed").hidden=!home;$("postFeed").hidden=!posts;
   const postingsHeading=$("postingsHeading");if(postingsHeading)postingsHeading.hidden=!posts;
+  $("dashboardGrid").classList.toggle("friends-mode",friends);
   $("profileHomeButton").classList.toggle("active",profile);
   $("openProfileEditor").classList.toggle("active",editing);
   document.querySelector('[data-panel-nav="postagens"]')?.classList.toggle("active",posts);
-  
-  
-  $("navHomeTab").classList.toggle("active",home);$("navProfileTab").classList.toggle("active",profile||posts);
-  history.replaceState(null,"",profile&&location.pathname.startsWith("/profiles/")?location.pathname:"/home?view="+(posts?"posts":home?"home":"profile"));
+  $("navHomeTab").classList.toggle("active",home);
+  $("navProfileTab").classList.toggle("active",profile||posts);
+  $("navFriendsTab").classList.toggle("active",friends);
+  history.replaceState(null,"","/home?view="+(friends?"friends":posts?"posts":home?"home":"profile"));
   if(posts)loadPosts(true);
 }
 $("profileHomeButton").addEventListener("click",()=>{if(profileViewUser){openPublicProfile(profileViewUser.username);return;}if(currentUser?.username){openPublicProfile(currentUser.username);return;}showDashboardView("about");});
@@ -1447,7 +1478,7 @@ $("profileForm").addEventListener("submit",async event=>{
   }
 })();
 renderDemoFriends();
-(async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;loadMonthlySummary();pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\/profiles\/([^/]+)\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");if(requestedView==="mail"){location.replace("/mailbox");return;}showDashboardView(requestedView==="profile"?"about":requestedView==="posts"?"posts":"home");}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
+(async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;loadMonthlySummary();pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\/profiles\/([^/]+)\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");if(requestedView==="mail"){location.replace("/mailbox");return;}showDashboardView(requestedView==="profile"?"about":requestedView==="posts"?"posts":requestedView==="friends"?"friends":"home");}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
 </script>
 </body>
 </html>
