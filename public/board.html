@@ -3223,12 +3223,12 @@
             if (!remoteCampaignId) {
                 // O dashboard integrado nunca deve abrir em modo local/anônimo.
                 // A campanha é o escopo de segurança e persistência do Mestre.
-                window.location.replace('/home.html?reason=select-campaign');
+                window.location.replace('/home?reason=select-campaign');
                 return;
             }
             // A interface completa do ANITOPEBOARD é exclusiva para desktop.
             if (window.matchMedia && window.matchMedia('(max-width: 760px)').matches) {
-                window.location.replace('/home.html?reason=desktop');
+                window.location.replace('/home?reason=desktop');
                 return;
             }
             try {
@@ -3237,7 +3237,7 @@
                 if (!response.ok || !payload.campaign) throw new Error(payload.error || 'Faça login para abrir esta campanha.');
                 if (!payload.campaign.is_owner) {
                     alert('O ANITOPEBOARD completo é exclusivo do Mestre. Entre na conta de Jogador para acessar as fichas atribuídas.');
-                    window.location.href = '/home.html';
+                    window.location.href = '/home';
                     return;
                 }
                 const remoteData = payload.campaign.data;
@@ -3253,7 +3253,7 @@
                     const importLocal = confirm('Esta campanha ainda não tem dados no banco. Deseja copiar para ela os dados MGR_DATA deste navegador? Isso preserva o armazenamento local e cria uma cópia na campanha.');
                     if (!importLocal) {
                         alert('Campanha remota não alterada. Você voltou à central para escolher outra ação.');
-                        window.location.href = '/home.html';
+                        window.location.href = '/home';
                         return;
                     }
                     // Import only after explicit confirmation. Keep the legacy MGR_DATA
@@ -3275,7 +3275,7 @@
                 status.title = 'Menu principal';
                 status.textContent = '⌂';
                 status.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:10001;width:28px;height:28px;padding:0;border:1px solid #05ffa1;background:#000;color:#05ffa1;font:18px var(--font-sys);cursor:pointer;opacity:.45;';
-                status.addEventListener('click', () => { window.location.href = '/home.html'; });
+                status.addEventListener('click', () => { window.location.href = '/home'; });
                 status.addEventListener('mouseenter', () => { status.style.opacity = '1'; });
                 status.addEventListener('mouseleave', () => { status.style.opacity = '.45'; });
                 document.body.appendChild(status);
@@ -3285,7 +3285,7 @@
             } catch (error) {
                 console.error('[ANITOPEBOARD] Não foi possível abrir a campanha:', error);
                 alert(error.message || 'Não foi possível abrir a campanha. Faça login e tente novamente.');
-                window.location.href = '/home.html';
+                window.location.href = '/home';
             }
         }
         initializeCampaignSession();
