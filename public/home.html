@@ -1026,7 +1026,7 @@ function showDashboardView(view){
 $("profileHomeButton").addEventListener("click",()=>showDashboardView("about"));
 $("navHomeTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("home");});
 $("navProfileTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("about");});
-$("navFriendsTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("friends");});
+$("navFriendsTab").addEventListener("click",event=>{event.preventDefault();window.location.assign("/home?view=friends");});
 $("cancelProfileEdit").addEventListener("click",closeProfileEditor);
 function switchEditTab(tab){
   document.querySelectorAll("[data-edit-tab]").forEach(button=>button.classList.toggle("active",button.dataset.editTab===tab));
@@ -1237,7 +1237,7 @@ document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventLis
   notice.classList.add("visible");
 }));
 document.querySelectorAll("[data-nav]").forEach(button=>button.addEventListener("click",()=>{
-  if(button.dataset.nav==="friends"){showDashboardView("friends");return;}
+  if(button.dataset.nav==="friends"){window.location.assign("/home?view=friends");return;}
   if(button.dataset.nav==="mail"){location.href="/mailbox";return;}
   const labels={mail:"Correio",friends:"Amigos",community:"Comunidade",campaigns:"Campanhas",notifications:"Notificações"};
   const feature=labels[button.dataset.nav]||"Esta área";
