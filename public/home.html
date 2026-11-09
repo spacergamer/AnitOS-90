@@ -722,7 +722,7 @@ async function showPostReplies(card,focusInput=false){
         const emoji=makeAnitopeEmoji(name);emoji.alt=name;reaction.append(emoji,document.createTextNode(" "+count));reactionBar.append(reaction);
       });
       const tools=document.createElement("div");tools.className="post-reply-tools";
-      const own=document.createElement("button");own.type="button";own.className="post-reaction-own";own.hidden=!reply.user_reaction;own.title="Remover sua reação";own.dataset.replyReact=reply.id;
+      const own=document.createElement("button");own.type="button";own.className="post-reaction-own";own.hidden=!reply.user_reaction;own.title="Remover sua reação";own.dataset.replyReact=reply.id;own.dataset.ownReaction=reply.user_reaction||"";
       if(reply.user_reaction)own.append(makeAnitopeEmoji(reply.user_reaction));
       const react=document.createElement("button");react.type="button";react.dataset.replyReactPicker=reply.id;react.textContent="Reagir";
       const answer=document.createElement("button");answer.type="button";answer.dataset.replyAnswer=reply.id;answer.textContent="Responder";
@@ -751,7 +751,7 @@ async function showPostReplies(card,focusInput=false){
     const rect=button.getBoundingClientRect();picker.style.position="fixed";picker.style.left=Math.max(8,Math.min(rect.left,innerWidth-300))+"px";picker.style.top=Math.max(8,Math.min(rect.bottom+4,innerHeight-60))+"px";document.body.append(picker);
     const close=event=>{if(!picker.contains(event.target)&&event.target!==button){picker.remove();document.removeEventListener("pointerdown",close);}};setTimeout(()=>document.addEventListener("pointerdown",close),0);
   }));
-  list.querySelectorAll(".post-reply-tools [data-reply-react]").forEach(button=>button.addEventListener("click",async()=>{button.disabled=true;try{await api("/api/posts/"+encodeURIComponent(postId)+"/replies/"+encodeURIComponent(button.dataset.replyReact)+"/react",{method:"POST",body:JSON.stringify({reaction:button.querySelector("img")?.alt?.replace(/^:/,"").replace(/:$/,"")||"smile"})});await showPostReplies(card);}catch(error){button.disabled=false;button.title=error.message;}}));
+  list.querySelectorAll(".post-reply-tools [data-reply-react]").forEach(button=>button.addEventListener("click",async()=>{button.disabled=true;try{await api("/api/posts/"+encodeURIComponent(postId)+"/replies/"+encodeURIComponent(button.dataset.replyReact)+"/react",{method:"POST",body:JSON.stringify({reaction:button.dataset.ownReaction||"smile"})});await showPostReplies(card);}catch(error){button.disabled=false;button.title=error.message;}}));
   if(focusInput)panel.querySelector(".post-reply-input").focus();
 }
 $("postFeed").addEventListener("click",async event=>{
