@@ -287,6 +287,9 @@ button:disabled{opacity:.6;cursor:wait}
 @media(max-width:760px){.site-footer{margin:18px 0 20px;padding:9px 7px;gap:6px 9px;font-size:18px}}
 
 
+.profile-link{border:0;background:none;padding:0;color:var(--blue);font:inherit;font-weight:bold;text-decoration:underline;cursor:pointer}.profile-link:hover{color:#0000cc}
+.reply-thread{margin-left:22px;padding-left:10px;border-left:2px solid #aaa}.post-reply-tools{display:flex;gap:12px;margin-top:4px}.post-reply-tools button{border:0;background:none;padding:0;color:var(--blue);font:17px 'VT323',monospace;text-decoration:underline;cursor:pointer}.post-reply-children{display:grid;gap:7px;margin-top:7px}
+.public-profile-backdrop{position:fixed;inset:0;z-index:10030;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:12px}.public-profile-modal{width:min(760px,100%);max-height:calc(100dvh - 24px);overflow:auto;background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:5px 5px #000;padding:5px}.public-profile-cover{height:150px;background:linear-gradient(120deg,#008080,#000080);background-size:cover;background-position:center;border:2px inset #888}.public-profile-identity{display:flex;align-items:flex-end;gap:12px;margin-top:-30px;padding:0 10px 10px;position:relative}.public-profile-avatar{width:82px;height:82px;object-fit:cover;border:3px solid #fff;background:#ddd}.public-profile-details{background:#e5e5e5;border:2px inset #888;padding:10px;margin-top:8px}.public-profile-testimonials{display:grid;gap:8px;margin:8px 0}.public-testimonial{background:#fff;border:1px solid #aaa;padding:7px}.public-testimonial-form{display:flex;gap:7px}.public-testimonial-form input{min-width:0;flex:1}.public-profile-close{float:right}
 </style>
 </head>
 <body>
@@ -534,6 +537,15 @@ button:disabled{opacity:.6;cursor:wait}
     <button type="button" class="video-immersive-close" aria-label="Fechar tela cheia" title="Fechar">×</button>
   </div>
 </div>
+<div id="publicProfileBackdrop" class="public-profile-backdrop" hidden>
+  <section class="public-profile-modal" role="dialog" aria-modal="true" aria-label="Perfil público">
+    <div class="post-modal-titlebar"><span id="publicProfileTitle">Perfil</span><button id="publicProfileClose" class="post-modal-close" type="button" aria-label="Fechar">×</button></div>
+    <div class="public-profile-cover" id="publicProfileCover"></div>
+    <div class="public-profile-identity"><img id="publicProfileAvatar" class="public-profile-avatar" alt=""><div><strong id="publicProfileName"></strong><div id="publicProfileHandle" class="profile-handle"></div></div></div>
+    <div class="public-profile-details"><div id="publicProfileFields"></div><div id="publicProfileBio" class="profile-bio"></div></div>
+    <div class="public-profile-details"><strong>Depoimentos</strong><div id="publicTestimonials" class="public-profile-testimonials"></div><form id="publicTestimonialForm" class="public-testimonial-form"><input id="publicTestimonialInput" maxlength="1000" placeholder="Escreva um depoimento..." required><button class="primary-button" type="submit">Enviar</button></form><p id="publicTestimonialFeedback" class="muted"></p></div>
+  </section>
+</div>
 <script>
 const $ = id => document.getElementById(id);
 let currentUser = null;
@@ -662,7 +674,7 @@ function renderPosts(posts){
     const head=document.createElement("div");head.className="post-card-head";
     const avatar=document.createElement("img");avatar.className="post-card-avatar";avatar.src=postAvatar(post.profile_photo_url,post.display_name);avatar.alt="Foto de "+(post.display_name||"usuário");
     const identity=document.createElement("div");
-    const author=document.createElement("div");author.className="post-card-author";author.textContent=post.display_name||"Usuário";
+    const author=document.createElement("button");author.type="button";author.className="post-card-author profile-link";author.dataset.profile=post.username||"";author.textContent=post.display_name||"Usuário";
     const time=document.createElement("div");time.className="post-card-time";
     const date=new Date(post.created_at);const stamp=Number.isNaN(date.getTime())?"":[String(date.getDate()).padStart(2,"0"),String(date.getMonth()+1).padStart(2,"0"),date.getFullYear()].join("-")+" "+[String(date.getHours()).padStart(2,"0"),String(date.getMinutes()).padStart(2,"0")].join(":");
     time.textContent=stamp+" · "+(post.visibility==="private"?"Privado":"Público");
@@ -680,14 +692,41 @@ async function loadPosts(){try{const result=await api("/api/posts");renderPosts(
 async function showPostReplies(card,focusInput=false){
   const postId=card.dataset.postId;let panel=card.querySelector(".post-replies");
   if(!panel){panel=document.createElement("section");panel.className="post-replies";panel.innerHTML='<div class="post-reply-list"></div><form class="post-reply-form"><input class="post-reply-input" maxlength="1000" placeholder="Escreva uma resposta..." required><button class="primary-button" type="submit">Enviar</button></form>';card.append(panel);
-    panel.querySelector("form").addEventListener("submit",async event=>{event.preventDefault();const input=panel.querySelector("input");const content=input.value.trim();if(!content)return;const button=panel.querySelector("button");button.disabled=true;try{await api("/api/posts/"+encodeURIComponent(postId)+"/replies",{method:"POST",body:JSON.stringify({content})});input.value="";await showPostReplies(card);}catch(error){input.setCustomValidity(error.message);input.reportValidity();input.setCustomValidity("");}finally{button.disabled=false;}});
+    panel.querySelector("form").addEventListener("submit",async event=>{event.preventDefault();const input=panel.querySelector(".post-reply-input");const content=input.value.trim();if(!content)return;const button=panel.querySelector("form button");button.disabled=true;try{await api("/api/posts/"+encodeURIComponent(postId)+"/replies",{method:"POST",body:JSON.stringify({content})});input.value="";await showPostReplies(card);}catch(error){input.setCustomValidity(error.message);input.reportValidity();input.setCustomValidity("");}finally{button.disabled=false;}});
   }
   const result=await api("/api/posts/"+encodeURIComponent(postId)+"/replies");const list=panel.querySelector(".post-reply-list");list.replaceChildren();
   if(!result.replies?.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Ainda não há respostas.";list.append(empty);}
-  (result.replies||[]).forEach(reply=>{const item=document.createElement("div");item.className="post-reply-item";const img=document.createElement("img");img.className="post-reply-avatar";img.src=postAvatar(reply.profile_photo_url,reply.display_name);img.alt="";const copy=document.createElement("div");copy.className="post-reply-copy";const name=document.createElement("strong");name.textContent=reply.display_name+" ";const text=document.createElement("span");text.textContent=reply.content;copy.append(name,text);item.append(img,copy);list.append(item);});
-  if(focusInput)panel.querySelector("input").focus();
+  const children=new Map();(result.replies||[]).forEach(reply=>{const key=reply.parent_reply_id||"";if(!children.has(key))children.set(key,[]);children.get(key).push(reply);});
+  const renderLevel=(parent,host)=>{
+    (children.get(parent)||[]).forEach(reply=>{
+      const item=document.createElement("div");item.className="post-reply-item";item.dataset.replyId=reply.id;
+      const img=document.createElement("img");img.className="post-reply-avatar";img.src=postAvatar(reply.profile_photo_url,reply.display_name);img.alt="";
+      const copy=document.createElement("div");copy.className="post-reply-copy";
+      const name=document.createElement("button");name.type="button";name.className="profile-link";name.dataset.profile=reply.username||"";name.textContent=reply.display_name||"Usuário";
+      const text=document.createElement("span");text.textContent=" "+reply.content;copy.append(name,text);
+      const tools=document.createElement("div");tools.className="post-reply-tools";
+      const react=document.createElement("button");react.type="button";react.dataset.replyReact=reply.id;react.textContent=(reply.reacted?"Reagido":"Reagir")+" ("+(reply.reaction_count||0)+")";
+      const answer=document.createElement("button");answer.type="button";answer.dataset.replyAnswer=reply.id;answer.textContent="Responder";
+      tools.append(react,answer);copy.append(tools);item.append(img,copy);host.append(item);
+      const nested=children.get(reply.id)||[];
+      if(nested.length){const branch=document.createElement("div");branch.className="reply-thread post-reply-children";host.append(branch);renderLevel(reply.id,branch);}
+    });
+  };
+  renderLevel("",list);
+  list.querySelectorAll("[data-reply-answer]").forEach(button=>button.addEventListener("click",()=>{
+    const item=button.closest(".post-reply-item");let form=item.querySelector(":scope > .post-reply-copy > .post-reply-form");
+    if(form){form.remove();return;}
+    form=document.createElement("form");form.className="post-reply-form";form.innerHTML='<input class="post-reply-input" maxlength="1000" placeholder="Responder a este comentário..." required><button class="primary-button" type="submit">Enviar</button>';
+    item.querySelector(".post-reply-copy").append(form);
+    form.addEventListener("submit",async event=>{event.preventDefault();const input=form.querySelector("input");const content=input.value.trim();if(!content)return;const submit=form.querySelector("button");submit.disabled=true;try{await api("/api/posts/"+encodeURIComponent(postId)+"/replies",{method:"POST",body:JSON.stringify({content,parentReplyId:button.dataset.replyAnswer})});await showPostReplies(card);}catch(error){input.setCustomValidity(error.message);input.reportValidity();input.setCustomValidity("");}finally{submit.disabled=false;}});
+    form.querySelector("input").focus();
+  }));
+  list.querySelectorAll("[data-reply-react]").forEach(button=>button.addEventListener("click",async()=>{button.disabled=true;try{await api("/api/posts/"+encodeURIComponent(postId)+"/replies/"+encodeURIComponent(button.dataset.replyReact)+"/react",{method:"POST",body:"{}"});await showPostReplies(card);}catch(error){button.textContent=error.message;}finally{button.disabled=false;}}));
+  if(focusInput)panel.querySelector(".post-reply-input").focus();
 }
 $("postFeed").addEventListener("click",async event=>{
+  const profileLink=event.target.closest("[data-profile]");
+  if(profileLink?.dataset.profile){event.preventDefault();openPublicProfile(profileLink.dataset.profile);return;}
   const button=event.target.closest("button[data-action]");if(!button)return;
   const card=button.closest(".post-card");if(!card)return;
   const action=button.dataset.action,postId=card.dataset.postId;
@@ -699,18 +738,41 @@ $("postFeed").addEventListener("click",async event=>{
     else if(action==="delete"){if(!confirm("Excluir esta postagem?"))return;await api("/api/posts/"+encodeURIComponent(postId),{method:"DELETE"});await loadPosts();}
     else if(action==="edit"){
       const content=card.querySelector(".post-card-content");if(!content)return;
-      editingPostId=postId;
-      $("postModalTitle").textContent="Editar publicação";
-      $("postSubmitButton").textContent="Salvar edição";
-      $("postSubject").value=card.dataset.subject||"";
-      $("postVisibility").value="public";
-      $("postRichEditor").innerHTML=content.innerHTML;
-      $("postModalHint").textContent="";
-      updatePostCharCount();
-      $("postModalBackdrop").hidden=false;$("postModal").hidden=false;document.body.style.overflow="hidden";
-      return;
+      editingPostId=postId;$("postModalTitle").textContent="Editar publicação";$("postSubmitButton").textContent="Salvar edição";$("postSubject").value=card.dataset.subject||"";$("postVisibility").value="public";$("postRichEditor").innerHTML=content.innerHTML;$("postModalHint").textContent="";updatePostCharCount();$("postModalBackdrop").hidden=false;$("postModal").hidden=false;document.body.style.overflow="hidden";return;
     }
   }catch(error){const feedback=$("postFeedback");if(feedback)feedback.textContent=error.message;}
+  finally{button.disabled=false;}
+});
+async function openPublicProfile(username){
+  if(!username)return;
+  const backdrop=$("publicProfileBackdrop");backdrop.hidden=false;$("publicProfileTitle").textContent="Carregando perfil...";$("publicTestimonials").replaceChildren();$("publicProfileFields").textContent="";$("publicProfileBio").textContent="";
+  try{
+    const result=await api("/api/public-profile/"+encodeURIComponent(username));const p=result.profile;
+    $("publicProfileTitle").textContent="Perfil de "+p.displayName;$("publicProfileName").textContent=p.displayName;$("publicProfileHandle").textContent="@"+p.username;
+    $("publicProfileAvatar").src=postAvatar(p.profilePhoto,p.displayName);$("publicProfileCover").style.backgroundImage=p.profileBanner?"url("+JSON.stringify(p.profileBanner)+")":"";
+    const fields=$("publicProfileFields");const rows=Array.isArray(p.customFields)?p.customFields:[];
+    const details=p.profileDetails||{};[["País",details.country],["Gênero",details.gender==="Não exibir"?"":details.gender],["Estado Civil",details.civilStatus],["Atividades",details.activities],["Escolaridade",details.education],["Curso",details.course],["Profissão",details.profession]].forEach(([k,v])=>{if(v)rows.push({label:k,value:v});});
+    rows.forEach(f=>{if(f.label&&f.value){const line=document.createElement("p");line.textContent=f.label+": ";const strong=document.createElement("strong");strong.textContent=f.value;line.append(strong);fields.append(line);}});
+    $("publicProfileBio").innerHTML=details.biography||"";
+    const testimonials=await api("/api/public-profile/"+encodeURIComponent(username)+"/testimonials");renderPublicTestimonials(testimonials.testimonials||[]);
+    $("publicTestimonialForm").dataset.username=username;
+    $("publicTestimonialForm").hidden=p.id===currentUser?.id;
+    $("publicTestimonialFeedback").textContent="";
+  }catch(error){$("publicProfileTitle").textContent="Perfil indisponível";$("publicProfileFields").textContent=error.message;$("publicTestimonialForm").hidden=true;}
+}
+function renderPublicTestimonials(items){
+  const host=$("publicTestimonials");host.replaceChildren();
+  if(!items.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="Ainda não há depoimentos.";host.append(empty);return;}
+  items.forEach(t=>{const item=document.createElement("div");item.className="public-testimonial";const author=document.createElement("button");author.type="button";author.className="profile-link";author.dataset.profile=t.username||"";author.textContent=t.display_name||"Usuário";const body=document.createElement("div");body.textContent=t.content;item.append(author,body);host.append(item);});
+}
+$("publicProfileClose").addEventListener("click",()=>{$("publicProfileBackdrop").hidden=true;});
+$("publicProfileBackdrop").addEventListener("click",event=>{if(event.target===$("publicProfileBackdrop"))$("publicProfileBackdrop").hidden=true;});
+$("publicTestimonials").addEventListener("click",event=>{const link=event.target.closest("[data-profile]");if(link?.dataset.profile)openPublicProfile(link.dataset.profile);});
+$("publicTestimonialForm").addEventListener("submit",async event=>{
+  event.preventDefault();const form=event.currentTarget,input=$("publicTestimonialInput"),button=form.querySelector("button"),username=form.dataset.username,content=input.value.trim();if(!content||!username)return;
+  button.disabled=true;
+  try{await api("/api/public-profile/"+encodeURIComponent(username)+"/testimonials",{method:"POST",body:JSON.stringify({content})});input.value="";const result=await api("/api/public-profile/"+encodeURIComponent(username)+"/testimonials");renderPublicTestimonials(result.testimonials||[]);$("publicTestimonialFeedback").textContent="";}
+  catch(error){$("publicTestimonialFeedback").textContent=error.message;}
   finally{button.disabled=false;}
 });
 let postSavedRange=null;
