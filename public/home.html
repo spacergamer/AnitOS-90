@@ -167,9 +167,10 @@ button:disabled{opacity:.6;cursor:wait}
 .post-card-author{font-weight:bold;color:var(--blue);font-size:22px;line-height:1.05}
 .post-card-time{font-size:17px;color:#444;margin-top:3px}
 .post-card-content{margin:0 0 9px;padding:0;background:transparent;border:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.2;min-height:0}
-.post-card-actions{display:flex;gap:16px;border-top:1px solid #888;padding-top:7px}
+.post-card-actions{display:flex;align-items:center;gap:16px;border-top:1px solid #888;padding-top:7px}
 .post-card-actions button,.post-replies-toggle{border:0;background:none;color:#000080;text-decoration:underline;font:19px 'VT323',monospace;cursor:pointer;padding:0}
 .post-card-actions button:disabled{opacity:.55;cursor:default}
+.post-card-actions .post-immersive-action{margin-left:auto;border:0;background:none;color:#000080;text-decoration:underline;font:19px 'VT323',monospace;cursor:pointer;padding:0}
 .post-replies{margin-top:9px;padding:9px;background:#dedede;border:2px inset #888}
 .post-reply-list{display:grid;gap:7px;margin-bottom:8px}
 .post-reply-item{display:flex;gap:8px;align-items:flex-start}
@@ -639,10 +640,7 @@ function enhancePostVideos(root){
       wrapper=document.createElement("div");wrapper.className="post-media-align";
       media.parentNode.insertBefore(wrapper,media);wrapper.append(media);
     }
-    if(wrapper.querySelector(".post-media-expand"))return;
-    const button=document.createElement("button");button.type="button";button.className="post-media-expand";button.textContent="⛶";button.title="Assistir em tela cheia com CRT";button.setAttribute("aria-label","Assistir em tela cheia com CRT");
-    button.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();openImmersiveVideo(wrapper);});
-    wrapper.append(button);
+    wrapper.querySelectorAll(".post-media-expand").forEach(button=>button.remove());
   });
 }
 document.addEventListener("keydown",event=>{if(event.key==="Escape"&&activeImmersiveVideo)closeImmersiveVideo();});
@@ -674,6 +672,7 @@ function renderPosts(posts){
     const reply=document.createElement("button");reply.type="button";reply.dataset.action="reply";reply.textContent="Responder";
     const react=document.createElement("button");react.type="button";react.dataset.action="react";react.textContent=(post.reacted?"Reagido":"Reagir")+" ("+(post.reaction_count||0)+")";
     actions.append(reply,react);
+    if(content.querySelector("video, iframe[src*='youtube-nocookie.com/embed/']")){const immersive=document.createElement("button");immersive.type="button";immersive.className="post-immersive-action";immersive.textContent="Modo imersão";immersive.addEventListener("click",()=>{const wrapper=content.querySelector(".post-media-align");if(wrapper)openImmersiveVideo(wrapper);});actions.append(immersive);}
     body.append(head,content,actions);card.append(titlebar,body);feed.append(card);enhancePostVideos(content);
   });
 }
