@@ -218,6 +218,7 @@ async function applyLegacyAuthSchema(db) {
     );
     CREATE INDEX IF NOT EXISTS anitos_posts_created_idx ON anitos_posts(created_at DESC);
     ALTER TABLE anitos_posts ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'public';
+    ALTER TABLE anitos_posts ADD COLUMN IF NOT EXISTS edited_at timestamptz;
     ALTER TABLE anitos_posts DROP CONSTRAINT IF EXISTS anitos_posts_content_check;
     ALTER TABLE anitos_posts DROP CONSTRAINT IF EXISTS anitos_posts_content_length_check;
     ALTER TABLE anitos_posts ADD CONSTRAINT anitos_posts_content_length_check CHECK (char_length(content) BETWEEN 1 AND 1600000);
@@ -591,7 +592,7 @@ function registerAuthRoutes(app, express, db) {
   app.get("/api/posts", requireAuth, async (req, res) => {
     try {
       const result = await db.query(
-        `SELECT p.id,p.subject,p.content,p.created_at,p.visibility,p.user_id,
+        `SELECT p.id,p.subject,p.content,p.created_at,p.visibility,p.edited_at,p.user_id,
           coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,
           split_part(coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário'),' ',1) AS short_name,
           u.username,u.profile_photo_url,
@@ -641,7 +642,7 @@ function registerAuthRoutes(app, express, db) {
     if(!visibleText&&!/<(img|audio|iframe)\b/i.test(content))return sendError(res,400,"A postagem não pode ficar vazia.");
     if(Array.from(visibleText).length>500)return sendError(res,400,"A publicação deve ter no máximo 500 caracteres.");
     try{
-      const result=await db.query("UPDATE anitos_posts SET subject=$1,content=$2 WHERE id=$3 AND user_id=$4 RETURNING id,subject,content,created_at,visibility",[subject,content,req.params.id,req.user.id]);
+      const result=await db.query("UPDATE anitos_posts SET subject=$1,content=$2,edited_at=now() WHERE id=$3 AND user_id=$4 RETURNING id,subject,content,created_at,visibility,edited_at",[subject,content,req.params.id,req.user.id]);
       if(!result.rows[0])return sendError(res,404,"Postagem não encontrada ou você não é o autor.");
       res.json({post:result.rows[0]});
     }catch(err){console.error("[posts] Falha ao editar:",err.message);sendError(res,500,"Não foi possível editar a postagem.");}
