@@ -167,7 +167,7 @@ button:disabled{opacity:.6;cursor:wait}
 .post-card-author{font-weight:bold;color:var(--blue);font-size:22px;line-height:1.05}
 .post-card-time{font-size:17px;color:#444;margin-top:3px}
 .post-card-content{margin:0 0 9px;padding:0;background:transparent;border:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.2;min-height:0}
-.post-card-actions{display:flex;align-items:center;gap:16px;border-top:1px solid #888;padding-top:7px}
+.post-card-actions{position:relative;display:flex;align-items:center;gap:16px;border-top:1px solid #888;padding-top:7px}
 .post-card-actions button,.post-replies-toggle{border:0;background:none;color:#000080;text-decoration:underline;font:19px 'VT323',monospace;cursor:pointer;padding:0}
 .post-card-actions button:disabled{opacity:.55;cursor:default}
 .post-card-actions .post-immersive-action{margin-left:auto;border:0;background:none;color:#000080;text-decoration:underline;font:19px 'VT323',monospace;cursor:pointer;padding:0}
@@ -717,8 +717,11 @@ function openPostReactionPicker(card,button,postId){
     option.addEventListener("click",async()=>{option.disabled=true;try{await api("/api/posts/"+encodeURIComponent(postId)+"/react",{method:"POST",body:JSON.stringify({reaction:name})});picker.remove();await loadPosts();}catch(error){option.title=error.message;option.disabled=false;}});
     picker.append(option);
   });
-  const rect=button.getBoundingClientRect();picker.style.left=Math.max(8,Math.min(rect.left,innerWidth-300))+"px";picker.style.top=Math.max(8,Math.min(rect.bottom+4,innerHeight-190))+"px";
-  card.append(picker);
+  const actions=button.parentElement;
+  actions.append(picker);
+  const maxLeft=Math.max(0,actions.clientWidth-picker.offsetWidth);
+  picker.style.left=Math.max(0,Math.min(button.offsetLeft+(button.offsetWidth-picker.offsetWidth)/2,maxLeft))+"px";
+  picker.style.top=(button.offsetTop-picker.offsetHeight-6)+"px";
   const close=e=>{if(!picker.contains(e.target)&&e.target!==button){picker.remove();document.removeEventListener("pointerdown",close);}};
   setTimeout(()=>document.addEventListener("pointerdown",close),0);
 }
