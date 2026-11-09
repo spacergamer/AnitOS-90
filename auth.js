@@ -656,25 +656,82 @@ function registerAuthRoutes(app, express, db) {
     try{
       const visible=await db.query("SELECT id FROM anitos_posts WHERE id=$1 AND (visibility='public' OR user_id=$2)",[req.params.id,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Postagem não encontrada.");
-      const result=await db.query(`SELECT r.id,r.content,r.created_at,r.user_id,
-        coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,u.profile_photo_url
+      const result=await db.query(`SELECT r.id,r.content,r.created_at,r.user_id,r.parent_reply_id,
+        coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,u.username,u.profile_photo_url,
+        (SELECT count(*)::int FROM anitos_reply_reactions x WHERE x.reply_id=r.id) AS reaction_count,
+        EXISTS(SELECT 1 FROM anitos_reply_reactions x WHERE x.reply_id=r.id AND x.user_id=$2) AS reacted
         FROM anitos_post_replies r JOIN anitos_users u ON u.id=r.user_id
-        WHERE r.post_id=$1 ORDER BY r.created_at ASC LIMIT 100`,[req.params.id]);
+        WHERE r.post_id=$1 ORDER BY r.created_at ASC LIMIT 300`,[req.params.id,req.user.id]);
       res.json({replies:result.rows});
     }catch(err){console.error("[posts] Falha ao listar respostas:",err.message);sendError(res,500,"Não foi possível carregar as respostas.");}
   });
 
   app.post("/api/posts/:id/replies", requireAuth, async (req,res) => {
     const content=typeof req.body?.content==="string"?req.body.content.trim():"";
+    const parentReplyId=typeof req.body?.parentReplyId==="string"?req.body.parentReplyId:"";
     if(!content)return sendError(res,400,"Escreva uma resposta.");
     if(content.length>1000)return sendError(res,400,"A resposta deve ter no máximo 1.000 caracteres.");
     try{
       const visible=await db.query("SELECT id FROM anitos_posts WHERE id=$1 AND (visibility='public' OR user_id=$2)",[req.params.id,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Postagem não encontrada.");
+      if(parentReplyId){const parent=await db.query("SELECT id FROM anitos_post_replies WHERE id=$1 AND post_id=$2",[parentReplyId,req.params.id]);if(!parent.rows[0])return sendError(res,400,"Resposta original não encontrada.");}
       const id=crypto.randomUUID();
-      const result=await db.query("INSERT INTO anitos_post_replies(id,post_id,user_id,content) VALUES($1,$2,$3,$4) RETURNING id,content,created_at,user_id",[id,req.params.id,req.user.id,content]);
-      res.status(201).json({reply:{...result.rows[0],display_name:req.user.displayName,profile_photo_url:req.user.profilePhoto}});
+      const result=await db.query("INSERT INTO anitos_post_replies(id,post_id,user_id,parent_reply_id,content) VALUES($1,$2,$3,$4,$5) RETURNING id,content,created_at,user_id,parent_reply_id",[id,req.params.id,req.user.id,parentReplyId||null,content]);
+      res.status(201).json({reply:{...result.rows[0],display_name:req.user.displayName,username:req.user.username,profile_photo_url:req.user.profilePhoto,reaction_count:0,reacted:false}});
     }catch(err){console.error("[posts] Falha ao responder:",err.message);sendError(res,500,"Não foi possível enviar a resposta.");}
+  });
+
+  app.post("/api/posts/:postId/replies/:replyId/react",requireAuth,async(req,res)=>{
+    try{
+      const visible=await db.query("SELECT r.id FROM anitos_post_replies r JOIN anitos_posts p ON p.id=r.post_id WHERE r.id=$1 AND p.id=$2 AND (p.visibility='public' OR p.user_id=$3)",[req.params.replyId,req.params.postId,req.user.id]);
+      if(!visible.rows[0])return sendError(res,404,"Resposta não encontrada.");
+      const existing=await db.query("SELECT 1 FROM anitos_reply_reactions WHERE reply_id=$1 AND user_id=$2",[req.params.replyId,req.user.id]);
+      let reacted;
+      if(existing.rows[0]){await db.query("DELETE FROM anitos_reply_reactions WHERE reply_id=$1 AND user_id=$2",[req.params.replyId,req.user.id]);reacted=false;}
+      else{await db.query("INSERT INTO anitos_reply_reactions(reply_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[req.params.replyId,req.user.id]);reacted=true;}
+      const count=await db.query("SELECT count(*)::int AS count FROM anitos_reply_reactions WHERE reply_id=$1",[req.params.replyId]);
+      res.json({reacted,count:count.rows[0].count});
+    }catch(err){console.error("[posts] Falha ao reagir à resposta:",err.message);sendError(res,500,"Não foi possível registrar sua reação.");}
+  });
+
+  app.get("/api/public-profile/:username",requireAuth,async(req,res)=>{
+    try{
+      const result=await db.query(`SELECT id,display_name,employee_name,username,profile_photo_url,profile_banner_url,profile_fields,profile_details,motivation,created_at
+        FROM anitos_users WHERE lower(username)=lower($1) LIMIT 1`,[String(req.params.username||"").slice(0,32)]);
+      if(!result.rows[0])return sendError(res,404,"Perfil não encontrado.");
+      const row=result.rows[0];
+      const displayName=(row.display_name&&row.display_name.trim())||row.employee_name||row.username||"Usuário";
+      const details=row.profile_details&&typeof row.profile_details==="object"&&!Array.isArray(row.profile_details)?{...row.profile_details}:{};
+      if(typeof details.biography==="string")details.biography=sanitizeProfileBiography(details.biography);
+      const fields=Array.isArray(row.profile_fields)?row.profile_fields.slice(0,40):[];
+      res.json({profile:{id:row.id,username:row.username,displayName,profilePhoto:row.profile_photo_url,profileBanner:row.profile_banner_url,profileDetails:details,customFields:fields,motivation:row.motivation||"",createdAt:row.created_at}});
+    }catch(err){console.error("[profile] Falha ao abrir perfil público:",err.message);sendError(res,500,"Não foi possível carregar o perfil.");}
+  });
+
+  app.get("/api/public-profile/:username/testimonials",requireAuth,async(req,res)=>{
+    try{
+      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1)",[String(req.params.username||"").slice(0,32)]);
+      if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
+      const result=await db.query(`SELECT t.id,t.content,t.created_at,t.author_id,
+        coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,u.username,u.profile_photo_url
+        FROM anitos_profile_testimonials t JOIN anitos_users u ON u.id=t.author_id
+        WHERE t.profile_user_id=$1 ORDER BY t.created_at DESC LIMIT 100`,[profile.rows[0].id]);
+      res.json({testimonials:result.rows});
+    }catch(err){console.error("[profile] Falha ao listar depoimentos:",err.message);sendError(res,500,"Não foi possível carregar os depoimentos.");}
+  });
+
+  app.post("/api/public-profile/:username/testimonials",requireAuth,async(req,res)=>{
+    const content=typeof req.body?.content==="string"?req.body.content.trim():"";
+    if(!content)return sendError(res,400,"Escreva um depoimento.");
+    if(content.length>1000)return sendError(res,400,"O depoimento deve ter no máximo 1.000 caracteres.");
+    try{
+      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1)",[String(req.params.username||"").slice(0,32)]);
+      if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
+      if(profile.rows[0].id===req.user.id)return sendError(res,400,"Você não pode deixar um depoimento no próprio perfil.");
+      const id=crypto.randomUUID();
+      const result=await db.query("INSERT INTO anitos_profile_testimonials(id,profile_user_id,author_id,content) VALUES($1,$2,$3,$4) RETURNING id,content,created_at,author_id",[id,profile.rows[0].id,req.user.id,content]);
+      res.status(201).json({testimonial:{...result.rows[0],display_name:req.user.displayName,username:req.user.username,profile_photo_url:req.user.profilePhoto}});
+    }catch(err){console.error("[profile] Falha ao enviar depoimento:",err.message);sendError(res,500,"Não foi possível enviar o depoimento.");}
   });
 
   app.post("/api/posts/:id/react", requireAuth, async (req,res) => {
