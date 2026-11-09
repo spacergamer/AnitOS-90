@@ -597,7 +597,8 @@ function registerAuthRoutes(app, express, db) {
           u.username,u.profile_photo_url,
           (SELECT count(*)::int FROM anitos_post_replies r WHERE r.post_id=p.id) AS reply_count,
           (SELECT count(*)::int FROM anitos_post_reactions x WHERE x.post_id=p.id) AS reaction_count,
-          (SELECT x.reaction FROM anitos_post_reactions x WHERE x.post_id=p.id AND x.user_id=$1) AS user_reaction,
+           coalesce((SELECT json_agg(json_build_object('reaction',g.reaction,'count',g.total) ORDER BY g.reaction) FROM (SELECT reaction,count(*)::int AS total FROM anitos_post_reactions WHERE post_id=p.id GROUP BY reaction) g),'[]'::json) AS reaction_summary,
+           (SELECT x.reaction FROM anitos_post_reactions x WHERE x.post_id=p.id AND x.user_id=$1) AS user_reaction,
           EXISTS(SELECT 1 FROM anitos_post_reactions x WHERE x.post_id=p.id AND x.user_id=$1) AS reacted
          FROM anitos_posts p JOIN anitos_users u ON u.id=p.user_id
          WHERE p.visibility='public' OR p.user_id=$1
