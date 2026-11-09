@@ -166,7 +166,7 @@ button:disabled{opacity:.6;cursor:wait}
 .post-card-avatar{width:72px;height:72px;flex:0 0 72px;object-fit:cover;background:#ddd;border:2px solid #fff;box-shadow:1px 1px 2px #555}
 .post-card-author{font-weight:bold;color:var(--blue);font-size:22px;line-height:1.05}
 .post-card-time{font-size:17px;color:#444;margin-top:3px}
-.post-card-content{margin:0 0 9px;padding:10px;background:#fff;border:2px inset #888;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.2;min-height:38px}
+.post-card-content{margin:0 0 9px;padding:0;background:transparent;border:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.2;min-height:0}
 .post-card-actions{display:flex;gap:16px;border-top:1px solid #888;padding-top:7px}
 .post-card-actions button,.post-replies-toggle{border:0;background:none;color:#000080;text-decoration:underline;font:19px 'VT323',monospace;cursor:pointer;padding:0}
 .post-card-actions button:disabled{opacity:.55;cursor:default}
@@ -704,7 +704,7 @@ $("postFeed").addEventListener("click",async event=>{
       const subjectInput=document.createElement("input");subjectInput.type="text";subjectInput.maxLength=50;subjectInput.placeholder="Assunto (até 50 caracteres)";subjectInput.value=card.dataset.subject||"";
       const input=document.createElement("textarea");input.className="post-edit-input";input.maxLength=500;input.value=original;input.required=true;
       const save=document.createElement("button");save.type="submit";save.className="primary-button";save.textContent="Salvar edição";
-      const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancelar";cancel.addEventListener("click",()=>form.remove());
+      const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancelar";cancel.addEventListener("click",()=>form.replaceWith(content));
       form.append(subjectInput,input,save,cancel);content.replaceWith(form);
       form.addEventListener("submit",async e=>{e.preventDefault();save.disabled=true;try{await api("/api/posts/"+encodeURIComponent(postId),{method:"PATCH",body:JSON.stringify({subject:subjectInput.value.trim(),content:input.value})});await loadPosts();}catch(error){alert(error.message);}finally{save.disabled=false;}});
       input.focus();return;
