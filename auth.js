@@ -597,6 +597,7 @@ function registerAuthRoutes(app, express, db) {
           u.username,u.profile_photo_url,
           (SELECT count(*)::int FROM anitos_post_replies r WHERE r.post_id=p.id) AS reply_count,
           (SELECT count(*)::int FROM anitos_post_reactions x WHERE x.post_id=p.id) AS reaction_count,
+          (SELECT x.reaction FROM anitos_post_reactions x WHERE x.post_id=p.id AND x.user_id=$1) AS user_reaction,
           EXISTS(SELECT 1 FROM anitos_post_reactions x WHERE x.post_id=p.id AND x.user_id=$1) AS reacted
          FROM anitos_posts p JOIN anitos_users u ON u.id=p.user_id
          WHERE p.visibility='public' OR p.user_id=$1
@@ -737,15 +738,18 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/posts/:id/react", requireAuth, async (req,res) => {
+    const allowed=["smile","heart","LMAO","wub","cool","cry","shocked","wassat","VERY-ANGRY"];
+    const reaction=typeof req.body?.reaction==="string"?req.body.reaction:"";
+    if(!allowed.includes(reaction))return sendError(res,400,"Reação inválida.");
     try{
       const visible=await db.query("SELECT id FROM anitos_posts WHERE id=$1 AND (visibility='public' OR user_id=$2)",[req.params.id,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Postagem não encontrada.");
-      const existing=await db.query("SELECT 1 FROM anitos_post_reactions WHERE post_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
-      let reacted;
-      if(existing.rows[0]){await db.query("DELETE FROM anitos_post_reactions WHERE post_id=$1 AND user_id=$2",[req.params.id,req.user.id]);reacted=false;}
-      else{await db.query("INSERT INTO anitos_post_reactions(post_id,user_id,reaction) VALUES($1,$2,'like')",[req.params.id,req.user.id]);reacted=true;}
+      const existing=await db.query("SELECT reaction FROM anitos_post_reactions WHERE post_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+      let reacted=true;
+      if(existing.rows[0]?.reaction===reaction){await db.query("DELETE FROM anitos_post_reactions WHERE post_id=$1 AND user_id=$2",[req.params.id,req.user.id]);reacted=false;}
+      else{await db.query("INSERT INTO anitos_post_reactions(post_id,user_id,reaction) VALUES($1,$2,$3) ON CONFLICT(post_id,user_id) DO UPDATE SET reaction=EXCLUDED.reaction",[req.params.id,req.user.id,reaction]);}
       const count=await db.query("SELECT count(*)::int AS count FROM anitos_post_reactions WHERE post_id=$1",[req.params.id]);
-      res.json({reacted,count:count.rows[0].count});
+      res.json({reacted,reaction:reacted?reaction:null,count:count.rows[0].count});
     }catch(err){console.error("[posts] Falha ao reagir:",err.message);sendError(res,500,"Não foi possível registrar sua reação.");}
   });
 
