@@ -526,6 +526,35 @@ function registerAuthRoutes(app, express, db) {
     }
   });
 
+  app.get("/api/mail/updates", requireAuth, async (_req,res) => {
+    try{
+      const result=await db.query("SELECT id,category,title,content,author_name,created_at FROM anitos_mail_updates ORDER BY created_at DESC LIMIT 200");
+      res.json({updates:result.rows});
+    }catch(err){
+      console.error("[mail] Falha ao listar atualizações:",err.message);
+      sendError(res,500,"Não foi possível carregar o Correio.");
+    }
+  });
+
+  app.post("/api/mail/updates", requireAuth, async (req,res) => {
+    if(!req.user.dev)return sendError(res,403,"Somente contas DEV podem publicar atualizações no Correio.");
+    const category=req.body?.category==="account"?"account":"site";
+    const title=typeof req.body?.title==="string"?req.body.title.trim().slice(0,120):"";
+    const content=typeof req.body?.content==="string"?req.body.content.trim().slice(0,12000):"";
+    if(!title||!content)return sendError(res,400,"Informe o título e o texto da atualização.");
+    try{
+      const id=crypto.randomUUID();
+      const result=await db.query(
+        "INSERT INTO anitos_mail_updates(id,category,title,content,author_name,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,category,title,content,author_name,created_at",
+        [id,category,title,content,req.user.displayName,req.user.id]
+      );
+      res.status(201).json({update:result.rows[0]});
+    }catch(err){
+      console.error("[mail] Falha ao publicar atualização:",err.message);
+      sendError(res,500,"Não foi possível publicar a atualização.");
+    }
+  });
+
   app.get("/api/profile/monthly-summary", requireAuth, async (req,res) => {
     try{
       const [sessionRows,replies,reactions]=await Promise.all([
