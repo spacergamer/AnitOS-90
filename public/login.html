@@ -191,7 +191,11 @@ let mode="login",currentUser=null,pendingCredentialsAction=null;
 async function api(url,options={}) {
   const response=await fetch(url,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});
   const payload=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(payload.error||"O servidor não conseguiu concluir a operação.");
+  if(!response.ok){
+    const error=new Error(payload.error||"O servidor não conseguiu concluir a operação.");
+    error.status=response.status;
+    throw error;
+  }
   return payload;
 }
 function message(id,text,type=""){const node=$(id);node.textContent=text;node.className=type||"muted";}
