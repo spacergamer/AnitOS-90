@@ -555,6 +555,23 @@ function registerAuthRoutes(app, express, db) {
     }
   });
 
+  app.patch("/api/mail/updates/:id", requireAuth, async (req,res) => {
+    if(!req.user.dev)return sendError(res,403,"Somente contas DEV podem editar atualizações no Correio.");
+    const category=req.body?.category==="account"?"account":"site";
+    const title=typeof req.body?.title==="string"?req.body.title.trim().slice(0,120):"";
+    const rawContent=typeof req.body?.content==="string"?req.body.content.trim():"";
+    const content=sanitizeProfileBiography(rawContent).trim();
+    if(!title||!content)return sendError(res,400,"Informe o título e o texto da atualização.");
+    if(Array.from(getPostVisibleText(content)).length>12000)return sendError(res,400,"O comunicado deve ter no máximo 12.000 caracteres.");
+    try{const result=await db.query("UPDATE anitos_mail_updates SET category=$1,title=$2,content=$3 WHERE id=$4 RETURNING id,category,title,content,author_name,created_at",[category,title,content,req.params.id]);if(!result.rows.length)return sendError(res,404,"Atualização não encontrada.");res.json({update:{...result.rows[0],content:sanitizeProfileBiography(result.rows[0].content)}});}
+    catch(err){console.error("[mail] Falha ao editar atualização:",err.message);sendError(res,500,"Não foi possível editar a atualização.");}
+  });
+  app.delete("/api/mail/updates/:id", requireAuth, async (req,res) => {
+    if(!req.user.dev)return sendError(res,403,"Somente contas DEV podem excluir atualizações no Correio.");
+    try{const result=await db.query("DELETE FROM anitos_mail_updates WHERE id=$1 RETURNING id",[req.params.id]);if(!result.rows.length)return sendError(res,404,"Atualização não encontrada.");res.json({ok:true});}
+    catch(err){console.error("[mail] Falha ao excluir atualização:",err.message);sendError(res,500,"Não foi possível excluir a atualização.");}
+  });
+
   app.get("/api/profile/monthly-summary", requireAuth, async (req,res) => {
     try{
       const [sessionRows,replies,reactions]=await Promise.all([
