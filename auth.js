@@ -266,8 +266,8 @@ async function initializeAuthSchema(db) {
 function sanitizeProfileBiography(input) {
   return sanitizeHtml(typeof input==="string"?input.slice(0,1600000):"",{
     allowedTags:["p","div","br","strong","b","em","i","u","s","strike","ul","ol","li","blockquote","h1","h2","h3","h4","span","font","a","img","audio","source","iframe"],
-    allowedAttributes:{a:["href","target","rel"],img:["src","alt","title"],audio:["src","controls","preload"],source:["src"],iframe:["src","title","width","height","allow","allowfullscreen","loading","sandbox"],div:["class","style"],p:["style"],span:["style"],font:["face","color"]},
-    allowedClasses:{div:["post-media-align"]},
+    allowedAttributes:{a:["href","target","rel"],img:["src","alt","title","class"],audio:["src","controls","preload"],source:["src"],iframe:["src","title","width","height","allow","allowfullscreen","loading","sandbox"],div:["class","style"],p:["style"],span:["style"],font:["face","color"]},
+    allowedClasses:{div:["post-media-align"],img:["anitope-emoji"]},
     allowedStyles:{"*":{"text-align":[/^left$/i,/^right$/i,/^center$/i,/^justify$/i],"font-family":[/^[a-z0-9 ,\x27"-]{1,80}$/i],"color":[/^#[0-9a-f]{3,8}$/i],"font-size":[/^\d{1,3}(px|pt|em|rem|%)$/i]}},
     allowedSchemes:["https","data"],allowedSchemesByTag:{img:["https","data"],audio:["https","data"],source:["https","data"],a:["https"]},
     allowedIframeHostnames:["www.youtube-nocookie.com"],
