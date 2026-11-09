@@ -735,7 +735,7 @@ async function loadCampaigns() {
   } catch (error) { message("campaignMessage", error.message, "error"); }
 }
 function showApp(user) {
-  window.location.replace("/home.html");
+  window.location.replace("/home");
 }
 $("continueAfterCredentials").addEventListener("click",async()=>{
   $("registrationCredentialsModal").hidden=true;
