@@ -604,7 +604,8 @@ function registerAuthRoutes(app, express, db) {
          WHERE p.visibility='public' OR p.user_id=$1
          ORDER BY p.created_at DESC LIMIT 40`,[req.user.id]
       );
-      res.json({posts: result.rows.map(post=>({...post,content:sanitizeProfileBiography(post.content)}))});
+      const ownPostCount=await db.query("SELECT count(*)::int AS count FROM anitos_posts WHERE user_id=$1",[req.user.id]);
+      res.json({posts: result.rows.map(post=>({...post,content:sanitizeProfileBiography(post.content)})),own_post_count:ownPostCount.rows[0]?.count||0});
     } catch (err) {
       console.error("[posts] Falha ao listar:", err.message);
       sendError(res, 500, "Não foi possível carregar as postagens.");
