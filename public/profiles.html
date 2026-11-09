@@ -688,7 +688,7 @@ function renderPosts(posts,ownOnly=false){
     titlebar.append(title,controls);
     const body=document.createElement("div");body.className="post-card-body";
     const head=document.createElement("div");head.className="post-card-head";
-    const avatar=document.createElement("img");avatar.className="post-card-avatar";avatar.src=postAvatar(post.profile_photo_url,post.display_name);avatar.alt="Foto de "+(post.display_name||"usuário");
+    const avatar=document.createElement("img");avatar.className="post-card-avatar profile-link";avatar.dataset.profile=post.username||"";avatar.src=postAvatar(post.profile_photo_url,post.display_name);avatar.alt="Abrir perfil de "+(post.display_name||"usuário");avatar.title="Abrir perfil";
     const identity=document.createElement("div");
     const author=document.createElement("button");author.type="button";author.className="post-card-author profile-link";author.dataset.profile=post.username||"";author.textContent=post.display_name||"Usuário";
     const time=document.createElement("div");time.className="post-card-time";
@@ -820,7 +820,7 @@ async function loadPublicProfilePage(username){
   document.querySelectorAll(".profile-menu-section").forEach((section,index)=>{if(index===0)section.hidden=!isOwnProfile;});
   document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=true);
   $("aboutView").hidden=false;
-  $("summaryPanel").hidden=true;$("requestsStack").hidden=true;$("postComposerOpen").hidden=true;$("postFeedback").hidden=true;$("postFeed").hidden=true;$("editProfilePanel").hidden=true;
+  $("summaryPanel").hidden=true;$("requestsStack").hidden=true;$("postComposerOpen").hidden=true;$("postFeedback").hidden=true;$("homePostFeed").hidden=true;$("postFeed").hidden=true;$("ownPostsPanel").hidden=true;$("editProfilePanel").hidden=true;
   $("profileHomeButton").classList.add("active");
   $("navHomeTab").classList.remove("active");$("navProfileTab").classList.add("active");
   history.replaceState(null,"","/profiles/"+encodeURIComponent(p.username));
@@ -837,6 +837,13 @@ function renderPublicTestimonials(items){
   items.forEach(t=>{const item=document.createElement("article");item.className="testimonial-card";const head=document.createElement("div");head.className="testimonial-head";const avatar=document.createElement("img");avatar.className="testimonial-avatar";avatar.src=postAvatar(t.profile_photo_url,t.display_name);avatar.alt="Foto de "+(t.display_name||"usuário");const identity=document.createElement("div");const author=document.createElement("button");author.type="button";author.className="profile-link testimonial-author";author.dataset.profile=t.username||"";author.textContent=t.display_name||"Usuário";const time=document.createElement("div");time.className="testimonial-time";const date=new Date(t.created_at);time.textContent=Number.isNaN(date.getTime())?"":([String(date.getDate()).padStart(2,"0"),String(date.getMonth()+1).padStart(2,"0"),date.getFullYear()].join("-")+" "+[String(date.getHours()).padStart(2,"0"),String(date.getMinutes()).padStart(2,"0")].join(":")+" · Público");identity.append(author,time);head.append(avatar,identity);const body=document.createElement("div");body.className="testimonial-content";body.textContent=t.content;item.append(head,body);host.append(item);});
 }
 $("profileTestimonials").addEventListener("click",event=>{const link=event.target.closest("[data-profile]");if(link?.dataset.profile)openPublicProfile(link.dataset.profile);});
+document.addEventListener("click",event=>{
+  const profileLink=event.target.closest("[data-profile]");
+  if(!profileLink?.dataset.profile)return;
+  event.preventDefault();
+  event.stopPropagation();
+  openPublicProfile(profileLink.dataset.profile);
+},true);
 $("profileTestimonialForm").addEventListener("submit",async event=>{
   event.preventDefault();const form=event.currentTarget,input=$("profileTestimonialInput"),button=form.querySelector("button"),username=form.dataset.username,content=input.value.trim();if(!content||!username)return;
   button.disabled=true;
