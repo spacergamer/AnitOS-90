@@ -701,7 +701,9 @@ function registerAuthRoutes(app, express, db) {
       if(!result.rows[0])return sendError(res,404,"Perfil não encontrado.");
       const row=result.rows[0];
       const displayName=(row.display_name&&row.display_name.trim())||row.employee_name||row.username||"Usuário";
-      const details=row.profile_details&&typeof row.profile_details==="object"&&!Array.isArray(row.profile_details)?{...row.profile_details}:{};
+      const storedDetails=row.profile_details&&typeof row.profile_details==="object"&&!Array.isArray(row.profile_details)?row.profile_details:{};
+      const publicKeys=["country","gender","civilStatus","activities","education","college","diploma","course","sector","profession","biography"];
+      const details=Object.fromEntries(publicKeys.filter(key=>storedDetails[key]!==undefined).map(key=>[key,storedDetails[key]]));
       if(typeof details.biography==="string")details.biography=sanitizeProfileBiography(details.biography);
       const fields=Array.isArray(row.profile_fields)?row.profile_fields.slice(0,40):[];
       res.json({profile:{id:row.id,username:row.username,displayName,profilePhoto:row.profile_photo_url,profileBanner:row.profile_banner_url,profileDetails:details,customFields:fields,motivation:row.motivation||"",createdAt:row.created_at}});
