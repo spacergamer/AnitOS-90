@@ -104,8 +104,7 @@ button:disabled{opacity:.6;cursor:wait}
 .profile-panel{grid-area:auto}
 .dashboard-main{grid-area:center;display:grid;gap:14px;align-content:start;min-width:0}
 .dashboard-grid.friends-mode{grid-template-columns:260px minmax(0,1fr);grid-template-areas:"profile center"}
-.dashboard-grid.profile-mode{grid-template-columns:260px minmax(0,1fr);grid-template-areas:"profile center"}
-.dashboard-grid.profile-mode .social-side-stack{display:none!important}
+.dashboard-grid.profile-mode{grid-template-columns:260px minmax(0,1.7fr) minmax(260px,1fr);grid-template-areas:"profile center social"}
 .dashboard-grid.profile-mode .dashboard-main>:not(#aboutView){display:none!important}
 .dashboard-grid.profile-mode #aboutView{display:grid;gap:14px}
 .dashboard-grid.friends-mode .social-side-stack{display:none!important}
