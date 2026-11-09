@@ -688,11 +688,10 @@ function registerAuthRoutes(app, express, db) {
       const visible=await db.query("SELECT r.id FROM anitos_post_replies r JOIN anitos_posts p ON p.id=r.post_id WHERE r.id=$1 AND p.id=$2 AND (p.visibility='public' OR p.user_id=$3)",[req.params.replyId,req.params.postId,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Resposta não encontrada.");
       const existing=await db.query("SELECT 1 FROM anitos_reply_reactions WHERE reply_id=$1 AND user_id=$2",[req.params.replyId,req.user.id]);
-      let reacted;
-      if(existing.rows[0]){await db.query("DELETE FROM anitos_reply_reactions WHERE reply_id=$1 AND user_id=$2",[req.params.replyId,req.user.id]);reacted=false;}
-      else{await db.query("INSERT INTO anitos_reply_reactions(reply_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[req.params.replyId,req.user.id]);reacted=true;}
+      if(existing.rows[0])await db.query("DELETE FROM anitos_reply_reactions WHERE reply_id=$1 AND user_id=$2",[req.params.replyId,req.user.id]);
+      else await db.query("INSERT INTO anitos_reply_reactions(reply_id,user_id) VALUES($1,$2) ON CONFLICT(reply_id,user_id) DO NOTHING",[req.params.replyId,req.user.id]);
       const count=await db.query("SELECT count(*)::int AS count FROM anitos_reply_reactions WHERE reply_id=$1",[req.params.replyId]);
-      res.json({reacted,count:count.rows[0].count});
+      res.json({reacted:!existing.rows[0],count:count.rows[0].count});
     }catch(err){console.error("[posts] Falha ao reagir à resposta:",err.message);sendError(res,500,"Não foi possível registrar sua reação.");}
   });
 
