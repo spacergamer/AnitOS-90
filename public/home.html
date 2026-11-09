@@ -104,6 +104,10 @@ button:disabled{opacity:.6;cursor:wait}
 .profile-panel{grid-area:auto}
 .dashboard-main{grid-area:center;display:grid;gap:14px;align-content:start;min-width:0}
 .dashboard-grid.friends-mode{grid-template-columns:260px minmax(0,1fr);grid-template-areas:"profile center"}
+.dashboard-grid.profile-mode{grid-template-columns:260px minmax(0,1fr);grid-template-areas:"profile center"}
+.dashboard-grid.profile-mode .social-side-stack{display:none!important}
+.dashboard-grid.profile-mode .dashboard-main>:not(#aboutView){display:none!important}
+.dashboard-grid.profile-mode #aboutView{display:grid;gap:14px}
 .dashboard-grid.friends-mode .social-side-stack{display:none!important}
 .dashboard-grid.friends-mode .dashboard-main>:not(#friendsPagePanel){display:none!important}
 .friends-page-panel{min-width:0}.friends-page-tabs{display:flex;flex-wrap:wrap;gap:3px;margin:0 0 12px;border-bottom:2px solid #555}.friends-page-tab{padding:6px 13px;background:#c0c0c0;border:2px outset #fff;border-bottom:0;color:#111;font:21px VT323,monospace;cursor:pointer}.friends-page-tab[aria-selected=true]{background:#e5e5e5;font-weight:bold;position:relative;top:1px;border-bottom:2px solid #e5e5e5}.friends-page-heading{margin:0 0 12px;font-size:25px;font-weight:normal}.friends-page-album{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #999}.friends-page-empty{grid-column:1/-1;padding:24px 12px;text-align:center;color:#555;background:#dedede;border:1px dashed #999;margin:0}
@@ -1010,18 +1014,19 @@ function showDashboardView(view){
   $("homePostFeed").hidden=!home;$("postFeed").hidden=!posts;
   const postingsHeading=$("postingsHeading");if(postingsHeading)postingsHeading.hidden=!posts;
   $("dashboardGrid").classList.toggle("friends-mode",friends);
+  $("dashboardGrid").classList.toggle("profile-mode",profile);
   $("profileHomeButton").classList.toggle("active",profile);
   $("openProfileEditor").classList.toggle("active",editing);
   document.querySelector('[data-panel-nav="postagens"]')?.classList.toggle("active",posts);
   $("navHomeTab").classList.toggle("active",home);
-  $("navProfileTab").classList.toggle("active",profile||posts);
+  $("navProfileTab").classList.toggle("active",profile||posts||editing);
   $("navFriendsTab").classList.toggle("active",friends);
-  history.replaceState(null,"","/home?view="+(friends?"friends":posts?"posts":home?"home":"profile"));
+  history.replaceState(null,"","/home?view="+(friends?"friends":profile?"profile":posts?"posts":home?"home":"profile"));
   if(posts)loadPosts(true);
 }
-$("profileHomeButton").addEventListener("click",()=>{if(profileViewUser){openPublicProfile(profileViewUser.username);return;}if(currentUser?.username){openPublicProfile(currentUser.username);return;}showDashboardView("about");});
+$("profileHomeButton").addEventListener("click",()=>showDashboardView("about"));
 $("navHomeTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("home");});
-$("navProfileTab").addEventListener("click",event=>{event.preventDefault();if(profileViewUser){openPublicProfile(profileViewUser.username);return;}if(currentUser?.username){openPublicProfile(currentUser.username);return;}showDashboardView("about");});
+$("navProfileTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("about");});
 $("cancelProfileEdit").addEventListener("click",closeProfileEditor);
 function switchEditTab(tab){
   document.querySelectorAll("[data-edit-tab]").forEach(button=>button.classList.toggle("active",button.dataset.editTab===tab));
