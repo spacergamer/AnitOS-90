@@ -526,6 +526,27 @@ function registerAuthRoutes(app, express, db) {
     }
   });
 
+  app.get("/api/profile/monthly-summary", requireAuth, async (req,res) => {
+    try{
+      const since="30 days";
+      const [sessionRows,replies,reactions]=await Promise.all([
+        db.query("SELECT created_at FROM anitos_room_sessions WHERE user_id=$1 AND created_at>=now()-interval '30 days' ORDER BY created_at ASC",[req.user.id]),
+        db.query("SELECT count(*)::int AS count FROM anitos_post_replies r JOIN anitos_posts p ON p.id=r.post_id WHERE p.user_id=$1 AND r.user_id<>$1 AND r.created_at>=now()-interval '30 days'",[req.user.id]),
+        db.query("SELECT count(*)::int AS count FROM anitos_post_reactions x JOIN anitos_posts p ON p.id=x.post_id WHERE p.user_id=$1 AND x.created_at>=now()-interval '30 days'",[req.user.id])
+      ]);
+      let sessions=0,sessionStart=0;
+      for(const row of sessionRows.rows){
+        const createdAt=new Date(row.created_at).getTime();
+        if(!Number.isFinite(createdAt))continue;
+        if(!sessionStart||createdAt-sessionStart>=24*60*60*1000){sessions++;sessionStart=createdAt;}
+      }
+      res.json({sessions,replies:Number(replies.rows[0]?.count)||0,reactions:Number(reactions.rows[0]?.count)||0});
+    }catch(err){
+      console.error("[profile] Falha ao carregar resumo dos últimos 30 dias:",err.message);
+      sendError(res,500,"Não foi possível carregar o resumo dos últimos 30 dias.");
+    }
+  });
+
   app.get("/api/auth/me", requireAuth, (req, res) => res.json({user: req.user}));
 
   app.post("/api/membership/activate", databaseRequired, requireAuth, limitAuthAttempts, async (req, res) => {
@@ -756,7 +777,7 @@ function registerAuthRoutes(app, express, db) {
       const existing=await db.query("SELECT reaction FROM anitos_post_reactions WHERE post_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
       let reacted=true;
       if(existing.rows[0]?.reaction===reaction){await db.query("DELETE FROM anitos_post_reactions WHERE post_id=$1 AND user_id=$2",[req.params.id,req.user.id]);reacted=false;}
-      else{await db.query("INSERT INTO anitos_post_reactions(post_id,user_id,reaction) VALUES($1,$2,$3) ON CONFLICT(post_id,user_id) DO UPDATE SET reaction=EXCLUDED.reaction",[req.params.id,req.user.id,reaction]);}
+      else{await db.query("INSERT INTO anitos_post_reactions(post_id,user_id,reaction) VALUES($1,$2,$3) ON CONFLICT(post_id,user_id) DO UPDATE SET reaction=EXCLUDED.reaction,created_at=NOW()",[req.params.id,req.user.id,reaction]);}
       const count=await db.query("SELECT count(*)::int AS count FROM anitos_post_reactions WHERE post_id=$1",[req.params.id]);
       res.json({reacted,reaction:reacted?reaction:null,count:count.rows[0].count});
     }catch(err){console.error("[posts] Falha ao reagir:",err.message);sendError(res,500,"Não foi possível registrar sua reação.");}
