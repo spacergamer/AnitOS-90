@@ -103,7 +103,7 @@ button:disabled{opacity:.6;cursor:wait}
 .profile-banner-panel .profile-cover{height:170px;width:100%;background:linear-gradient(120deg,#008080,#000080);background-size:cover;background-position:center;border:2px inset var(--dark)}
 .profile-panel{grid-area:auto}
 .dashboard-main{grid-area:center;display:grid;gap:14px;align-content:start;min-width:0}
-.summary-panel{margin:0}.own-posts-panel{margin:0}.own-posts-display-name{margin:0 0 10px;color:#111;font-weight:bold}
+.summary-panel{margin:0}.own-posts-panel{margin:0}.own-posts-content{display:grid;gap:10px}.own-posts-display-name{margin:0;color:#111;font-weight:bold}.own-posts-feed{display:grid;gap:12px;min-width:0}
 .requests-stack{display:grid;gap:0;align-content:start;min-width:0}
 .post-composer{display:flex;align-items:center;gap:10px;padding:9px;background:#e5e5e5;border:2px inset #777;min-width:0}
 .post-composer-avatar{width:48px;height:48px;flex:0 0 48px;object-fit:cover;background:#ddd;border:2px solid #fff;box-shadow:1px 1px 2px #555}
@@ -411,12 +411,12 @@ button:disabled{opacity:.6;cursor:wait}
       </div>
       <section class="orkut-box own-posts-panel" id="ownPostsPanel" hidden>
         <div class="orkut-box-title">Suas postagens (<span id="ownPostsCount">0</span>)</div>
-        <div class="orkut-box-content">
+        <div class="orkut-box-content own-posts-content">
           <div class="own-posts-display-name" id="ownPostsDisplayName"></div>
+          <section class="post-feed own-posts-feed" id="postFeed" aria-label="Suas postagens">
+            <p class="empty-state">Carregando postagens...</p>
+          </section>
         </div>
-      </section>
-      <section class="post-feed" id="postFeed" aria-label="Postagens">
-        <p class="empty-state">Carregando postagens...</p>
       </section>
 <section class="orkut-box edit-profile-panel" id="editProfilePanel" hidden>
   <div class="orkut-box-title">Editar perfil</div>
