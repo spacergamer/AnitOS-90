@@ -290,7 +290,7 @@ button:disabled{opacity:.6;cursor:wait}
 .profile-link{border:0;background:none;padding:0;color:var(--blue);font:inherit;font-weight:bold;text-decoration:none;cursor:pointer}.profile-link:hover{color:#0000cc;text-decoration:underline}
 .reply-thread{margin-left:22px;padding-left:10px;border-left:2px solid #aaa}.post-reply-tools{display:flex;gap:12px;margin-top:4px}.post-reply-tools button{border:0;background:none;padding:0;color:var(--blue);font:17px 'VT323',monospace;text-decoration:underline;cursor:pointer}.post-reply-children{display:grid;gap:7px;margin-top:7px}
 .public-profile-testimonials{display:grid;gap:8px;margin:8px 0}.public-testimonial{background:#fff;border:1px solid #aaa;padding:7px}.public-testimonial-form{display:flex;gap:7px}.public-testimonial-form input{min-width:0;flex:1}
-.emoji-picker-trigger{min-width:34px!important;width:36px;height:32px;padding:3px!important;display:inline-flex;align-items:center;justify-content:center}.emoji-picker-trigger img{width:24px;height:24px}.emoji-picker{position:fixed;z-index:10040;display:grid;grid-template-columns:repeat(8,34px);gap:4px;padding:7px;background:#c0c0c0;border:2px outset #eee;box-shadow:3px 3px #000;max-width:calc(100vw - 24px);max-height:220px;overflow:auto}.emoji-picker[hidden]{display:none}.emoji-picker button{width:34px;height:34px;padding:3px;background:#eee;border:1px outset #fff;cursor:pointer}.emoji-picker button:hover{background:#fff;border-style:inset}.emoji-picker img{width:26px;height:26px;object-fit:contain}.anitope-emoji{display:inline-block;width:1.35em;height:1.35em;object-fit:contain;vertical-align:-.28em;margin:0 .04em}</style>
+.emoji-picker-trigger{min-width:34px!important;width:36px;height:32px;padding:3px!important;display:inline-flex;align-items:center;justify-content:center}.emoji-picker-trigger img{width:24px;height:24px}.emoji-picker{position:fixed;z-index:10040;display:grid;grid-template-columns:repeat(5,minmax(70px,1fr));gap:4px;padding:7px;background:#c0c0c0;border:2px outset #eee;box-shadow:3px 3px #000;max-width:min(420px,calc(100vw - 24px));max-height:260px;overflow:auto}.emoji-picker[hidden]{display:none}.emoji-picker button{min-height:42px;padding:4px 6px;display:flex;align-items:center;gap:5px;background:#eee;border:1px outset #fff;cursor:pointer;font:12px Arial,sans-serif}.emoji-picker button:hover{background:#fff;border-style:inset}.emoji-picker img{width:26px;height:26px;object-fit:contain;flex:none}.emoji-picker span{overflow-wrap:anywhere}.anitope-emoji{display:inline-block;width:1.35em;height:1.35em;object-fit:contain;vertical-align:-.28em;margin:0 .04em}</style>
 </head>
 <body>
 <header class="site-window">
@@ -392,7 +392,7 @@ button:disabled{opacity:.6;cursor:wait}
             <button type="button" data-post-command="justifyRight" title="Alinhar à direita">&gt;&gt;</button>
             <button type="button" data-post-command="justifyFull" title="Justificar">==</button>
             <label class="post-color-control">Cor <input id="postTextColor" type="color" value="#111111" aria-label="Cor do texto"></label>
-            <button type="button" id="postInsertImage">Imagem</button><button type="button" class="emoji-picker-trigger" data-emoji-target="post" title="Emojis"><img src="/img/emojo/smile.png" alt=""></button><button type="button" id="postInsertAudio">Áudio</button><button type="button" id="postInsertYoutube">URL YouTube</button>
+            <button type="button" class="emoji-picker-trigger" data-emoji-target="post" title="Emojis"><img src="/img/emojo/smile.png" alt=""></button><button type="button" id="postInsertImage">Imagem</button><button type="button" id="postInsertAudio">Áudio</button><button type="button" id="postInsertYoutube">URL YouTube</button>
             <input id="postImageFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
             <input id="postAudioFile" type="file" accept="audio/mpeg,audio/ogg,audio/wav,audio/mp4,audio/webm" hidden>
           </div>
@@ -676,11 +676,31 @@ function renderPosts(posts){
     const content=document.createElement("div");content.className="post-card-content";content.innerHTML=post.content||"";
     const actions=document.createElement("div");actions.className="post-card-actions";
     const reply=document.createElement("button");reply.type="button";reply.dataset.action="reply";reply.textContent="Responder";
-    const react=document.createElement("button");react.type="button";react.dataset.action="react";react.textContent=(post.reacted?"Reagido":"Reagir")+" ("+(post.reaction_count||0)+")";
+    const react=document.createElement("button");react.type="button";react.dataset.action="react";react.textContent=(post.reacted?"Reagido":"Reagir")+" ("+(post.reaction_count||0)+")";react.dataset.currentReaction=post.user_reaction||"";
     actions.append(reply,react);
     if(content.querySelector("video, iframe[src*='youtube-nocookie.com/embed/']")){const immersive=document.createElement("button");immersive.type="button";immersive.className="post-immersive-action";immersive.textContent="Modo imersão";immersive.addEventListener("click",()=>{const wrapper=content.querySelector(".post-media-align");if(wrapper)openImmersiveVideo(wrapper);});actions.append(immersive);}
     body.append(head,content,actions);card.append(titlebar,body);feed.append(card);enhancePostVideos(content);
   });
+}
+const POST_REACTIONS=["smile","heart","LMAO","wub","cool","cry","shocked","wassat","VERY-ANGRY"];
+function openPostReactionPicker(card,button,postId){
+  document.querySelectorAll(".post-reaction-picker").forEach(node=>node.remove());
+  const picker=document.createElement("div");picker.className="post-reaction-picker";
+  POST_REACTIONS.forEach(name=>{
+    const option=document.createElement("button");option.type="button";option.title=ANITOPE_EMOJI_NAMES[name]||name;
+    const img=makeAnitopeEmoji(name);img.alt=name;option.append(img);
+    const label=document.createElement("span");label.textContent=ANITOPE_EMOJI_NAMES[name]||name;option.append(label);
+    option.addEventListener("click",async()=>{
+      option.disabled=true;
+      try{await api("/api/posts/"+encodeURIComponent(postId)+"/react",{method:"POST",body:JSON.stringify({reaction:name})});picker.remove();await loadPosts();}
+      catch(error){label.textContent=error.message;option.disabled=false;}
+    });
+    picker.append(option);
+  });
+  const rect=button.getBoundingClientRect();picker.style.left=Math.max(8,Math.min(rect.left,innerWidth-300))+"px";picker.style.top=Math.max(8,Math.min(rect.bottom+4,innerHeight-190))+"px";
+  card.append(picker);
+  const close=e=>{if(!picker.contains(e.target)&&e.target!==button){picker.remove();document.removeEventListener("pointerdown",close);}};
+  setTimeout(()=>document.addEventListener("pointerdown",close),0);
 }
 async function loadPosts(){try{const result=await api("/api/posts");renderPosts(result.posts||[]);}catch(error){const feed=$("postFeed");if(feed)feed.textContent=error.message;}}
 async function showPostReplies(card,focusInput=false){
@@ -728,7 +748,7 @@ $("postFeed").addEventListener("click",async event=>{
   try{
     if(action==="expand"){const panel=card.querySelector(".post-replies");if(panel){panel.remove();button.title="Expandir respostas";}else{await showPostReplies(card);button.title="Recolher respostas";}}
     else if(action==="reply"){await showPostReplies(card,true);const toggle=card.querySelector('[data-action="expand"]');if(toggle)toggle.title="Recolher respostas";}
-    else if(action==="react"){await api("/api/posts/"+encodeURIComponent(postId)+"/react",{method:"POST",body:"{}"});await loadPosts();}
+    else if(action==="react"){openPostReactionPicker(card,button,postId);}
     else if(action==="delete"){if(!confirm("Excluir esta postagem?"))return;await api("/api/posts/"+encodeURIComponent(postId),{method:"DELETE"});await loadPosts();}
     else if(action==="edit"){
       const content=card.querySelector(".post-card-content");if(!content)return;
@@ -785,6 +805,7 @@ $("profileTestimonialForm").addEventListener("submit",async event=>{
   finally{button.disabled=false;}
 });
 const ANITOPE_EMOJI_FILES=["LMAO","VERY-ANGRY","alien","angel","angry","bigeyed","blush","cheerful","cool","cry","devil","dizzy","ermm","getlost","grin","happy","heart","kissing","laughing","ninja","noface","orkut-bigsmile","orkut-confused","orkut-cool","orkut-funny","orkut-pacman","orkut-sad","orkut-smile","orkut-surprised","orkut-wink","pacman","pinch","pouty","sad","shocked","sick","sideways","silly","sleeping","smile","tongue","unsure","w00t","wassat","whistling","wink","wub"];
+const ANITOPE_EMOJI_NAMES={"LMAO":"LMAO","VERY-ANGRY":"VERY ANGRY","alien":"Alien","angel":"Angel","angry":"Angry","bigeyed":"Big-eyed","blush":"Blush","cheerful":"Cheerful","cool":"Cool","cry":"Cry","devil":"Devil","dizzy":"Dizzy","ermm":"Ermm","getlost":"Get lost","grin":"Grin","happy":"Happy","heart":"Heart","kissing":"Kissing","laughing":"Laughing","ninja":"Ninja","noface":"No face","orkut-bigsmile":"Big smile","orkut-confused":"Confused","orkut-cool":"Orkut cool","orkut-funny":"Funny","orkut-pacman":"Pac-Man","orkut-sad":"Sad","orkut-smile":"Smile","orkut-surprised":"Surprised","orkut-wink":"Wink","pacman":"Pac-Man","pinch":"Pinch","pouty":"Pouty","sad":"Sad","shocked":"Shocked","sick":"Sick","sideways":"Sideways","silly":"Silly","sleeping":"Sleeping","smile":"Smile","tongue":"Tongue","unsure":"Unsure","w00t":"W00t","wassat":"Wassat","whistling":"Whistling","wink":"Wink","wub":"Wub"};
 const ANITOPE_EMOJI_MAP={"😀":"orkut-bigsmile","😃":"grin","😄":"happy","😁":"cheerful","😂":"LMAO","🤣":"laughing","😊":"smile","😉":"wink","😍":"heart","😘":"kissing","😎":"cool","😢":"sad","😭":"cry","😡":"VERY-ANGRY","😠":"angry","😮":"shocked","😲":"bigeyed","😕":"orkut-confused","🤔":"ermm","😴":"sleeping","🤢":"sick","😵":"dizzy","😇":"angel","😈":"devil","👽":"alien","😜":"tongue","😝":"silly","😏":"sideways","😒":"pouty","🤷":"unsure","🖕":"getlost","🤫":"ninja","😶":"noface","😛":"wassat","😬":"pinch","🤩":"w00t","🥰":"wub","😆":"orkut-funny","😞":"orkut-sad","😱":"shocked","😤":"angry","😻":"heart","😋":"pacman","😑":"noface","🙃":"sideways","😳":"blush","🤪":"silly","😔":"sad","😗":"whistling"};
 function makeAnitopeEmoji(file){const img=document.createElement("img");img.className="anitope-emoji";img.src="/img/emojo/"+file+".png";img.alt=":"+file.toLowerCase()+":";img.title=img.alt;img.draggable=false;return img;}
 function convertAnitopeEmojiText(root){
@@ -797,7 +818,7 @@ function convertAnitopeEmojiText(root){
 }
 function insertAnitopeEmoji(editor,file,saveSelection,insertNode){editor.focus();saveSelection();insertNode(makeAnitopeEmoji(file));const sel=window.getSelection(),range=document.createRange();const last=editor.querySelectorAll("img.anitope-emoji");const node=last[last.length-1];if(node){range.setStartAfter(node);range.collapse(true);sel.removeAllRanges();sel.addRange(range);}saveSelection();}
 (function(){
- const picker=$("anitopeEmojiPicker");ANITOPE_EMOJI_FILES.forEach(file=>{const b=document.createElement("button");b.type="button";b.title=":"+file.toLowerCase()+":";b.append(makeAnitopeEmoji(file));b.addEventListener("mousedown",e=>e.preventDefault());b.addEventListener("click",()=>{if(picker.dataset.target==="post")insertAnitopeEmoji($("postRichEditor"),file,savePostSelection,insertPostNode);else insertAnitopeEmoji($("profileBiographyEditor"),file,saveBioSelection,insertBioNode);picker.hidden=true;});picker.append(b);});
+ const picker=$("anitopeEmojiPicker");ANITOPE_EMOJI_FILES.forEach(file=>{const b=document.createElement("button");b.type="button";b.title=ANITOPE_EMOJI_NAMES[file]||file; b.append(makeAnitopeEmoji(file));const label=document.createElement("span");label.textContent=ANITOPE_EMOJI_NAMES[file]||file;b.append(label);b.addEventListener("mousedown",e=>e.preventDefault());b.addEventListener("click",()=>{if(picker.dataset.target==="post")insertAnitopeEmoji($("postRichEditor"),file,savePostSelection,insertPostNode);else insertAnitopeEmoji($("profileBiographyEditor"),file,saveBioSelection,insertBioNode);picker.hidden=true;});picker.append(b);});
  document.querySelectorAll("[data-emoji-target]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();if(!picker.hidden&&picker.dataset.target===b.dataset.emojiTarget){picker.hidden=true;return;}picker.dataset.target=b.dataset.emojiTarget;const r=b.getBoundingClientRect();picker.style.left=Math.max(8,Math.min(r.left,innerWidth-300))+"px";picker.style.top=Math.max(8,Math.min(r.bottom+4,innerHeight-228))+"px";picker.hidden=false;}));
  document.addEventListener("click",e=>{if(!e.target.closest("#anitopeEmojiPicker")&&!e.target.closest("[data-emoji-target]"))picker.hidden=true;});
 })();
