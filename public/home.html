@@ -1027,6 +1027,7 @@ function showDashboardView(view){
 $("profileHomeButton").addEventListener("click",()=>showDashboardView("about"));
 $("navHomeTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("home");});
 $("navProfileTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("about");});
+$("navFriendsTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("friends");});
 $("cancelProfileEdit").addEventListener("click",closeProfileEditor);
 function switchEditTab(tab){
   document.querySelectorAll("[data-edit-tab]").forEach(button=>button.classList.toggle("active",button.dataset.editTab===tab));
