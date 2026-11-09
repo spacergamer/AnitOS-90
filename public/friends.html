@@ -73,24 +73,39 @@ main{width:min(1600px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
 </header>
 <main>
   <div class="dashboard-grid">
-    <aside class="profile-sidebar">
-      <section class="orkut-box profile-panel">
-        <div class="orkut-box-title">Perfil</div>
-        <div class="profile-panel-content">
-          <div class="profile-panel-identity">
-            <img class="profile-avatar" id="friendsProfilePhoto" alt="Foto de perfil">
-            <section class="profile-name-section" aria-label="Identificação do usuário">
-              <div class="profile-display-name" id="friendsProfileName">Carregando...</div>
-              <div class="profile-handle" id="friendsProfileHandle"></div>
-            </section>
-          </div>
-          <div class="profile-extra" id="friendsProfileExtra">Informações extras ainda não adicionadas.</div>
+    <div class="profile-sidebar">
+      <aside class="profile-panel orkut-box">
+      <div class="orkut-box-title">Perfil</div>
+      <div class="profile-panel-content">
+        <div class="profile-panel-identity">
+          <img class="profile-avatar" id="friendsProfilePhoto" alt="Foto de perfil">
+          <section class="profile-name-section" aria-label="Identificação do usuário">
+            <div class="profile-display-name" id="friendsProfileName"></div>
+            <div class="profile-handle" id="friendsProfileHandle"></div>
+          </section>
         </div>
-        <nav class="profile-menu" aria-label="Menu do perfil">
-          <div class="profile-menu-section"><a class="profile-menu-item" href="/profiles">perfil</a><a class="profile-menu-item" href="/profiles?view=posts">postagens</a><a class="profile-menu-item" href="/profiles">editar perfil</a></div>
-        </nav>
-      </section>
-    </aside>
+        <div class="profile-extra" id="friendsProfileExtra">Informações extras ainda não adicionadas.</div>
+      </div>
+      <nav class="profile-menu" aria-label="Menu do perfil">
+        <div class="profile-menu-section">
+          <a class="profile-menu-item" href="/profiles">editar perfil</a>
+        </div>
+        <div class="profile-menu-section">
+          <a class="profile-menu-item active" href="/profiles">perfil</a>
+          <a class="profile-menu-item" href="/profiles?view=posts">postagens</a>
+          <a class="profile-menu-item" href="/profiles#testimonials">depoimentos</a>
+          <a class="profile-menu-item" href="/home#campaignsPanel">campanhas</a>
+        </div>
+        <div class="profile-menu-section">
+          <a class="profile-menu-item" href="/home">bate-papo</a>
+          <a class="profile-menu-item" href="/home">comunidade</a>
+          <a class="profile-menu-item" href="/home">notificações</a>
+          <a class="profile-menu-item" href="/mailbox">correio</a>
+          <a class="profile-menu-item" href="/profiles">configurações</a>
+        </div>
+      </nav>
+      </aside>
+    </div>
     <div class="dashboard-main">
       <section class="orkut-box friends-panel" aria-labelledby="friendsTitle">
         <div class="orkut-box-title" id="friendsTitle">Amigos</div>
