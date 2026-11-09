@@ -374,6 +374,7 @@ button:disabled{opacity:.6;cursor:wait}
         <span class="post-composer-prompt" id="postComposerPrompt">O que você está pensando?</span>
       </button>
       <p class="post-feedback" id="postFeedback" role="status" aria-live="polite"></p>
+      <section class="post-feed home-post-feed" id="homePostFeed" aria-label="Feed de publicações"><p class="empty-state">Carregando postagens...</p></section>
       <div class="post-modal-backdrop" id="postModalBackdrop" hidden></div>
       <section class="post-modal orkut-box" id="postModal" role="dialog" aria-modal="true" aria-labelledby="postModalTitle" hidden>
         <div class="post-modal-titlebar"><strong id="postModalTitle">Novo Post</strong><button type="button" class="post-modal-close" id="postModalClose" aria-label="Fechar">×</button></div>
@@ -672,9 +673,9 @@ function enhancePostVideos(root){
 }
 document.addEventListener("keydown",event=>{if(event.key==="Escape"&&activeImmersiveVideo)closeImmersiveVideo();});
 document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&activeImmersiveVideo)closeImmersiveVideo();});
-function renderPosts(posts){
-  const feed=$("postFeed");if(!feed)return;feed.replaceChildren();
-  if(!Array.isArray(posts)||!posts.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent=$("ownPostsPanel")?.hidden===false?"Você ainda não publicou nada.":"Ainda não há postagens. Seja o primeiro a publicar!";feed.append(empty);return;}
+function renderPosts(posts,ownOnly=false){
+  const feed=$(ownOnly?"postFeed":"homePostFeed");if(!feed)return;feed.replaceChildren();
+  if(!Array.isArray(posts)||!posts.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent=ownOnly?"Você ainda não publicou nada.":"Ainda não há postagens. Seja o primeiro a publicar!";feed.append(empty);return;}
   posts.forEach(post=>{
     const card=document.createElement("article");card.className="post-card";card.dataset.postId=post.id;card.dataset.subject=post.subject||"";
     const titlebar=document.createElement("div");titlebar.className="post-card-titlebar";
@@ -721,7 +722,7 @@ function openPostReactionPicker(card,button,postId){
   const close=e=>{if(!picker.contains(e.target)&&e.target!==button){picker.remove();document.removeEventListener("pointerdown",close);}};
   setTimeout(()=>document.addEventListener("pointerdown",close),0);
 }
-async function loadPosts(ownOnly=false){try{const result=await api("/api/posts"+(ownOnly?"?scope=own":""));renderPosts(result.posts||[]);const count=String(Number(result.own_post_count)||0);const counter=$("summaryPostCount");if(counter)counter.textContent=count;const ownCounter=$("ownPostsCount");if(ownCounter)ownCounter.textContent=count;const displayName=$("ownPostsDisplayName");if(displayName)displayName.textContent=currentUser?.displayName||currentUser?.username||"Usuário";}catch(error){const feed=$("postFeed");if(feed)feed.textContent=error.message;}}
+async function loadPosts(ownOnly=false){const showOwn=ownOnly||$("ownPostsPanel")?.hidden===false;const feed=$(showOwn?"postFeed":"homePostFeed");try{const result=await api("/api/posts"+(showOwn?"?scope=own":""));renderPosts(result.posts||[],showOwn);const count=String(Number(result.own_post_count)||0);const counter=$("summaryPostCount");if(counter)counter.textContent=count;const ownCounter=$("ownPostsCount");if(ownCounter)ownCounter.textContent=count;const displayName=$("ownPostsDisplayName");if(displayName)displayName.textContent=currentUser?.displayName||currentUser?.username||"Usuário";}catch(error){if(feed)feed.textContent=error.message;}}
 async function showPostReplies(card,focusInput=false){
   const postId=card.dataset.postId;let panel=card.querySelector(".post-replies");
   if(!panel){panel=document.createElement("section");panel.className="post-replies";panel.innerHTML='<div class="post-reply-list"></div><form class="post-reply-form"><input class="post-reply-input" maxlength="1000" placeholder="Escreva uma resposta..." required><button class="primary-button" type="submit">Enviar</button></form>';card.append(panel);
@@ -915,7 +916,7 @@ function showDashboardView(view){
   const profile=view==="about",posts=view==="posts";
   const home=!profile&&!posts;
   $("summaryPanel").hidden=!home;$("requestsStack").hidden=!home;$("aboutView").hidden=!profile;$("ownPostsPanel").hidden=!posts;$("editProfilePanel").hidden=true;
-  $("postComposerOpen").hidden=profile;$("postFeedback").hidden=profile;$("postFeed").hidden=profile;
+  $("postComposerOpen").hidden=profile;$("postFeedback").hidden=profile;$("homePostFeed").hidden=!home;$("postFeed").hidden=!posts;
   const postingsHeading=$("postingsHeading");if(postingsHeading)postingsHeading.hidden=!posts;
   $("profileHomeButton").classList.toggle("active",profile);$("openProfileEditor").classList.remove("active");
   document.querySelector('[data-panel-nav="postagens"]')?.classList.toggle("active",posts);
