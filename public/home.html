@@ -798,7 +798,7 @@ $("postFeed").addEventListener("click",async event=>{
 });
 async function openPublicProfile(username){
   if(!username)return;
-  window.location.href="/home.html?view=profile&user="+encodeURIComponent(username);
+  window.location.href="/profiles/"+encodeURIComponent(username);
 }
 async function loadPublicProfilePage(username){
   profileViewUser=null;
@@ -814,15 +814,16 @@ async function loadPublicProfilePage(username){
   $("profileAvatar").src=postAvatar(p.profilePhoto,p.displayName);
   $("profileCover").style.backgroundImage=p.profileBanner?"url("+JSON.stringify(p.profileBanner)+")":"";
   $("profileExtra").textContent="";
-  $("openProfileEditor").hidden=true;
+  const isOwnProfile=p.id===currentUser?.id;
+  $("openProfileEditor").hidden=!isOwnProfile;
   $("openProfileEditor").classList.remove("active");
-  document.querySelectorAll(".profile-menu-section").forEach((section,index)=>{if(index===0)section.hidden=true;});
+  document.querySelectorAll(".profile-menu-section").forEach((section,index)=>{if(index===0)section.hidden=!isOwnProfile;});
   document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=true);
   $("aboutView").hidden=false;
   $("summaryPanel").hidden=true;$("requestsStack").hidden=true;$("postComposerOpen").hidden=true;$("postFeedback").hidden=true;$("postFeed").hidden=true;$("editProfilePanel").hidden=true;
   $("profileHomeButton").classList.add("active");
   $("navHomeTab").classList.remove("active");$("navProfileTab").classList.add("active");
-  history.replaceState(null,"","/home.html?view=profile&user="+encodeURIComponent(p.username));
+  history.replaceState(null,"","/profiles/"+encodeURIComponent(p.username));
   renderAboutMe();
   const testimonials=await api("/api/public-profile/"+encodeURIComponent(p.username)+"/testimonials");
   renderPublicTestimonials(testimonials.testimonials||[]);
@@ -924,9 +925,9 @@ function showDashboardView(view){
   history.replaceState(null,"","/home.html?view="+(posts?"posts":home?"home":"profile"));
   if(posts)loadPosts(true);
 }
-$("profileHomeButton").addEventListener("click",()=>{if(profileViewUser){openPublicProfile(profileViewUser.username);return;}showDashboardView("about");});
+$("profileHomeButton").addEventListener("click",()=>{if(profileViewUser){openPublicProfile(profileViewUser.username);return;}if(currentUser?.username){openPublicProfile(currentUser.username);return;}showDashboardView("about");});
 $("navHomeTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("home");});
-$("navProfileTab").addEventListener("click",event=>{event.preventDefault();if(profileViewUser){openPublicProfile(profileViewUser.username);return;}showDashboardView("about");});
+$("navProfileTab").addEventListener("click",event=>{event.preventDefault();if(profileViewUser){openPublicProfile(profileViewUser.username);return;}if(currentUser?.username){openPublicProfile(currentUser.username);return;}showDashboardView("about");});
 $("cancelProfileEdit").addEventListener("click",closeProfileEditor);
 function switchEditTab(tab){
   document.querySelectorAll("[data-edit-tab]").forEach(button=>button.classList.toggle("active",button.dataset.editTab===tab));
@@ -1381,7 +1382,7 @@ $("profileForm").addEventListener("submit",async event=>{
   }
 })();
 renderDemoFriends();
-(async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),username=params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");showDashboardView(requestedView==="profile"?"about":"home");}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
+(async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\\/profiles\\/([^/]+)\\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");showDashboardView(requestedView==="profile"?"about":"home");}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
 </script>
 </body>
 </html>
