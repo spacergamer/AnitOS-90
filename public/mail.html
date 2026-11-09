@@ -298,8 +298,8 @@ button:disabled{opacity:.6;cursor:wait}
 .reply-thread{margin-left:22px;padding-left:10px;border-left:2px solid #aaa}.post-reply-tools{display:flex;align-items:center;gap:12px;margin-top:4px}.post-reply-reaction-bar{margin:4px 0 0;gap:9px}.post-reply-tools .post-reaction-own{margin-right:-8px}.post-reply-tools .post-reaction-own img{width:21px;height:21px}.post-reply-tools button{border:0;background:none;padding:0;color:var(--blue);font:17px 'VT323',monospace;text-decoration:underline;cursor:pointer}.post-reply-children{display:grid;gap:7px;margin-top:7px}
 .public-profile-testimonials{display:grid;gap:8px;margin:8px 0}.public-testimonial{background:#fff;border:1px solid #aaa;padding:7px}.public-testimonial-form{display:flex;gap:7px}.public-testimonial-form input{min-width:0;flex:1}
 .emoji-picker-trigger{min-width:34px!important;width:36px;height:32px;padding:3px!important;display:inline-flex;align-items:center;justify-content:center}.emoji-picker-trigger img{width:24px;height:24px}.emoji-picker{position:fixed;z-index:10040;display:grid;grid-template-columns:repeat(5,minmax(70px,1fr));gap:4px;padding:7px;background:#c0c0c0;border:2px outset #eee;box-shadow:3px 3px #000;max-width:min(420px,calc(100vw - 24px));max-height:260px;overflow:auto}.emoji-picker[hidden]{display:none}.emoji-picker button{min-height:42px;padding:4px 6px;display:flex;align-items:center;gap:5px;background:#eee;border:1px outset #fff;cursor:pointer;font:12px Arial,sans-serif}.emoji-picker button:hover{background:#fff;border-style:inset}.emoji-picker img{width:26px;height:26px;object-fit:contain;flex:none}.emoji-picker span{overflow-wrap:anywhere}.anitope-emoji{display:inline-block;width:1.35em;height:1.35em;object-fit:contain;vertical-align:-.28em;margin:0 .04em}.post-reaction-picker{position:absolute;z-index:50;display:flex;flex-wrap:nowrap;gap:7px;padding:5px 7px;background:#c0c0c0;border:2px outset #eee;box-shadow:3px 3px #000}.post-reaction-picker button{display:flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;background:transparent;border:0;cursor:pointer}.post-reaction-picker button:hover{background:#eee;outline:1px dotted #555}.post-reaction-picker img{width:25px;height:25px;object-fit:contain}.post-reaction-picker span{display:none}.post-reaction-bar{display:flex;align-items:center;gap:10px;margin:0 0 8px;font:16px 'VT323',monospace}.post-reaction-item{display:inline-flex;align-items:center;gap:3px;color:#333}.post-reaction-item img{width:19px;height:19px;object-fit:contain}.post-reaction-own{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;margin-right:-9px;border:0;background:transparent;cursor:pointer}.post-reaction-own img{width:21px;height:21px;object-fit:contain}.post-reaction-own[hidden]{display:none}.testimonial-card{background:#e5e5e5;border:2px inset #777;padding:9px;margin:0 0 10px}.testimonial-head{display:flex;align-items:center;gap:10px;margin-bottom:7px}.testimonial-avatar{width:48px;height:48px;object-fit:cover;background:#ddd;border:2px solid #fff;box-shadow:1px 1px 2px #555}.testimonial-author{font-weight:bold;color:var(--blue);font: bold 20px 'VT323',monospace}.testimonial-time{font:15px 'VT323',monospace;color:#444}.testimonial-content{font:18px 'VT323',monospace;white-space:pre-wrap;overflow-wrap:anywhere}.dashboard-grid.mail-view{grid-template-columns:minmax(0,1fr);grid-template-areas:"center"}
-.dashboard-grid.mail-view .profile-sidebar,.dashboard-grid.mail-view .social-side-stack{display:none}
-.dashboard-grid.mail-view .dashboard-main{grid-area:center;width:100%;min-width:0}
+.dashboard-grid.mail-view .profile-sidebar,.dashboard-grid.mail-view .social-side-stack,.dashboard-grid.mail-view .dashboard-main{display:none}
+.dashboard-grid.mail-view .mail-panel{display:block;grid-area:center;width:100%;min-width:0}
 .mail-panel{margin:0;min-width:0}.mail-panel-content{display:grid;gap:14px}.mail-intro{margin:0 0 2px;color:#444}
 .mail-updates-list{display:grid;gap:0;border:1px solid #888}
 .mail-update{padding:15px 18px;border-bottom:1px solid #999;min-width:0}
@@ -515,9 +515,9 @@ button:disabled{opacity:.6;cursor:wait}
       </div>
     </section>
       <section class="orkut-box mail-panel" id="mailPanel" hidden>
-        <div class="orkut-box-title">Correio</div>
+        <div class="orkut-box-title">Atualizações</div>
         <div class="orkut-box-content mail-panel-content">
-          <p class="mail-intro">Comunicados oficiais da Anitope Network e atualizações da sua conta.</p>
+          <p class="mail-intro">Atualizações oficiais do site e da sua conta.</p>
           <section class="mail-dev-composer" id="mailDevComposer" hidden>
             <h2 id="mailComposerHeading">Publicar atualização</h2>
             <form id="mailUpdateForm">
@@ -1026,6 +1026,7 @@ function showDashboardView(view){
   restoreOwnProfileView();
   const profile=view==="about",posts=view==="posts",editing=view==="edit",mail=view==="mail";
   const home=!profile&&!posts&&!editing&&!mail;
+  $("dashboardGrid").classList.toggle("mail-view",mail);
   $("summaryPanel").hidden=!home;$("requestsStack").hidden=!home;$("aboutView").hidden=!profile;
   $("ownPostsPanel").hidden=!posts;$("editProfilePanel").hidden=!editing;$("mailPanel").hidden=!mail;
   
