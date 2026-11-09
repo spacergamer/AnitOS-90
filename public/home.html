@@ -320,21 +320,21 @@ button:disabled{opacity:.6;cursor:wait}
 <body>
 <header class="site-window">
   <div class="site-header">
-    <a class="brand-home-link" href="/home.html?view=home" aria-label="Ir para Início"><img class="brand-logo" src="/anitopeboard/img/as.png" alt="Anitope Science"></a>
-    <div class="brand-copy"><a class="brand-home-link brand-title-home-link" href="/home.html?view=home" aria-label="Ir para Início"><img class="brand-title-logo" src="/img/ANET_LOGO.png" alt="Anitope Network"></a><div class="brand-subtitle">A Ciência Salvando Vidas desde 1972.</div></div>
+    <a class="brand-home-link" href="/home" aria-label="Ir para Início"><img class="brand-logo" src="/anitopeboard/img/as.png" alt="Anitope Science"></a>
+    <div class="brand-copy"><a class="brand-home-link brand-title-home-link" href="/home" aria-label="Ir para Início"><img class="brand-title-logo" src="/img/ANET_LOGO.png" alt="Anitope Network"></a><div class="brand-subtitle">A Ciência Salvando Vidas desde 1972.</div></div>
   </div>
   <nav class="site-nav" aria-label="Navegação principal">
     <div class="site-nav-group site-nav-left">
-      <a class="site-tab" id="navHomeTab" href="/home.html?view=home">Inicio</a>
-      <a class="site-tab active" id="navProfileTab" href="/home.html?view=profile" aria-current="page">Perfil</a>
-      <a class="site-tab" href="/mail.html">Correio</a>
+      <a class="site-tab" id="navHomeTab" href="/home">Inicio</a>
+      <a class="site-tab active" id="navProfileTab" href="/home?view=profile" aria-current="page">Perfil</a>
+      <a class="site-tab" href="/mailbox">Correio</a>
       <button class="site-tab" type="button" data-nav="friends">Amigos</button>
       <button class="site-tab" type="button" data-nav="community">Comunidade</button>
       <button class="site-tab" type="button" data-nav="campaigns">Campanhas</button>
       <button class="site-tab" type="button" data-nav="notifications">Notificações</button>
     </div>
     <div class="site-nav-group site-nav-right">
-      <a class="site-tab" href="/home.html?open=membership">Seja Membro</a>
+      <a class="site-tab" href="/home?open=membership">Seja Membro</a>
       <button class="site-tab exit" type="button" id="navLogout">Sair</button>
       <input class="site-search-input" id="siteSearchInput" type="search" placeholder="Pesquisar..." aria-label="Pesquisar">
     </div>
@@ -370,7 +370,7 @@ button:disabled{opacity:.6;cursor:wait}
           <button class="profile-menu-item" type="button" data-panel-nav="bate-papo">bate-papo</button>
           <button class="profile-menu-item" type="button" data-panel-nav="comunidade">comunidade</button>
           <button class="profile-menu-item" type="button" data-panel-nav="notificações">notificações</button>
-          <a class="profile-menu-item" href="/mail.html">correio</a>
+          <a class="profile-menu-item" href="/mailbox">correio</a>
           <button class="profile-menu-item" type="button" data-panel-nav="configurações">configurações</button>
         </div>
       </nav>
@@ -533,7 +533,7 @@ button:disabled{opacity:.6;cursor:wait}
         <div class="orkut-box-content">
           <h2>minhas campanhas <span class="count-label" id="campaignCount">(0)</span></h2>
           <div id="campaignList" class="campaign-list"><p class="empty-state">carregando campanhas...</p></div>
-          <div class="widget-actions"><a href="/home.html">ver todas</a><button type="button" data-panel-nav="gerenciar campanhas">gerenciar</button></div>
+          <div class="widget-actions"><a href="/home">ver todas</a><button type="button" data-panel-nav="gerenciar campanhas">gerenciar</button></div>
         </div>
       </section>
     </div>
@@ -631,7 +631,7 @@ function renderCampaignList(campaigns){
   const all=[...demoCampaigns,...campaigns];$("campaignCount").textContent="("+all.length+")";
   const list=$("campaignList");list.replaceChildren();
   if(!all.length){const p=document.createElement("p");p.className="empty-state";p.textContent="Você ainda não participa de campanhas.";list.append(p);return;}
-  all.slice(0,4).forEach(campaign=>{const item=document.createElement("div");item.className="campaign-item";const link=document.createElement("a");link.href=campaign.demo?"#":"/home.html";link.textContent=campaign.title||"Campanha";if(campaign.demo)link.addEventListener("click",e=>e.preventDefault());const meta=document.createElement("small");meta.textContent=campaign.demo?"Demonstração local · Mestre":campaign.is_owner?"Você é o Mestre":"Participante";item.append(link,meta);list.append(item);});
+  all.slice(0,4).forEach(campaign=>{const item=document.createElement("div");item.className="campaign-item";const link=document.createElement("a");link.href=campaign.demo?"#":"/home";link.textContent=campaign.title||"Campanha";if(campaign.demo)link.addEventListener("click",e=>e.preventDefault());const meta=document.createElement("small");meta.textContent=campaign.demo?"Demonstração local · Mestre":campaign.is_owner?"Você é o Mestre":"Participante";item.append(link,meta);list.append(item);});
 }
 function addDemoCampaign(){
   if(!demoCampaigns.length)demoCampaigns.push({title:"Projeto Anitope — Campanha de Teste",is_owner:true,demo:true});
@@ -985,7 +985,7 @@ function showDashboardView(view){
   
   
   $("navHomeTab").classList.toggle("active",home);$("navProfileTab").classList.toggle("active",profile||posts);
-  history.replaceState(null,"",profile&&location.pathname.startsWith("/profiles/")?location.pathname:"/home.html?view="+(posts?"posts":home?"home":"profile"));
+  history.replaceState(null,"",profile&&location.pathname.startsWith("/profiles/")?location.pathname:"/home?view="+(posts?"posts":home?"home":"profile"));
   if(posts)loadPosts(true);
 }
 $("profileHomeButton").addEventListener("click",()=>{if(profileViewUser){openPublicProfile(profileViewUser.username);return;}if(currentUser?.username){openPublicProfile(currentUser.username);return;}showDashboardView("about");});
@@ -1195,13 +1195,13 @@ document.addEventListener("keydown",event=>{
 
 document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventListener("click",()=>{
   if(button.dataset.panelNav==="postagens"){showDashboardView("posts");return;}
-  if(button.dataset.panelNav==="correio"){location.href="/mail.html";return;}
+  if(button.dataset.panelNav==="correio"){location.href="/mailbox";return;}
   const notice=$("dashboardNotice");
   notice.textContent=button.dataset.panelNav+" ainda não está disponível. Esta área será adicionada futuramente.";
   notice.classList.add("visible");
 }));
 document.querySelectorAll("[data-nav]").forEach(button=>button.addEventListener("click",()=>{
-  if(button.dataset.nav==="mail"){location.href="/mail.html";return;}
+  if(button.dataset.nav==="mail"){location.href="/mailbox";return;}
   const labels={mail:"Correio",friends:"Amigos",community:"Comunidade",campaigns:"Campanhas",notifications:"Notificações"};
   const feature=labels[button.dataset.nav]||"Esta área";
   const notice=$("navMessage");
@@ -1447,7 +1447,7 @@ $("profileForm").addEventListener("submit",async event=>{
   }
 })();
 renderDemoFriends();
-(async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;loadMonthlySummary();pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\/profiles\/([^/]+)\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");if(requestedView==="mail"){location.replace("/mail.html");return;}showDashboardView(requestedView==="profile"?"about":requestedView==="posts"?"posts":"home");}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
+(async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;loadMonthlySummary();pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\/profiles\/([^/]+)\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");if(requestedView==="mail"){location.replace("/mailbox");return;}showDashboardView(requestedView==="profile"?"about":requestedView==="posts"?"posts":"home");}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
 </script>
 </body>
 </html>
