@@ -1242,7 +1242,6 @@ function renderAboutMe(){
   const d=profileUser?.profileDetails||{},host=$("aboutFields");host.replaceChildren();
   const rows=[
     ["País",d.country],["Gênero",d.gender==="Não exibir"?"":d.gender],["Estado Civil",d.civilStatus],["Por que escolheu a Anitope Science?",profileUser?.motivation||d.motivation],
-    ["Filhos",d.childrenVisibility==="visible"?String(d.childrenCount??0):""],
     ["Animais de estimação",d.petsVisibility==="visible"?d.petNames:""],
     ["Maioridade",d.showAge?(d.under18?"Menor de 18 anos":"Maior de 18 anos"):""],
     ["Atividades",d.activities],["Grau de escolaridade",d.education],["Faculdade",d.college],["Diploma",d.diploma],["Curso",d.course],["Setor",d.sector],["Profissão",d.profession]
