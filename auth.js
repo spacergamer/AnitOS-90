@@ -799,6 +799,7 @@ function registerAuthRoutes(app, express, db) {
           EXISTS(SELECT 1 FROM anitos_post_reactions x WHERE x.post_id=p.id AND x.user_id=$1) AS reacted
          FROM anitos_posts p JOIN anitos_users u ON u.id=p.user_id
          WHERE ${req.query.scope === "own" ? "p.user_id=$1" : "(p.visibility='public' OR p.user_id=$1)"}
+           AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$1 AND f.user_id_2=p.user_id) OR (f.user_id_2=$1 AND f.user_id_1=p.user_id)))
          ORDER BY p.created_at DESC ${req.query.scope === "own" ? "" : "LIMIT 40"}`,[req.user.id]
       );
       const ownPostCount=await db.query("SELECT count(*)::int AS count FROM anitos_posts WHERE user_id=$1",[req.user.id]);
@@ -854,7 +855,7 @@ function registerAuthRoutes(app, express, db) {
 
   app.get("/api/posts/:id/replies", requireAuth, async (req,res) => {
     try{
-      const visible=await db.query("SELECT id FROM anitos_posts WHERE id=$1 AND (visibility='public' OR user_id=$2)",[req.params.id,req.user.id]);
+      const visible=await db.query("SELECT p.id FROM anitos_posts p WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$2 AND f.user_id_2=p.user_id) OR (f.user_id_2=$2 AND f.user_id_1=p.user_id)))",[req.params.id,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Postagem não encontrada.");
       const result=await db.query(`SELECT r.id,r.content,r.created_at,r.user_id,r.parent_reply_id,
         coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,u.username,u.profile_photo_url,
@@ -864,7 +865,7 @@ function registerAuthRoutes(app, express, db) {
         ) summary),'{}'::jsonb) AS reaction_summary,
         (SELECT x.reaction FROM anitos_reply_reactions x WHERE x.reply_id=r.id AND x.user_id=$2) AS user_reaction
         FROM anitos_post_replies r JOIN anitos_users u ON u.id=r.user_id
-        WHERE r.post_id=$1 ORDER BY r.created_at ASC LIMIT 300`,[req.params.id,req.user.id]);
+        WHERE r.post_id=$1 AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$2 AND f.user_id_2=r.user_id) OR (f.user_id_2=$2 AND f.user_id_1=r.user_id))) ORDER BY r.created_at ASC LIMIT 300`,[req.params.id,req.user.id]);
       res.json({replies:result.rows});
     }catch(err){console.error("[posts] Falha ao listar respostas:",err.message);sendError(res,500,"Não foi possível carregar as respostas.");}
   });
@@ -889,7 +890,7 @@ function registerAuthRoutes(app, express, db) {
     const reaction=typeof req.body?.reaction==="string"?req.body.reaction:"smile";
     if(!allowed.includes(reaction))return sendError(res,400,"Reação inválida.");
     try{
-      const visible=await db.query("SELECT r.id FROM anitos_post_replies r JOIN anitos_posts p ON p.id=r.post_id WHERE r.id=$1 AND p.id=$2 AND (p.visibility='public' OR p.user_id=$3)",[req.params.replyId,req.params.postId,req.user.id]);
+      const visible=await db.query("SELECT r.id FROM anitos_post_replies r JOIN anitos_posts p ON p.id=r.post_id WHERE r.id=$1 AND p.id=$2 AND (p.visibility='public' OR p.user_id=$3) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$3 AND f.user_id_2=p.user_id) OR (f.user_id_2=$3 AND f.user_id_1=p.user_id) OR (f.user_id_1=$3 AND f.user_id_2=r.user_id) OR (f.user_id_2=$3 AND f.user_id_1=r.user_id)))",[req.params.replyId,req.params.postId,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Resposta não encontrada.");
       const existing=await db.query("SELECT reaction FROM anitos_reply_reactions WHERE reply_id=$1 AND user_id=$2",[req.params.replyId,req.user.id]);
       if(existing.rows[0]?.reaction===reaction)await db.query("DELETE FROM anitos_reply_reactions WHERE reply_id=$1 AND user_id=$2",[req.params.replyId,req.user.id]);
