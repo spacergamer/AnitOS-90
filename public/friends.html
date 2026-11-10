@@ -78,34 +78,35 @@ main{width:min(1600px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
       <div class="orkut-box-title">Perfil</div>
       <div class="profile-panel-content">
         <div class="profile-panel-identity">
-          <img class="profile-avatar" id="friendsProfilePhoto" alt="Foto de perfil">
+          <img class="profile-avatar" id="profileAvatar" alt="Foto de perfil">
           <section class="profile-name-section" aria-label="Identificação do usuário">
-            <div class="profile-display-name" id="friendsProfileName"></div>
-            <div class="profile-handle" id="friendsProfileHandle"></div>
+            <div class="profile-display-name" id="profileDisplayName"></div>
+            <div class="profile-handle" id="profileHandle"></div>
           </section>
         </div>
-        <div class="profile-extra" id="friendsProfileExtra">Informações extras ainda não adicionadas.</div>
+        <div class="profile-extra" id="profileExtra">Informações extras ainda não adicionadas.</div>
       </div>
       <nav class="profile-menu" aria-label="Menu do perfil">
         <div class="profile-menu-section">
-          <a class="profile-menu-item" href="/profiles">editar perfil</a>
+          <button class="profile-menu-item" type="button" id="openProfileEditor">editar perfil</button>
         </div>
         <div class="profile-menu-section">
-          <a class="profile-menu-item active" href="/profiles">perfil</a>
-          <a class="profile-menu-item" href="/profiles?view=posts">postagens</a>
-          <a class="profile-menu-item" href="/profiles#testimonials">depoimentos</a>
-          <a class="profile-menu-item" href="/home#campaignsPanel">campanhas</a>
+          <button class="profile-menu-item active" type="button" id="profileHomeButton">perfil</button>
+          <button class="profile-menu-item" type="button" data-panel-nav="postagens">postagens</button>
+          <button class="profile-menu-item" type="button" data-panel-nav="depoimentos">depoimentos</button>
+          <a class="profile-menu-item" href="#campaignsPanel">campanhas</a>
         </div>
         <div class="profile-menu-section">
-          <a class="profile-menu-item" href="/home">bate-papo</a>
-          <a class="profile-menu-item" href="/home">comunidade</a>
-          <a class="profile-menu-item" href="/home">notificações</a>
+          <button class="profile-menu-item" type="button" data-panel-nav="bate-papo">bate-papo</button>
+          <button class="profile-menu-item" type="button" data-panel-nav="comunidade">comunidade</button>
+          <button class="profile-menu-item" type="button" data-panel-nav="notificações">notificações</button>
           <a class="profile-menu-item" href="/mailbox">correio</a>
-          <a class="profile-menu-item" href="/profiles">configurações</a>
+          <button class="profile-menu-item" type="button" data-panel-nav="configurações">configurações</button>
         </div>
       </nav>
       </aside>
     </div>
+    
     <div class="dashboard-main">
       <section class="orkut-box friends-panel" aria-labelledby="friendsTitle">
         <div class="orkut-box-title" id="friendsTitle">Amigos</div>
@@ -142,10 +143,10 @@ function selectFriendsTab(tab){
 document.querySelectorAll(".friends-tab").forEach((tab,index)=>{tab.addEventListener("click",()=>selectFriendsTab(tab));tab.addEventListener("keydown",event=>{if(event.key!=="ArrowRight"&&event.key!=="ArrowLeft")return;event.preventDefault();const tabs=[...document.querySelectorAll(".friends-tab")];const next=(index+(event.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length;tabs[next].focus();selectFriendsTab(tabs[next]);});});
 (async()=>{try{
   const result=await api("/api/auth/me",{cache:"no-store"});const user=result.user||{};
-  document.getElementById("friendsProfileName").textContent=user.displayName||user.username||"Usuário";
-  document.getElementById("friendsProfileHandle").textContent=user.username?"@"+user.username:"";
-  document.getElementById("friendsProfilePhoto").src=user.profilePhoto||"data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#008080"/><circle cx="48" cy="34" r="17" fill="#000080"/><path d="M15 90c3-23 15-35 33-35s30 12 33 35" fill="#000080"/></svg>');
-  const extra=user.bio||user.about||"";if(extra)document.getElementById("friendsProfileExtra").textContent=extra;
+  document.getElementById("profileDisplayName").textContent=user.displayName||user.username||"Usuário";
+  document.getElementById("profileHandle").textContent=user.username?"@"+user.username:"";
+  document.getElementById("profileAvatar").src=user.profilePhoto||"data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#008080"/><circle cx="48" cy="34" r="17" fill="#000080"/><path d="M15 90c3-23 15-35 33-35s30 12 33 35" fill="#000080"/></svg>');
+  const extra=user.bio||user.about||"";if(extra)document.getElementById("profileExtra").textContent=extra;
 }catch(e){if(e.status===401){location.replace("/login.html");return}const n=document.getElementById("friendsStatus");n.hidden=false;n.textContent="Não foi possível confirmar sua sessão: "+e.message}})();
 document.getElementById("navLogout").addEventListener("click",async e=>{e.currentTarget.disabled=true;try{await api("/api/auth/logout",{method:"POST",body:"{}"})}catch{}location.replace("/login.html")});
 </script>
