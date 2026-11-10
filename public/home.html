@@ -1006,15 +1006,34 @@ function restoreOwnProfileView(){
   $("profileTestimonialForm").dataset.username="";
   $("profileTestimonials").replaceChildren();
 }
-document.querySelectorAll("[data-friends-view]").forEach(tab=>tab.addEventListener("click",()=>{
-  document.querySelectorAll("[data-friends-view]").forEach(item=>item.setAttribute("aria-selected",String(item===tab)));
-  const view=tab.dataset.friendsView;
+async function renderHomeFriendsPage(view){
   const headings={friends:"Meus amigos",blocked:"Pessoas bloqueadas",received:"Pedidos recebidos",sent:"Pedidos enviados"};
   const messages={friends:"Sua lista de amigos aparecerá aqui.",blocked:"Você ainda não bloqueou ninguém.",received:"Você não tem pedidos de amizade recebidos.",sent:"Você não enviou pedidos de amizade."};
   $("friendsPageHeading").textContent=headings[view];
-  const empty=document.createElement("p");empty.className="friends-page-empty";empty.textContent=messages[view];
-  $("friendsPageAlbum").replaceChildren(empty);
+  const album=$("friendsPageAlbum");album.replaceChildren();
+  try{
+    const result=await api("/api/friends?view="+encodeURIComponent(view),{cache:"no-store"});
+    const users=result.users||[];
+    if(!users.length){const empty=document.createElement("p");empty.className="friends-page-empty";empty.textContent=messages[view];album.append(empty);return;}
+    users.forEach(person=>{
+      const item=document.createElement("article");item.className="friends-page-person";
+      const link=document.createElement("a");link.href="/profiles/"+encodeURIComponent(person.username);link.textContent=person.display_name||person.username;
+      const handle=document.createElement("small");handle.textContent="@"+person.username;
+      item.append(link,handle);
+      if(view==="received"||view==="blocked"){
+        const actions=document.createElement("div");actions.className="widget-actions";
+        const choices=view==="received"?[["accept","Aceitar"],["decline","Recusar"]]:[["unblock","Desbloquear"]];
+        choices.forEach(([action,label])=>{const button=document.createElement("button");button.type="button";button.textContent=label;button.addEventListener("click",async()=>{button.disabled=true;try{if(action==="unblock")await api("/api/blocks/"+encodeURIComponent(person.username),{method:"DELETE"});else await api("/api/friends/requests/"+encodeURIComponent(person.username)+"/"+action,{method:"POST",body:"{}"});await renderHomeFriendsPage(view);await renderDemoFriends();}catch(error){showDemoNotice(error.message);button.disabled=false;}});actions.append(button);});
+        item.append(actions);
+      }
+      album.append(item);
+    });
+  }catch(error){const empty=document.createElement("p");empty.className="friends-page-empty";empty.textContent=error.message;album.append(empty);}
+}
+document.querySelectorAll("[data-friends-view]").forEach(tab=>tab.addEventListener("click",()=>{
+  document.querySelectorAll("[data-friends-view]").forEach(item=>item.setAttribute("aria-selected",String(item===tab)));
   $("friendsPageContent").setAttribute("aria-labelledby",tab.id);
+  renderHomeFriendsPage(tab.dataset.friendsView);
 }));
 function showDashboardView(view){
   restoreOwnProfileView();
@@ -1033,6 +1052,7 @@ function showDashboardView(view){
   $("navHomeTab").classList.toggle("active",home);
   $("navProfileTab").classList.toggle("active",profile||posts||editing);
   $("navFriendsTab").classList.toggle("active",friends);
+  if(friends){const active=document.querySelector("[data-friends-view][aria-selected=true]")||document.querySelector("[data-friends-view=\"friends\"]");if(active)renderHomeFriendsPage(active.dataset.friendsView);}
   if(!friends&&!profile&&!posts&&!editing)history.replaceState(null,"","/home");
   if(posts)loadPosts(true);
 }
