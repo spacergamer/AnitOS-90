@@ -708,13 +708,19 @@ function registerAuthRoutes(app, express, db) {
 
   app.post("/api/friends/requests/:username/:action",requireAuth,async(req,res)=>{
     const action=String(req.params.action||"");
-    if(!["accept","decline"].includes(action))return sendError(res,400,"Ação inválida.");
+    if(!["accept","decline","cancel"].includes(action))return sendError(res,400,"Ação inválida.");
     try{
       const target=await findSocialUser(req.params.username);
       if(!target)return sendError(res,404,"Usuário não encontrado.");
       const [one,two]=orderedPair(req.user.id,target.id);
       const relation=await getFriendship(req.user.id,target.id);
-      if(!relation||relation.status!=="pending"||relation.requested_by===req.user.id)return sendError(res,404,"Pedido recebido não encontrado.");
+      if(!relation||relation.status!=="pending")return sendError(res,404,"Pedido de amizade não encontrado.");
+      if(action==="cancel"){
+        if(relation.requested_by!==req.user.id)return sendError(res,403,"Você só pode cancelar um pedido enviado por você.");
+        await db.query("DELETE FROM friendships WHERE user_id_1=$1 AND user_id_2=$2 AND status='pending' AND requested_by=$3",[one,two,req.user.id]);
+        return res.json({relationship:"none"});
+      }
+      if(relation.requested_by===req.user.id)return sendError(res,404,"Pedido recebido não encontrado.");
       if(action==="accept"){
         await db.query("UPDATE friendships SET status='accepted',requested_by=NULL,updated_at=now() WHERE user_id_1=$1 AND user_id_2=$2",[one,two]);
         return res.json({relationship:"friends"});
