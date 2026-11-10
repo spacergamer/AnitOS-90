@@ -39,8 +39,8 @@ main{width:min(1600px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
 .friends-tab{padding:6px 13px;background:#c0c0c0;border:2px outset #fff;border-bottom:0;color:#111;font:21px VT323,monospace;cursor:pointer}
 .friends-tab:hover{background:#dedede}.friends-tab[aria-selected=true]{background:#e5e5e5;font-weight:bold;position:relative;top:1px;border-bottom:2px solid #e5e5e5}
 .album-heading{margin:0 0 12px;font-size:25px;font-weight:normal}.album-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #999}
-.album-item{display:flex;align-items:center;gap:10px;min-width:0;padding:10px;border:1px solid #aaa;background:#e5e5e5}.album-item:nth-child(4n+2),.album-item:nth-child(4n+3){background:#cecece}
-.album-photo{width:58px;height:58px;flex:0 0 58px;object-fit:cover;border:2px solid white;box-shadow:1px 1px 2px #555}.album-name{min-width:0;overflow-wrap:anywhere;font-weight:bold;color:var(--blue)}
+.album-item{display:flex;align-items:flex-start;gap:16px;min-width:0;padding:14px;border:1px solid #aaa;background:#e5e5e5}.album-item:nth-child(4n+2),.album-item:nth-child(4n+3){background:#cecece}
+.album-photo{width:116px;height:116px;flex:0 0 116px;object-fit:cover;border:3px solid white;box-shadow:1px 1px 3px #555;background:#ddd}.album-copy{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;padding-top:5px}.album-name{font-size:27px;line-height:1.05;font-weight:bold;color:var(--blue);overflow-wrap:anywhere}.album-handle{font-size:19px;color:#555}.album-details{font-size:19px;line-height:1.2;color:#222;white-space:pre-line;overflow-wrap:anywhere}.album-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}.album-actions button{padding:3px 10px;background:#c0c0c0;border:2px outset #fff;color:#111;cursor:pointer}.album-actions button:active{border-style:inset}
 .empty-state{grid-column:1/-1;padding:24px 12px;text-align:center;color:#555;background:#dedede;border:1px dashed #999;margin:0}
 .status{margin:10px 0 0;color:#8b0000}[hidden]{display:none!important}
 @media(max-width:760px){.dashboard-grid{grid-template-columns:1fr}.profile-sidebar{grid-template-columns:minmax(0,280px)}.site-tab{min-width:0;flex:1 1 28%;padding:6px 5px}.site-window{margin-bottom:12px}.album-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -133,6 +133,47 @@ const labels={friends:"Meus amigos",blocked:"Pessoas bloqueadas",received:"Pedid
 const emptyMessages={friends:"Sua lista de amigos aparecerá aqui.",blocked:"Você ainda não bloqueou ninguém.",received:"Você não tem pedidos de amizade recebidos.",sent:"Você não enviou pedidos de amizade."};
 async function selectFriendsTab(tab){
   document.querySelectorAll(".friends-tab").forEach(t=>{const active=t===tab;t.setAttribute("aria-selected",String(active));t.tabIndex=active?0:-1;});
+  const view=tab.dataset.view;
+  document.getElementById("albumHeading").textContent=labels[view];
+  const album=document.getElementById("friendsAlbum");album.replaceChildren();
+  document.getElementById("friendsContent").setAttribute("aria-labelledby",tab.id);
+  const status=document.getElementById("friendsStatus");status.hidden=true;
+  try{
+    const result=await api("/api/friends?view="+encodeURIComponent(view),{cache:"no-store"});
+    const users=result.users||[];
+    if(!users.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent=emptyMessages[view];album.append(empty);return;}
+    users.forEach(user=>{
+      const item=document.createElement("article");item.className="album-item";
+      const avatar=document.createElement("img");
+      avatar.className="album-photo";
+      avatar.src=user.profile_photo_url||"data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="116" height="116"><rect width="116" height="116" fill="#ddd"/><rect x="8" y="8" width="100" height="100" fill="#c0c0c0" stroke="#fff" stroke-width="3"/></svg>');
+      avatar.alt="Foto de "+(user.display_name||user.username);
+      const copy=document.createElement("div");copy.className="album-copy";
+      const link=document.createElement("a");link.className="album-name";link.href="/profiles/"+encodeURIComponent(user.username);link.textContent=user.display_name||user.username;
+      const handle=document.createElement("div");handle.className="album-handle";handle.textContent="@"+user.username;
+      const details=user.profile_details&&typeof user.profile_details==="object"?user.profile_details:{};
+      const info=[
+        details.country?"Nacionalidade: "+details.country:"",
+        details.gender&&details.gender!=="Não exibir"?"Gênero: "+details.gender:"",
+        details.profession?"Profissão: "+details.profession:"",
+        !details.profession&&details.sector?"Setor: "+details.sector:""
+      ].filter(Boolean);
+      const information=document.createElement("div");information.className="album-details";
+      information.textContent=info.length?info.join("\n"):"Informações do perfil ainda não adicionadas.";
+      copy.append(link,handle,information);
+      if(view==="received"||view==="blocked"){
+        const actions=document.createElement("div");actions.className="album-actions";
+        const choices=view==="received"?[["accept","Aceitar"],["decline","Recusar"]]:[["unblock","Desbloquear"]];
+        choices.forEach(([action,label])=>{
+          const button=document.createElement("button");button.type="button";button.dataset.action=action;button.dataset.username=user.username;button.textContent=label;actions.append(button);
+        });
+        copy.append(actions);
+      }
+      item.append(avatar,copy);album.append(item);
+    });
+  }catch(error){status.hidden=false;status.textContent=error.message;}
+}
+document.querySelectorAll(".friends-tab").forEach(t=>{const active=t===tab;t.setAttribute("aria-selected",String(active));t.tabIndex=active?0:-1;});
   const view=tab.dataset.view;
   document.getElementById("albumHeading").textContent=labels[view];
   const album=document.getElementById("friendsAlbum");album.replaceChildren();
