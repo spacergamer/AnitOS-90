@@ -657,6 +657,134 @@ function registerAuthRoutes(app, express, db) {
     }
   });
 
+
+  // Relacionamentos sociais persistidos no Supabase.
+  async function findSocialUser(username) {
+    const result=await db.query("SELECT id,username,display_name,employee_name,profile_photo_url FROM anitos_users WHERE lower(username)=lower($1) LIMIT 1",[String(username||"").slice(0,32)]);
+    return result.rows[0]||null;
+  }
+  function orderedPair(a,b){return a<b?[a,b]:[b,a];}
+  async function getFriendship(a,b){
+    const [one,two]=orderedPair(a,b);
+    const result=await db.query("SELECT * FROM friendships WHERE user_id_1=$1 AND user_id_2=$2",[one,two]);
+    return result.rows[0]||null;
+  }
+  async function blockedBetween(a,b){
+    const relation=await getFriendship(a,b);
+    return relation?.status==="blocked";
+  }
+
+  app.get("/api/social/:username",requireAuth,async(req,res)=>{
+    try{
+      const target=await findSocialUser(req.params.username);
+      if(!target)return sendError(res,404,"Perfil não encontrado.");
+      if(target.id===req.user.id)return res.json({relationship:"self",userId:target.id});
+      const relation=await getFriendship(req.user.id,target.id);
+      if(!relation)return res.json({relationship:"none",userId:target.id});
+      if(relation.status==="accepted")return res.json({relationship:"friends",userId:target.id});
+      if(relation.status==="blocked")return res.json({relationship:relation.blocked_by===req.user.id?"blocked":"blocked_by_them",userId:target.id});
+      return res.json({relationship:relation.requested_by===req.user.id?"sent":"received",userId:target.id});
+    }catch(err){console.error("[social] Falha ao consultar relação:",err.message);sendError(res,500,"Não foi possível consultar o relacionamento.");}
+  });
+
+  app.post("/api/friends/requests/:username",requireAuth,async(req,res)=>{
+    try{
+      const target=await findSocialUser(req.params.username);
+      if(!target)return sendError(res,404,"Usuário não encontrado.");
+      if(target.id===req.user.id)return sendError(res,400,"Você não pode adicionar a si mesmo.");
+      const [one,two]=orderedPair(req.user.id,target.id);
+      const existing=await getFriendship(req.user.id,target.id);
+      if(existing?.status==="blocked")return sendError(res,403,"Não é possível enviar um pedido para esta pessoa.");
+      if(existing?.status==="accepted")return res.json({relationship:"friends"});
+      if(existing?.status==="pending"){
+        if(existing.requested_by===req.user.id)return res.json({relationship:"sent",alreadySent:true});
+        await db.query("UPDATE friendships SET status='accepted',requested_by=NULL,updated_at=now() WHERE user_id_1=$1 AND user_id_2=$2",[one,two]);
+        return res.json({relationship:"friends",acceptedReciprocalRequest:true});
+      }
+      await db.query("INSERT INTO friendships(user_id_1,user_id_2,status,requested_by) VALUES($1,$2,'pending',$3)",[one,two,req.user.id]);
+      res.status(201).json({relationship:"sent"});
+    }catch(err){console.error("[social] Falha ao enviar pedido:",err.message);sendError(res,500,"Não foi possível enviar o pedido de amizade.");}
+  });
+
+  app.post("/api/friends/requests/:username/:action",requireAuth,async(req,res)=>{
+    const action=String(req.params.action||"");
+    if(!["accept","decline"].includes(action))return sendError(res,400,"Ação inválida.");
+    try{
+      const target=await findSocialUser(req.params.username);
+      if(!target)return sendError(res,404,"Usuário não encontrado.");
+      const [one,two]=orderedPair(req.user.id,target.id);
+      const relation=await getFriendship(req.user.id,target.id);
+      if(!relation||relation.status!=="pending"||relation.requested_by===req.user.id)return sendError(res,404,"Pedido recebido não encontrado.");
+      if(action==="accept"){
+        await db.query("UPDATE friendships SET status='accepted',requested_by=NULL,updated_at=now() WHERE user_id_1=$1 AND user_id_2=$2",[one,two]);
+        return res.json({relationship:"friends"});
+      }
+      await db.query("DELETE FROM friendships WHERE user_id_1=$1 AND user_id_2=$2",[one,two]);
+      res.json({relationship:"none"});
+    }catch(err){console.error("[social] Falha ao responder pedido:",err.message);sendError(res,500,"Não foi possível responder ao pedido.");}
+  });
+
+  app.get("/api/friends",requireAuth,async(req,res)=>{
+    const view=["friends","blocked","received","sent"].includes(req.query.view)?req.query.view:"friends";
+    try{
+      const condition=view==="friends"?"f.status='accepted'":
+        view==="blocked"?"f.status='blocked' AND f.blocked_by=$1":
+        view==="received"?"f.status='pending' AND f.requested_by<>$1":
+        "f.status='pending' AND f.requested_by=$1";
+      const result=await db.query(
+        "SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,f.status,f.created_at "+
+        "FROM friendships f JOIN anitos_users u ON u.id=CASE WHEN f.user_id_1=$1 THEN f.user_id_2 ELSE f.user_id_1 END "+
+        "WHERE (f.user_id_1=$1 OR f.user_id_2=$1) AND "+condition+" ORDER BY f.updated_at DESC LIMIT 300",
+        [req.user.id]
+      );
+      res.json({users:result.rows,view});
+    }catch(err){console.error("[social] Falha ao listar relações:",err.message);sendError(res,500,"Não foi possível carregar seus relacionamentos.");}
+  });
+
+  app.post("/api/blocks/:username",requireAuth,async(req,res)=>{
+    try{
+      const target=await findSocialUser(req.params.username);
+      if(!target)return sendError(res,404,"Usuário não encontrado.");
+      if(target.id===req.user.id)return sendError(res,400,"Você não pode bloquear a si mesmo.");
+      const [one,two]=orderedPair(req.user.id,target.id);
+      await db.query(
+        "INSERT INTO friendships(user_id_1,user_id_2,status,requested_by,blocked_by) VALUES($1,$2,'blocked',NULL,$3) "+
+        "ON CONFLICT(user_id_1,user_id_2) DO UPDATE SET status='blocked',requested_by=NULL,blocked_by=EXCLUDED.blocked_by,updated_at=now()",
+        [one,two,req.user.id]
+      );
+      res.json({blocked:true});
+    }catch(err){console.error("[social] Falha ao bloquear:",err.message);sendError(res,500,"Não foi possível bloquear este usuário.");}
+  });
+
+  app.delete("/api/blocks/:username",requireAuth,async(req,res)=>{
+    try{
+      const target=await findSocialUser(req.params.username);
+      if(!target)return sendError(res,404,"Usuário não encontrado.");
+      const [one,two]=orderedPair(req.user.id,target.id);
+      await db.query("DELETE FROM friendships WHERE user_id_1=$1 AND user_id_2=$2 AND status='blocked' AND blocked_by=$3",[one,two,req.user.id]);
+      res.json({blocked:false});
+    }catch(err){console.error("[social] Falha ao desbloquear:",err.message);sendError(res,500,"Não foi possível desbloquear este usuário.");}
+  });
+
+  app.get("/api/public-profile/:username/posts",requireAuth,async(req,res)=>{
+    try{
+      const target=await findSocialUser(req.params.username);
+      if(!target)return sendError(res,404,"Perfil não encontrado.");
+      if(await blockedBetween(req.user.id,target.id))return sendError(res,403,"Este perfil não está disponível.");
+      const result=await db.query(
+        "SELECT p.id,p.subject,p.content,p.created_at,p.visibility,p.edited_at,p.user_id,"+
+        "coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,"+
+        "split_part(coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário'),' ',1) AS short_name,"+
+        "u.username,u.profile_photo_url,(SELECT count(*)::int FROM anitos_post_replies r WHERE r.post_id=p.id) AS reply_count,"+
+        "(SELECT count(*)::int FROM anitos_post_reactions x WHERE x.post_id=p.id) AS reaction_count "+
+        "FROM anitos_posts p JOIN anitos_users u ON u.id=p.user_id "+
+        "WHERE p.user_id=$1 AND (p.visibility='public' OR p.user_id=$2) ORDER BY p.created_at DESC LIMIT 100",
+        [target.id,req.user.id]
+      );
+      res.json({posts:result.rows.map(post=>({...post,content:sanitizeProfileBiography(post.content)}))});
+    }catch(err){console.error("[social] Falha ao listar postagens do perfil:",err.message);sendError(res,500,"Não foi possível carregar as postagens deste perfil.");}
+  });
+
   app.get("/api/posts", requireAuth, async (req, res) => {
     try {
       const result = await db.query(
