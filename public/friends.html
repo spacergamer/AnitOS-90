@@ -173,33 +173,7 @@ async function selectFriendsTab(tab){
     });
   }catch(error){status.hidden=false;status.textContent=error.message;}
 }
-document.querySelectorAll(".friends-tab").forEach(t=>{const active=t===tab;t.setAttribute("aria-selected",String(active));t.tabIndex=active?0:-1;});
-  const view=tab.dataset.view;
-  document.getElementById("albumHeading").textContent=labels[view];
-  const album=document.getElementById("friendsAlbum");album.replaceChildren();
-  document.getElementById("friendsContent").setAttribute("aria-labelledby",tab.id);
-  const status=document.getElementById("friendsStatus");status.hidden=true;
-  try{
-    const result=await api("/api/friends?view="+encodeURIComponent(view),{cache:"no-store"});
-    const users=result.users||[];
-    if(!users.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent=emptyMessages[view];album.append(empty);return;}
-    users.forEach(user=>{
-      const item=document.createElement("article");item.className="campaign-item";
-      const identity=document.createElement("div");identity.style.display="flex";identity.style.alignItems="center";identity.style.gap="9px";
-      const avatar=document.createElement("img");avatar.src=user.profile_photo_url||"data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="42" height="42"><rect width="42" height="42" fill="#ddd"/></svg>');avatar.alt="";avatar.width=42;avatar.height=42;avatar.style.objectFit="cover";
-      const link=document.createElement("a");link.href="/profiles/"+encodeURIComponent(user.username);link.textContent=user.display_name||user.username;link.style.fontWeight="bold";
-      const handle=document.createElement("small");handle.textContent="@"+user.username;
-      const names=document.createElement("div");names.append(link,handle);identity.append(avatar,names);item.append(identity);
-      if(view==="received"||view==="blocked"){
-        const actions=document.createElement("div");actions.className="widget-actions";
-        const choices=view==="received"?[["accept","Aceitar"],["decline","Recusar"]]:[["unblock","Desbloquear"]];
-        for(const [action,label] of choices){const button=document.createElement("button");button.type="button";button.dataset.action=action;button.dataset.username=user.username;button.textContent=label;actions.append(button);}
-        item.append(actions);
-      }
-      album.append(item);
-    });
-  }catch(error){status.hidden=false;status.textContent=error.message;}
-}
+
 document.querySelectorAll(".friends-tab").forEach((tab,index)=>{
   tab.addEventListener("click",()=>selectFriendsTab(tab));
   tab.addEventListener("keydown",event=>{
