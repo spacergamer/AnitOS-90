@@ -360,6 +360,12 @@ button:disabled{opacity:.6;cursor:wait}
         <div class="profile-menu-section">
           <button class="profile-menu-item" type="button" id="openProfileEditor">editar perfil</button>
         </div>
+        <div class="profile-menu-section" id="visitorActions" hidden>
+          <button class="profile-menu-item" type="button" id="friendActionButton">Adicionar amigo</button>
+          <button class="profile-menu-item" type="button" id="blockActionButton">Bloquear</button>
+          <button class="profile-menu-item" type="button" id="reportProfileButton" disabled>Denunciar</button>
+          <p id="socialActionFeedback" class="muted" role="status"></p>
+        </div>
         <div class="profile-menu-section">
           <button class="profile-menu-item active" type="button" id="profileHomeButton">perfil</button>
           <button class="profile-menu-item" type="button" data-panel-nav="postagens">postagens</button>
@@ -766,7 +772,7 @@ async function loadMonthlySummary(){
   if(target)target.textContent="Não foi possível carregar o resumo.";
  }
 }
-async function loadPosts(ownOnly=false){const showOwn=ownOnly||$("ownPostsPanel")?.hidden===false;const feed=$(showOwn?"postFeed":"homePostFeed");try{const result=await api("/api/posts"+(showOwn?"?scope=own":""));renderPosts(result.posts||[],showOwn);const count=String(Number(result.own_post_count)||0);const counter=$("summaryPostCount");if(counter)counter.textContent=count;const ownCounter=$("ownPostsCount");if(ownCounter)ownCounter.textContent=count;const displayName=$("ownPostsDisplayName");if(displayName)displayName.textContent=currentUser?.displayName||currentUser?.username||"Usuário";}catch(error){if(feed)feed.textContent=error.message;}}
+async function loadPosts(ownOnly=false,profileUsername=""){const showOwn=ownOnly||$("ownPostsPanel")?.hidden===false;const feed=$(showOwn?"postFeed":"homePostFeed");try{const endpoint=profileUsername?"/api/public-profile/"+encodeURIComponent(profileUsername)+"/posts":"/api/posts"+(showOwn?"?scope=own":"");const result=await api(endpoint);renderPosts(result.posts||[],showOwn);const count=String(Number(result.own_post_count)||0);const counter=$("summaryPostCount");if(counter)counter.textContent=count;const ownCounter=$("ownPostsCount");if(ownCounter)ownCounter.textContent=count;const displayName=$("ownPostsDisplayName");if(displayName)displayName.textContent=currentUser?.displayName||currentUser?.username||"Usuário";}catch(error){if(feed)feed.textContent=error.message;}}
 async function showPostReplies(card,focusInput=false){
   const postId=card.dataset.postId;let panel=card.querySelector(".post-replies");
   if(!panel){panel=document.createElement("section");panel.className="post-replies";panel.innerHTML='<div class="post-reply-list"></div><form class="post-reply-form"><input class="post-reply-input" maxlength="1000" placeholder="Escreva uma resposta..." required><button class="primary-button" type="submit">Enviar</button></form>';card.append(panel);
@@ -869,7 +875,15 @@ async function loadPublicProfilePage(username){
   $("openProfileEditor").hidden=!isOwnProfile;
   $("openProfileEditor").classList.remove("active");
   document.querySelectorAll(".profile-menu-section").forEach((section,index)=>{if(index===0)section.hidden=!isOwnProfile;});
-  document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=!isOwnProfile);
+  document.querySelectorAll("[data-panel-nav]").forEach(button=>{button.hidden=isOwnProfile?false:!["postagens","comunidade"].includes(button.dataset.panelNav);});
+  $("visitorActions").hidden=isOwnProfile;
+  $("blockActionButton").hidden=isOwnProfile;
+  $("reportProfileButton").hidden=isOwnProfile;
+  $("friendActionButton").hidden=isOwnProfile;
+  if(!isOwnProfile){
+    document.querySelectorAll("[data-panel-nav]").forEach(button=>{if(!["postagens","comunidade"].includes(button.dataset.panelNav))button.hidden=true;});
+    document.querySelector('[data-panel-nav="comunidade"]').disabled=true;
+  }else{document.querySelector('[data-panel-nav="comunidade"]').disabled=false;}
   $("aboutView").hidden=false;
   $("summaryPanel").hidden=true;$("requestsStack").hidden=true;$("postComposerOpen").hidden=true;$("postFeedback").hidden=true;$("homePostFeed").hidden=true;$("postFeed").hidden=true;$("ownPostsPanel").hidden=true;$("editProfilePanel").hidden=true;
   $("profileHomeButton").classList.add("active");
@@ -880,6 +894,11 @@ async function loadPublicProfilePage(username){
   renderPublicTestimonials(testimonials.testimonials||[]);
   $("profileTestimonialForm").dataset.username=p.username;
   $("profileTestimonialForm").hidden=p.id===currentUser?.id;
+  if(!isOwnProfile){
+    $("ownPostsPanel").querySelector(".orkut-box-title").textContent="Postagens de "+(p.displayName||p.username);
+    $("ownPostsDisplayName").textContent=p.displayName||p.username;
+    await refreshSocialActions(p.username);
+  }
   $("profileTestimonialFeedback").textContent="";
 }
 function renderPublicTestimonials(items){
@@ -958,6 +977,44 @@ function openProfileEditor(){
 }
 function closeProfileEditor(){showDashboardView("about");}
 $("openProfileEditor").addEventListener("click",openProfileEditor);
+async function refreshSocialActions(username){
+  const feedback=$("socialActionFeedback");feedback.textContent="";
+  const result=await api("/api/social/"+encodeURIComponent(username));
+  const state=result.relationship;
+  const friend=$("friendActionButton"),block=$("blockActionButton");
+  friend.disabled=["self","friends","sent","blocked","blocked_by_them"].includes(state);
+  friend.textContent=state==="friends"?"Amigos":state==="sent"?"Pedido enviado":state==="received"?"Aceitar pedido":"Adicionar amigo";
+  block.disabled=state==="blocked"||state==="blocked_by_them"||state==="self";
+  block.textContent=state==="blocked"?"Bloqueado":state==="blocked_by_them"?"Indisponível":"Bloquear";
+  friend.dataset.relationship=state;
+  block.dataset.relationship=state;
+}
+$("friendActionButton").addEventListener("click",async()=>{
+  const username=profileViewUser?.username;if(!username)return;
+  const button=$("friendActionButton");button.disabled=true;
+  try{
+    if(button.dataset.relationship==="received")await api("/api/friends/requests/"+encodeURIComponent(username)+"/accept",{method:"POST",body:"{}"});
+    else await api("/api/friends/requests/"+encodeURIComponent(username),{method:"POST",body:"{}"});
+    await refreshSocialActions(username);
+  }catch(error){$("socialActionFeedback").textContent=error.message;button.disabled=false;}
+});
+$("blockActionButton").addEventListener("click",async()=>{
+  const username=profileViewUser?.username;if(!username)return;
+  if(!window.confirm("Bloquear @"+username+"? As postagens e interações entre vocês serão ocultadas."))return;
+  const button=$("blockActionButton");button.disabled=true;
+  try{await api("/api/blocks/"+encodeURIComponent(username),{method:"POST",body:"{}"});await refreshSocialActions(username);$("socialActionFeedback").textContent="Usuário bloqueado.";}
+  catch(error){$("socialActionFeedback").textContent=error.message;button.disabled=false;}
+});
+async function showVisitorPosts(){
+  $("aboutView").hidden=true;$("summaryPanel").hidden=true;$("requestsStack").hidden=true;
+  $("homePostFeed").hidden=true;$("ownPostsPanel").hidden=false;$("editProfilePanel").hidden=true;
+  $("postComposerOpen").hidden=true;$("postFeedback").hidden=true;
+  $("profileHomeButton").classList.remove("active");
+  document.querySelector('[data-panel-nav="postagens"]')?.classList.add("active");
+  const title=$("ownPostsPanel").querySelector(".orkut-box-title");
+  title.textContent="Postagens de "+(profileViewUser?.displayName||profileViewUser?.username||"Usuário");
+  await loadPosts(true,profileViewUser?.username||"");
+}
 function restoreOwnProfileView(){
   if(!profileViewUser)return;
   profileViewUser=null;
@@ -1194,7 +1251,7 @@ document.addEventListener("keydown",event=>{
 
 
 document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventListener("click",()=>{
-  if(button.dataset.panelNav==="postagens"){showDashboardView("posts");return;}
+  if(button.dataset.panelNav==="postagens"){if(profileViewUser){showVisitorPosts();return;}showDashboardView("posts");return;}
   if(button.dataset.panelNav==="correio"){location.href="/mailbox";return;}
   const notice=$("dashboardNotice");
   notice.textContent=button.dataset.panelNav+" ainda não está disponível. Esta área será adicionada futuramente.";
