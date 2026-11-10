@@ -876,7 +876,7 @@ function registerAuthRoutes(app, express, db) {
     if(!content)return sendError(res,400,"Escreva uma resposta.");
     if(content.length>1000)return sendError(res,400,"A resposta deve ter no máximo 1.000 caracteres.");
     try{
-      const visible=await db.query("SELECT id FROM anitos_posts WHERE id=$1 AND (visibility='public' OR user_id=$2)",[req.params.id,req.user.id]);
+      const visible=await db.query("SELECT p.id FROM anitos_posts p WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$2 AND f.user_id_2=p.user_id) OR (f.user_id_2=$2 AND f.user_id_1=p.user_id)))",[req.params.id,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Postagem não encontrada.");
       if(parentReplyId){const parent=await db.query("SELECT id FROM anitos_post_replies WHERE id=$1 AND post_id=$2",[parentReplyId,req.params.id]);if(!parent.rows[0])return sendError(res,400,"Resposta original não encontrada.");}
       const id=crypto.randomUUID();
