@@ -878,14 +878,14 @@ async function loadPublicProfilePage(username){
   $("openProfileEditor").hidden=!isOwnProfile;
   $("openProfileEditor").classList.remove("active");
   document.querySelectorAll(".profile-menu-section").forEach((section,index)=>{if(index===0)section.hidden=!isOwnProfile;});
-  document.querySelectorAll("[data-panel-nav]").forEach(button=>{button.hidden=isOwnProfile?false:!["postagens","comunidade"].includes(button.dataset.panelNav);});
+  document.querySelectorAll("[data-panel-nav]").forEach(button=>{button.hidden=isOwnProfile?false:!["postagens","comunidade","depoimentos"].includes(button.dataset.panelNav);});
   $("visitorActions").hidden=isOwnProfile;
   document.querySelectorAll('a[href="#campaignsPanel"],a[href="/mailbox"]').forEach(link=>link.hidden=!isOwnProfile);
   $("blockActionButton").hidden=isOwnProfile;
   $("reportProfileButton").hidden=isOwnProfile;
   $("friendActionButton").hidden=isOwnProfile;
   if(!isOwnProfile){
-    document.querySelectorAll("[data-panel-nav]").forEach(button=>{if(!["postagens","comunidade"].includes(button.dataset.panelNav))button.hidden=true;});
+    document.querySelectorAll("[data-panel-nav]").forEach(button=>{if(!["postagens","comunidade","depoimentos"].includes(button.dataset.panelNav))button.hidden=true;});
     document.querySelector('[data-panel-nav="comunidade"]').disabled=true;
   }else{document.querySelector('[data-panel-nav="comunidade"]').disabled=false;}
   $("aboutView").hidden=false;
@@ -986,8 +986,8 @@ async function refreshSocialActions(username){
   const result=await api("/api/social/"+encodeURIComponent(username));
   const state=result.relationship;
   const friend=$("friendActionButton"),block=$("blockActionButton");
-  friend.disabled=["self","friends","sent","blocked","blocked_by_them"].includes(state);
-  friend.textContent=state==="friends"?"Amigos":state==="sent"?"Pedido enviado":state==="received"?"Aceitar pedido":"Adicionar amigo";
+  friend.disabled=["self","friends","blocked","blocked_by_them"].includes(state);
+  friend.textContent=state==="friends"?"Amigos":state==="sent"?"Cancelar pedido":state==="received"?"Aceitar pedido":"Adicionar amigo";
   block.disabled=state==="blocked"||state==="blocked_by_them"||state==="self";
   block.textContent=state==="blocked"?"Bloqueado":state==="blocked_by_them"?"Indisponível":"Bloquear";
   friend.dataset.relationship=state;
@@ -997,9 +997,13 @@ $("friendActionButton").addEventListener("click",async()=>{
   const username=profileViewUser?.username;if(!username)return;
   const button=$("friendActionButton"),previousState=button.dataset.relationship;
   button.disabled=true;
-  $("socialActionFeedback").textContent=previousState==="received"?"Aceitando pedido...":"Enviando pedido...";
+  $("socialActionFeedback").textContent=previousState==="received"?"Aceitando pedido...":previousState==="sent"?"Cancelando pedido...":"Enviando pedido...";
   try{
-    if(previousState==="received"){
+    if(previousState==="sent"){
+      await api("/api/friends/requests/"+encodeURIComponent(username)+"/cancel",{method:"POST",body:"{}"});
+      await refreshSocialActions(username);
+      $("socialActionFeedback").textContent="Pedido cancelado.";
+    }else if(previousState==="received"){
       await api("/api/friends/requests/"+encodeURIComponent(username)+"/accept",{method:"POST",body:"{}"});
       await refreshSocialActions(username);
       $("socialActionFeedback").textContent="Pedido aceito. Vocês agora são amigos.";
@@ -1269,6 +1273,11 @@ document.addEventListener("keydown",event=>{
 
 document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventListener("click",()=>{
   if(button.dataset.panelNav==="postagens"){if(profileViewUser){showVisitorPosts();return;}showDashboardView("posts");return;}
+  if(button.dataset.panelNav==="depoimentos"){
+    document.querySelectorAll("[data-panel-nav]").forEach(item=>item.classList.toggle("active",item===button));
+    $("profileTestimonialsPanel").scrollIntoView({behavior:"smooth",block:"center"});
+    return;
+  }
   if(button.dataset.panelNav==="correio"){location.href="/mailbox";return;}
   const notice=$("dashboardNotice");
   notice.textContent=button.dataset.panelNav+" ainda não está disponível. Esta área será adicionada futuramente.";
