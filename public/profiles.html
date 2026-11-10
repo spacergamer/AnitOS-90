@@ -869,7 +869,7 @@ async function loadPublicProfilePage(username){
   $("openProfileEditor").hidden=!isOwnProfile;
   $("openProfileEditor").classList.remove("active");
   document.querySelectorAll(".profile-menu-section").forEach((section,index)=>{if(index===0)section.hidden=!isOwnProfile;});
-  document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=true);
+  document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=!isOwnProfile);
   $("aboutView").hidden=false;
   $("summaryPanel").hidden=true;$("requestsStack").hidden=true;$("postComposerOpen").hidden=true;$("postFeedback").hidden=true;$("homePostFeed").hidden=true;$("postFeed").hidden=true;$("ownPostsPanel").hidden=true;$("editProfilePanel").hidden=true;
   $("profileHomeButton").classList.add("active");
