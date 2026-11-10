@@ -995,12 +995,23 @@ async function refreshSocialActions(username){
 }
 $("friendActionButton").addEventListener("click",async()=>{
   const username=profileViewUser?.username;if(!username)return;
-  const button=$("friendActionButton");button.disabled=true;
+  const button=$("friendActionButton"),previousState=button.dataset.relationship;
+  button.disabled=true;
+  $("socialActionFeedback").textContent=previousState==="received"?"Aceitando pedido...":"Enviando pedido...";
   try{
-    if(button.dataset.relationship==="received")await api("/api/friends/requests/"+encodeURIComponent(username)+"/accept",{method:"POST",body:"{}"});
-    else await api("/api/friends/requests/"+encodeURIComponent(username),{method:"POST",body:"{}"});
-    await refreshSocialActions(username);
-  }catch(error){$("socialActionFeedback").textContent=error.message;button.disabled=false;}
+    if(previousState==="received"){
+      await api("/api/friends/requests/"+encodeURIComponent(username)+"/accept",{method:"POST",body:"{}"});
+      await refreshSocialActions(username);
+      $("socialActionFeedback").textContent="Pedido aceito. Vocês agora são amigos.";
+    }else{
+      const result=await api("/api/friends/requests/"+encodeURIComponent(username),{method:"POST",body:"{}"});
+      await refreshSocialActions(username);
+      $("socialActionFeedback").textContent=result.relationship==="friends"?"Vocês agora são amigos.":"Pedido enviado. A outra pessoa verá o pedido na área Pedidos.";
+    }
+  }catch(error){
+    $("socialActionFeedback").textContent="Não foi possível concluir: "+error.message;
+    button.disabled=false;
+  }
 });
 $("blockActionButton").addEventListener("click",async()=>{
   const username=profileViewUser?.username;if(!username)return;
