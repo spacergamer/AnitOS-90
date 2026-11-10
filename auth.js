@@ -727,12 +727,12 @@ function registerAuthRoutes(app, express, db) {
   app.get("/api/friends",requireAuth,async(req,res)=>{
     const view=["friends","blocked","received","sent"].includes(req.query.view)?req.query.view:"friends";
     try{
-      const condition=view==="friends"?"f.status='accepted'":
+      const condition=view==="friends"?"(f.status='accepted' OR (f.status='blocked' AND f.previous_status='accepted'))":
         view==="blocked"?"f.status='blocked' AND f.blocked_by=$1":
         view==="received"?"f.status='pending' AND f.requested_by<>$1":
         "f.status='pending' AND f.requested_by=$1";
       const result=await db.query(
-        "SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,f.status,f.created_at "+
+        "SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,u.profile_details,f.status,f.previous_status,f.blocked_by,f.created_at "+
         "FROM friendships f JOIN anitos_users u ON u.id=CASE WHEN f.user_id_1=$1 THEN f.user_id_2 ELSE f.user_id_1 END "+
         "WHERE (f.user_id_1=$1 OR f.user_id_2=$1) AND "+condition+" ORDER BY f.updated_at DESC LIMIT 300",
         [req.user.id]
@@ -748,8 +748,8 @@ function registerAuthRoutes(app, express, db) {
       if(target.id===req.user.id)return sendError(res,400,"Você não pode bloquear a si mesmo.");
       const [one,two]=orderedPair(req.user.id,target.id);
       await db.query(
-        "INSERT INTO friendships(user_id_1,user_id_2,status,requested_by,blocked_by) VALUES($1,$2,'blocked',NULL,$3) "+
-        "ON CONFLICT(user_id_1,user_id_2) DO UPDATE SET status='blocked',requested_by=NULL,blocked_by=EXCLUDED.blocked_by,updated_at=now()",
+        "INSERT INTO friendships(user_id_1,user_id_2,status,requested_by,blocked_by,previous_status) VALUES($1,$2,'blocked',NULL,$3,NULL) "+
+        "ON CONFLICT(user_id_1,user_id_2) DO UPDATE SET previous_status=CASE WHEN friendships.status='blocked' THEN friendships.previous_status ELSE friendships.status END,status='blocked',blocked_by=EXCLUDED.blocked_by,updated_at=now()",
         [one,two,req.user.id]
       );
       res.json({blocked:true});
@@ -761,8 +761,15 @@ function registerAuthRoutes(app, express, db) {
       const target=await findSocialUser(req.params.username);
       if(!target)return sendError(res,404,"Usuário não encontrado.");
       const [one,two]=orderedPair(req.user.id,target.id);
-      await db.query("DELETE FROM friendships WHERE user_id_1=$1 AND user_id_2=$2 AND status='blocked' AND blocked_by=$3",[one,two,req.user.id]);
-      res.json({blocked:false});
+      const existing=await getFriendship(req.user.id,target.id);
+      if(existing?.status==="blocked"&&existing.blocked_by===req.user.id){
+        if(existing.previous_status){
+          await db.query("UPDATE friendships SET status=previous_status,previous_status=NULL,blocked_by=NULL,updated_at=now() WHERE user_id_1=$1 AND user_id_2=$2 AND status='blocked' AND blocked_by=$3",[one,two,req.user.id]);
+        }else{
+          await db.query("DELETE FROM friendships WHERE user_id_1=$1 AND user_id_2=$2 AND status='blocked' AND blocked_by=$3",[one,two,req.user.id]);
+        }
+      }
+      res.json({blocked:false,relationship:existing?.previous_status==="accepted"?"friends":existing?.previous_status||"none"});
     }catch(err){console.error("[social] Falha ao desbloquear:",err.message);sendError(res,500,"Não foi possível desbloquear este usuário.");}
   });
 
