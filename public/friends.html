@@ -149,9 +149,10 @@ async function selectFriendsTab(tab){
       const link=document.createElement("a");link.href="/profiles/"+encodeURIComponent(user.username);link.textContent=user.display_name||user.username;link.style.fontWeight="bold";
       const handle=document.createElement("small");handle.textContent="@"+user.username;
       const names=document.createElement("div");names.append(link,handle);identity.append(avatar,names);item.append(identity);
-      if(view==="received"){
+      if(view==="received"||view==="blocked"){
         const actions=document.createElement("div");actions.className="widget-actions";
-        for(const [action,label] of [["accept","Aceitar"],["decline","Recusar"]]){const button=document.createElement("button");button.type="button";button.dataset.action=action;button.dataset.username=user.username;button.textContent=label;actions.append(button);}
+        const choices=view==="received"?[["accept","Aceitar"],["decline","Recusar"]]:[["unblock","Desbloquear"]];
+        for(const [action,label] of choices){const button=document.createElement("button");button.type="button";button.dataset.action=action;button.dataset.username=user.username;button.textContent=label;actions.append(button);}
         item.append(actions);
       }
       album.append(item);
@@ -174,7 +175,7 @@ document.getElementById("friendsAlbum").addEventListener("click",async event=>{
   if(!button)return;
   button.disabled=true;
   try{
-    await api("/api/friends/requests/"+encodeURIComponent(button.dataset.username)+"/"+button.dataset.action,{method:"POST",body:"{}"});
+    if(button.dataset.action==="unblock")await api("/api/blocks/"+encodeURIComponent(button.dataset.username),{method:"DELETE"});else await api("/api/friends/requests/"+encodeURIComponent(button.dataset.username)+"/"+button.dataset.action,{method:"POST",body:"{}"});
     const active=document.querySelector(".friends-tab[aria-selected='true']");
     if(active)await selectFriendsTab(active);
   }catch(error){const status=document.getElementById("friendsStatus");status.hidden=false;status.textContent=error.message;button.disabled=false;}
