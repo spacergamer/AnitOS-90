@@ -131,8 +131,34 @@ main{width:min(1600px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
 async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.error||"Não foi possível concluir a operação.");e.status=r.status;throw e}return d}
 const labels={friends:"Meus amigos",blocked:"Pessoas bloqueadas",received:"Pedidos recebidos",sent:"Pedidos enviados"};
 const emptyMessages={friends:"Sua lista de amigos aparecerá aqui.",blocked:"Você ainda não bloqueou ninguém.",received:"Você não tem pedidos de amizade recebidos.",sent:"Você não enviou pedidos de amizade."};
-function selectFriendsTab(tab){
+async function selectFriendsTab(tab){
   document.querySelectorAll(".friends-tab").forEach(t=>{const active=t===tab;t.setAttribute("aria-selected",String(active));t.tabIndex=active?0:-1;});
+  const view=tab.dataset.view;
+  document.getElementById("albumHeading").textContent=labels[view];
+  const album=document.getElementById("friendsAlbum");album.replaceChildren();
+  document.getElementById("friendsContent").setAttribute("aria-labelledby",tab.id);
+  const status=document.getElementById("friendsStatus");status.hidden=true;
+  try{
+    const result=await api("/api/friends?view="+encodeURIComponent(view),{cache:"no-store"});
+    const users=result.users||[];
+    if(!users.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent=emptyMessages[view];album.append(empty);return;}
+    users.forEach(user=>{
+      const item=document.createElement("article");item.className="campaign-item";
+      const identity=document.createElement("div");identity.style.display="flex";identity.style.alignItems="center";identity.style.gap="9px";
+      const avatar=document.createElement("img");avatar.src=user.profile_photo_url||"";avatar.alt="";avatar.width=42;avatar.height=42;avatar.style.objectFit="cover";avatar.style.background="#ddd";
+      const link=document.createElement("a");link.href="/profiles/"+encodeURIComponent(user.username);link.textContent=user.display_name||user.username;link.style.fontWeight="bold";
+      const handle=document.createElement("small");handle.textContent="@"+user.username;
+      const names=document.createElement("div");names.append(link,handle);identity.append(avatar,names);item.append(identity);
+      if(view==="received"){
+        const actions=document.createElement("div");actions.className="widget-actions";
+        for(const [action,label] of [["accept","Aceitar"],["decline","Recusar"]]){const b=document.createElement("button");b.type="button";b.dataset.action=action;b.dataset.username=user.username;b.textContent=label;actions.append(b);}
+        item.append(actions);
+      }
+      album.append(item);
+    });
+  }catch(error){status.hidden=false;status.textContent=error.message;}
+}
+document.querySelectorAll(".friends-tab").forEach(t=>{const active=t===tab;t.setAttribute("aria-selected",String(active));t.tabIndex=active?0:-1;});
   const view=tab.dataset.view;
   document.getElementById("albumHeading").textContent=labels[view];
   const album=document.getElementById("friendsAlbum");album.replaceChildren();
@@ -141,6 +167,16 @@ function selectFriendsTab(tab){
   document.getElementById("friendsStatus").hidden=true;
 }
 document.querySelectorAll(".friends-tab").forEach((tab,index)=>{tab.addEventListener("click",()=>selectFriendsTab(tab));tab.addEventListener("keydown",event=>{if(event.key!=="ArrowRight"&&event.key!=="ArrowLeft")return;event.preventDefault();const tabs=[...document.querySelectorAll(".friends-tab")];const next=(index+(event.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length;tabs[next].focus();selectFriendsTab(tabs[next]);});});
+document.getElementById("friendsAlbum").addEventListener("click",async event=>{
+  const button=event.target.closest("button[data-action]");
+  if(!button)return;
+  button.disabled=true;
+  try{
+    await api("/api/friends/requests/"+encodeURIComponent(button.dataset.username)+"/"+button.dataset.action,{method:"POST",body:"{}"});
+    const active=document.querySelector(".friends-tab[aria-selected='true']");
+    if(active)await selectFriendsTab(active);
+  }catch(error){const status=document.getElementById("friendsStatus");status.hidden=false;status.textContent=error.message;button.disabled=false;}
+});
 (async()=>{try{
   const result=await api("/api/auth/me",{cache:"no-store"});const user=result.user||{};
   document.getElementById("profileDisplayName").textContent=user.displayName||user.username||"Usuário";
