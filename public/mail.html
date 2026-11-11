@@ -1044,7 +1044,7 @@ function showDashboardView(view){
   if(mail){$("mailDevComposer").hidden=!currentUser?.dev;loadMailUpdates();}
 }
 $("profileHomeButton").addEventListener("click",()=>{if(profileViewUser){openPublicProfile(profileViewUser.username);return;}if(currentUser?.username){openPublicProfile(currentUser.username);return;}showDashboardView("about");});
-$("navHomeTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("home");});
+$("navHomeTab").addEventListener("click",event=>{event.preventDefault();window.location.assign("/home");});
 $("navProfileTab").addEventListener("click",event=>{event.preventDefault();if(profileViewUser){openPublicProfile(profileViewUser.username);return;}if(currentUser?.username){openPublicProfile(currentUser.username);return;}showDashboardView("about");});
 $("cancelProfileEdit").addEventListener("click",closeProfileEditor);
 function switchEditTab(tab){
