@@ -673,14 +673,24 @@ function addDemoCampaign(){
   renderCampaignList(window.loadedCampaigns);showDemoNotice("CAMP9: campanha de teste adicionada ao painel Campanhas.");
 }
 async function api(url, options = {}) {
- const response = await fetch(url,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});
- const payload = await response.json().catch(()=>({}));
- if(!response.ok) {
-  const error=new Error(payload.error||"O servidor não conseguiu concluir a operação.");
-  error.status=response.status;
-  throw error;
+ const method=String(options.method||"GET").toUpperCase(),retryable=method==="GET";
+ let lastError;
+ for(let attempt=0;attempt<(retryable?3:1);attempt++){
+  try{
+   const response=await fetch(url,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});
+   const payload=await response.json().catch(()=>({}));
+   if(!response.ok){
+    const error=new Error(payload.error||"O servidor não conseguiu concluir a operação.");error.status=response.status;
+    if(!retryable||![500,502,503,504].includes(response.status)||attempt===2)throw error;
+    lastError=error;
+   }else return payload;
+  }catch(error){
+   lastError=error;
+   if(!retryable||!(error instanceof TypeError||[500,502,503,504].includes(error.status))||attempt===2)throw error;
+  }
+  await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
  }
- return payload;
+ throw lastError;
 }
 async function loadAuthenticatedUser(){
  let lastError;
@@ -1048,13 +1058,16 @@ function restoreOwnProfileView(){
   renderDemoFriends();
   loadOwnCampaigns();
 }
+let friendsPageRequestId=0;
 async function renderHomeFriendsPage(view){
+  const requestId=++friendsPageRequestId;
   const headings={friends:"Meus amigos",blocked:"Pessoas bloqueadas",received:"Pedidos recebidos",sent:"Pedidos enviados"};
   const messages={friends:"Sua lista de amigos aparecerá aqui.",blocked:"Você ainda não bloqueou ninguém.",received:"Você não tem pedidos de amizade recebidos.",sent:"Você não enviou pedidos de amizade."};
   $("friendsPageHeading").textContent=headings[view];
   const album=$("friendsPageAlbum");album.replaceChildren();
   try{
     const result=await api("/api/friends?view="+encodeURIComponent(view),{cache:"no-store"});
+    if(requestId!==friendsPageRequestId)return;
     const users=result.users||[];
     if(!users.length){const empty=document.createElement("p");empty.className="friends-page-empty";empty.textContent=messages[view];album.append(empty);return;}
     users.forEach(person=>{
@@ -1070,7 +1083,7 @@ async function renderHomeFriendsPage(view){
       }
       album.append(item);
     });
-  }catch(error){const empty=document.createElement("p");empty.className="friends-page-empty";empty.textContent=error.message;album.append(empty);}
+  }catch(error){if(requestId!==friendsPageRequestId)return;const empty=document.createElement("p");empty.className="friends-page-empty";empty.textContent=error.message;album.append(empty);}
 }
 document.querySelectorAll("[data-friends-view]").forEach(tab=>tab.addEventListener("click",()=>{
   document.querySelectorAll("[data-friends-view]").forEach(item=>item.setAttribute("aria-selected",String(item===tab)));
