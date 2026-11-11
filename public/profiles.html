@@ -654,14 +654,24 @@ function addDemoCampaign(){
   renderCampaignList(window.loadedCampaigns);showDemoNotice("CAMP9: campanha de teste adicionada ao painel Campanhas.");
 }
 async function api(url, options = {}) {
- const response = await fetch(url,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});
- const payload = await response.json().catch(()=>({}));
- if(!response.ok) {
-  const error=new Error(payload.error||"O servidor não conseguiu concluir a operação.");
-  error.status=response.status;
-  throw error;
+ const method=String(options.method||"GET").toUpperCase(),retryable=method==="GET";
+ let lastError;
+ for(let attempt=0;attempt<(retryable?3:1);attempt++){
+  try{
+   const response=await fetch(url,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});
+   const payload=await response.json().catch(()=>({}));
+   if(!response.ok){
+    const error=new Error(payload.error||"O servidor não conseguiu concluir a operação.");error.status=response.status;
+    if(!retryable||![500,502,503,504].includes(response.status)||attempt===2)throw error;
+    lastError=error;
+   }else return payload;
+  }catch(error){
+   lastError=error;
+   if(!retryable||!(error instanceof TypeError||[500,502,503,504].includes(error.status))||attempt===2)throw error;
+  }
+  await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
  }
- return payload;
+ throw lastError;
 }
 async function loadAuthenticatedUser(){
  let lastError;
