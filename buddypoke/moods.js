@@ -1,0 +1,201 @@
+window.BuddyMoods = Object.freeze([{
+    id: "m_hppy",
+    name: "mood_happy",
+    label: "feliz",
+    icon: "icons/mood_happy.png"
+}, {
+    id: "m_bshf",
+    name: "mood_bashful",
+    label: "tímido",
+    icon: "icons/mood_bashful.png"
+}, {
+    id: "m_nluv",
+    name: "mood_inLove",
+    label: "apaixonado",
+    icon: "icons/mood_inLove.png"
+}, {
+    id: "m_lkfl",
+    name: "mood_lookingForLove",
+    label: "procurando amor",
+    icon: "icons/anim_rose.png"
+}, {
+    id: "m_gigl",
+    name: "mood_giggle",
+    label: "risonho",
+    icon: "icons/mood_giggly.png"
+}, {
+    id: "m_bonc",
+    name: "mood_gonnaSoarNow",
+    label: "saltitante",
+    icon: "icons/mood_bouncy.png"
+}, {
+    id: "m_exci",
+    name: "celebrate1",
+    label: "empolgado",
+    icon: "icons/anim_celebrate.png"
+}, {
+    id: "m_hope",
+    name: "pose_joinNow",
+    label: "esperançoso",
+    icon: "icons/mood_hopeful.png"
+}, {
+    id: "m_medt",
+    name: "mood_meditative",
+    label: "meditando",
+    icon: "icons/mood_meditative.png"
+}, {
+    id: "m_sexy",
+    name: "pose_stand_model",
+    label: "sexy",
+    icon: "icons/mood_sexy.png"
+}, {
+    id: "m_lkgd",
+    name: "pose_contra_lookFeet",
+    label: "bonitão",
+    icon: "icons/mood_lookingGood.png"
+}, {
+    id: "m_ostm",
+    name: "pose_contra_attention",
+    label: "agitado",
+    icon: "icons/mood_overstimulated.png"
+}, {
+    id: "m_fab",
+    name: "pose_contra_bow",
+    label: "fabuloso",
+    icon: "icons/mood_fabulous.png"
+}, {
+    id: "m_fit",
+    name: "pose_stand_stretch",
+    label: "em forma",
+    icon: "icons/anim_kick.png"
+}, {
+    id: "m_sens",
+    name: "pose_contra_canCan",
+    label: "sensacional",
+    icon: "icons/mood_fabulous.png"
+}, {
+    id: "m_frsk",
+    name: "blowKiss1",
+    label: "atrevido",
+    icon: "icons/anim_blowKiss.png"
+}, {
+    id: "m_smit",
+    name: "idolize1",
+    label: "encantado",
+    icon: "icons/mood_happy.png"
+}, {
+    id: "m_chky",
+    name: "mock1",
+    label: "provocador",
+    icon: "icons/mood_sexy.png"
+}, {
+    id: "m_hpcu",
+    name: "waveAt1",
+    label: "feliz em te ver",
+    icon: "icons/anim_waveAt.png"
+}, {
+    id: "m_ttth",
+    name: "mood_talkToHand",
+    label: "falando com a mão",
+    icon: "icons/anim_gimmeFive.png"
+}, {
+    id: "m_flyn",
+    name: "mood_flying",
+    label: "voando",
+    icon: "icons/mood_flying.png"
+}, {
+    id: "m_tire",
+    name: "mood_tired",
+    label: "cansado",
+    icon: "icons/mood_tired.png"
+}, {
+    id: "m_drng",
+    name: "mood_dreaming",
+    label: "sonhando",
+    icon: "icons/mood_dreaming.png"
+}, {
+    id: "m_slpg",
+    name: "mood_sleeping",
+    label: "dormindo",
+    icon: "icons/mood_sleeping.png"
+}, {
+    id: "m_bord",
+    name: "mood_bored",
+    label: "entediado",
+    icon: "icons/mood_bored.png"
+}, {
+    id: "m_impa",
+    name: "mood_impatient",
+    label: "impaciente",
+    icon: "icons/mood_impatient.png"
+}, {
+    id: "m_conf",
+    name: "mood_confused",
+    label: "confuso",
+    icon: "icons/mood_confused.png"
+}, {
+    id: "m_cryn",
+    name: "mood_cry",
+    label: "chorando",
+    icon: "icons/mood_sad.png"
+}, {
+    id: "m_terr",
+    name: "mood_terrified",
+    label: "apavorado",
+    icon: "icons/mood_terrified.png"
+}, {
+    id: "m_sad",
+    name: "mood_sad",
+    label: "triste",
+    icon: "icons/mood_sad.png"
+}, {
+    id: "m_rjct",
+    name: "mock2",
+    label: "rejeitado",
+    icon: "icons/mood_sad.png"
+}, {
+    id: "m_angr",
+    name: "mood_angry",
+    label: "bravo",
+    icon: "icons/mood_angry.png"
+}, {
+    id: "m_evil",
+    name: "mood_evil",
+    label: "malvado",
+    icon: "icons/mood_evil.png"
+}, {
+    id: "m_snky",
+    name: "mood_sneaky",
+    label: "sorrateiro",
+    icon: "icons/mood_sneaky.png"
+}, {
+    id: "m_zomb",
+    name: "mood_zombie",
+    label: "zumbi",
+    icon: "icons/mood_zombie.png"
+}, {
+    id: "m_kfkd",
+    name: "kick1",
+    label: "lutador de kung fu",
+    icon: "icons/mood_kungFuKid.png"
+}, {
+    id: "m_swrd",
+    name: "mood_swordTwirl",
+    label: "mestre da espada",
+    icon: "icons/mood_swordTwirl.png"
+}, {
+    id: "m_jam1",
+    name: "jamA1",
+    label: "astro do rock",
+    icon: "icons/anim_jamA.png"
+}, {
+    id: "m_jam2",
+    name: "jamB2",
+    label: "justiceiro da guitarra",
+    icon: "icons/anim_jamA.png"
+}, {
+    id: "local_applause",
+    name: "mood_applause",
+    label: "aplaudindo",
+    icon: "icons/anim_highTen.png"
+}]);

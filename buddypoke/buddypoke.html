@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="pt-BR">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#dbe7f7">
+        <meta name="buddypoke-version" content="bb4ceccfd2">
+        <title>BuddyPoke</title>
+        <script src="gate.js?"></script>
+        <script src="i18n.js?"></script>
+        <link rel="stylesheet" href="retro.css">
+    </head>
+    <body>
+        <main class="page">
+            <div class="game" aria-label="BuddyPoke">
+                <nav class="nav" role="tablist" aria-label="BuddyPoke">
+                    <button role="tab" id="tab-home" aria-selected="false">
+                        <img src="icons/nav-buddy.svg" alt="">
+                        <span>BuddyPoke</span>
+                    </button>
+                    <button role="tab" id="tab-poke" aria-selected="false">
+                        <img src="icons/anim_poke.png" alt="">
+                        <span>Amigos</span>
+                    </button>
+                    <button role="tab" id="tab-mood" aria-selected="true">
+                        <img src="icons/mood_happy.png" alt="">
+                        <span>Humor</span>
+                    </button>
+                    <button role="tab" id="tab-look" aria-selected="false">
+                        <img src="icons/nav-look.svg" alt="">
+                        <span>Aparência</span>
+                    </button>
+                    <button role="tab" id="tab-create" aria-selected="false">
+                        <img src="icons/nav-create.svg" alt="">
+                        <span>Criar</span>
+                    </button>
+                    <button role="tab" id="tab-book" aria-selected="false">
+                        <img src="icons/nav-images.svg" alt="">
+                        <span>Imagens</span>
+                    </button>
+                    <button role="tab" id="tab-scene" aria-selected="false">
+                        <img src="icons/mood_dreaming.png" alt="">
+                        <span>Fundo</span>
+                    </button>
+                    <button role="tab" id="tab-config" aria-selected="false" aria-label="Configurações" title="Configurações">
+                        <img src="icons/nav-config.svg" alt="">
+                    </button>
+                    <button role="tab" id="tab-help" aria-selected="false" aria-label="Ajuda" title="Ajuda">
+                        <img src="icons/nav-help.svg" alt="">
+                    </button>
+                </nav>
+                <div class="workspace">
+                    <div class="stage-column">
+                        <div id="stage">
+                            <div id="boot" role="status">
+                                <span>Carregando seu BuddyPoke…</span>
+                                <div class="bar">
+                                    <i></i>
+                                </div>
+                            </div>
+                            <div class="stage-caption" hidden>
+                                <span id="scene-name">Original</span>
+                            </div>
+                            <div class="stage-icons stagetools">
+                                <button type="button" id="quick-camera" title="Centralizar" aria-label="Centralizar">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                                        <circle cx="12" cy="12" r="3" fill="currentColor"/>
+                                        <path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                        <circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/>
+                                    </svg>
+                                </button>
+                                <button type="button" id="quick-photo" title="Capturar imagem" aria-label="Capturar imagem">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                                        <circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="bp-toast" id="bp-toast" role="status" hidden></div>
+                            <div class="stage-recording" id="stage-recording" hidden>
+                                <span class="stage-recording-dot"></span>
+                                <span id="stage-recording-text">Gravando GIF…</span>
+                            </div>
+                        </div>
+                        <p id="pair-caption" class="pair-caption" hidden></p>
+                        <div class="visit-bar" id="visit-bar" hidden>
+                            <div class="visit-head">
+                                <b id="visit-name">BuddyPoke</b>
+                                <span id="visit-status" role="status">Carregando…</span>
+                            </div>
+                            <div class="visit-controls" id="visit-controls" hidden>
+                                <select id="visit-act" aria-label="O que você quer fazer?"></select>
+                                <button type="button" class="reply-button" id="visit-send">Enviar</button>
+                            </div>
+                        </div>
+                    </div>
+                    <aside class="inspector" aria-label="Opções do BuddyPoke">
+                        <section class="pane" id="pane-home" hidden>
+                            <p class="panetitle">Suas mensagens:</p>
+                            <div class="messages panel-scroll" id="messages" aria-label="Pokes recebidos e enviados"></div>
+                            <div class="panel-action">
+                                <button type="button" class="reply-button" id="message-reply" disabled>
+                                    <img src="icons/anim_poke.png" alt="">Responda
+                                </button>
+                            </div>
+                        </section>
+                        <section class="pane" id="pane-create" hidden>
+                            <p class="panetitle">Vamos criar!</p>
+                            <p class="classic-intro">Monte a cena e guarde esse momento.</p>
+                            <div class="classic-menu">
+                                <button data-open="scene">
+                                    <img src="icons/nav-images.svg" alt="">
+                                    <span>
+                                        Escolher cenário e efeitos<small>Ajuste o fundo e as partículas.</small>
+                                    </span>
+                                </button>
+                                <button data-open="look">
+                                    <img src="icons/nav-look.svg" alt="">
+                                    <span>
+                                        Montar um visual<small>Combine peças e cores do seu jeito.</small>
+                                    </span>
+                                </button>
+                                <button data-open="book">
+                                    <img src="icons/nav-create.svg" alt="">
+                                    <span>
+                                        Criar imagem ou GIF<small>Com seu avatar ou com um amigo.</small>
+                                    </span>
+                                </button>
+                                <button data-collection>
+                                    <img src="icons/nav-buddy.svg" alt="">
+                                    <span>
+                                        Guardar um visual<small>Dê um nome para encontrá-lo depois.</small>
+                                    </span>
+                                </button>
+                            </div>
+                        </section>
+                        <section class="pane" id="pane-help" hidden>
+                            <p class="panetitle">Como brincar com seu BuddyPoke</p>
+                            <dl class="classic-help">
+                                <dt>Humor</dt>
+                                <dd>Escolha como está se sentindo. Olhos, boca e movimento acompanham a expressão.</dd>
+                                <dt>Aparência</dt>
+                                <dd>Clique nas miniaturas para escolher uma peça e nas cores para personalizar.</dd>
+                                <dt>Amigos</dt>
+                                <dd>Selecione um amigo e uma interação: a prévia aparece no palco. “Enviar poke” manda para ele.</dd>
+                                <dt>Mensagens</dt>
+                                <dd>Na aba BuddyPoke ficam os pokes que você recebeu e mandou. Clique para rever e em “Responda” para devolver.</dd>
+                                <dt>Imagens</dt>
+                                <dd>Guarde uma foto ou um GIF. A opção de fundo transparente vale para PNG.</dd>
+                                <dt>Girar</dt>
+                                <dd>Arraste o avatar para girar. “Centralizar” volta à posição inicial.</dd>
+                            </dl>
+                        </section>
+                        <section class="pane" id="pane-mood">
+                            <p class="panetitle">Modifique seu humor:</p>
+                            <input type="search" class="panel-search" id="mood-filter" placeholder="Buscar humor" aria-label="Buscar humor">
+                            <div class="moods panel-scroll" id="moods"></div>
+                            <div class="panel-action">
+                                <button class="text-button" id="mood-apply">Modifique seu humor</button>
+                            </div>
+                        </section>
+                        <section class="pane" id="pane-look" hidden>
+                            <p class="panetitle">Customizar sua aparência:</p>
+                            <div class="look-modes" role="tablist" aria-label="Como montar o visual">
+                                <button type="button" role="tab" id="look-mode-create" aria-selected="true" aria-controls="look-create">
+                                    <img src="icons/nav-create.svg" alt="">Criar seu próprio
+                                </button>
+                                <button type="button" role="tab" id="look-mode-pick" aria-selected="false" aria-controls="look-pick">
+                                    <img src="icons/manipulate.png" alt="">Ou escolha um
+                                </button>
+                                <button type="button" role="tab" id="look-mode-mine" aria-selected="false" aria-controls="look-mine">
+                                    <img src="icons/nav-buddy.svg" alt="">Meus visuais
+                                </button>
+                            </div>
+                            <div id="look-create" role="tabpanel" aria-labelledby="look-mode-create">
+                                <div class="look-tools">
+                                    <button id="look-classic">Visual clássico</button>
+                                    <button id="rnd-all">Aleatório</button>
+                                    <button id="rnd-face">Só o rosto</button>
+                                    <button id="rnd-cloth">Só a roupa</button>
+                                    <button id="look-undo" disabled title="Desfazer" aria-label="Desfazer">↶</button>
+                                    <button id="look-redo" disabled title="Refazer" aria-label="Refazer">↷</button>
+                                </div>
+                                <div class="appearance-scroll panel-scroll">
+                                    <div id="lookbody"></div>
+                                </div>
+                            </div>
+                            <div id="look-pick" role="tabpanel" aria-labelledby="look-mode-pick" hidden>
+                                <div class="preset-grid panel-scroll" id="preset-grid"></div>
+                                <div class="preset-pager">
+                                    <button type="button" class="text-button" id="preset-prev">« Anterior</button>
+                                    <span id="preset-page"></span>
+                                    <button type="button" class="text-button" id="preset-next">Próximo »</button>
+                                </div>
+                            </div>
+                            <div id="look-mine" role="tabpanel" aria-labelledby="look-mode-mine" hidden>
+                                <p class="classic-intro">Guarde a combinação atual com um nome e vista de novo quando quiser.</p>
+                                <div class="wardrobe">
+                                    <label for="look-name">Nome do visual</label>
+                                    <div class="wardrobe-row">
+                                        <input id="look-name" type="text" maxlength="24" placeholder="Ex.: Fim de semana">
+                                        <button id="look-save">Guardar</button>
+                                    </div>
+                                    <label for="look-saved">Visuais guardados</label>
+                                    <div class="wardrobe-row">
+                                        <select id="look-saved">
+                                            <option value="">Selecione um visual</option>
+                                        </select>
+                                        <button id="look-load">Vestir</button>
+                                        <button id="look-delete">Excluir</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="panel-action">
+                                <button class="text-button" id="look-apply">Salvar suas modificações</button>
+                            </div>
+                            <p class="status-line" id="look-status" role="status"></p>
+                            <div id="subtabs" hidden></div>
+                        </section>
+                        <section class="pane" id="pane-poke" hidden>
+                            <p class="panetitle">Selecione um amigo para BuddyPoke:</p>
+                            <p class="status-line" id="social-status" role="status">Carregando amigos…</p>
+                            <input type="search" class="panel-search" id="friend-search" placeholder="Buscar amigo pelo nome" aria-label="Buscar amigo" maxlength="60" hidden>
+                            <div id="friends" class="friends"></div>
+                            <div class="friend-pager" id="friend-pager" hidden>
+                                <button type="button" class="text-button" id="friend-prev">« Anterior</button>
+                                <span id="friend-count"></span>
+                                <button type="button" class="text-button" id="friend-next">Próximo »</button>
+                            </div>
+                            <div class="poke-controls">
+                                <label for="poke-act">O que você quer fazer?</label>
+                                <select id="poke-act"></select>
+                                <div class="panel-action">
+                                    <button class="text-button" id="poke-send">Experimentar poke</button>
+                                    <span> | </span>
+                                    <button class="text-button" id="poke-stop">Encerrar</button>
+                                </div>
+                                <label class="repeat">
+                                    <input id="poke-repeat" type="checkbox" checked>Repetir animação
+                                </label>
+                            </div>
+                            <p class="status-line" id="poke-msg" role="status"></p>
+                        </section>
+                        <section class="pane" id="pane-book" hidden>
+                            <p class="panetitle">Imagens do seu Buddy:</p>
+                            <div class="look-modes" role="tablist" aria-label="Imagens">
+                                <button type="button" role="tab" id="book-mode-image" aria-selected="true" aria-controls="book-image">
+                                    <img src="icons/nav-images.svg" alt="">Criar imagem
+                                </button>
+                                <button type="button" role="tab" id="book-mode-scrap" aria-selected="false" aria-controls="book-scrap">
+                                    <img src="icons/anim_poke.png" alt="">No scrapbook
+                                </button>
+                            </div>
+                            <div id="book-image" role="tabpanel" aria-labelledby="book-mode-image">
+                                <div class="book-controls">
+                                    <label for="book-anim">Animação</label>
+                                    <select id="book-anim"></select>
+                                    <label>
+                                        <input id="book-transparent" type="checkbox">PNG com fundo transparente
+                                    </label>
+                                </div>
+                                <div class="panel-action">
+                                    <button class="text-button" id="book-shot">Capturar PNG</button>
+                                    <span> | </span>
+                                    <button class="text-button" id="book-gif">Criar GIF animado</button>
+                                </div>
+                                <p class="status-line" id="book-msg" role="status"></p>
+                                <div id="book-code" hidden></div>
+                            </div>
+                            <div id="book-scrap" role="tabpanel" aria-labelledby="book-mode-scrap" hidden>
+                                <p class="scrap-title">Adicione seu Buddy ao scrapbook de um amigo:</p>
+                                <ol class="scrap-steps">
+                                    <li>
+                                        <label for="scrap-anim">Selecione uma animação:</label>
+                                        <select id="scrap-anim"></select>
+                                    </li>
+                                    <li>
+                                        Gere e copie o código:
+                                        <div class="scrap-actions">
+                                            <button type="button" class="reply-button" id="scrap-make">Gerar código</button>
+                                        </div>
+                                        <div class="scrap-code" id="scrap-code-box" hidden>
+                                            <input id="scrap-code" readonly aria-label="Código do BuddyPoke">
+                                            <button type="button" id="scrap-copy">Copiar</button>
+                                        </div>
+                                    </li>
+                                    <li>Vá para o scrapbook do seu amigo no okut.</li>
+                                    <li>
+                                        Cole o código no recado e clique em <b>postar scrap</b>.
+                                    </li>
+                                </ol>
+                                <p class="scrap-note">O código só funciona dentro do okut: recados, depoimentos e mensagens.</p>
+                                <p class="status-line" id="scrap-msg" role="status"></p>
+                                <img class="shot" id="scrap-preview" alt="Prévia do GIF do scrapbook" hidden>
+                            </div>
+                        </section>
+                        <section class="pane" id="pane-anim" hidden>
+                            <p class="panetitle">Todas as animações</p>
+                            <input type="search" id="anim-filter" placeholder="Buscar animação…" aria-label="Buscar animação">
+                            <div class="animlist panel-scroll" id="animlist"></div>
+                        </section>
+                        <section class="pane" id="pane-scene" hidden>
+                            <p class="panetitle">Escolha o fundo:</p>
+                            <div id="scene-presets" class="scene-presets"></div>
+                        </section>
+                        <section class="pane" id="pane-config" hidden>
+                            <p class="panetitle">Configurações do BuddyPoke</p>
+                            <div class="config-list">
+                                <div class="config-group" id="show-on-profile-row" hidden>
+                                    <label>
+                                        <input id="show-on-profile" type="checkbox">Mostrar meu BuddyPoke no meu perfil
+                                    </label>
+                                    <small>Seus amigos veem seu Buddy e podem mandar pokes direto do seu perfil.</small>
+                                    <span class="status-line" id="show-on-profile-status" role="status"></span>
+                                </div>
+                                <div class="config-group">
+                                    <label>
+                                        <input id="life-auto" type="checkbox" checked>Vida própria
+                                    </label>
+                                    <small>Seu Buddy troca de humor e de pose sozinho.</small>
+                                </div>
+                                <div class="config-group">
+                                    <p class="config-title">Na tela</p>
+                                    <div class="scene-controls">
+                                        <label for="fx-intensity">
+                                            Efeitos <output id="fx-value">100%</output>
+                                        </label>
+                                        <input id="fx-intensity" type="range" min="0" max="150" value="100" step="10">
+                                        <label for="render-quality">Qualidade</label>
+                                        <select id="render-quality">
+                                            <option value="high">Alta</option>
+                                            <option value="low">Leve</option>
+                                        </select>
+                                        <label>
+                                            <input id="less-motion" type="checkbox">Reduzir movimento
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                    </aside>
+                </div>
+                <div class="advanced" hidden>
+                    <div class="transport">
+                        <button id="play" class="play" aria-label="Pausar">
+                            <svg id="playicon" viewBox="0 0 12 12">
+                                <rect x="1.5" y="1" width="3" height="10"/>
+                                <rect x="7.5" y="1" width="3" height="10"/>
+                            </svg>
+                        </button>
+                        <input type="range" id="scrub" min="0" max="100" value="0" step="1" aria-label="Quadro">
+                        <span class="tcode">
+                            <b id="t-frame">0</b>/<span id="t-total">0</span> · <span id="t-name">—</span>
+                        </span>
+                    </div>
+                    <div class="stagetools">
+                        <button id="t-idle" aria-pressed="true">Vida própria</button>
+                        <button id="t-spin" aria-pressed="false">Girar</button>
+                        <button id="t-skel" aria-pressed="false">Esqueleto</button>
+                        <button id="t-camera">Reenquadrar</button>
+                    </div>
+                    <div class="extra-tabs" role="tablist" aria-label="Opções adicionais">
+                        <button id="tab-anim" role="tab" aria-selected="false">Animações</button>
+                    </div>
+                </div>
+                <div class="bp-modal" id="confirm-modal" hidden>
+                    <div class="bp-modal-box" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+                        <div class="bp-modal-header">
+                            <span id="confirm-title">Tem certeza?</span>
+                        </div>
+                        <div class="bp-modal-body bp-confirm-text" id="confirm-text"></div>
+                        <div class="bp-modal-footer">
+                            <button type="button" class="bp-modal-button" id="confirm-no">cancelar</button>
+                            <button type="button" class="reply-button bp-danger" id="confirm-yes">sim, apagar</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="bp-modal" id="capture-modal" hidden>
+                    <div class="bp-modal-box" role="dialog" aria-modal="true" aria-labelledby="capture-title">
+                        <div class="bp-modal-header">
+                            <span id="capture-title">Sua imagem do BuddyPoke</span>
+                            <button type="button" class="bp-modal-close" id="capture-close" aria-label="Fechar">×</button>
+                        </div>
+                        <div class="bp-modal-body">
+                            <img id="book-img" alt="Prévia do seu BuddyPoke">
+                            <p class="bp-modal-info" id="capture-info"></p>
+                        </div>
+                        <div class="bp-modal-footer">
+                            <a class="reply-button" id="book-download">Baixar</a>
+                            <button type="button" class="bp-modal-button" id="capture-done">Fechar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <footer>
+                BuddyPoke reconstruído com os modelos e as animações originais.<span id="s-tri" hidden></span>
+                <span id="s-anim" hidden></span>
+                <span id="s-sym" hidden></span>
+                <span id="s-size" hidden></span>
+            </footer>
+        </main>
+        <script src="vendor/three.r128.min.js"></script>
+        <script src="studio.js"></script>
+        <script src="social.js"></script>
+        <script src="icons.js"></script>
+        <script src="moods.js"></script>
+        <script src="presets.js"></script>
+        <script src="app.js"></script>
+    </body>
+</html>
