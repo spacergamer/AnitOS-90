@@ -910,7 +910,7 @@ async function loadPublicProfilePage(username){
   const p=result.profile;
   profileViewUser={...p,profileDetails:p.profileDetails||{},customFields:p.customFields||[]};
   $("profileDisplayName").textContent=p.displayName||p.username;
-  $("profileHandle").textContent="@"+p.username;
+  $("profileHandle").textContent=p.username;
   $("profileAvatar").src=postAvatar(p.profilePhoto,p.displayName);
   $("profileCover").style.backgroundImage=p.profileBanner?"url("+JSON.stringify(p.profileBanner)+")":"";
   $("profileExtra").textContent="";
@@ -1218,7 +1218,7 @@ function setProfilePreview(){
   $("profileCover").style.backgroundImage=currentUser?.profileBanner?"url("+JSON.stringify(currentUser.profileBanner)+")":"";
   $("profileAvatar").src=currentUser?.profilePhoto||"";
   $("profileDisplayName").textContent=currentUser?.displayName||"Usuário";
-  $("profileHandle").textContent=(currentUser?.username?"@"+currentUser.username:"")+(currentUser?.publicCode?"  #"+currentUser.publicCode:"");
+  $("profileHandle").textContent=(currentUser?.username?currentUser.username:"")+(currentUser?.publicCode?"  #"+currentUser.publicCode:"");
   updateTimeGreeting();
   updateDailyPhrase();
 
