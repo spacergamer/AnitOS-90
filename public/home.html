@@ -621,51 +621,42 @@ function demoPhoto(initials){
 }
 function renderFriendCard(host,person){
   const card=document.createElement("div");card.className="friend-list-card";
-  const avatar=document.createElement("img");avatar.className="friend-demo-photo";avatar.src=postAvatar(person.profile_photo_url,person.display_name);avatar.alt="";
+  const photo=document.createElement("img");photo.className="friend-demo-photo";photo.src=person.profile_photo_url||demoPhoto("AN");photo.alt="";
   const copy=document.createElement("div");copy.className="friend-list-copy";
   const displayName=document.createElement(person.display_name?"a":"div");
   displayName.className="friend-list-name";displayName.textContent=person.display_name||person.username;
   if(person.display_name)displayName.href="/profiles/"+encodeURIComponent(person.username);
-  const handle=document.createElement("small");handle.className="friend-list-username";handle.textContent=person.username||"";
-  copy.append(displayName,handle);card.append(avatar,copy);host.append(card);
+  const username=document.createElement("div");username.className="friend-list-username";username.textContent=person.username||"";
+  copy.append(displayName,username);card.append(photo,copy);host.append(card);
 }
 async function renderDemoFriends(){
-  $("friendsPanel").querySelector("h2").childNodes[0].textContent="Meus amigos ";
-  $("friendsPanel").querySelector(".widget-actions").hidden=false;
+  const requestedProfileId=profileViewUser?.id??null;
   const requests=$("friendRequestList"),friends=$("friendList");
-  if(!requests||!friends)return;
   requests.replaceChildren();friends.replaceChildren();friends.className="friend-list-grid";
   try{
-    const [received,accepted]=await Promise.all([
-      api("/api/friends?view=received",{cache:"no-store"}),
-      api("/api/friends?view=friends",{cache:"no-store"})
-    ]);
-    if(profileViewUser&&profileViewUser.id!==currentUser?.id)return;
+    const [received,accepted]=await Promise.all([api("/api/friends?view=received",{cache:"no-store"}),api("/api/friends?view=friends",{cache:"no-store"})]);
+    if((profileViewUser?.id??null)!==requestedProfileId)return;
     const pending=received.users||[],people=accepted.users||[];
     $("friendRequestCount").textContent=String(pending.length);
     $("friendCount").textContent=String(people.length);
     if(!pending.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Você ainda não recebeu pedidos de amizade.";requests.append(empty);}
     pending.forEach(person=>{
-      const card=document.createElement("article");card.className="friend-request-card";
-      const avatar=document.createElement("img");avatar.className="friend-demo-photo";avatar.src=postAvatar(person.profile_photo_url,person.display_name);avatar.alt="Foto de "+person.display_name;
+      const card=document.createElement("div");card.className="friend-request-card";
+      const photo=document.createElement("img");photo.className="friend-demo-photo";photo.src=person.profile_photo_url||demoPhoto("AN");photo.alt="Foto de "+person.display_name;
       const copy=document.createElement("div");copy.className="friend-request-copy";
       const name=document.createElement("a");name.className="friend-request-name";name.href="/profiles/"+encodeURIComponent(person.username);name.textContent=person.display_name||person.username;
-      const handle=document.createElement("p");handle.className="friend-request-question";handle.textContent=person.username+" quer adicionar você.";
+      const question=document.createElement("p");question.className="friend-request-question";question.textContent=(person.display_name||person.username)+" quer adicionar você.";
       const actions=document.createElement("div");actions.className="friend-request-actions";
       for(const [action,label] of [["accept","Aceitar"],["decline","Recusar"]]){
-        const button=document.createElement("button");button.type="button";button.textContent=label;if(action==="accept")button.className="primary-button";
+        const button=document.createElement("button");button.type="button";button.textContent=label;button.className=action==="accept"?"primary-button":"";
         button.addEventListener("click",async()=>{button.disabled=true;try{await api("/api/friends/requests/"+encodeURIComponent(person.username)+"/"+action,{method:"POST",body:"{}"});await renderDemoFriends();}catch(error){showDemoNotice(error.message);button.disabled=false;}});
         actions.append(button);
       }
-      copy.append(name,handle,actions);card.append(avatar,copy);requests.append(card);
+      copy.append(name,question,actions);card.append(photo,copy);requests.append(card);
     });
     if(!people.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Sua lista de amigos aparecerá aqui.";friends.append(empty);}
-    people.slice(0,8).forEach(person=>renderFriendCard(friends,person));
-  }catch(error){
-    $("friendRequestCount").textContent="—";$("friendCount").textContent="—";
-    const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Não foi possível carregar seus amigos: "+error.message;
-    requests.append(empty);
-  }
+    people.forEach(person=>renderFriendCard(friends,person));
+  }catch(error){if((profileViewUser?.id??null)!==requestedProfileId)return;$("friendRequestCount").textContent="0";$("friendCount").textContent="0";const empty=document.createElement("p");empty.className="empty-state";empty.textContent=error.message;requests.append(empty);}
 }
 function addDemoFriendRequest(){
   renderDemoFriends();
