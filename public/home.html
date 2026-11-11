@@ -619,6 +619,8 @@ function demoPhoto(initials){
   return "data:image/svg+xml;charset=UTF-8,"+encodeURIComponent(svg);
 }
 async function renderDemoFriends(){
+  $("friendsPanel").querySelector("h2").childNodes[0].textContent="Meus amigos ";
+  $("friendsPanel").querySelector(".widget-actions").hidden=false;
   const requests=$("friendRequestList"),friends=$("friendList");
   if(!requests||!friends)return;
   requests.replaceChildren();friends.replaceChildren();friends.className="friend-list-grid";
@@ -925,8 +927,10 @@ async function loadPublicProfileSocialPanels(username){
       item.append(link,meta);campaigns.append(item);
     });
   }
-  $("friendsPanel").querySelector("h2").childNodes[0].textContent="Amigos ";
-  $("campaignsPanel").querySelector("h2").childNodes[0].textContent="campanhas ";
+  $("friendsPanel").querySelector("h2").childNodes[0].textContent="Amigos de "+(profileViewUser?.displayName||username)+" ";
+  $("campaignsPanel").querySelector("h2").childNodes[0].textContent="Campanhas de "+(profileViewUser?.displayName||username)+" ";
+  $("friendsPanel").querySelector(".widget-actions").hidden=true;
+  $("campaignsPanel").querySelector(".widget-actions").hidden=true;
 }
 async function loadPublicProfilePage(username){
   profileViewUser=null;
@@ -1106,6 +1110,12 @@ function showDashboardView(view){
 }
 $("profileHomeButton").addEventListener("click",()=>showDashboardView("about"));
 $("navHomeTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("home");renderDemoFriends();loadOwnCampaigns();});
+window.addEventListener("pageshow",event=>{
+  if(event.persisted&&location.pathname==="/home"&&currentUser){
+    renderDemoFriends();
+    loadOwnCampaigns();
+  }
+});
 
 
 $("cancelProfileEdit").addEventListener("click",closeProfileEditor);
@@ -1555,6 +1565,8 @@ $("profileForm").addEventListener("submit",async event=>{
 
 
 async function loadOwnCampaigns(){
+  $("campaignsPanel").querySelector("h2").childNodes[0].textContent="minhas campanhas ";
+  $("campaignsPanel").querySelector(".widget-actions").hidden=false;
   try{
     const result=await api("/api/campaigns",{cache:"no-store"});
     const campaigns=Array.isArray(result.campaigns)?result.campaigns:[];
