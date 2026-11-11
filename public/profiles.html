@@ -605,6 +605,7 @@ async function renderDemoFriends(){
   requests.replaceChildren();friends.replaceChildren();friends.className="friend-list-grid";
   try{
     const [received,accepted]=await Promise.all([api("/api/friends?view=received"),api("/api/friends?view=friends")]);
+    if(profileViewUser&&profileViewUser.id!==currentUser?.id)return;
     const pending=received.users||[],people=accepted.users||[];
     $("friendRequestCount").textContent=String(pending.length);
     $("friendCount").textContent=String(people.length);
@@ -860,6 +861,46 @@ async function openPublicProfile(username){
   if(!username)return;
   window.location.href="/profiles/"+encodeURIComponent(username);
 }
+async function loadPublicProfileSocialPanels(username,displayName){
+  const friends=$("friendList"),campaigns=$("campaignList");
+  $("friendsPanel").querySelector("h2").childNodes[0].textContent="Amigos de "+displayName+" ";
+  $("campaignsPanel").querySelector("h2").childNodes[0].textContent="Campanhas de "+displayName+" ";
+  $("friendsPanel").querySelector(".widget-actions").hidden=true;
+  $("campaignsPanel").querySelector(".widget-actions").hidden=true;
+  $("friendCount").textContent="…";$("campaignCount").textContent="(…)";
+  friends.textContent="carregando amigos...";campaigns.textContent="carregando campanhas...";
+  try{
+    const [friendResult,campaignResult]=await Promise.all([
+      api("/api/public-profile/"+encodeURIComponent(username)+"/friends",{cache:"no-store"}),
+      api("/api/public-profile/"+encodeURIComponent(username)+"/campaigns",{cache:"no-store"})
+    ]);
+    if(!profileViewUser||profileViewUser.username.toLowerCase()!==username.toLowerCase())return;
+    const people=friendResult.users||[];
+    $("friendCount").textContent=String(people.length);friends.replaceChildren();friends.className="friend-list-grid";
+    if(!people.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Esta pessoa ainda não tem amigos.";friends.append(empty);}
+    else people.slice(0,8).forEach(person=>{
+      const card=document.createElement("a");card.className="friend-list-card";card.href="/profiles/"+encodeURIComponent(person.username);
+      const photo=document.createElement("img");photo.className="friend-demo-photo";photo.src=person.profile_photo_url||demoPhoto("AN");photo.alt="";
+      const copy=document.createElement("div");copy.className="friend-list-copy";
+      const name=document.createElement("div");name.className="friend-list-name";name.textContent=person.display_name||person.username;
+      copy.append(name);card.append(photo,copy);friends.append(card);
+    });
+    const list=campaignResult.campaigns||[];
+    $("campaignCount").textContent="("+list.length+")";campaigns.replaceChildren();
+    if(!list.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Esta pessoa ainda não participa de campanhas.";campaigns.append(empty);}
+    else list.slice(0,4).forEach(campaign=>{
+      const item=document.createElement("div");item.className="campaign-item";
+      const link=document.createElement("a");link.href="#";link.textContent=campaign.title||"Campanha";link.addEventListener("click",event=>event.preventDefault());
+      const meta=document.createElement("small");meta.textContent=campaign.is_owner?"Mestre":"Participante";
+      item.append(link,meta);campaigns.append(item);
+    });
+  }catch(error){
+    if(!profileViewUser||profileViewUser.username.toLowerCase()!==username.toLowerCase())return;
+    friends.textContent="Não foi possível carregar os amigos deste perfil.";campaigns.textContent="Não foi possível carregar as campanhas deste perfil.";
+    $("friendCount").textContent="—";$("campaignCount").textContent="(—)";
+    console.error("[profile] Falha ao carregar painéis sociais:",error);
+  }
+}
 async function loadPublicProfilePage(username){
   profileViewUser=null;
   $("aboutFields").textContent="Carregando perfil...";
@@ -898,6 +939,17 @@ async function loadPublicProfilePage(username){
   renderPublicTestimonials(testimonials.testimonials||[]);
   $("profileTestimonialForm").dataset.username=p.username;
   $("profileTestimonialForm").hidden=p.id===currentUser?.id;
+  if(isOwnProfile){
+    $("friendsPanel").querySelector("h2").childNodes[0].textContent="Meus amigos ";
+    $("campaignsPanel").querySelector("h2").childNodes[0].textContent="minhas campanhas ";
+    $("friendsPanel").querySelector(".widget-actions").hidden=false;
+    $("campaignsPanel").querySelector(".widget-actions").hidden=false;
+    await renderDemoFriends();
+    const ownCampaigns=await api("/api/campaigns",{cache:"no-store"});
+    if(profileViewUser?.id===currentUser?.id)renderCampaignList(ownCampaigns.campaigns||[]);
+  }else{
+    await loadPublicProfileSocialPanels(p.username,p.displayName||p.username);
+  }
   if(!isOwnProfile){
     $("ownPostsPanel").querySelector(".orkut-box-title").textContent="Postagens de "+(p.displayName||p.username);
     $("ownPostsDisplayName").textContent=p.displayName||p.username;
@@ -1522,12 +1574,13 @@ $("profileForm").addEventListener("submit",async event=>{
 
 (async function loadCampaigns(){
   try{
-    const result=await api("/api/campaigns");
+    const result=await api("/api/campaigns",{cache:"no-store"});
+    if(profileViewUser&&profileViewUser.id!==currentUser?.id)return;
     const campaigns=Array.isArray(result.campaigns)?result.campaigns:[];
     window.loadedCampaigns=campaigns;
     renderCampaignList(campaigns);
   }catch{
-    $("campaignList").textContent="não foi possível carregar suas campanhas.";
+    if(!profileViewUser||profileViewUser.id===currentUser?.id)$("campaignList").textContent="não foi possível carregar suas campanhas.";
   }
 })();
 renderDemoFriends();
