@@ -930,6 +930,39 @@ function registerAuthRoutes(app, express, db) {
     }catch(err){console.error("[profile] Falha ao abrir perfil público:",err.message);sendError(res,500,"Não foi possível carregar o perfil.");}
   });
 
+  app.get("/api/public-profile/:username/friends",requireAuth,async(req,res)=>{
+    try{
+      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1)",[String(req.params.username||"").slice(0,32)]);
+      if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
+      const result=await db.query(
+        `SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url
+         FROM friendships f JOIN anitos_users u ON u.id=CASE WHEN f.user_id_1=$1 THEN f.user_id_2 ELSE f.user_id_1 END
+         WHERE (f.user_id_1=$1 OR f.user_id_2=$1)
+           AND (f.status='accepted' OR (f.status='blocked' AND f.previous_status='accepted'))
+         ORDER BY f.updated_at DESC LIMIT 300`,
+        [profile.rows[0].id]
+      );
+      res.json({users:result.rows});
+    }catch(err){console.error("[profile] Falha ao listar amigos públicos:",err.message);sendError(res,500,"Não foi possível carregar os amigos deste perfil.");}
+  });
+
+  app.get("/api/public-profile/:username/campaigns",requireAuth,async(req,res)=>{
+    try{
+      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1)",[String(req.params.username||"").slice(0,32)]);
+      if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
+      const result=await db.query(
+        `SELECT c.id,c.title,(c.owner_id=$1) AS is_owner
+         FROM anitos_campaigns c
+         WHERE c.owner_id=$1 OR EXISTS(
+           SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=c.id AND m.user_id=$1
+         )
+         ORDER BY c.updated_at DESC LIMIT 100`,
+        [profile.rows[0].id]
+      );
+      res.json({campaigns:result.rows});
+    }catch(err){console.error("[profile] Falha ao listar campanhas públicas:",err.message);sendError(res,500,"Não foi possível carregar as campanhas deste perfil.");}
+  });
+
   app.get("/api/public-profile/:username/testimonials",requireAuth,async(req,res)=>{
     try{
       const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1)",[String(req.params.username||"").slice(0,32)]);
