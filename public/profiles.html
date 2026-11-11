@@ -601,11 +601,12 @@ function demoPhoto(initials){
   return "data:image/svg+xml;charset=UTF-8,"+encodeURIComponent(svg);
 }
 async function renderDemoFriends(){
+  const requestedProfileId=profileViewUser?.id??null;
   const requests=$("friendRequestList"),friends=$("friendList");
   requests.replaceChildren();friends.replaceChildren();friends.className="friend-list-grid";
   try{
     const [received,accepted]=await Promise.all([api("/api/friends?view=received"),api("/api/friends?view=friends")]);
-    if(profileViewUser&&profileViewUser.id!==currentUser?.id)return;
+    if((profileViewUser?.id??null)!==requestedProfileId)return;
     const pending=received.users||[],people=accepted.users||[];
     $("friendRequestCount").textContent=String(pending.length);
     $("friendCount").textContent=String(people.length);
@@ -626,13 +627,13 @@ async function renderDemoFriends(){
     });
     if(!people.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Sua lista de amigos aparecerá aqui.";friends.append(empty);}
     people.forEach(person=>{
-      const card=document.createElement("a");card.className="friend-list-card";card.href="/profiles/"+encodeURIComponent(person.username);
+      const card=document.createElement("div");card.className="friend-list-card";
       const photo=document.createElement("img");photo.className="friend-demo-photo";photo.src=person.profile_photo_url||demoPhoto("AN");photo.alt="";
       const copy=document.createElement("div");copy.className="friend-list-copy";
-      const name=document.createElement("div");name.className="friend-list-name";name.textContent=person.display_name||person.username;
+      const name=document.createElement("a");name.className="friend-list-name";name.href="/profiles/"+encodeURIComponent(person.username);name.textContent=person.display_name||person.username;
       copy.append(name);card.append(photo,copy);friends.append(card);
     });
-  }catch(error){$("friendRequestCount").textContent="0";$("friendCount").textContent="0";const empty=document.createElement("p");empty.className="empty-state";empty.textContent=error.message;requests.append(empty);}
+  }catch(error){if((profileViewUser?.id??null)!==requestedProfileId)return;$("friendRequestCount").textContent="0";$("friendCount").textContent="0";const empty=document.createElement("p");empty.className="empty-state";empty.textContent=error.message;requests.append(empty);}
 }
 function addDemoFriendRequest(){
   showDemoNotice("Os pedidos de amizade agora são reais e ficam salvos na sua conta. Abra o perfil de alguém e selecione Adicionar amigo.");
@@ -862,9 +863,10 @@ async function openPublicProfile(username){
   window.location.href="/profiles/"+encodeURIComponent(username);
 }
 async function loadPublicProfileSocialPanels(username,displayName){
+  const profileId=profileViewUser?.id;
   const friends=$("friendList"),campaigns=$("campaignList");
-  $("friendsPanel").querySelector("h2").childNodes[0].textContent="Amigos de "+displayName+" ";
-  $("campaignsPanel").querySelector("h2").childNodes[0].textContent="Campanhas de "+displayName+" ";
+  $("friendsPanel").querySelector("h2").childNodes[0].textContent="Amigos ";
+  $("campaignsPanel").querySelector("h2").childNodes[0].textContent="Campanhas ";
   $("friendsPanel").querySelector(".widget-actions").hidden=true;
   $("campaignsPanel").querySelector(".widget-actions").hidden=true;
   $("friendCount").textContent="…";$("campaignCount").textContent="(…)";
@@ -874,7 +876,7 @@ async function loadPublicProfileSocialPanels(username,displayName){
       api("/api/public-profile/"+encodeURIComponent(username)+"/friends",{cache:"no-store"}),
       api("/api/public-profile/"+encodeURIComponent(username)+"/campaigns",{cache:"no-store"})
     ]);
-    if(!profileViewUser||profileViewUser.username.toLowerCase()!==username.toLowerCase())return;
+    if(!profileViewUser||profileViewUser.id!==profileId||profileViewUser.username.toLowerCase()!==username.toLowerCase())return;
     const people=friendResult.users||[];
     $("friendCount").textContent=String(people.length);friends.replaceChildren();friends.className="friend-list-grid";
     if(!people.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Esta pessoa ainda não tem amigos.";friends.append(empty);}
@@ -895,7 +897,7 @@ async function loadPublicProfileSocialPanels(username,displayName){
       item.append(link,meta);campaigns.append(item);
     });
   }catch(error){
-    if(!profileViewUser||profileViewUser.username.toLowerCase()!==username.toLowerCase())return;
+    if(!profileViewUser||profileViewUser.id!==profileId||profileViewUser.username.toLowerCase()!==username.toLowerCase())return;
     friends.textContent="Não foi possível carregar os amigos deste perfil.";campaigns.textContent="Não foi possível carregar as campanhas deste perfil.";
     $("friendCount").textContent="—";$("campaignCount").textContent="(—)";
     console.error("[profile] Falha ao carregar painéis sociais:",error);
@@ -945,8 +947,7 @@ async function loadPublicProfilePage(username){
     $("friendsPanel").querySelector(".widget-actions").hidden=false;
     $("campaignsPanel").querySelector(".widget-actions").hidden=false;
     await renderDemoFriends();
-    const ownCampaigns=await api("/api/campaigns",{cache:"no-store"});
-    if(profileViewUser?.id===currentUser?.id)renderCampaignList(ownCampaigns.campaigns||[]);
+    await loadOwnCampaigns();
   }else{
     await loadPublicProfileSocialPanels(p.username,p.displayName||p.username);
   }
@@ -1572,19 +1573,19 @@ $("profileForm").addEventListener("submit",async event=>{
 });
 
 
-(async function loadCampaigns(){
+async function loadOwnCampaigns(){
+  const requestedProfileId=profileViewUser?.id??null;
   try{
     const result=await api("/api/campaigns",{cache:"no-store"});
-    if(profileViewUser&&profileViewUser.id!==currentUser?.id)return;
+    if((profileViewUser?.id??null)!==requestedProfileId)return;
     const campaigns=Array.isArray(result.campaigns)?result.campaigns:[];
     window.loadedCampaigns=campaigns;
     renderCampaignList(campaigns);
   }catch{
-    if(!profileViewUser||profileViewUser.id===currentUser?.id)$("campaignList").textContent="não foi possível carregar suas campanhas.";
+    if((profileViewUser?.id??null)===requestedProfileId)$("campaignList").textContent="não foi possível carregar suas campanhas.";
   }
-})();
-renderDemoFriends();
-(async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;loadMonthlySummary();pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\/profiles\/([^/]+)\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");if(requestedView==="mail"){location.replace("/mailbox");return;}showDashboardView(requestedView==="profile"?"about":requestedView==="posts"?"posts":"home");}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
+}
+(async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;loadMonthlySummary();pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\/profiles\/([^/]+)\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");if(requestedView==="mail"){location.replace("/mailbox");return;}showDashboardView(requestedView==="profile"?"about":requestedView==="posts"?"posts":"home");renderDemoFriends();loadOwnCampaigns();}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
 </script>
 </body>
 </html>
