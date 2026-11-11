@@ -629,6 +629,7 @@ async function renderDemoFriends(){
       api("/api/friends?view=received",{cache:"no-store"}),
       api("/api/friends?view=friends",{cache:"no-store"})
     ]);
+    if(profileViewUser&&profileViewUser.id!==currentUser?.id)return;
     const pending=received.users||[],people=accepted.users||[];
     $("friendRequestCount").textContent=String(pending.length);
     $("friendCount").textContent=String(people.length);
@@ -1569,6 +1570,7 @@ async function loadOwnCampaigns(){
   $("campaignsPanel").querySelector(".widget-actions").hidden=false;
   try{
     const result=await api("/api/campaigns",{cache:"no-store"});
+    if(profileViewUser&&profileViewUser.id!==currentUser?.id)return;
     const campaigns=Array.isArray(result.campaigns)?result.campaigns:[];
     window.loadedCampaigns=campaigns;
     renderCampaignList(campaigns);
