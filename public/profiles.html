@@ -630,7 +630,9 @@ async function renderDemoFriends(){
       const card=document.createElement("div");card.className="friend-list-card";
       const photo=document.createElement("img");photo.className="friend-demo-photo";photo.src=person.profile_photo_url||demoPhoto("AN");photo.alt="";
       const copy=document.createElement("div");copy.className="friend-list-copy";
-      const name=document.createElement("a");name.className="friend-list-name";name.href="/profiles/"+encodeURIComponent(person.username);name.textContent=person.display_name||person.username;
+      const displayName=person.display_name||"";
+      const name=document.createElement(displayName?"a":"div");name.className="friend-list-name";name.textContent=displayName||person.username;
+      if(displayName)name.href="/profiles/"+encodeURIComponent(person.username);
       copy.append(name);card.append(photo,copy);friends.append(card);
     });
   }catch(error){if((profileViewUser?.id??null)!==requestedProfileId)return;$("friendRequestCount").textContent="0";$("friendCount").textContent="0";const empty=document.createElement("p");empty.className="empty-state";empty.textContent=error.message;requests.append(empty);}
