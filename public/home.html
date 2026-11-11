@@ -293,6 +293,7 @@ button:disabled{opacity:.6;cursor:wait}
 .friend-list-card{display:grid;grid-template-columns:58px minmax(0,1fr);gap:7px;align-items:center;min-width:0}
 .friend-list-card .friend-demo-photo{width:58px;height:58px}
 .friend-list-name{font-weight:bold;overflow-wrap:anywhere;line-height:1.05}
+.friend-list-username{font-size:17px;color:#444;line-height:1.05;margin-top:3px;overflow-wrap:anywhere}
 .friend-message-count{font-size:17px;color:#444;line-height:1.05;margin-top:3px}
 @media(max-width:760px){.friend-list-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.friend-list-grid{grid-template-columns:1fr}}
@@ -618,6 +619,16 @@ function demoPhoto(initials){
   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" fill="#008080"/><rect x="7" y="7" width="82" height="82" fill="#c0c0c0" stroke="#fff" stroke-width="3"/><circle cx="48" cy="35" r="16" fill="#000080"/><path d="M19 80c2-18 14-27 29-27s27 9 29 27" fill="#000080"/><text x="48" y="91" text-anchor="middle" font-family="monospace" font-size="9" fill="#fff">'+initials+'</text></svg>';
   return "data:image/svg+xml;charset=UTF-8,"+encodeURIComponent(svg);
 }
+function renderFriendCard(host,person){
+  const card=document.createElement("div");card.className="friend-list-card";
+  const avatar=document.createElement("img");avatar.className="friend-demo-photo";avatar.src=postAvatar(person.profile_photo_url,person.display_name);avatar.alt="";
+  const copy=document.createElement("div");copy.className="friend-list-copy";
+  const displayName=document.createElement(person.display_name?"a":"div");
+  displayName.className="friend-list-name";displayName.textContent=person.display_name||person.username;
+  if(person.display_name)displayName.href="/profiles/"+encodeURIComponent(person.username);
+  const handle=document.createElement("small");handle.className="friend-list-username";handle.textContent=person.username||"";
+  copy.append(displayName,handle);card.append(avatar,copy);host.append(card);
+}
 async function renderDemoFriends(){
   $("friendsPanel").querySelector("h2").childNodes[0].textContent="Meus amigos ";
   $("friendsPanel").querySelector(".widget-actions").hidden=false;
@@ -639,7 +650,7 @@ async function renderDemoFriends(){
       const avatar=document.createElement("img");avatar.className="friend-demo-photo";avatar.src=postAvatar(person.profile_photo_url,person.display_name);avatar.alt="Foto de "+person.display_name;
       const copy=document.createElement("div");copy.className="friend-request-copy";
       const name=document.createElement("a");name.className="friend-request-name";name.href="/profiles/"+encodeURIComponent(person.username);name.textContent=person.display_name||person.username;
-      const handle=document.createElement("p");handle.className="friend-request-question";handle.textContent="@"+person.username+" quer adicionar você.";
+      const handle=document.createElement("p");handle.className="friend-request-question";handle.textContent=person.username+" quer adicionar você.";
       const actions=document.createElement("div");actions.className="friend-request-actions";
       for(const [action,label] of [["accept","Aceitar"],["decline","Recusar"]]){
         const button=document.createElement("button");button.type="button";button.textContent=label;if(action==="accept")button.className="primary-button";
@@ -649,14 +660,7 @@ async function renderDemoFriends(){
       copy.append(name,handle,actions);card.append(avatar,copy);requests.append(card);
     });
     if(!people.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Sua lista de amigos aparecerá aqui.";friends.append(empty);}
-    people.slice(0,8).forEach(person=>{
-      const card=document.createElement("a");card.className="friend-list-card";card.href="/profiles/"+encodeURIComponent(person.username);
-      const avatar=document.createElement("img");avatar.className="friend-demo-photo";avatar.src=postAvatar(person.profile_photo_url,person.display_name);avatar.alt="Foto de "+person.display_name;
-      const copy=document.createElement("div");copy.className="friend-list-copy";
-      const name=document.createElement("div");name.className="friend-list-name";name.textContent=person.display_name||person.username;
-      const handle=document.createElement("small");handle.textContent="@"+person.username;
-      copy.append(name,handle);card.append(avatar,copy);friends.append(card);
-    });
+    people.slice(0,8).forEach(person=>renderFriendCard(friends,person));
   }catch(error){
     $("friendRequestCount").textContent="—";$("friendCount").textContent="—";
     const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Não foi possível carregar seus amigos: "+error.message;
@@ -892,6 +896,7 @@ async function openPublicProfile(username){
   window.location.href="/profiles/"+encodeURIComponent(username);
 }
 async function loadPublicProfileSocialPanels(username){
+  const profileId=profileViewUser?.id;
   const friends=$("friendList"),campaigns=$("campaignList");
   $("friendCount").textContent="…";
   $("campaignCount").textContent="(…)";
@@ -901,19 +906,14 @@ async function loadPublicProfileSocialPanels(username){
     api("/api/public-profile/"+encodeURIComponent(username)+"/friends",{cache:"no-store"}),
     api("/api/public-profile/"+encodeURIComponent(username)+"/campaigns",{cache:"no-store"})
   ]);
+  if(!profileViewUser||profileViewUser.id!==profileId||profileViewUser.username.toLowerCase()!==username.toLowerCase())return;
   const people=friendResult.users||[];
   $("friendCount").textContent=String(people.length);
   friends.replaceChildren();friends.className="friend-list-grid";
   if(!people.length){
     const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Esta pessoa ainda não tem amigos.";friends.append(empty);
   }else{
-    people.slice(0,8).forEach(person=>{
-      const card=document.createElement("a");card.className="friend-list-card";card.href="/profiles/"+encodeURIComponent(person.username);
-      const avatar=document.createElement("img");avatar.className="friend-demo-photo";avatar.src=postAvatar(person.profile_photo_url,person.display_name);avatar.alt="";
-      const copy=document.createElement("div");copy.className="friend-list-copy";
-      const name=document.createElement("div");name.className="friend-list-name";name.textContent=person.display_name||person.username;
-      copy.append(name);card.append(avatar,copy);friends.append(card);
-    });
+    people.slice(0,8).forEach(person=>renderFriendCard(friends,person));
   }
   const list=campaignResult.campaigns||[];
   $("campaignCount").textContent="("+list.length+")";
@@ -928,8 +928,6 @@ async function loadPublicProfileSocialPanels(username){
       item.append(link,meta);campaigns.append(item);
     });
   }
-  $("friendsPanel").querySelector("h2").childNodes[0].textContent="Amigos de "+(profileViewUser?.displayName||username)+" ";
-  $("campaignsPanel").querySelector("h2").childNodes[0].textContent="Campanhas de "+(profileViewUser?.displayName||username)+" ";
   $("friendsPanel").querySelector(".widget-actions").hidden=true;
   $("campaignsPanel").querySelector(".widget-actions").hidden=true;
 }
@@ -943,7 +941,7 @@ async function loadPublicProfilePage(username){
   const p=result.profile;
   profileViewUser={...p,profileDetails:p.profileDetails||{},customFields:p.customFields||[]};
   $("profileDisplayName").textContent=p.displayName||p.username;
-  $("profileHandle").textContent="@"+p.username;
+  $("profileHandle").textContent=p.username;
   $("profileAvatar").src=postAvatar(p.profilePhoto,p.displayName);
   $("profileCover").style.backgroundImage=p.profileBanner?"url("+JSON.stringify(p.profileBanner)+")":"";
   $("profileExtra").textContent="";
@@ -1071,7 +1069,7 @@ async function renderHomeFriendsPage(view){
     users.forEach(person=>{
       const item=document.createElement("article");item.className="friends-page-person";
       const link=document.createElement("a");link.href="/profiles/"+encodeURIComponent(person.username);link.textContent=person.display_name||person.username;
-      const handle=document.createElement("small");handle.textContent="@"+person.username;
+      const handle=document.createElement("small");handle.textContent=person.username;
       item.append(link,handle);
       if(view==="received"||view==="blocked"){
         const actions=document.createElement("div");actions.className="widget-actions";
@@ -1220,7 +1218,7 @@ function setProfilePreview(){
   $("profileCover").style.backgroundImage=currentUser?.profileBanner?"url("+JSON.stringify(currentUser.profileBanner)+")":"";
   $("profileAvatar").src=currentUser?.profilePhoto||"";
   $("profileDisplayName").textContent=currentUser?.displayName||"Usuário";
-  $("profileHandle").textContent=(currentUser?.username?"@"+currentUser.username:"")+(currentUser?.publicCode?"  #"+currentUser.publicCode:"");
+  $("profileHandle").textContent=(currentUser?.username?currentUser.username:"")+(currentUser?.publicCode?"  #"+currentUser.publicCode:"");
   updateTimeGreeting();
   updateDailyPhrase();
 
