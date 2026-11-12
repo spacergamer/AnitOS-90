@@ -1740,7 +1740,7 @@ function registerAuthRoutes(app, express, db) {
 
   app.use("/api", (error, _req, res, next) => {
     if (error?.type === "entity.too.large") return sendError(res, 413, "O corpo da requisição excede o limite permitido para esta rota.");
-    if (error?.type === "entity.too.deep" || error?.type === "entity.parse.failed" || error instanceof SyntaxError) return sendError(res, 400, "O corpo JSON é inválido ou excede a profundidade permitida.");
+    if (error?.type === "entity.too.deep" || error?.type === "entity.verify.failed" || error?.type === "entity.parse.failed" || error instanceof SyntaxError) return sendError(res, 400, "O corpo JSON é inválido ou excede a profundidade permitida.");
     return next(error);
   });
 
