@@ -372,8 +372,129 @@ function getPostVisibleText(html) {
     .trim();
 }
 
+function isPlainObject(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function hasOnlyKeys(value, allowed) {
+  return isPlainObject(value) && Object.keys(value).every(key => allowed.includes(key));
+}
+
+function validateJsonTree(value, options = {}) {
+  const limits = {
+    maxDepth: options.maxDepth ?? 24,
+    maxNodes: options.maxNodes ?? 30000,
+    maxArrayLength: options.maxArrayLength ?? 2000,
+    maxObjectKeys: options.maxObjectKeys ?? 1000,
+    maxStringLength: options.maxStringLength ?? 200000
+  };
+  let nodes = 0;
+  function visit(current, depth) {
+    if (++nodes > limits.maxNodes) throw new TypeError("O JSON contém dados demais.");
+    if (depth > limits.maxDepth) throw new TypeError("O JSON excede a profundidade permitida.");
+    if (typeof current === "string") {
+      if (current.length > limits.maxStringLength) throw new TypeError("Um campo de texto excede o tamanho permitido.");
+      return;
+    }
+    if (current === null || typeof current === "boolean" || typeof current === "number") return;
+    if (Array.isArray(current)) {
+      if (current.length > limits.maxArrayLength) throw new TypeError("Uma lista excede a quantidade permitida de itens.");
+      for (const item of current) visit(item, depth + 1);
+      return;
+    }
+    if (!isPlainObject(current)) throw new TypeError("O JSON contém uma estrutura inválida.");
+    const keys = Object.keys(current);
+    if (keys.length > limits.maxObjectKeys) throw new TypeError("Um objeto contém propriedades demais.");
+    for (const key of keys) {
+      if (key === "__proto__" || key === "prototype" || key === "constructor") throw new TypeError("O JSON contém uma propriedade não permitida.");
+      visit(current[key], depth + 1);
+    }
+  }
+  visit(value, 0);
+  return true;
+}
+
+function validateCampaignData(data) {
+  if (!isPlainObject(data)) throw new TypeError("Os dados da campanha devem ser um objeto JSON.");
+  validateJsonTree(data, {maxDepth: 24, maxNodes: 50000, maxArrayLength: 2000, maxObjectKeys: 1000, maxStringLength: 200000});
+  if (!Array.isArray(data.acts) || data.acts.length > 100) throw new TypeError("A campanha deve conter até 100 atos válidos.");
+  if (!Array.isArray(data.chapters) || data.chapters.length > 300) throw new TypeError("A campanha deve conter até 300 capítulos válidos.");
+  if (!isPlainObject(data.snapshots) || Object.keys(data.snapshots).length > 300) throw new TypeError("A lista de fichas da campanha é inválida.");
+  const actIds = new Set();
+  for (const act of data.acts) {
+    if (!isPlainObject(act) || typeof act.id !== "string" || !act.id.trim() || act.id.length > 160 || /[\u0000-\u001F<>]/.test(act.id) || typeof act.name !== "string" || !act.name.trim() || act.name.length > 120 || actIds.has(act.id)) throw new TypeError("A campanha contém um ato inválido.");
+    actIds.add(act.id);
+  }
+  const chapterIds = new Set();
+  for (const chapter of data.chapters) {
+    if (!isPlainObject(chapter) || typeof chapter.id !== "string" || !chapter.id.trim() || chapter.id.length > 160 || /[\u0000-\u001F<>]/.test(chapter.id) || typeof chapter.name !== "string" || !chapter.name.trim() || chapter.name.length > 160 || typeof chapter.actId !== "string" || !actIds.has(chapter.actId) || chapterIds.has(chapter.id)) throw new TypeError("A campanha contém um capítulo inválido.");
+    chapterIds.add(chapter.id);
+  }
+  for (const [chapterId, snapshot] of Object.entries(data.snapshots)) {
+    if (!chapterId.trim() || chapterId.length > 160 || !Array.isArray(snapshot) || snapshot.length > 200) throw new TypeError("A campanha contém uma lista de personagens inválida.");
+    validateJsonTree(snapshot, {maxDepth: 20, maxNodes: 12000, maxArrayLength: 1000, maxObjectKeys: 500, maxStringLength: 20000});
+  }
+  for (const key of ["extraFriends", "extraEnemies", "extraPets", "shops"]) {
+    if (data[key] !== undefined && (!Array.isArray(data[key]) || data[key].length > 200)) throw new TypeError("A campanha contém uma lista auxiliar inválida.");
+  }
+  return true;
+}
+
+function assertJsonDepth(buffer, maxDepth = 24) {
+  const source = buffer.toString("utf8");
+  let depth = 0, inString = false, escaped = false;
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === "{" || char === "[") {
+      depth++;
+      if (depth > maxDepth) {
+        const error = new TypeError("O JSON excede a profundidade permitida.");
+        error.status = 400;
+        error.type = "entity.too.deep";
+        throw error;
+      }
+    } else if (char === "}" || char === "]") depth--;
+  }
+}
+
+function resolveApiBodyLimit(req) {
+  const route = String(req.originalUrl || req.url || "").split("?")[0].replace(/^\/api(?=\/|$)/, "") || "/";
+  const method = String(req.method || "GET").toUpperCase();
+  if (method === "POST" && route === "/communities") return "450kb";
+  if (method === "POST" && route === "/auth/profile") return "2mb";
+  if (["POST", "PATCH"].includes(method) && route.startsWith("/posts")) return "1mb";
+  if (method === "PATCH" && /^\/campaigns\/[^/]+$/.test(route)) return "2mb";
+  if (method === "POST" && /^\/campaigns\/[^/]+\/characters$/.test(route)) return "512kb";
+  return "256kb";
+}
+
 function registerAuthRoutes(app, express, db) {
-  app.use("/api", limitApiRequests(db), express.json({limit: "3mb"}));
+  const jsonParsers = new Map();
+  function parseApiJson(req, res, next) {
+    const hasBody = Number(req.headers["content-length"] || 0) > 0 || Boolean(req.headers["transfer-encoding"]);
+    if (hasBody && !req.is("application/json")) return sendError(res, 415, "Envie o conteúdo no formato application/json.");
+    const limit = resolveApiBodyLimit(req);
+    let parser = jsonParsers.get(limit);
+    if (!parser) {
+      parser = express.json({limit, strict: true, verify: (_req, _res, buffer) => assertJsonDepth(buffer, 24)});
+      jsonParsers.set(limit, parser);
+    }
+    parser(req, res, error => {
+      if (error) return next(error);
+      if (req.body !== undefined && !isPlainObject(req.body)) return sendError(res, 400, "O corpo JSON deve ser um objeto.");
+      next();
+    });
+  }
+  app.use("/api", limitApiRequests(db), parseApiJson);
 
   app.get("/account", (_req, res) => res.sendFile(require("node:path").join(__dirname, "public", "account.html")));
 
@@ -561,6 +682,11 @@ function registerAuthRoutes(app, express, db) {
 
   app.post("/api/auth/profile",databaseRequired,requireAuth,limitAuthAttempts(db),async(req,res)=>{
     try{
+      if(!hasOnlyKeys(req.body,["displayName","profilePhoto","profileBanner","motivation","profileDetails","customFields"]))return sendError(res,400,"Os campos enviados para o perfil são inválidos.");
+      const allowedProfileKeys=["country","gender","civilStatus","motivation","under18","showAge","childrenVisibility","childrenCount","petsVisibility","petNames","biography","activities","education","college","diploma","course","sector","profession"];
+      if(req.body.profileDetails!==undefined&&(!isPlainObject(req.body.profileDetails)||!Object.keys(req.body.profileDetails).every(key=>allowedProfileKeys.includes(key))))return sendError(res,400,"Os detalhes do perfil contêm campos inválidos.");
+      if(req.body.customFields!==undefined&&(!Array.isArray(req.body.customFields)||req.body.customFields.length>40||req.body.customFields.some(field=>!hasOnlyKeys(field,["label","value"])||typeof field.label!=="string"||typeof field.value!=="string"||field.label.length>40||field.value.length>120)))return sendError(res,400,"Os campos personalizados do perfil são inválidos.");
+      if(["displayName","profilePhoto","profileBanner","motivation"].some(key=>req.body[key]!==undefined&&typeof req.body[key]!=="string"))return sendError(res,400,"Um campo textual do perfil possui formato inválido.");
       const displayName=String(req.body?.displayName||"").trim().replace(/\s+/g," ").slice(0,48);
       const profilePhoto=String(req.body?.profilePhoto||"").trim();
       const profileBanner=String(req.body?.profileBanner||"").trim();
@@ -916,6 +1042,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/posts", requireAuth, limitPostCreation(db), async (req, res) => {
+    if (!hasOnlyKeys(req.body, ["subject", "content", "visibility"]) || typeof req.body.content !== "string" || (req.body.subject !== undefined && (typeof req.body.subject !== "string" || req.body.subject.length > 50)) || (req.body.visibility !== undefined && !["public", "private"].includes(req.body.visibility))) return sendError(res, 400, "Os campos enviados para a publicação são inválidos.");
     const subject = typeof req.body?.subject === "string" ? req.body.subject.trim().slice(0,50) : "";
     const rawContent = typeof req.body?.content === "string" ? req.body.content.trim() : "";
     const content = sanitizeProfileBiography(rawContent).trim();
@@ -937,6 +1064,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.patch("/api/posts/:id", requireAuth, async (req,res) => {
+    if (!hasOnlyKeys(req.body, ["subject", "content"]) || typeof req.body.content !== "string" || (req.body.subject !== undefined && (typeof req.body.subject !== "string" || req.body.subject.length > 50))) return sendError(res, 400, "Os campos enviados para a postagem são inválidos.");
     const subject=typeof req.body?.subject==="string"?req.body.subject.trim().slice(0,50):"";
     const rawContent=typeof req.body?.content==="string"?req.body.content.trim():"";
     const content=sanitizeProfileBiography(rawContent).trim();
@@ -1119,6 +1247,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/campaigns", requireAuth, async (req, res) => {
+    if (!hasOnlyKeys(req.body, ["title", "campaignPassword"]) || typeof req.body.title !== "string" || typeof req.body.campaignPassword !== "string") return sendError(res, 400, "Os dados da campanha são inválidos.");
     if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem criar campanhas.");
     const title = String(req.body?.title || "").trim().replace(/\s+/g, " ").slice(0, 100);
     const campaignPassword = typeof req.body?.campaignPassword === "string" ? req.body.campaignPassword : "";
@@ -1140,6 +1269,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/campaigns/join", requireAuth, async (req, res) => {
+    if (!hasOnlyKeys(req.body, ["joinCode", "campaignPassword"]) || typeof req.body.joinCode !== "string" || typeof req.body.campaignPassword !== "string") return sendError(res, 400, "Os dados de entrada na campanha são inválidos.");
     if (req.user.role !== "player") return sendError(res, 403, "Somente Jogadores podem entrar em campanhas por código.");
     const joinCode = String(req.body?.joinCode || "").trim().toUpperCase();
     const campaignPassword = typeof req.body?.campaignPassword === "string" ? req.body.campaignPassword : "";
@@ -1180,6 +1310,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.patch("/api/campaigns/:id/password", requireAuth, async (req, res) => {
+    if (!hasOnlyKeys(req.body, ["campaignPassword"]) || typeof req.body.campaignPassword !== "string") return sendError(res, 400, "A senha da campanha possui formato inválido.");
     if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem alterar a senha da campanha.");
     const password = typeof req.body?.campaignPassword === "string" ? req.body.campaignPassword : "";
     if (password.length < 8 || password.length > 128) return sendError(res, 400, "A senha da campanha precisa ter entre 8 e 128 caracteres.");
@@ -1193,6 +1324,9 @@ function registerAuthRoutes(app, express, db) {
 
   app.patch("/api/campaigns/:id", requireAuth, async (req, res) => {
     try {
+      if (!hasOnlyKeys(req.body, ["title", "data"]) || (!Object.hasOwn(req.body, "title") && !Object.hasOwn(req.body, "data"))) return sendError(res, 400, "Os campos enviados para a campanha são inválidos.");
+      if (req.body.title !== undefined && (typeof req.body.title !== "string" || req.body.title.trim().length < 2 || req.body.title.length > 100)) return sendError(res, 400, "O título deve ter entre 2 e 100 caracteres.");
+      if (req.body.data !== undefined) { try { validateCampaignData(req.body.data); } catch (validationError) { return sendError(res, 400, validationError.message); } }
       if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem editar campanhas.");
       const title = req.body?.title === undefined ? null : String(req.body.title).trim().slice(0, 100);
       const data = req.body?.data;
@@ -1245,6 +1379,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/campaigns/:id/sync-board-characters", requireAuth, async (req, res) => {
+    if (!hasOnlyKeys(req.body, ["chapterId"]) || typeof req.body.chapterId !== "string") return sendError(res, 400, "O capítulo selecionado é inválido.");
     if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem sincronizar fichas.");
     const chapterId = typeof req.body?.chapterId === "string" ? req.body.chapterId : "";
     if (!chapterId || chapterId.length > 160) return sendError(res, 400, "Selecione um capítulo válido.");
@@ -1328,6 +1463,8 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/campaigns/:id/characters", requireAuth, async (req, res) => {
+    if (!hasOnlyKeys(req.body, ["name", "data"]) || typeof req.body.name !== "string" || (req.body.data !== undefined && !isPlainObject(req.body.data))) return sendError(res, 400, "Os dados do personagem são inválidos.");
+    if (req.body.data !== undefined) { try { validateJsonTree(req.body.data, {maxDepth: 20, maxNodes: 12000, maxArrayLength: 1000, maxStringLength: 20000}); } catch (error) { return sendError(res, 400, error.message); } }
     if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem criar fichas.");
     const name = String(req.body?.name || "").trim().slice(0, 100);
     if (name.length < 1) return sendError(res, 400, "Informe o nome do personagem.");
@@ -1346,6 +1483,8 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.patch("/api/characters/:id", requireAuth, async (req, res) => {
+    if (!hasOnlyKeys(req.body, ["name", "data"]) || (!Object.hasOwn(req.body, "name") && !Object.hasOwn(req.body, "data")) || (req.body.name !== undefined && (typeof req.body.name !== "string" || req.body.name.trim().length < 1 || req.body.name.length > 100)) || (req.body.data !== undefined && !isPlainObject(req.body.data))) return sendError(res, 400, "Os dados enviados para a ficha são inválidos.");
+    if (req.body.data !== undefined) { try { validateJsonTree(req.body.data, {maxDepth: 20, maxNodes: 12000, maxArrayLength: 1000, maxStringLength: 20000}); } catch (error) { return sendError(res, 400, error.message); } }
     if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem editar fichas.");
     try {
       const name = req.body?.name === undefined ? null : String(req.body.name).trim().slice(0, 100);
@@ -1365,6 +1504,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/characters/:id/assign", requireAuth, async (req, res) => {
+    if (!hasOnlyKeys(req.body, ["playerUsername", "playerHandle", "playerId"])) return sendError(res, 400, "Os dados de atribuição são inválidos.");
     if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem atribuir fichas.");
     const playerUsername = typeof req.body?.playerUsername === "string" ? req.body.playerUsername.trim().replace(/^@/, "").toLowerCase() : "";
     const playerHandle = typeof req.body?.playerHandle === "string" ? req.body.playerHandle.trim().replace(/^@/, "").toLowerCase() : "";
@@ -1487,6 +1627,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/communities",requireAuth,async(req,res)=>{
+    if(!hasOnlyKeys(req.body,["name","description","category","visibility","imageUrl"])||typeof req.body.name!=="string"||typeof req.body.category!=="string"||(req.body.description!==undefined&&typeof req.body.description!=="string")||(req.body.visibility!==undefined&&!["public","private"].includes(req.body.visibility))||(req.body.imageUrl!==undefined&&typeof req.body.imageUrl!=="string"))return sendError(res,400,"Os dados da comunidade são inválidos.");
     const name=String(req.body?.name||"").trim().replace(/\s+/g," ").slice(0,80);
     const description=String(req.body?.description||"").trim().slice(0,1000);
     const category=String(req.body?.category||"");
@@ -1521,7 +1662,7 @@ function registerAuthRoutes(app, express, db) {
           EXISTS(SELECT 1 FROM anitos_community_members me WHERE me.community_id=c.id AND me.user_id=$1) AS is_member,
           (c.owner_id=$1) AS is_owner,
           (SELECT r.status FROM anitos_community_requests r WHERE r.community_id=c.id AND r.user_id=$1) AS request_status
-         FROM anitos_communities c WHERE c.id=$2`,
+         FROM anitos_communities c WHERE c.id=$2 AND (c.visibility='public' OR c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members access_member WHERE access_member.community_id=c.id AND access_member.user_id=$1))`,
         [req.user.id,req.params.id]);
       if(!result.rows[0])return sendError(res,404,"Comunidade não encontrada ou privada.");
       res.json({community:result.rows[0]});
@@ -1529,6 +1670,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/communities/:id/join",requireAuth,async(req,res)=>{
+    if(!hasOnlyKeys(req.body,[]))return sendError(res,400,"A solicitação de entrada possui campos inválidos.");
     try{
       const result=await db.query("SELECT id,owner_id,visibility FROM anitos_communities WHERE id=$1",[req.params.id]);
       const community=result.rows[0];if(!community)return sendError(res,404,"Comunidade não encontrada.");
@@ -1580,6 +1722,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/communities/:id/requests/:userId/:action",requireAuth,async(req,res)=>{
+    if(!hasOnlyKeys(req.body,[]))return sendError(res,400,"A solicitação contém campos inválidos.");
     const action=String(req.params.action||"");
     if(!["approve","reject"].includes(action))return sendError(res,400,"Ação inválida.");
     const client=await db.connect();
@@ -1597,17 +1740,25 @@ function registerAuthRoutes(app, express, db) {
     finally{client.release();}
   });
 
+  app.use("/api", (error, _req, res, next) => {
+    if (error?.type === "entity.too.large") return sendError(res, 413, "O corpo da requisição excede o limite permitido para esta rota.");
+    if (error?.type === "entity.too.deep" || error?.type === "entity.verify.failed" || error?.type === "entity.parse.failed" || error instanceof SyntaxError) return sendError(res, 400, "O corpo JSON é inválido ou excede a profundidade permitida.");
+    return next(error);
+  });
+
 }
 
 function normalizeBoardCharacters(snapshot) {
-  if (!Array.isArray(snapshot)) throw new TypeError("Snapshot must be an array.");
+  if (!Array.isArray(snapshot) || snapshot.length > 200) throw new TypeError("Snapshot must contain at most 200 characters.");
+  validateJsonTree(snapshot, {maxDepth: 20, maxNodes: 12000, maxArrayLength: 1000, maxObjectKeys: 500, maxStringLength: 20000});
   return snapshot.flatMap(character => {
-    if (!character || typeof character !== "object" || Array.isArray(character)) return [];
-    const sourceKey = String(character.id || "").trim().slice(0, 160);
-    const name = String(character.nome || character.name || sourceKey).trim().slice(0, 100);
+    if (!isPlainObject(character)) return [];
+    const sourceKey = typeof character.id === "string" ? character.id.trim().slice(0, 160) : "";
+    const rawName = typeof character.nome === "string" ? character.nome : typeof character.name === "string" ? character.name : sourceKey;
+    const name = rawName.trim().slice(0, 100);
     if (!sourceKey || !name) return [];
     return [{sourceKey, name, data: character}];
   });
 }
 
-module.exports = {initializeAuthSchema, registerAuthRoutes, normalizeBoardCharacters};
+module.exports = {initializeAuthSchema, registerAuthRoutes, normalizeBoardCharacters, assertJsonDepth, validateJsonTree, validateCampaignData, resolveApiBodyLimit, hasOnlyKeys};

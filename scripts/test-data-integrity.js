@@ -1,0 +1,68 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const {
+  assertJsonDepth,
+  validateJsonTree,
+  validateCampaignData,
+  resolveApiBodyLimit,
+  normalizeBoardCharacters,
+  hasOnlyKeys
+} = require("../auth");
+
+const validCampaign = {
+  acts: [{id: "Ato I", name: "Ato I"}],
+  chapters: [{id: "c0", actId: "Ato I", name: "0 - Teste"}],
+  snapshots: {c0: [{id: "char-1", nome: "Ash", skills: {s: 0, o: 0, c: 0, p: 0}}]},
+  extraFriends: [],
+  extraEnemies: [],
+  extraPets: [],
+  shops: []
+};
+
+assert.equal(validateCampaignData(validCampaign), true);
+assert.throws(() => validateCampaignData({...validCampaign, snapshots: []}), /lista de fichas/i);
+assert.throws(() => validateCampaignData({...validCampaign, chapters: [{id: "c1", actId: "Ato inexistente", name: "Inválido"}]}), /capítulo inválido/i);
+assert.throws(() => validateCampaignData({...validCampaign, snapshots: {c0: Array(201).fill({id: "x", nome: "Personagem"})}}), /lista de personagens inválida/i);
+assert.throws(() => validateJsonTree(JSON.parse('{"__proto__":{"polluted":true}}')), /propriedade não permitida/i);
+
+let deep = {};
+let cursor = deep;
+for (let i = 0; i < 26; i++) cursor = cursor.next = {};
+assert.throws(() => validateJsonTree(deep), /profundidade permitida/i);
+assert.throws(() => assertJsonDepth(Buffer.from('{"a":{"b":{"c":1}}}'), 2), error => error.type === "entity.too.deep" && error.status === 400);
+assert.doesNotThrow(() => assertJsonDepth(Buffer.from('{"text":"{ [ ] } \\" safe","list":[1,2]}'), 3));
+
+assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/communities"}), "450kb");
+assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/auth/profile"}), "2mb");
+assert.equal(resolveApiBodyLimit({method: "PATCH", originalUrl: "/api/campaigns/camp-1"}), "2mb");
+assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/campaigns/camp-1/characters"}), "512kb");
+assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/posts"}), "1mb");
+assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/auth/login"}), "256kb");
+
+assert.equal(hasOnlyKeys({name: "Campanha", data: {}}, ["name", "data"]), true);
+assert.equal(hasOnlyKeys({name: "Campanha", isAdmin: true}, ["name", "data"]), false);
+assert.equal(normalizeBoardCharacters(validCampaign.snapshots.c0).length, 1);
+assert.throws(() => normalizeBoardCharacters(Array(201).fill({id: "x", nome: "Personagem"})), /at most 200/i);
+
+const auth = fs.readFileSync("auth.js", "utf8");
+const board = fs.readFileSync("public/board.html", "utf8");
+assert.match(auth, /express\.json\(\{limit, strict: true, verify:/);
+assert.match(auth, /entity\.too\.large/);
+assert.match(auth, /entity\.too\.deep/);
+const postLimitChecks = (auth.match(/Array\.from\(visibleText\)\.length\s*>\s*500/g) || []).length;
+assert.equal(postLimitChecks, 2, "both post creation and editing enforce the 500-character backend limit");
+assert.ok(auth.includes('hasOnlyKeys(req.body, ["subject", "content", "visibility"])'));
+assert.ok(auth.includes('hasOnlyKeys(req.body, ["subject", "content"])'));
+assert.match(auth, /c\.visibility='public' OR c\.owner_id=\$1 OR EXISTS\(SELECT 1 FROM anitos_community_members access_member/);
+assert.match(auth, /WHERE id=\$3 AND owner_id=\$4 RETURNING id,campaign_id,name,data/);
+assert.match(auth, /WHERE id=\$3 AND owner_id=\$4 RETURNING id,owner_id,title,join_code,data,updated_at/);
+assert.match(board, /function escapeHtml\(value\)/);
+assert.match(board, /data-act-id=/);
+assert.match(board, /data-chapter-id=/);
+assert.doesNotMatch(board, /onclick="selectAct\('/);
+assert.doesNotMatch(board, /onclick="selectChapter\('/);
+assert.match(board, /escapeHtml\(safeBoardClass\(c\.classFont\)\)/);
+assert.match(board, /escapeHtml\(safeBoardColor\(friend\.color\)\)/);
+assert.match(board, /escapeHtml\(shop\.nome \|\| ''\)/);
+
+console.log("P1 data integrity regression tests passed.");

@@ -1,0 +1,71 @@
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+const express = require("express");
+const {registerAuthRoutes} = require("../auth");
+
+async function main() {
+  const tokens = {guest: "c".repeat(64), member: "d".repeat(64), owner: "e".repeat(64)};
+  const users = {guest: "guest-1", member: "member-1", owner: "owner-1"};
+  const calls = [];
+  const db = {
+    async query(sql, params) {
+      const normalized = sql.replace(/\s+/g, " ").trim();
+      calls.push({sql: normalized, params});
+      if (normalized.includes("anitos_rate_limits")) throw new Error("Unexpected query: " + normalized);
+      if (normalized.includes("FROM anitos_sessions s JOIN anitos_users")) {
+        const hash = params[0];
+        for (const [role, token] of Object.entries(tokens)) {
+          if (hash === crypto.createHash("sha256").update(token).digest("hex")) {
+            return {rows: [{id: users[role], username: role, display_name: role, role: "player"}]};
+          }
+        }
+        return {rows: []};
+      }
+      if (normalized.includes("FROM anitos_communities c WHERE c.id=$2")) {
+        assert.match(normalized, /c\.visibility='public' OR c\.owner_id=\$1 OR EXISTS/);
+        const userId = params[0];
+        const communityId = params[1];
+        if (communityId === "public-1" || userId === users.member || userId === users.owner) {
+          return {rows: [{
+            id: communityId, name: "Comunidade", slug: "comunidade", description: "",
+            category: "Sci-Fi", visibility: communityId === "public-1" ? "public" : "private",
+            image_url: null, owner_id: users.owner, member_count: 2,
+            is_member: userId === users.member, is_owner: userId === users.owner,
+            request_status: null
+          }]};
+        }
+        return {rows: []};
+      }
+      throw new Error("Unexpected query: " + normalized);
+    }
+  };
+
+  const app = express();
+  registerAuthRoutes(app, express, db);
+  const server = await new Promise(resolve => {
+    const listener = app.listen(0, "127.0.0.1", () => resolve(listener));
+  });
+  const base = "http://127.0.0.1:" + server.address().port;
+  const get = (id, token) => fetch(base + "/api/communities/" + id, {
+    headers: {cookie: "anitos_session=" + token}
+  });
+
+  try {
+    const hidden = await get("private-1", tokens.guest);
+    assert.equal(hidden.status, 404, "private community details must be hidden from non-members");
+    const member = await get("private-1", tokens.member);
+    assert.equal(member.status, 200, "members can open private communities");
+    const owner = await get("private-1", tokens.owner);
+    assert.equal(owner.status, 200, "owners can open their private communities");
+    const publicCommunity = await get("public-1", tokens.guest);
+    assert.equal(publicCommunity.status, 200, "public communities remain visible");
+    console.log("Private community access tests passed.");
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

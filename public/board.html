@@ -1594,6 +1594,19 @@
             reader.readAsText(file);
         }
 
+        function escapeHtml(value) {
+            return String(value === undefined || value === null ? '' : value)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/\"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+        function safeBoardClass(value) {
+            const name = String(value || 'char-Custom');
+            return /^[A-Za-z0-9 _-]{1,80}$/.test(name) ? name : 'char-Custom';
+        }
+        function safeBoardColor(value, fallback = '') {
+            const color = String(value || '');
+            return /^#[0-9a-f]{3,8}$/i.test(color) ? color : fallback;
+        }
         function clearLog() {
             const div = document.getElementById('log-content');
             if (div) div.innerHTML = '';
@@ -1601,7 +1614,7 @@
 
         function logMsg(msg) {
             const div = document.getElementById('log-content');
-            div.innerHTML = `> ${msg}<br>` + div.innerHTML;
+            div.innerHTML = `&gt; ${escapeHtml(msg)}<br>` + div.innerHTML;
         }
 
         // Mostra o terminal de logs (removido por padrão). Pode ser fechado manualmente.
@@ -1689,14 +1702,14 @@
         // Gera input interativo (oninput salva imediatamente)
         function inputBind(charIndex, section, field, isNum = true, isTextarea = false, extraClass = '') {
             const val = section === 'root' ? appData.snapshots[activeChap][charIndex][field] : appData.snapshots[activeChap][charIndex][section][field];
-            if (isTextarea) return `<textarea oninput="updateCharState(${charIndex}, '${section}', '${field}', this.value)" rows="3">${val}</textarea>`;
+            if (isTextarea) return `<textarea oninput="updateCharState(${charIndex}, '${section}', '${field}', this.value)" rows="3">${escapeHtml(val)}</textarea>`;
             // Special formatting for money fields (dinheiro) -> display as 00,00
             if (field === 'dinheiro') {
                 const disp = formatMoneyDisplay(val);
-                return `<input type="text" class="${extraClass}" value="${disp}" oninput="updateCharMoneyState(${charIndex}, '${section}', '${field}', this.value)">`;
+                return `<input type="text" class="${extraClass}" value="${escapeHtml(disp)}" oninput="updateCharMoneyState(${charIndex}, '${section}', '${field}', this.value)">`;
             }
             const classes = `${isNum ? 'num' : ''} ${extraClass}`.trim();
-            return `<input type="${isNum ? 'number' : 'text'}" class="${classes}" value="${val}" oninput="updateCharState(${charIndex}, '${section}', '${field}', this.value)">`;
+            return `<input type="${isNum ? 'number' : 'text'}" class="${classes}" value="${escapeHtml(val)}" oninput="updateCharState(${charIndex}, '${section}', '${field}', this.value)">`;
         }
 
         function updateExtraState(type, index, section, field, value) {
@@ -1752,7 +1765,7 @@
             const item = list ? list[index] : null;
             const val = item ? (section === 'root' ? item[field] : (item[section] ? item[section][field] : '')) : '';
             if (type === 'pet' && field === 'dono') {
-                const chars = (appData.snapshots[activeChap] || []).map((c, i) => `<option value="${i}" ${String(i) === String(val) ? 'selected' : ''}>${c.nome}</option>`).join('');
+                const chars = (appData.snapshots[activeChap] || []).map((c, i) => `<option value="${i}" ${String(i) === String(val) ? 'selected' : ''}>${escapeHtml(c.nome)}</option>`).join('');
                 return `
                     <select class="${extraClass}" onchange="updateExtraState('pet', ${index}, 'root', 'dono', this.value)">
                         <option value="">Nenhum</option>
@@ -1760,14 +1773,14 @@
                     </select>
                 `;
             }
-            if (isTextarea) return `<textarea oninput="updateExtraState('${type}', ${index}, '${section}', '${field}', this.value)" rows="2">${val || ''}</textarea>`;
+            if (isTextarea) return `<textarea oninput="updateExtraState('${type}', ${index}, '${section}', '${field}', this.value)" rows="2">${escapeHtml(val || '')}</textarea>`;
             // Money formatting for extra entities
             if (field === 'dinheiro') {
                 const disp = formatMoneyDisplay(val);
-                return `<input type="text" class="${extraClass}" value="${disp}" oninput="updateExtraMoneyState('${type}', ${index}, '${section}', '${field}', this.value)">`;
+                return `<input type="text" class="${extraClass}" value="${escapeHtml(disp)}" oninput="updateExtraMoneyState('${type}', ${index}, '${section}', '${field}', this.value)">`;
             }
             const classes = `${isNum ? 'num' : ''} ${extraClass}`.trim();
-            return `<input type="${isNum ? 'number' : 'text'}" class="${classes}" value="${val !== undefined && val !== null ? val : ''}" oninput="updateExtraState('${type}', ${index}, '${section}', '${field}', this.value)">`;
+            return `<input type="${isNum ? 'number' : 'text'}" class="${classes}" value="${escapeHtml(val !== undefined && val !== null ? val : '')}" oninput="updateExtraState('${type}', ${index}, '${section}', '${field}', this.value)">`;
         }
 
         function getPetClassFont(pet) {
@@ -1813,18 +1826,31 @@
         }
 
         function renderSidebar() {
-            document.getElementById('list-acts').innerHTML = appData.acts.map(a =>
-                `<div class="list-item ${activeAct === a.id ? 'selected' : ''}" onclick="selectAct('${a.id}')">${a.name}</div>`
+            const listActs = document.getElementById('list-acts');
+            listActs.innerHTML = appData.acts.map(a =>
+                '<div class="list-item ' + (activeAct === a.id ? 'selected' : '') + '" data-act-id="' + escapeHtml(a.id) + '">' + escapeHtml(a.name) + '</div>'
             ).join('');
-
+            if (!listActs.dataset.safeDelegation) {
+                listActs.dataset.safeDelegation = '1';
+                listActs.addEventListener('click', event => {
+                    const item = event.target.closest('[data-act-id]');
+                    if (item && listActs.contains(item)) selectAct(item.dataset.actId);
+                });
+            }
             const listChaps = document.getElementById('list-chapters');
             if (activeAct) {
                 listChaps.innerHTML = appData.chapters.filter(c => c.actId === activeAct).map(c =>
-                    `<div class="list-item ${activeChap === c.id ? 'selected' : ''}" onclick="selectChapter('${c.id}')">${c.name}</div>`
+                    '<div class="list-item ' + (activeChap === c.id ? 'selected' : '') + '" data-chapter-id="' + escapeHtml(c.id) + '">' + escapeHtml(c.name) + '</div>'
                 ).join('');
             } else listChaps.innerHTML = '';
+            if (!listChaps.dataset.safeDelegation) {
+                listChaps.dataset.safeDelegation = '1';
+                listChaps.addEventListener('click', event => {
+                    const item = event.target.closest('[data-chapter-id]');
+                    if (item && listChaps.contains(item)) selectChapter(item.dataset.chapterId);
+                });
+            }
         }
-
         function selectAct(id) { activeAct = id; activeChap = null; saveUiState(); renderSidebar(); closeMainWindow(); }
 
         function selectChapter(id) {
@@ -1833,7 +1859,7 @@
                 document.getElementById('import-modal').classList.remove('hidden');
                 document.getElementById('import-select').innerHTML = Object.keys(appData.snapshots).map(chapId => {
                     const chap = appData.chapters.find(c => c.id === chapId);
-                    return chap ? `<option value="${chapId}">${chap.name}</option>` : '';
+                    return chap ? `<option value="${escapeHtml(chapId)}">${escapeHtml(chap.name)}</option>` : '';
                 }).join('');
             } else {
                 openMainWindow();
@@ -1854,10 +1880,10 @@
 
         function updateCombatTargets() {
             const targetSelect = document.getElementById('combat-target');
-            const charOptions = (appData.snapshots[activeChap] || []).map((c, i) => `<option value="char:${i}">${c.nome}</option>`).join('');
-            const petOptions = (appData.extraPets || []).map((c, i) => `<option value="pet:${i}">${c.nome} (PET)</option>`).join('');
-            const friendOptions = (appData.extraFriends || []).map((c, i) => `<option value="friend:${i}">${c.nome} (AMIGO)</option>`).join('');
-            const enemyOptions = (appData.extraEnemies || []).map((c, i) => `<option value="enemy:${i}">${c.nome} (INIMIGO)</option>`).join('');
+            const charOptions = (appData.snapshots[activeChap] || []).map((c, i) => `<option value="char:${i}">${escapeHtml(c.nome)}</option>`).join('');
+            const petOptions = (appData.extraPets || []).map((c, i) => `<option value="pet:${i}">${escapeHtml(c.nome)} (PET)</option>`).join('');
+            const friendOptions = (appData.extraFriends || []).map((c, i) => `<option value="friend:${i}">${escapeHtml(c.nome)} (AMIGO)</option>`).join('');
+            const enemyOptions = (appData.extraEnemies || []).map((c, i) => `<option value="enemy:${i}">${escapeHtml(c.nome)} (INIMIGO)</option>`).join('');
             targetSelect.innerHTML = `
                 <optgroup label="PERSONAGENS">${charOptions || '<option disabled>Nenhum personagem</option>'}</optgroup>
                 <optgroup label="PETS">${petOptions || '<option disabled>Nenhum pet</option>'}</optgroup>
@@ -1918,13 +1944,13 @@
             let html = `<table style="width:100%; border-collapse:collapse; border: 2px solid var(--win-border-dark); background:#fff; margin-bottom:15px;">
                 <tr style="background:var(--win-border-dark); color:#fff; text-align:left;">
                     <th style="padding:6px; width:40px; text-align:center; border-right:1px solid #ccc;">#</th>
-                    <th style="padding:6px;">${title}</th>
+                    <th style="padding:6px;">${escapeHtml(title)}</th>
                 </tr>`;
             for(let k = 0; k < 10; k++) {
                 let val = arr[k] || '';
                 html += `<tr style="border-top:1px solid #ccc;">
                     <td style="padding:6px; text-align:center; background:#eee; border-right:1px solid #ccc; font-weight:bold; color:#555;">${k+1}</td>
-                    <td style="padding:0;"><input type="text" style="width:100%; border:none; padding:6px; font-family:var(--font-sys); outline:none; background:transparent;" value="${val.replace(/"/g, '"')}" oninput="updateSkillSlot(${charIndex}, '${category}', ${k}, this.value)"></td>
+                    <td style="padding:0;"><input type="text" style="width:100%; border:none; padding:6px; font-family:var(--font-sys); outline:none; background:transparent;" value="${escapeHtml(val)}" oninput="updateSkillSlot(${charIndex}, '${category}', ${k}, this.value)"></td>
                 </tr>`;
             }
             html += `</table>`;
@@ -2017,10 +2043,10 @@
             chars.forEach((c, i) => {
                 html += `<div class="char-card">
                             <div class="flex-row" style="justify-content:space-between;">
-                                <div class="${c.classFont}" style="color:${c.color || ''};">${c.nome}</div>
+                                <div class="${escapeHtml(safeBoardClass(c.classFont))}" style="color:${escapeHtml(safeBoardColor(c.color))};">${escapeHtml(c.nome)}</div>
                                 <div>
                                     <button class="btn btn-small" onclick="openEditChar(${i})" style="font-size:11px; padding:2px 5px;">Editar Perfil</button>
-                                    <span style="font-size:14px; color:#000080; font-weight:bold; margin-right:5px;">${c.assignedHandle ? '@' + c.assignedHandle : 'Sem atribuição'}</span>
+                                    <span style="font-size:14px; color:#000080; font-weight:bold; margin-right:5px;">${c.assignedHandle ? '@' + escapeHtml(c.assignedHandle) : 'Sem atribuição'}</span>
                                     <button class="btn btn-small" onclick="assignBoardCharacter(${i})" style="font-size:11px; padding:2px 5px;">${c.assignedHandle ? 'TROCAR @' : 'ATRIBUIR @'}</button>
                                     ${c.assignedHandle ? '<button class="btn btn-small" onclick="assignBoardCharacter(' + i + ', true)" style="font-size:11px; padding:2px 5px;">RETIRAR</button>' : ''}
                                     <button class="del-btn" onclick="delCharacter(${i})">X Deletar</button>
@@ -2101,9 +2127,9 @@
                     `;
                 }
                 else if (activeTab === 'skill-path') {
-                    html += `<div style="margin-bottom:5px; font-weight:bold;">S: ${c.skills.s} | O: ${c.skills.o} | C: ${c.skills.c} | P: ${c.skills.p}</div>`;
+                    html += `<div style="margin-bottom:5px; font-weight:bold;">S: ${escapeHtml(c.skills.s)} | O: ${escapeHtml(c.skills.o)} | C: ${escapeHtml(c.skills.c)} | P: ${escapeHtml(c.skills.p)}</div>`;
                     ['fisico', 'tecnica', 'social', 'mental'].forEach(cat => {
-                        html += `<div class="section-title">${cat.toUpperCase()}</div><div class="grid-4">`;
+                        html += `<div class="section-title">${escapeHtml(cat.toUpperCase())}</div><div class="grid-4">`;
                         skillShop[cat].forEach(sk => {
                             let custoTexto = `S${sk.req.s} O${sk.req.o} C${sk.req.c} P${sk.req.p}`.replace(/[A-Z]0/g, '').trim();
                             if (sk.nome === 'NERD' && sk.req.p === 999) {
@@ -2154,8 +2180,8 @@
                 <div class="char-card">
                     <div class="section-title">JSON DO CAPÍTULO</div>
                     <div class="status-grid">
-                        <div class="status-block"><strong>Ato:</strong> ${act ? act.name : 'Nenhum'}</div>
-                        <div class="status-block"><strong>Capítulo:</strong> ${chapter ? chapter.name : 'Nenhum'}</div>
+                        <div class="status-block"><strong>Ato:</strong> ${act ? escapeHtml(act.name) : 'Nenhum'}</div>
+                        <div class="status-block"><strong>Capítulo:</strong> ${chapter ? escapeHtml(chapter.name) : 'Nenhum'}</div>
                         <div class="status-block"><strong>Personagens:</strong> ${(appData.snapshots[activeChap] || []).length}</div>
                     </div>
                     <div class="flex-row" style="margin-top:12px; flex-wrap:wrap;">
@@ -2223,7 +2249,7 @@
                             <p style="margin-bottom:8px;">Carregue uma pasta para <strong>${cat.label}</strong>.</p>
                             <input type="file" id="audio-upload-${cat.key}" webkitdirectory directory multiple accept="audio/*" onchange="loadMusic(event, '${cat.key}')" style="margin: 10px 0; width:100%;">
                             <div style="background:#000; color:#05ffa1; padding:10px; font-family:'VT323'; margin-bottom:10px;">
-                                TOCANDO: <span id="current-track-${cat.key}">${current ? current.name : 'Nenhuma música carregada'}</span>
+                                TOCANDO: <span id="current-track-${cat.key}">${current ? escapeHtml(current.name) : 'Nenhuma música carregada'}</span>
                             </div>
                             <div style="display:flex; flex-wrap:wrap; gap:12px; margin-bottom:10px; align-items:center;">
                                 <div>Itens na fila: <strong>${list.length}</strong></div>
@@ -2255,7 +2281,7 @@
                 content += (appData.extraFriends || []).map((friend, i) => `
                     <div class="char-card">
                         <div class="flex-row" style="justify-content:space-between; align-items:center;">
-                            <div class="${friend.classFont || 'char-Custom'}" style="color:${friend.color || ''}; font-size:24px; font-weight:bold;">${friend.nome || 'Amigo'}</div>
+                            <div class="${escapeHtml(safeBoardClass(friend.classFont))}" style="color:${escapeHtml(safeBoardColor(friend.color))}; font-size:24px; font-weight:bold;">${escapeHtml(friend.nome || 'Amigo')}</div>
                             <div>
                                 <button class="btn btn-small" onclick="openEditChar(${i}, 'friend')" style="font-size:11px; padding:2px 5px;">Editar Perfil</button>
                                 <button class="del-btn" onclick="deleteExtraFriend(${i})">X Deletar</button>
@@ -2295,7 +2321,7 @@
                     </div>
                 `).join('');
             } else if (activeExtraTab === 'pets') {
-                const ownerOptions = (appData.snapshots[activeChap] || []).map((c, i) => `<option value="${i}" ${String(activePetOwner) === String(i) ? 'selected' : ''}>${c.nome}</option>`).join('');
+                const ownerOptions = (appData.snapshots[activeChap] || []).map((c, i) => `<option value="${i}" ${String(activePetOwner) === String(i) ? 'selected' : ''}>${escapeHtml(c.nome)}</option>`).join('');
                 const petsForOwner = (appData.extraPets || []).filter(pet => String(pet.dono || '') === String(activePetOwner));
 
                 content += `
@@ -2317,7 +2343,7 @@
                         return `
                             <div class="char-card">
                                 <div class="flex-row" style="justify-content:space-between; align-items:center;">
-                                    <div class="${getPetClassFont(pet)}" style="color:${pet.color || ''}; font-size:24px; font-weight:bold;">${pet.nome || 'Pet'}</div>
+                                    <div class="${escapeHtml(safeBoardClass(getPetClassFont(pet)))}" style="color:${escapeHtml(safeBoardColor(pet.color))}; font-size:24px; font-weight:bold;">${escapeHtml(pet.nome || 'Pet')}</div>
                                     <div>
                                         <button class="btn btn-small" onclick="openEditChar(${globalIndex}, 'pet')" style="font-size:11px; padding:2px 5px;">Editar Perfil</button>
                                         <button class="del-btn" onclick="deleteExtraPet(${globalIndex})">X Deletar</button>
@@ -2359,7 +2385,7 @@
                 content += (appData.extraEnemies || []).map((enemy, i) => `
                     <div class="enemy-card">
                         <div class="flex-row" style="justify-content:space-between; align-items:center;">
-                            <div class="${enemy.classFont || 'char-Custom'}" style="color:${enemy.color || '#ff4d4d'}; font-size:24px; font-weight:bold;">${enemy.nome || 'Inimigo'}</div>
+                            <div class="${escapeHtml(safeBoardClass(enemy.classFont))}" style="color:${escapeHtml(safeBoardColor(enemy.color, '#ff4d4d'))}; font-size:24px; font-weight:bold;">${escapeHtml(enemy.nome || 'Inimigo')}</div>
                             <div class="flex-row" style="gap:6px;">
                                 <button class="btn btn-small" onclick="openEditChar(${i}, 'enemy')" style="font-size:11px; padding:2px 5px;">Editar Perfil</button>
                                 <button class="btn btn-small" onclick="duplicateExtraEnemy(${i})" style="font-size:11px; padding:2px 5px;">Duplicar</button>
@@ -2403,19 +2429,19 @@
                 content += (appData.shops || []).map((shop, i) => `
                     <div class="shop-item-card">
                         <div class="flex-row" style="justify-content:space-between; align-items:center; margin-bottom:8px;">
-                            <strong>${shop.nome || 'Item'}</strong>
+                            <strong>${escapeHtml(shop.nome || 'Item')}</strong>
                             <button class="del-btn" onclick="deleteExtraShop(${i})">X</button>
                         </div>
                         <div class="status-grid">
-                            <div class="status-block">Nome do Item: <input value="${shop.nome || ''}" oninput="updateExtraShop(${i}, 'nome', this.value)"></div>
-                            <div class="status-block" style="color:green;">Compra: <input class="num" value="${shop.compra || ''}" oninput="updateExtraShop(${i}, 'compra', this.value)"></div>
-                            <div class="status-block" style="color:red;">Venda: <input class="num" value="${shop.venda || ''}" oninput="updateExtraShop(${i}, 'venda', this.value)"></div>
+                            <div class="status-block">Nome do Item: <input value="${escapeHtml(shop.nome || '')}" oninput="updateExtraShop(${i}, 'nome', this.value)"></div>
+                            <div class="status-block" style="color:green;">Compra: <input class="num" value="${escapeHtml(shop.compra || '')}" oninput="updateExtraShop(${i}, 'compra', this.value)"></div>
+                            <div class="status-block" style="color:red;">Venda: <input class="num" value="${escapeHtml(shop.venda || '')}" oninput="updateExtraShop(${i}, 'venda', this.value)"></div>
                         </div>
                         <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;">
                             <label style="flex:1; min-width:180px;">
                                 Personagem:
                                 <select id="shop-char-${i}" style="width:100%;" onchange="updateShopMoneyDisplay(${i})">
-                                    ${(appData.snapshots[activeChap] || []).map((c, idx) => `<option value="${idx}">${c.nome}</option>`).join('')}
+                                    ${(appData.snapshots[activeChap] || []).map((c, idx) => `<option value="${idx}">${escapeHtml(c.nome)}</option>`).join('')}
                                 </select>
                             </label>
                             <div id="shop-money-display-${i}" class="status-block" style="flex:1; min-width:120px; text-align:center; background:#fff; border:1px solid var(--win-border-dark); padding:6px; font-weight:bold; color:green;">
@@ -2579,7 +2605,7 @@
             if (ownerSelect) {
                 ownerSelect.innerHTML = `
                     <option value="">Nenhum</option>
-                    ${(appData.snapshots[activeChap] || []).map((c, i) => `<option value="${i}" ${String(activePetOwner) === String(i) ? 'selected' : ''}>${c.nome}</option>`).join('')}
+                    ${(appData.snapshots[activeChap] || []).map((c, i) => `<option value="${i}" ${String(activePetOwner) === String(i) ? 'selected' : ''}>${escapeHtml(c.nome)}</option>`).join('')}
                 `;
                 if (activePetOwner) ownerSelect.value = activePetOwner;
             }
@@ -2741,11 +2767,11 @@
             } else if (type === 'application/pdf' || name.toLowerCase().endsWith('.pdf')) {
                 output.innerHTML = `<iframe src="${url}" style="width:100%; height:500px; border:none;"></iframe>`;
             } else if (type.includes('word') || name.toLowerCase().endsWith('.docx') || name.toLowerCase().endsWith('.doc')) {
-                output.innerHTML = `<div style="text-align:center;"><p>Arquivos DOCX não renderizam nativamente na aba.</p><br><a href="${url}" download="${name}" class="btn">Baixar Arquivo para o Computador</a></div>`;
+                output.innerHTML = `<div style="text-align:center;"><p>Arquivos DOCX não renderizam nativamente na aba.</p><br><a href="${url}" download="${escapeHtml(name)}" class="btn">Baixar Arquivo para o Computador</a></div>`;
             } else if (type.startsWith('text/') || name.toLowerCase().endsWith('.txt') || name.toLowerCase().endsWith('.json')) {
                 const reader = new FileReader();
                 reader.onload = function (e) {
-                    output.innerHTML = `<textarea readonly style="width:100%; height:450px; background:#fff; color:#000; font-family:var(--font-sys); border:none; padding:10px;">${e.target.result}</textarea>`;
+                    output.innerHTML = `<textarea readonly style="width:100%; height:450px; background:#fff; color:#000; font-family:var(--font-sys); border:none; padding:10px;">${escapeHtml(e.target.result)}</textarea>`;
                 };
                 reader.readAsText(file);
             } else {
@@ -2939,7 +2965,7 @@
 
             const targetSelect = document.getElementById('teach-target');
             targetSelect.innerHTML = appData.snapshots[activeChap]
-                .map((char, i) => i !== sourceIdx ? `<option value="${i}">${char.nome}</option>` : '')
+                .map((char, i) => i !== sourceIdx ? `<option value="${i}">${escapeHtml(char.nome)}</option>` : '')
                 .join('');
 
             document.getElementById('teach-skill-modal').classList.remove('hidden');
