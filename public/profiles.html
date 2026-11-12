@@ -1126,12 +1126,12 @@ function showDashboardView(view){
   
   
   $("navHomeTab").classList.toggle("active",home);$("navProfileTab").classList.toggle("active",profile||posts);
-  history.replaceState(null,"",profile&&location.pathname.startsWith("/profiles/")?location.pathname:"/home?view="+(posts?"posts":home?"home":"profile"));
+  const profilePath=location.pathname.match(/^\/profiles\/[^/]+\/?$/);history.replaceState(null,"",profilePath?location.pathname:posts?"/profiles?view=posts":editing?"/profiles?view=edit":home?"/profiles?view=home":"/profiles");
   if(posts)loadPosts(true);
 }
 $("profileHomeButton").addEventListener("click",()=>{if(profileViewUser&&String(profileViewUser.username||"").trim().toLowerCase()!==String(currentUser?.username||"").trim().toLowerCase()){openPublicProfile(profileViewUser.username);return;}showDashboardView("about");});
-$("navHomeTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("home");});
-$("navProfileTab").addEventListener("click",event=>{event.preventDefault();if(profileViewUser&&String(profileViewUser.username||"").trim().toLowerCase()!==String(currentUser?.username||"").trim().toLowerCase()){openPublicProfile(profileViewUser.username);return;}showDashboardView("about");});
+
+
 $("cancelProfileEdit").addEventListener("click",closeProfileEditor);
 function switchEditTab(tab){
   document.querySelectorAll("[data-edit-tab]").forEach(button=>button.classList.toggle("active",button.dataset.editTab===tab));
