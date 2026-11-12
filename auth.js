@@ -150,12 +150,6 @@ function safeUser(row) {
 function normalizeAnswer(value) {
   return String(value || "").normalize("NFKC").trim().toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").slice(0, 100);
 }
-function makeRecoveryCode() {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let result = "";
-  while (result.length < 16) result += alphabet[crypto.randomInt(alphabet.length)];
-  return result;
-}
 async function applyLegacyAuthSchema(db) {
   await db.query(`
     CREATE TABLE IF NOT EXISTS anitos_users (
