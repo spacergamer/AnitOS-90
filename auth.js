@@ -1402,7 +1402,8 @@ function registerAuthRoutes(app, express, db) {
     const imageUrl=String(req.body?.imageUrl||"").trim();
     if(name.length<2)return sendError(res,400,"O nome precisa ter pelo menos 2 caracteres.");
     if(!communityCategories.includes(category))return sendError(res,400,"Escolha uma categoria válida.");
-    if(imageUrl&&(!/^https:\/\//i.test(imageUrl)||imageUrl.length>1000))return sendError(res,400,"A imagem precisa usar um endereço HTTPS válido.");
+    if(imageUrl&&imageUrl.length>400000)return sendError(res,400,"A imagem deve ter no máximo 300 KB.");
+    if(imageUrl&&!/^https:\/\//i.test(imageUrl)&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/i.test(imageUrl))return sendError(res,400,"Use uma imagem PNG, JPG ou WebP válida.");
     try{
       const id=crypto.randomUUID();
       const base=name.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48)||"comunidade";
