@@ -1,1 +1,147 @@
-
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comunidades | Anitope Network</title>
+<link rel="icon" href="/anitopeboard/img/as.ico">
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{--win:#c0c0c0;--light:#fff;--dark:#808080;--black:#000;--blue:#000080;--teal:#008080}
+*{box-sizing:border-box}html{min-height:100%;background:var(--teal)}
+body{margin:0;min-height:100vh;overflow-x:hidden;background:linear-gradient(180deg,var(--teal),#000033);font:22px 'VT323',monospace;color:#111}
+body:before,body:after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.22) 50%);background-size:100% 4px;z-index:10005}body:before{animation:scan 8s linear infinite}@keyframes scan{to{background-position:0 100%}}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}button,input,textarea,select{font:inherit}
+.site-window{position:sticky;top:0;z-index:5;width:100%;background:var(--win);border:3px outset var(--light);padding:4px;margin:0 0 14px;box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light)}
+.site-header{display:flex;align-items:center;gap:8px;padding:4px 8px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff}
+.brand-home-link{display:flex;align-items:center;flex:0 0 auto}.brand-logo{display:block;width:38px;height:38px;object-fit:contain;background:#fff;border:1px solid #777;padding:1px}
+.brand-copy{min-width:0;display:flex;flex-direction:column}.brand-title-logo{display:block;height:29px;width:auto;max-width:260px;object-fit:contain;object-position:left center}.brand-subtitle{font-size:18px;line-height:1;color:#ddd}
+.site-nav{display:flex;align-items:flex-end;justify-content:space-between;gap:3px;flex-wrap:wrap;padding:7px 5px 0;background:var(--win);border-top:2px groove #fff}
+.site-nav-group{display:flex;align-items:flex-end;gap:3px;flex-wrap:wrap}.site-nav-right{margin-left:auto;margin-right:14px;justify-content:flex-end}
+.site-tab{flex:0 1 auto;min-width:78px;text-align:center;padding:5px 13px 4px;background:#c0c0c0;color:#111;border:2px outset #fff;border-bottom:0;font-size:21px;line-height:1;cursor:pointer;text-decoration:none}
+.site-tab:hover{background:#dedede;text-decoration:none}.site-tab.active{position:relative;top:1px;background:#e5e5e5;border-bottom:2px solid #e5e5e5;font-weight:bold}.site-tab.exit{color:#8b0000}
+main{width:min(1600px,100%);margin:0 auto;padding:0 18px 22px;position:relative;z-index:1}
+.dashboard-grid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:14px;align-items:start}
+.profile-sidebar,.dashboard-main{min-width:0}.profile-sidebar{display:grid;gap:12px;align-content:start}.dashboard-main{display:grid;gap:14px;align-content:start}
+.orkut-box{background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);padding:4px;margin:0;overflow:hidden}
+.orkut-box-title{background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;font-weight:bold;padding:4px 8px;font-size:22px;text-shadow:1px 1px #000}
+.orkut-box-content{padding:9px;background:#e5e5e5;border:2px inset #777;margin-top:4px}
+.profile-panel-content{background:#e5e5e5;border:2px inset var(--dark);margin-top:4px;padding:9px}
+.profile-avatar{display:block;width:93.75%;max-width:262.5px;aspect-ratio:1;margin:0 auto 9px;object-fit:cover;background:#e6eaf0;border:3px solid #fff;box-shadow:1px 1px 2px #000}
+.profile-name-section{display:grid;gap:3px;padding:8px 5px 5px;border-top:2px groove #fff;text-align:left}.profile-display-name{font-size:27px;line-height:1.05;font-weight:bold;color:#000;overflow-wrap:anywhere}.profile-handle{font-size:19px;color:#444;margin-top:3px}
+.profile-extra{border-top:1px solid #aaa;padding:8px 3px 2px;text-align:left;font-size:19px;white-space:pre-wrap;overflow-wrap:anywhere}
+.profile-menu{display:grid;gap:10px;margin-top:7px}.profile-menu-section{display:grid;gap:3px;padding-top:9px;border-top:2px groove #fff}.profile-menu-section:first-child{padding-top:0;border-top:0}
+.profile-menu-item{display:block;width:100%;padding:5px 9px;text-align:left;background:#e5e5e5;border:1px solid #999;color:var(--blue);font:20px VT323,monospace;cursor:pointer}.profile-menu-item:hover{background:#fff;text-decoration:underline}
+.community-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.album-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid #999}
+.album-item{display:flex;align-items:flex-start;gap:14px;min-width:0;padding:13px;border:1px solid #aaa;background:#e5e5e5}.album-item:nth-child(4n+2),.album-item:nth-child(4n+3){background:#cecece}
+.album-photo{width:104px;height:104px;flex:0 0 104px;object-fit:cover;border:3px solid white;box-shadow:1px 1px 3px #555;background:#ddd}
+.album-copy{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;padding-top:3px}.album-name{font-size:27px;line-height:1.05;font-weight:bold;color:var(--blue);overflow-wrap:anywhere}.album-handle{font-size:19px;color:#555}.album-details{font-size:19px;line-height:1.2;color:#222;white-space:pre-line;overflow-wrap:anywhere}
+.album-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}.win-button{padding:3px 10px;background:#c0c0c0;border:2px outset #fff;color:#111;cursor:pointer}.win-button:active{border-style:inset}.win-button:disabled{opacity:.55;cursor:wait}
+.section-heading{margin:0 0 11px;font-size:25px;font-weight:normal}.section-count{color:#555;font-size:21px}
+.empty-state{grid-column:1/-1;padding:24px 12px;text-align:center;color:#555;background:#dedede;border:1px dashed #999;margin:0}
+.search-row{display:flex;gap:6px}.search-row input,.create-form input,.create-form textarea,.create-form select{width:100%;min-width:0;padding:6px 8px;background:#fff;border:2px inset #808080;border-radius:0;color:#111;font:20px VT323,monospace}.search-row button{white-space:nowrap}
+.side-category-list{display:grid;gap:2px}.category-button{padding:4px 8px;text-align:left;background:#e5e5e5;border:1px solid #aaa;color:var(--blue);font:20px VT323,monospace;cursor:pointer}.category-button:nth-child(even){background:#cecece}.category-button:hover,.category-button[aria-pressed=true]{background:#fff;text-decoration:underline}
+.create-copy{font-size:20px;line-height:1.25;margin:0 0 10px}.create-form{display:grid;gap:8px;margin-top:10px;padding-top:10px;border-top:2px groove #fff}.create-form label{display:grid;gap:3px}.create-form textarea{min-height:86px;resize:vertical}.create-form .form-actions{display:flex;gap:7px;flex-wrap:wrap}.status{margin:9px 0 0;color:#8b0000}.muted{color:#555}
+[hidden]{display:none!important}
+@media(max-width:900px){.dashboard-grid{grid-template-columns:1fr}.profile-sidebar{grid-template-columns:minmax(0,280px)}.profile-sidebar .profile-panel{max-width:100%}}
+@media(max-width:650px){main{padding:0 10px 20px}.album-grid{grid-template-columns:1fr}.site-tab{min-width:0;flex:1 1 28%;padding:6px 5px}.site-nav{gap:3px;padding:5px}.site-tab{font-size:20px;flex:1 1 42%}.brand-logo{width:42px;height:42px;flex-basis:42px}.brand-title-logo{max-width:min(260px,65vw)}.brand-subtitle{font-size:16px}.album-photo{width:88px;height:88px;flex-basis:88px}}
+@media(prefers-reduced-motion:reduce){body:before{animation:none}}
+</style>
+</head>
+<body>
+<header class="site-window">
+  <div class="site-header">
+    <a class="brand-home-link" href="/home" aria-label="Ir para Início"><img class="brand-logo" src="/anitopeboard/img/as.png" alt="Anitope Science"></a>
+    <div class="brand-copy"><a class="brand-home-link" href="/home" aria-label="Ir para Início"><img class="brand-title-logo" src="/img/ANET_LOGO.png" alt="Anitope Network"></a><div class="brand-subtitle">A Ciência Salvando Vidas desde 1972.</div></div>
+  </div>
+  <nav class="site-nav" aria-label="Navegação principal">
+    <div class="site-nav-group site-nav-left">
+      <a class="site-tab" href="/home">Inicio</a><a class="site-tab" href="/profiles">Perfil</a><a class="site-tab" href="/mailbox">Correio</a><a class="site-tab" href="/friends">Amigos</a><a class="site-tab active" href="/community" aria-current="page">Comunidades</a><button class="site-tab" type="button">Campanhas</button><button class="site-tab" type="button">Notificações</button>
+    </div>
+    <div class="site-nav-group site-nav-right"><a class="site-tab" href="/home?open=membership">Seja Membro</a><button class="site-tab exit" id="navLogout" type="button">Sair</button></div>
+  </nav>
+</header>
+<main>
+  <div class="dashboard-grid">
+    <aside class="profile-sidebar">
+      <section class="orkut-box profile-panel">
+        <div class="orkut-box-title">Perfil</div>
+        <div class="profile-panel-content">
+          <img class="profile-avatar" id="profileAvatar" alt="Foto de perfil">
+          <section class="profile-name-section"><div class="profile-display-name" id="profileDisplayName"></div><div class="profile-handle" id="profileHandle"></div></section>
+          <div class="profile-extra" id="profileExtra"></div>
+          <div class="profile-menu">
+            <div class="profile-menu-section"><button class="profile-menu-item" id="profileHomeButton" type="button">Meu perfil</button><button class="profile-menu-item" id="openProfileEditor" type="button">Editar perfil</button></div>
+            <div class="profile-menu-section"><button class="profile-menu-item" data-panel-nav="postagens" type="button">Postagens</button><button class="profile-menu-item" data-panel-nav="depoimentos" type="button">Depoimentos</button><button class="profile-menu-item" data-panel-nav="correio" type="button">Correio</button></div>
+          </div>
+        </div>
+      </section>
+      <section class="orkut-box">
+        <div class="orkut-box-title">Categorias</div>
+        <div class="orkut-box-content"><div class="side-category-list" id="categoryList"></div></div>
+      </section>
+      <section class="orkut-box">
+        <div class="orkut-box-title">Criar</div>
+        <div class="orkut-box-content">
+          <p class="create-copy">Não achou a sua turma? Crie uma comunidade e chame os amigos, toda comunidade começa com um membro só.</p>
+          <button class="win-button" id="showCreate" type="button">Criar comunidade</button>
+          <form class="create-form" id="createForm" hidden>
+            <label>Nome da comunidade<input id="communityName" maxlength="80" required placeholder="Ex.: Exploradores de Anitope"></label>
+            <label>Descrição<textarea id="communityDescription" maxlength="1000" placeholder="Sobre o que é esta comunidade?"></textarea></label>
+            <label>Categoria<select id="communityCategory" required></select></label>
+            <label>Privacidade<select id="communityVisibility"><option value="public">Pública — qualquer pessoa pode entrar</option><option value="private">Privada — entrada mediante aprovação</option></select></label>
+            <div class="form-actions"><button class="win-button" type="submit">Criar</button><button class="win-button" id="cancelCreate" type="button">Cancelar</button></div>
+          </form>
+          <p class="status" id="createStatus" role="status" aria-live="polite" hidden></p>
+        </div>
+      </section>
+    </aside>
+    <div class="dashboard-main">
+      <section class="orkut-box">
+        <div class="orkut-box-title">Comunidades</div>
+        <div class="orkut-box-content">
+          <h2 class="section-heading">Minhas comunidades <span class="section-count" id="mineCount">(0)</span></h2>
+          <div class="album-grid" id="mineGrid"><p class="empty-state">Você ainda não participa de nenhuma comunidade.</p></div>
+        </div>
+      </section>
+      <section class="orkut-box">
+        <div class="orkut-box-title">Buscar comunidades</div>
+        <div class="orkut-box-content">
+          <form class="search-row" id="searchForm"><input id="communitySearch" type="search" maxlength="80" placeholder="Pesquisar por nome ou descrição..." aria-label="Buscar comunidades"><button class="win-button" type="submit">Buscar</button><button class="win-button" id="clearSearch" type="button">Limpar</button></form>
+        </div>
+      </section>
+      <section class="orkut-box">
+        <div class="orkut-box-title">Explorar</div>
+        <div class="orkut-box-content">
+          <h2 class="section-heading">Todas as comunidades públicas <span class="section-count" id="publicCount">(0)</span></h2>
+          <div class="album-grid" id="publicGrid"><p class="empty-state">Carregando comunidades...</p></div>
+          <p class="status" id="communityStatus" role="status" aria-live="polite" hidden></p>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<script>
+async function api(url,options={}){const method=String(options.method||"GET").toUpperCase();const r=await fetch(url,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.error||"Não foi possível concluir a operação.");e.status=r.status;throw e;}return d;}
+const categories=["High Fantasy","Dark Fantasy","Steampunk","Sci-Fi","Mecha","Apocalipse","Sobrevivência","Mitologia","Oriental","Cyberpunk","Cozy","One-Shot","Sandbox","Dungeon Crawler"];
+let selectedCategory="",searchText="";
+const fallbackImage="data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="116" height="116"><rect width="116" height="116" fill="#008080"/><rect x="12" y="12" width="92" height="92" fill="#c0c0c0" stroke="#fff" stroke-width="4"/><text x="58" y="70" text-anchor="middle" font-family="monospace" font-size="42" fill="#000080">C</text></svg>');
+function setStatus(id,message){const el=document.getElementById(id);el.hidden=!message;el.textContent=message||"";}
+function renderCategories(){const list=document.getElementById("categoryList"),select=document.getElementById("communityCategory");list.replaceChildren();select.replaceChildren();const all=document.createElement("button");all.className="category-button";all.type="button";all.textContent="Todas";all.setAttribute("aria-pressed",String(!selectedCategory));all.addEventListener("click",()=>{selectedCategory="";renderCategories();loadCommunities();});list.append(all);categories.forEach(category=>{const b=document.createElement("button");b.type="button";b.className="category-button";b.textContent=category;b.setAttribute("aria-pressed",String(selectedCategory===category));b.addEventListener("click",()=>{selectedCategory=category;renderCategories();loadCommunities();});list.append(b);const option=document.createElement("option");option.value=category;option.textContent=category;select.append(option);});}
+function renderCommunity(item,view){const card=document.createElement("article");card.className="album-item";const image=document.createElement("img");image.className="album-photo";image.src=item.image_url||fallbackImage;image.alt="Imagem de "+item.name;image.onerror=()=>{image.src=fallbackImage;};const copy=document.createElement("div");copy.className="album-copy";const name=document.createElement("a");name.className="album-name";name.href="/community/"+encodeURIComponent(item.id);name.textContent=item.name;const type=document.createElement("div");type.className="album-handle";type.textContent=(item.visibility==="private"?"Comunidade privada":"Comunidade pública")+" · "+item.category;const details=document.createElement("div");details.className="album-details";details.textContent=(Number(item.member_count)||0)+" membro(s)"+(item.description?"\n"+item.description:"");copy.append(name,type,details);const actions=document.createElement("div");actions.className="album-actions";if(item.is_member||item.is_owner){const open=document.createElement("a");open.className="win-button";open.href=name.href;open.textContent="Abrir comunidade";actions.append(open);}else if(item.request_status==="pending"){const pending=document.createElement("span");pending.className="album-handle";pending.textContent="Solicitação enviada";actions.append(pending);}else{const join=document.createElement("button");join.className="win-button";join.type="button";join.textContent=item.visibility==="private"?"Solicitar entrada":"Participar";join.addEventListener("click",async()=>{join.disabled=true;try{const result=await api("/api/communities/"+encodeURIComponent(item.id)+"/join",{method:"POST",body:"{}"});join.textContent=result.status==="member"?"Participando":"Solicitação enviada";await loadCommunities();}catch(e){setStatus("communityStatus",e.message);join.disabled=false;}});actions.append(join);}copy.append(actions);card.append(image,copy);return card;}
+async function loadCommunities(){setStatus("communityStatus","");const params=new URLSearchParams();if(selectedCategory)params.set("category",selectedCategory);if(searchText)params.set("q",searchText);try{const [mine,publicList]=await Promise.all([api("/api/communities?view=mine"),api("/api/communities?view=public&"+params.toString())]);const mineGrid=document.getElementById("mineGrid"),publicGrid=document.getElementById("publicGrid");mineGrid.replaceChildren();publicGrid.replaceChildren();document.getElementById("mineCount").textContent="("+mine.communities.length+")";document.getElementById("publicCount").textContent="("+publicList.communities.length+")";if(!mine.communities.length){const p=document.createElement("p");p.className="empty-state";p.textContent="Você ainda não participa de nenhuma comunidade.";mineGrid.append(p);}else mine.communities.forEach(item=>mineGrid.append(renderCommunity(item,"mine")));if(!publicList.communities.length){const p=document.createElement("p");p.className="empty-state";p.textContent=searchText||selectedCategory?"Nenhuma comunidade encontrada com esses filtros.":"Ainda não há comunidades públicas. Que tal criar a primeira?";publicGrid.append(p);}else publicList.communities.forEach(item=>publicGrid.append(renderCommunity(item,"public")));}catch(e){if(e.status===401){location.replace("/login.html");return;}setStatus("communityStatus",e.message);}}
+document.getElementById("searchForm").addEventListener("submit",e=>{e.preventDefault();searchText=document.getElementById("communitySearch").value.trim();loadCommunities();});
+document.getElementById("clearSearch").addEventListener("click",()=>{document.getElementById("communitySearch").value="";searchText="";selectedCategory="";renderCategories();loadCommunities();});
+document.getElementById("showCreate").addEventListener("click",()=>{document.getElementById("createForm").hidden=false;document.getElementById("communityName").focus();});
+document.getElementById("cancelCreate").addEventListener("click",()=>{document.getElementById("createForm").hidden=true;});
+document.getElementById("createForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;setStatus("createStatus","");try{const result=await api("/api/communities",{method:"POST",body:JSON.stringify({name:document.getElementById("communityName").value,description:document.getElementById("communityDescription").value,category:document.getElementById("communityCategory").value,visibility:document.getElementById("communityVisibility").value})});document.getElementById("createForm").reset();document.getElementById("createForm").hidden=true;setStatus("createStatus","Comunidade criada! Ela já está na sua lista.");await loadCommunities();}catch(err){setStatus("createStatus",err.message);}finally{button.disabled=false;}});
+(async()=>{try{const result=await api("/api/auth/me",{cache:"no-store"});const user=result.user||{};document.getElementById("profileDisplayName").textContent=user.displayName||user.username||"Usuário";document.getElementById("profileHandle").textContent=user.username?"@"+user.username:"";document.getElementById("profileAvatar").src=user.profilePhoto||fallbackImage;const d=user.profileDetails||{};document.getElementById("profileExtra").textContent=[d.country?"Nacionalidade: "+d.country:"",d.gender&&d.gender!=="Não exibir"?"Gênero: "+d.gender:"",d.profession?"Profissão: "+d.profession:d.sector?"Setor: "+d.sector:""].filter(Boolean).join("\n");}catch(e){if(e.status===401){location.replace("/login.html");return;}setStatus("communityStatus","Não foi possível confirmar sua sessão: "+e.message);}})();
+document.getElementById("profileHomeButton").addEventListener("click",()=>location.href="/profiles");
+document.getElementById("openProfileEditor").addEventListener("click",()=>location.href="/profiles?view=edit");
+document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventListener("click",()=>{const view=button.dataset.panelNav;if(view==="postagens"){location.href="/profiles?view=posts";return;}if(view==="depoimentos"){location.href="/profiles#scraps";return;}if(view==="correio"){location.href="/mailbox";return;}}));
+document.getElementById("navLogout").addEventListener("click",async e=>{e.currentTarget.disabled=true;try{await api("/api/auth/logout",{method:"POST",body:"{}"});}catch{}location.replace("/login.html");});
+renderCategories();loadCommunities();
+</script>
+</body>
+</html>
