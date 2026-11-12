@@ -9,7 +9,7 @@
 
 ## 1. Objetivo
 
-Registrar eventos suspeitos, acompanhar tentativas de login e recuperação, repetir os controles automatizados associados aos achados do pentest e verificar regressões funcionais. A suíte automatizada passou no GitHub Actions para o commit 5c0cf1623e8804ed31691a8f1ee5a1b8dceec027. A repetição dos casos no ambiente hospedado pelo pentester continua pendente.
+Registrar eventos suspeitos, acompanhar tentativas de login e recuperação, repetir os controles automatizados associados aos achados do pentest e verificar regressões funcionais. A suíte automatizada passou no GitHub Actions para o commit 3288a94769909f7e1840a5ab1b4891a6c643c204. A repetição dos casos no ambiente hospedado pelo pentester continua pendente.
 
 ## 2. Monitoramento implementado nesta etapa
 
@@ -28,7 +28,7 @@ Registrar eventos suspeitos, acompanhar tentativas de login e recuperação, rep
 | Tentativas ilimitadas de login/recuperação | Rate limit persistente por IP/identidade e por rota | test-security-rate-limits.js, test-account-recovery.js | Mitigação presente; reteste externo pendente |
 | Código de recuperação exposto na resposta HTTP | Respostas não devem conter o código ou hash | test-account-recovery.js, test-password-policy.js | Teste automatizado existente; reteste externo pendente |
 | Saturação por excesso de requisições | Limites globais por IP/rota e limites Socket.IO | test-security-rate-limits.js, test-http-security.js | Mitigação parcial por origem; proteção volumétrica do provedor continua necessária |
-| Publicações em sequência sem bloqueio | Limite por usuário e IP na criação de posts | Revisão de limitPostCreation e testes de API | Controle presente no código; reteste de carga controlada pendente |
+| Publicações em sequência sem bloqueio | Limite por usuário e IP na criação de posts | test-security-rate-limits.js (middleware de autenticação e publicações) | Controle presente no código; reteste de carga controlada pendente |
 | Limites e validação de JSON insuficientes | Content-type, tamanho por rota, profundidade e estrutura | test-api-json-limits.js, test-data-integrity.js | Cobertura automatizada existente; CI pendente |
 | Enumeração de usuários | Respostas genéricas em login e recuperação | test-account-recovery.js e reteste dedicado | Parcial: cadastro ainda pode distinguir nome de usuário duplicado por resposta 409 |
 | IDOR em fichas/campanhas | Autorização por proprietário/membro em cada rota | test-community-private-access.js, test-player-character-privacy.js e demais regressões | Cobertura automatizada existente; CI pendente |
@@ -57,11 +57,11 @@ Esses itens não devem ser classificados como corrigidos apenas porque os testes
 
 ## 6. Evidência de CI
 
-A execução automatizada passou no SHA 5c0cf1623e8804ed31691a8f1ee5a1b8dceec027:
+A execução automatizada passou no SHA 3288a94769909f7e1840a5ab1b4891a6c643c204:
 
-- [AnitOS checks — run 43325343352](https://github.com/spacergamer/AnitOS-90/actions/runs/43325343352)
-- [Validate AnitOS '90 — run 43325343561](https://github.com/spacergamer/AnitOS-90/actions/runs/43325343561)
-- [Security P0 validation — run 43325343478](https://github.com/spacergamer/AnitOS-90/actions/runs/43325343478)
+- [AnitOS checks — run 43325531592](https://github.com/spacergamer/AnitOS-90/actions/runs/43325343352)
+- [Validate AnitOS '90 — run 43325531434](https://github.com/spacergamer/AnitOS-90/actions/runs/43325343561)
+- [Security P0 validation — run 43325531787](https://github.com/spacergamer/AnitOS-90/actions/runs/43325343478)
 
 ## 7. Limitações e próximos critérios de aceite
 
