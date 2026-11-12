@@ -341,6 +341,12 @@ async function initializeAuthSchema(db) {
     reviewed_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), CHECK(reporter_id<>target_id)
   )`);
   await db.query("CREATE INDEX IF NOT EXISTS anitos_reports_status_created_idx ON anitos_reports(status,created_at DESC)");
+  await db.query(`CREATE TABLE IF NOT EXISTS anitos_user_notices(
+    id text PRIMARY KEY, user_id text NOT NULL REFERENCES anitos_users(id) ON DELETE CASCADE,
+    title text NOT NULL, content text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+  )`);
+  await db.query("CREATE INDEX IF NOT EXISTS anitos_user_notices_user_created_idx ON anitos_user_notices(user_id,created_at DESC)");
+
   await db.query(`CREATE TABLE IF NOT EXISTS anitos_moderation_actions(
     id text PRIMARY KEY, report_id text REFERENCES anitos_reports(id) ON DELETE SET NULL,
     target_id text NOT NULL REFERENCES anitos_users(id) ON DELETE CASCADE,
@@ -830,6 +836,13 @@ function registerAuthRoutes(app, express, db) {
     }catch(err){console.error("[reports] Falha ao registrar denúncia:",err.message);return sendError(res,500,"Não foi possível enviar a denúncia.");}
   });
 
+  app.get("/api/moderation/notices", requireAuth, async (req,res) => {
+    try{
+      const result=await db.query("SELECT id,title,content,created_at FROM anitos_user_notices WHERE user_id=$1 ORDER BY created_at DESC LIMIT 30",[req.user.id]);
+      return res.json({notices:result.rows});
+    }catch(err){console.error("[moderation] Falha ao listar avisos:",err.message);return sendError(res,500,"Não foi possível carregar os avisos da moderação.");}
+  });
+
   app.get("/api/reports", requireAuth, async (req,res) => {
     if(!req.user.dev)return sendError(res,403,"Acesso restrito à equipe de desenvolvimento.");
     try{
@@ -862,6 +875,7 @@ function registerAuthRoutes(app, express, db) {
       if(action==="ban")await client.query("UPDATE anitos_users SET moderation_status='banned',suspended_until=NULL,moderation_reason=$1 WHERE id=$2",[note||"Banimento aplicado após revisão de denúncia.",report.target_id]);
       if(action==="suspend")await client.query("UPDATE anitos_users SET moderation_status='suspended',suspended_until=$1,moderation_reason=$2 WHERE id=$3",[until,note||"Suspensão aplicada após revisão de denúncia.",report.target_id]);
       if(action==="warn")await client.query("UPDATE anitos_users SET moderation_reason=$1 WHERE id=$2 AND moderation_status='active'",[note||"A equipe DEV emitiu um aviso para esta conta.",report.target_id]);
+      if(action==="warn")await client.query("INSERT INTO anitos_user_notices(id,user_id,title,content) VALUES($1,$2,$3,$4)",[crypto.randomUUID(),report.target_id,"Aviso da equipe AnitOS",note||"A equipe de desenvolvimento revisou uma denúncia e emitiu um aviso para sua conta."]);
       if(action==="ban"||action==="suspend")await client.query("DELETE FROM anitos_sessions WHERE user_id=$1",[report.target_id]);
       await client.query("INSERT INTO anitos_moderation_actions(id,report_id,target_id,actor_id,action,reason,suspended_until) VALUES($1,$2,$3,$4,$5,$6,$7)",[crypto.randomUUID(),report.id,report.target_id,req.user.id,action,note,until]);
       await client.query("UPDATE anitos_reports SET status='resolved',resolution=$1,review_note=$2,reviewed_by=$3,reviewed_at=now() WHERE id=$4",[action,note,req.user.id,report.id]);
