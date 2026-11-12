@@ -1377,6 +1377,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/campaigns/:id/sync-board-characters", requireAuth, async (req, res) => {
+    if (!hasOnlyKeys(req.body, ["chapterId"]) || typeof req.body.chapterId !== "string") return sendError(res, 400, "O capítulo selecionado é inválido.");
     if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem sincronizar fichas.");
     const chapterId = typeof req.body?.chapterId === "string" ? req.body.chapterId : "";
     if (!chapterId || chapterId.length > 160) return sendError(res, 400, "Selecione um capítulo válido.");
@@ -1460,6 +1461,8 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/campaigns/:id/characters", requireAuth, async (req, res) => {
+    if (!hasOnlyKeys(req.body, ["name", "data"]) || typeof req.body.name !== "string" || (req.body.data !== undefined && !isPlainObject(req.body.data))) return sendError(res, 400, "Os dados do personagem são inválidos.");
+    if (req.body.data !== undefined) { try { validateJsonTree(req.body.data, {maxDepth: 20, maxNodes: 12000, maxArrayLength: 1000, maxStringLength: 20000}); } catch (error) { return sendError(res, 400, error.message); } }
     if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem criar fichas.");
     const name = String(req.body?.name || "").trim().slice(0, 100);
     if (name.length < 1) return sendError(res, 400, "Informe o nome do personagem.");
@@ -1478,6 +1481,8 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.patch("/api/characters/:id", requireAuth, async (req, res) => {
+    if (!hasOnlyKeys(req.body, ["name", "data"]) || (!Object.hasOwn(req.body, "name") && !Object.hasOwn(req.body, "data")) || (req.body.name !== undefined && (typeof req.body.name !== "string" || req.body.name.trim().length < 1 || req.body.name.length > 100)) || (req.body.data !== undefined && !isPlainObject(req.body.data))) return sendError(res, 400, "Os dados enviados para a ficha são inválidos.");
+    if (req.body.data !== undefined) { try { validateJsonTree(req.body.data, {maxDepth: 20, maxNodes: 12000, maxArrayLength: 1000, maxStringLength: 20000}); } catch (error) { return sendError(res, 400, error.message); } }
     if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem editar fichas.");
     try {
       const name = req.body?.name === undefined ? null : String(req.body.name).trim().slice(0, 100);
@@ -1497,6 +1502,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/characters/:id/assign", requireAuth, async (req, res) => {
+    if (!hasOnlyKeys(req.body, ["playerUsername", "playerHandle", "playerId"])) return sendError(res, 400, "Os dados de atribuição são inválidos.");
     if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem atribuir fichas.");
     const playerUsername = typeof req.body?.playerUsername === "string" ? req.body.playerUsername.trim().replace(/^@/, "").toLowerCase() : "";
     const playerHandle = typeof req.body?.playerHandle === "string" ? req.body.playerHandle.trim().replace(/^@/, "").toLowerCase() : "";
@@ -1619,6 +1625,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/communities",requireAuth,async(req,res)=>{
+    if(!hasOnlyKeys(req.body,["name","description","category","visibility","imageUrl"])||typeof req.body.name!=="string"||typeof req.body.category!=="string"||(req.body.description!==undefined&&typeof req.body.description!=="string")||(req.body.visibility!==undefined&&!["public","private"].includes(req.body.visibility))||(req.body.imageUrl!==undefined&&typeof req.body.imageUrl!=="string"))return sendError(res,400,"Os dados da comunidade são inválidos.");
     const name=String(req.body?.name||"").trim().replace(/\s+/g," ").slice(0,80);
     const description=String(req.body?.description||"").trim().slice(0,1000);
     const category=String(req.body?.category||"");
@@ -1653,7 +1660,7 @@ function registerAuthRoutes(app, express, db) {
           EXISTS(SELECT 1 FROM anitos_community_members me WHERE me.community_id=c.id AND me.user_id=$1) AS is_member,
           (c.owner_id=$1) AS is_owner,
           (SELECT r.status FROM anitos_community_requests r WHERE r.community_id=c.id AND r.user_id=$1) AS request_status
-         FROM anitos_communities c WHERE c.id=$2`,
+         FROM anitos_communities c WHERE c.id=$2 AND (c.visibility='public' OR c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members access_member WHERE access_member.community_id=c.id AND access_member.user_id=$1))`,
         [req.user.id,req.params.id]);
       if(!result.rows[0])return sendError(res,404,"Comunidade não encontrada ou privada.");
       res.json({community:result.rows[0]});
@@ -1661,6 +1668,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/communities/:id/join",requireAuth,async(req,res)=>{
+    if(!hasOnlyKeys(req.body,[]))return sendError(res,400,"A solicitação de entrada possui campos inválidos.");
     try{
       const result=await db.query("SELECT id,owner_id,visibility FROM anitos_communities WHERE id=$1",[req.params.id]);
       const community=result.rows[0];if(!community)return sendError(res,404,"Comunidade não encontrada.");
@@ -1712,6 +1720,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/communities/:id/requests/:userId/:action",requireAuth,async(req,res)=>{
+    if(!hasOnlyKeys(req.body,[]))return sendError(res,400,"A solicitação contém campos inválidos.");
     const action=String(req.params.action||"");
     if(!["approve","reject"].includes(action))return sendError(res,400,"Ação inválida.");
     const client=await db.connect();
