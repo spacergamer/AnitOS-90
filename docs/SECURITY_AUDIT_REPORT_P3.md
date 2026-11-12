@@ -1,5 +1,5 @@
 # Relatório de Auditoria de Segurança — ANITOPE-90
-## Etapa 4 — P3 | Versão preliminar para validação
+## Etapa 4 — P3 | Auditoria automatizada concluída; reteste externo pendente
 
 **Data:** 12 de novembro de 2026  
 **Repositório:** https://github.com/spacergamer/AnitOS-90  
@@ -9,7 +9,7 @@
 
 ## 1. Objetivo
 
-Registrar eventos suspeitos, acompanhar tentativas de login e recuperação, repetir os controles automatizados associados aos achados do pentest e verificar regressões funcionais. Esta versão é preliminar: os resultados finais dependem da execução do CI e da repetição autorizada dos casos no ambiente hospedado pelo pentester.
+Registrar eventos suspeitos, acompanhar tentativas de login e recuperação, repetir os controles automatizados associados aos achados do pentest e verificar regressões funcionais. A suíte automatizada passou no GitHub Actions para o commit 5c0cf1623e8804ed31691a8f1ee5a1b8dceec027. A repetição dos casos no ambiente hospedado pelo pentester continua pendente.
 
 ## 2. Monitoramento implementado nesta etapa
 
@@ -55,11 +55,19 @@ Esses itens não devem ser classificados como corrigidos apenas porque os testes
 - Salas RGN, Socket.IO, reconexão e rolagens.
 - Carregamento de páginas sob CSP e funcionamento de mídias/iframes permitidos.
 
-## 6. Limitações e próximos critérios de aceite
+## 6. Evidência de CI
 
-- A execução automatizada em CI precisa terminar com sucesso no SHA final desta branch.
+A execução automatizada passou no SHA 5c0cf1623e8804ed31691a8f1ee5a1b8dceec027:
+
+- [AnitOS checks — run 43325343352](https://github.com/spacergamer/AnitOS-90/actions/runs/43325343352)
+- [Validate AnitOS '90 — run 43325343561](https://github.com/spacergamer/AnitOS-90/actions/runs/43325343561)
+- [Security P0 validation — run 43325343478](https://github.com/spacergamer/AnitOS-90/actions/runs/43325343478)
+
+## 7. Limitações e próximos critérios de aceite
+
+- Repetir a execução automatizada no SHA final após a atualização deste relatório.
 - O pentester deve repetir os casos originais contra o ambiente atual, com escopo e janela de teste acordados, sem teste de carga destrutivo em produção.
 - Os resultados do ambiente hospedado devem ser anexados como evidência separada dos testes locais.
 - A auditoria só pode ser encerrada após classificar cada achado como corrigido, mitigado, aceito ou ainda aberto, com evidência correspondente.
 
-**Status desta versão:** preliminar. Não representa certificação externa nem afirma que um novo pentest já foi executado.
+**Status:** auditoria automatizada aprovada; reteste externo do pentester e validação funcional no ambiente hospedado ainda pendentes. Este documento não representa certificação externa nem afirma que um novo pentest já foi executado.
