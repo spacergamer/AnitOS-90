@@ -68,7 +68,8 @@ function protectApiRequest(req, res, next) {
     try {
       const sourceUrl = new URL(source);
       const requestHost = String(req.get("host") || "").toLowerCase();
-      if (!["http:", "https:"].includes(sourceUrl.protocol) || sourceUrl.host.toLowerCase() !== requestHost) {
+      const requestOrigin = `${req.protocol}://${requestHost}`.toLowerCase();
+      if (!["http:", "https:"].includes(sourceUrl.protocol) || sourceUrl.origin.toLowerCase() !== requestOrigin) {
         return res.status(403).json({error: "A origem da requisição não é permitida."});
       }
     } catch {
@@ -87,7 +88,9 @@ function allowSocketOrigin(req, callback) {
   try {
     const parsed = new URL(origin);
     const requestHost = String(req.headers.host || "").toLowerCase();
-    const allowed = ["http:", "https:"].includes(parsed.protocol) && parsed.host.toLowerCase() === requestHost;
+    const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
+    const requestProtocol = forwardedProto ? forwardedProto + ":" : (req.connection && req.connection.encrypted ? "https:" : "http:");
+    const allowed = ["http:", "https:"].includes(parsed.protocol) && parsed.protocol === requestProtocol && parsed.host.toLowerCase() === requestHost;
     return callback(null, allowed);
   } catch {
     return callback(null, false);
