@@ -1331,6 +1331,7 @@ document.addEventListener("keydown",event=>{
 
 document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventListener("click",()=>{
   if(button.dataset.panelNav==="postagens"){showDashboardView("posts");return;}
+  if(button.dataset.panelNav==="depoimentos"){location.href="/profiles#profileTestimonialsPanel";return;}
   if(button.dataset.panelNav==="correio"){location.href="/mailbox";return;}
   const notice=$("dashboardNotice");
   notice.textContent=button.dataset.panelNav+" ainda não está disponível. Esta área será adicionada futuramente.";
