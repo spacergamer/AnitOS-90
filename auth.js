@@ -1759,4 +1759,4 @@ function normalizeBoardCharacters(snapshot) {
   });
 }
 
-module.exports = {initializeAuthSchema, registerAuthRoutes, normalizeBoardCharacters};
+module.exports = {initializeAuthSchema, registerAuthRoutes, normalizeBoardCharacters, assertJsonDepth, validateJsonTree, validateCampaignData, resolveApiBodyLimit, hasOnlyKeys};
