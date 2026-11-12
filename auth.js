@@ -1381,10 +1381,7 @@ function registerAuthRoutes(app, express, db) {
       const params=[req.user.id];
       let where=view==="mine"?"(c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members mine WHERE mine.community_id=c.id AND mine.user_id=$1))":"c.visibility='public'";
       if(category){params.push(category);where+=" AND c.category=$"+params.length;}
-      if(search){params.push("%"+search.replace(/[\\%_]/g,"\\
-}
-
-function normalizeBoardCharacters")+"%");where+=" AND (c.name ILIKE $"+params.length+" OR c.description ILIKE $"+params.length+")";}
+      if(search){params.push("%"+search.replace(/[\\%_]/g,ch=>"\"+ch)+"%");where+=" AND (c.name ILIKE $"+params.length+" OR c.description ILIKE $"+params.length+")";}
       const result=await db.query(
         `SELECT c.id,c.name,c.slug,c.description,c.category,c.visibility,c.image_url,c.owner_id,c.created_at,
           (SELECT count(*)::int FROM anitos_community_members m WHERE m.community_id=c.id) AS member_count,
@@ -1398,17 +1395,17 @@ function normalizeBoardCharacters")+"%");where+=" AND (c.name ILIKE $"+params.le
   });
 
   app.post("/api/communities",requireAuth,async(req,res)=>{
-    const name=String(req.body?.name||"").trim().replace(/\\s+/g," ").slice(0,80);
+    const name=String(req.body?.name||"").trim().replace(/\s+/g," ").slice(0,80);
     const description=String(req.body?.description||"").trim().slice(0,1000);
     const category=String(req.body?.category||"");
     const visibility=req.body?.visibility==="private"?"private":"public";
     const imageUrl=String(req.body?.imageUrl||"").trim();
     if(name.length<2)return sendError(res,400,"O nome precisa ter pelo menos 2 caracteres.");
     if(!communityCategories.includes(category))return sendError(res,400,"Escolha uma categoria válida.");
-    if(imageUrl&&(!/^https:\\/\\//i.test(imageUrl)||imageUrl.length>1000))return sendError(res,400,"A imagem precisa usar um endereço HTTPS válido.");
+    if(imageUrl&&(!/^https:\/\//i.test(imageUrl)||imageUrl.length>1000))return sendError(res,400,"A imagem precisa usar um endereço HTTPS válido.");
     try{
       const id=crypto.randomUUID();
-      const base=name.normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48)||"comunidade";
+      const base=name.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48)||"comunidade";
       const slug=base+"-"+crypto.randomBytes(3).toString("hex");
       const client=await db.connect();
       try{
