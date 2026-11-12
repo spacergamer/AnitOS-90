@@ -604,8 +604,8 @@ function registerAuthRoutes(app, express, db) {
       const input=String(req.body?.username||"").trim();
       const username=input.replace(/^@/,"").toLowerCase();
       const password=typeof req.body?.password==="string"?req.body.password:"";
-      if(!username||!password)return sendError(res,400,"Informe seu nome de usuário e senha.");
-      if(!/^[a-z0-9_.-]{2,32}$/.test(username))return sendError(res,400,"Informe um nome de usuário válido.");
+      if(!username||!password){auditSecurity(req,"auth.login","failure",{identity:username,reason:"invalid_input"});return sendError(res,400,"Informe seu nome de usuário e senha.");}
+      if(!/^[a-z0-9_.-]{2,32}$/.test(username)){auditSecurity(req,"auth.login","failure",{identity:username,reason:"invalid_input"});return sendError(res,400,"Informe um nome de usuário válido.");}
       const result=await db.query("SELECT id,display_name,employee_name,profile_photo_url,profile_banner_url,bio,profile_fields,profile_details,motivation,profile_complete,role,is_premium,is_dev,username,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash,password_salt,password_hash FROM anitos_users WHERE lower(username)=$1",[username]);
       const user=result.rows[0];
       if(!user){auditSecurity(req,"auth.login","failure",{identity:username,reason:"invalid_credentials"});return sendError(res,401,"Nome de usuário ou senha incorretos.");}
@@ -644,10 +644,13 @@ function registerAuthRoutes(app, express, db) {
       const recoveryCode = String(req.body?.recoveryCode || "").trim().toUpperCase();
       const password = typeof req.body?.password === "string" ? req.body.password : "";
       const confirmPassword = typeof req.body?.confirmPassword === "string" ? req.body.confirmPassword : "";
-      if (!/^[a-z0-9_.-]{2,32}$/.test(username)) return sendError(res, 400, "Informe um nome de usuário válido.");
-      if (!recoveryCode) return sendError(res, 400, "Informe o código de recuperação.");
-      if (password.length < 8 || password.length > 200) return sendError(res, 400, "A nova senha deve ter pelo menos 8 caracteres e no máximo 200.");
-      if (password !== confirmPassword) return sendError(res, 400, "As senhas não coincidem.");
+      if (!/^[a-z0-9_.-]{2,32}$/.test(username) || !recoveryCode || password.length < 8 || password.length > 200 || password !== confirmPassword) {
+        auditSecurity(req,"auth.recovery","failure",{identity:username,reason:"invalid_input"});
+        if (!/^[a-z0-9_.-]{2,32}$/.test(username)) return sendError(res, 400, "Informe um nome de usuário válido.");
+        if (!recoveryCode) return sendError(res, 400, "Informe o código de recuperação.");
+        if (password.length < 8 || password.length > 200) return sendError(res, 400, "A nova senha deve ter pelo menos 8 caracteres e no máximo 200.");
+        return sendError(res, 400, "As senhas não coincidem.");
+      }
       const result = await db.query(
         "SELECT id,recovery_code_salt,recovery_code_hash,recovery_code_expires_at FROM anitos_users WHERE lower(username)=$1",
         [username]
