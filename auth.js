@@ -317,6 +317,11 @@ async function applyLegacyAuthSchema(db) {
 
 async function initializeAuthSchema(db) {
   await db.query("CREATE TABLE IF NOT EXISTS anitos_schema_migrations (version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())");
+  const legacy=await db.query("SELECT 1 FROM anitos_schema_migrations WHERE version=$1",["0001_legacy_schema"]);
+  if(!legacy.rows.length){
+    await applyLegacyAuthSchema(db);
+    await db.query("INSERT INTO anitos_schema_migrations(version) VALUES($1) ON CONFLICT DO NOTHING",["0001_legacy_schema"]);
+  }
   await db.query("ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS recovery_code_expires_at timestamptz");
   await db.query("UPDATE anitos_users SET recovery_code_expires_at=now()+interval '365 days' WHERE recovery_code_hash IS NOT NULL AND recovery_code_expires_at IS NULL");
   await db.query(`CREATE TABLE IF NOT EXISTS anitos_rate_limits(
@@ -325,11 +330,6 @@ async function initializeAuthSchema(db) {
     request_count integer NOT NULL CHECK(request_count >= 0),
     updated_at timestamptz NOT NULL DEFAULT now()
   )`);
-  const legacy=await db.query("SELECT 1 FROM anitos_schema_migrations WHERE version=$1",["0001_legacy_schema"]);
-  if(!legacy.rows.length){
-    await applyLegacyAuthSchema(db);
-    await db.query("INSERT INTO anitos_schema_migrations(version) VALUES($1) ON CONFLICT DO NOTHING",["0001_legacy_schema"]);
-  }
   const fs=require("node:fs"),path=require("node:path"),dir=path.join(__dirname,"migrations");
   if(!fs.existsSync(dir))return;
   for(const file of fs.readdirSync(dir).filter(name=>/^\d+_.+\.sql$/.test(name)).sort()){
