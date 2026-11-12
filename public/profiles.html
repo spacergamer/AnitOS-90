@@ -1101,6 +1101,7 @@ $("friendActionButton").addEventListener("click",async()=>{
     button.disabled=false;
   }
 });
+document.addEventListener("DOMContentLoaded",()=>{
 $("reportProfileButton").addEventListener("click",()=>{
   if(!profileViewUser?.username)return;
   $("reportProfileTarget").textContent="@"+profileViewUser.username;
@@ -1145,6 +1146,7 @@ $("reportProfileForm").addEventListener("submit",async event=>{
     $("reportProfileFeedback").className="report-modal-feedback error";
     submit.disabled=false;
   }
+});
 });
 $("blockActionButton").addEventListener("click",async()=>{
   const username=profileViewUser?.username;if(!username)return;
