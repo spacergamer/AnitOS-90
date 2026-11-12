@@ -372,8 +372,129 @@ function getPostVisibleText(html) {
     .trim();
 }
 
+function isPlainObject(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function hasOnlyKeys(value, allowed) {
+  return isPlainObject(value) && Object.keys(value).every(key => allowed.includes(key));
+}
+
+function validateJsonTree(value, options = {}) {
+  const limits = {
+    maxDepth: options.maxDepth ?? 24,
+    maxNodes: options.maxNodes ?? 30000,
+    maxArrayLength: options.maxArrayLength ?? 2000,
+    maxObjectKeys: options.maxObjectKeys ?? 1000,
+    maxStringLength: options.maxStringLength ?? 200000
+  };
+  let nodes = 0;
+  function visit(current, depth) {
+    if (++nodes > limits.maxNodes) throw new TypeError("O JSON contém dados demais.");
+    if (depth > limits.maxDepth) throw new TypeError("O JSON excede a profundidade permitida.");
+    if (typeof current === "string") {
+      if (current.length > limits.maxStringLength) throw new TypeError("Um campo de texto excede o tamanho permitido.");
+      return;
+    }
+    if (current === null || typeof current === "boolean" || typeof current === "number") return;
+    if (Array.isArray(current)) {
+      if (current.length > limits.maxArrayLength) throw new TypeError("Uma lista excede a quantidade permitida de itens.");
+      for (const item of current) visit(item, depth + 1);
+      return;
+    }
+    if (!isPlainObject(current)) throw new TypeError("O JSON contém uma estrutura inválida.");
+    const keys = Object.keys(current);
+    if (keys.length > limits.maxObjectKeys) throw new TypeError("Um objeto contém propriedades demais.");
+    for (const key of keys) {
+      if (key === "__proto__" || key === "prototype" || key === "constructor") throw new TypeError("O JSON contém uma propriedade não permitida.");
+      visit(current[key], depth + 1);
+    }
+  }
+  visit(value, 0);
+  return true;
+}
+
+function validateCampaignData(data) {
+  if (!isPlainObject(data)) throw new TypeError("Os dados da campanha devem ser um objeto JSON.");
+  validateJsonTree(data, {maxDepth: 24, maxNodes: 50000, maxArrayLength: 2000, maxObjectKeys: 1000, maxStringLength: 200000});
+  if (!Array.isArray(data.acts) || data.acts.length > 100) throw new TypeError("A campanha deve conter até 100 atos válidos.");
+  if (!Array.isArray(data.chapters) || data.chapters.length > 300) throw new TypeError("A campanha deve conter até 300 capítulos válidos.");
+  if (!isPlainObject(data.snapshots) || Object.keys(data.snapshots).length > 300) throw new TypeError("A lista de fichas da campanha é inválida.");
+  const actIds = new Set();
+  for (const act of data.acts) {
+    if (!isPlainObject(act) || typeof act.id !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(act.id) || typeof act.name !== "string" || !act.name.trim() || act.name.length > 120 || actIds.has(act.id)) throw new TypeError("A campanha contém um ato inválido.");
+    actIds.add(act.id);
+  }
+  const chapterIds = new Set();
+  for (const chapter of data.chapters) {
+    if (!isPlainObject(chapter) || typeof chapter.id !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(chapter.id) || typeof chapter.name !== "string" || !chapter.name.trim() || chapter.name.length > 160 || typeof chapter.actId !== "string" || !actIds.has(chapter.actId) || chapterIds.has(chapter.id)) throw new TypeError("A campanha contém um capítulo inválido.");
+    chapterIds.add(chapter.id);
+  }
+  for (const [chapterId, snapshot] of Object.entries(data.snapshots)) {
+    if (!chapterIds.has(chapterId) || !Array.isArray(snapshot) || snapshot.length > 200) throw new TypeError("A campanha contém uma lista de personagens inválida.");
+    validateJsonTree(snapshot, {maxDepth: 20, maxNodes: 12000, maxArrayLength: 1000, maxObjectKeys: 500, maxStringLength: 20000});
+  }
+  for (const key of ["extraFriends", "extraEnemies", "extraPets", "shops"]) {
+    if (data[key] !== undefined && (!Array.isArray(data[key]) || data[key].length > 200)) throw new TypeError("A campanha contém uma lista auxiliar inválida.");
+  }
+  return true;
+}
+
+function assertJsonDepth(buffer, maxDepth = 24) {
+  const source = buffer.toString("utf8");
+  let depth = 0, inString = false, escaped = false;
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === "{" || char === "[") {
+      depth++;
+      if (depth > maxDepth) {
+        const error = new TypeError("O JSON excede a profundidade permitida.");
+        error.status = 400;
+        error.type = "entity.too.deep";
+        throw error;
+      }
+    } else if (char === "}" || char === "]") depth--;
+  }
+}
+
+function resolveApiBodyLimit(req) {
+  const route = String(req.originalUrl || req.url || "").split("?")[0].replace(/^\/api(?=\/|$)/, "") || "/";
+  const method = String(req.method || "GET").toUpperCase();
+  if (method === "POST" && route === "/communities") return "450kb";
+  if (method === "POST" && route === "/auth/profile") return "2mb";
+  if (["POST", "PATCH"].includes(method) && route.startsWith("/posts")) return "1mb";
+  if (method === "PATCH" && /^\/campaigns\/[^/]+$/.test(route)) return "2mb";
+  if (method === "POST" && /^\/campaigns\/[^/]+\/characters$/.test(route)) return "512kb";
+  return "256kb";
+}
+
 function registerAuthRoutes(app, express, db) {
-  app.use("/api", limitApiRequests(db), express.json({limit: "3mb"}));
+  const jsonParsers = new Map();
+  function parseApiJson(req, res, next) {
+    const hasBody = Number(req.headers["content-length"] || 0) > 0 || Boolean(req.headers["transfer-encoding"]);
+    if (hasBody && !req.is("application/json")) return sendError(res, 415, "Envie o conteúdo no formato application/json.");
+    const limit = resolveApiBodyLimit(req);
+    let parser = jsonParsers.get(limit);
+    if (!parser) {
+      parser = express.json({limit, strict: true, verify: (_req, _res, buffer) => assertJsonDepth(buffer, 24)});
+      jsonParsers.set(limit, parser);
+    }
+    parser(req, res, error => {
+      if (error) return next(error);
+      if (req.body !== undefined && !isPlainObject(req.body)) return sendError(res, 400, "O corpo JSON deve ser um objeto.");
+      next();
+    });
+  }
+  app.use("/api", limitApiRequests(db), parseApiJson);
 
   app.get("/account", (_req, res) => res.sendFile(require("node:path").join(__dirname, "public", "account.html")));
 
