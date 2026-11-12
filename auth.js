@@ -1428,7 +1428,7 @@ function registerAuthRoutes(app, express, db) {
           EXISTS(SELECT 1 FROM anitos_community_members me WHERE me.community_id=c.id AND me.user_id=$1) AS is_member,
           (c.owner_id=$1) AS is_owner,
           (SELECT r.status FROM anitos_community_requests r WHERE r.community_id=c.id AND r.user_id=$1) AS request_status
-         FROM anitos_communities c WHERE c.id=$2 AND (c.visibility='public' OR c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$1))`,
+         FROM anitos_communities c WHERE c.id=$2`,
         [req.user.id,req.params.id]);
       if(!result.rows[0])return sendError(res,404,"Comunidade não encontrada ou privada.");
       res.json({community:result.rows[0]});
