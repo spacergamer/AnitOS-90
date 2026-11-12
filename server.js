@@ -5,11 +5,13 @@ const {randomInt,randomBytes,createHash}=require("node:crypto");
 const {Pool}=require("pg");
 const path=require("node:path");
 const {initializeAuthSchema,registerAuthRoutes}=require("./auth");
+const {applyHttpSecurity,allowSocketOrigin}=require("./http-security");
 
 const app=express();
 app.set("trust proxy",1);
+applyHttpSecurity(app);
 const server=http.createServer(app);
-const io=new Server(server,{maxHttpBufferSize:1e6,perMessageDeflate:false,connectTimeout:10000});
+const io=new Server(server,{maxHttpBufferSize:1e6,perMessageDeflate:false,connectTimeout:10000,allowRequest:allowSocketOrigin});
 const PORT=process.env.PORT||3000;
 const db=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_SSL==="disable"?false:{rejectUnauthorized:false}}):null;
 const rooms=new Map();
