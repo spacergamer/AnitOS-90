@@ -1,6 +1,7 @@
 const crypto = require("node:crypto");
 const sanitizeHtml = require("sanitize-html");
 const {promisify} = require("node:util");
+const {protectApiRequest} = require("./http-security");
 
 const scrypt = promisify(crypto.scrypt);
 const COOKIE = "anitos_session";
@@ -26,12 +27,12 @@ function readCookie(req, key) {
 
 function setSessionCookie(res, token) {
   const secure = (process.env.NODE_ENV === "production" || process.env.RENDER === "true") ? "; Secure" : "";
-  res.setHeader("Set-Cookie", `${COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure}`);
+  res.setHeader("Set-Cookie", `${COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}; Priority=High${secure}`);
 }
 
 function clearSessionCookie(res) {
   const secure = (process.env.NODE_ENV === "production" || process.env.RENDER === "true") ? "; Secure" : "";
-  res.setHeader("Set-Cookie", `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
+  res.setHeader("Set-Cookie", `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Priority=High${secure}`);
 }
 
 function rateKeyHash(value) {
@@ -494,7 +495,7 @@ function registerAuthRoutes(app, express, db) {
       next();
     });
   }
-  app.use("/api", limitApiRequests(db), parseApiJson);
+  app.use("/api", limitApiRequests(db), protectApiRequest, parseApiJson);
 
   app.get("/account", (_req, res) => res.sendFile(require("node:path").join(__dirname, "public", "account.html")));
 
