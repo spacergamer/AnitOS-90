@@ -35,7 +35,8 @@ function clearSessionCookie(res) {
 }
 
 function rateKeyHash(value) {
-  return crypto.createHash("sha256").update(String(value)).digest("hex");
+  const secret=process.env.ANITOS_RATE_LIMIT_SECRET||process.env.DATABASE_URL||"anitos-rate-limit-fallback";
+  return crypto.createHmac("sha256",secret).update(String(value)).digest("hex");
 }
 
 async function consumeRateLimit(db, key, limit, windowMs) {
