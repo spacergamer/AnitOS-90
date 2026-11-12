@@ -603,6 +603,34 @@ button:disabled{opacity:.6;cursor:wait}
   </div>
 </div>
 <div id="anitopeEmojiPicker" class="emoji-picker" hidden></div>
+<div class="report-modal-backdrop" id="reportProfileBackdrop" hidden></div>
+<section class="report-modal" id="reportProfileModal" role="dialog" aria-modal="true" aria-labelledby="reportProfileTitle" aria-describedby="reportProfileDescription" hidden>
+  <div class="report-modal-titlebar">
+    <strong id="reportProfileTitle">denunciar este perfil</strong>
+    <button class="report-modal-close" id="reportProfileClose" type="button" aria-label="Fechar">×</button>
+  </div>
+  <form class="report-modal-content" id="reportProfileForm">
+    <p class="report-modal-intro" id="reportProfileDescription">Quem você denunciou não fica sabendo. A moderação olha cada denúncia.</p>
+    <p class="report-modal-target" id="reportProfileTarget"></p>
+    <fieldset class="report-reason-list">
+      <legend class="report-modal-legend">o que está errado?</legend>
+      <label class="report-reason-option"><input type="radio" name="reportReason" value="Ofensivo ou discurso de ódio" required> ofensivo ou discurso de ódio</label>
+      <label class="report-reason-option"><input type="radio" name="reportReason" value="Assédio ou ameaça"> assédio ou ameaça</label>
+      <label class="report-reason-option"><input type="radio" name="reportReason" value="Spam ou propaganda"> spam ou propaganda</label>
+      <label class="report-reason-option"><input type="radio" name="reportReason" value="Nudez ou conteúdo sexual"> nudez ou conteúdo sexual</label>
+      <label class="report-reason-option"><input type="radio" name="reportReason" value="Violência"> violência</label>
+      <label class="report-reason-option"><input type="radio" name="reportReason" value="Outro motivo"> outro motivo</label>
+    </fieldset>
+    <label class="report-modal-details-label" for="reportProfileDetails">quer contar mais? (opcional)</label>
+    <textarea class="report-modal-details" id="reportProfileDetails" name="details" maxlength="1500" placeholder="Conte um pouco mais sobre o que aconteceu..."></textarea>
+    <p class="report-modal-feedback" id="reportProfileFeedback" role="status" aria-live="polite"></p>
+    <div class="report-modal-actions">
+      <button id="reportProfileCancel" type="button">Cancelar</button>
+      <button class="primary-button" id="reportProfileSubmit" type="submit">Enviar denúncia</button>
+    </div>
+  </form>
+</section>
+
 <script>
 const $ = id => document.getElementById(id);
 let currentUser = null;
@@ -1101,7 +1129,6 @@ $("friendActionButton").addEventListener("click",async()=>{
     button.disabled=false;
   }
 });
-document.addEventListener("DOMContentLoaded",()=>{
 $("reportProfileButton").addEventListener("click",()=>{
   if(!profileViewUser?.username)return;
   $("reportProfileTarget").textContent="@"+profileViewUser.username;
@@ -1146,7 +1173,6 @@ $("reportProfileForm").addEventListener("submit",async event=>{
     $("reportProfileFeedback").className="report-modal-feedback error";
     submit.disabled=false;
   }
-});
 });
 $("blockActionButton").addEventListener("click",async()=>{
   const username=profileViewUser?.username;if(!username)return;
@@ -1666,32 +1692,6 @@ async function loadOwnCampaigns(){
 (async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;loadMonthlySummary();pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\/profiles\/([^/]+)\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");if(requestedView==="mail"){location.replace("/mailbox");return;}showDashboardView(requestedView==="edit"?"edit":requestedView==="posts"?"posts":"about");renderDemoFriends();loadOwnCampaigns();}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
 </script>
 
-<div class="report-modal-backdrop" id="reportProfileBackdrop" hidden></div>
-<section class="report-modal" id="reportProfileModal" role="dialog" aria-modal="true" aria-labelledby="reportProfileTitle" aria-describedby="reportProfileDescription" hidden>
-  <div class="report-modal-titlebar">
-    <strong id="reportProfileTitle">denunciar este perfil</strong>
-    <button class="report-modal-close" id="reportProfileClose" type="button" aria-label="Fechar">×</button>
-  </div>
-  <form class="report-modal-content" id="reportProfileForm">
-    <p class="report-modal-intro" id="reportProfileDescription">Quem você denunciou não fica sabendo. A moderação olha cada denúncia.</p>
-    <p class="report-modal-target" id="reportProfileTarget"></p>
-    <fieldset class="report-reason-list">
-      <legend class="report-modal-legend">o que está errado?</legend>
-      <label class="report-reason-option"><input type="radio" name="reportReason" value="Ofensivo ou discurso de ódio" required> ofensivo ou discurso de ódio</label>
-      <label class="report-reason-option"><input type="radio" name="reportReason" value="Assédio ou ameaça"> assédio ou ameaça</label>
-      <label class="report-reason-option"><input type="radio" name="reportReason" value="Spam ou propaganda"> spam ou propaganda</label>
-      <label class="report-reason-option"><input type="radio" name="reportReason" value="Nudez ou conteúdo sexual"> nudez ou conteúdo sexual</label>
-      <label class="report-reason-option"><input type="radio" name="reportReason" value="Violência"> violência</label>
-      <label class="report-reason-option"><input type="radio" name="reportReason" value="Outro motivo"> outro motivo</label>
-    </fieldset>
-    <label class="report-modal-details-label" for="reportProfileDetails">quer contar mais? (opcional)</label>
-    <textarea class="report-modal-details" id="reportProfileDetails" name="details" maxlength="1500" placeholder="Conte um pouco mais sobre o que aconteceu..."></textarea>
-    <p class="report-modal-feedback" id="reportProfileFeedback" role="status" aria-live="polite"></p>
-    <div class="report-modal-actions">
-      <button id="reportProfileCancel" type="button">Cancelar</button>
-      <button class="primary-button" id="reportProfileSubmit" type="submit">Enviar denúncia</button>
-    </div>
-  </form>
-</section>
+
 </body>
 </html>
