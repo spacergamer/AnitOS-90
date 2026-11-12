@@ -1099,13 +1099,15 @@ async function showVisitorPosts(){
   await loadPosts(true,profileViewUser?.username||"");
 }
 function restoreOwnProfileView(){
-  if(!profileViewUser)return;
   profileViewUser=null;
   setProfilePreview();
   document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);
-  document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);
+  document.querySelectorAll("[data-panel-nav]").forEach(button=>{button.hidden=false;button.disabled=false;});
   document.querySelectorAll('a[href="#campaignsPanel"],a[href="/mailbox"]').forEach(link=>link.hidden=false);
   $("visitorActions").hidden=true;
+  $("friendActionButton").hidden=true;
+  $("blockActionButton").hidden=true;
+  $("reportProfileButton").hidden=true;
   $("openProfileEditor").hidden=false;
   $("profileTestimonialForm").hidden=true;
   $("profileTestimonialForm").dataset.username="";
