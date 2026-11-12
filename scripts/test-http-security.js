@@ -120,7 +120,8 @@ assert.match(auth, /app\.use\("\/api", limitApiRequests\(db\), protectApiRequest
 const securityModule = fs.readFileSync("http-security.js", "utf8");
 assert.match(securityModule, /app\.disable\("x-powered-by"\)/);
 assert.match(serverSource, /applyHttpSecurity\(app\)/);
-assert.match(serverSource, /allowRequest:allowSocketOrigin/);
+assert.match(serverSource, /allowRequest:\(req,callback\)=>allowSocketOrigin/);
+assert.match(serverSource, /security\.socket_origin/);
 
 main().catch(error => {
   console.error(error);
