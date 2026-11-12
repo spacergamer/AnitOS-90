@@ -1381,7 +1381,7 @@ function registerAuthRoutes(app, express, db) {
       const params=[req.user.id];
       let where=view==="mine"?"(c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members mine WHERE mine.community_id=c.id AND mine.user_id=$1))":"c.visibility='public'";
       if(category){params.push(category);where+=" AND c.category=$"+params.length;}
-      if(search){params.push("%"+search.replace(/[\\%_]/g,ch=>"\"+ch)+"%");where+=" AND (c.name ILIKE $"+params.length+" OR c.description ILIKE $"+params.length+")";}
+      if(search){params.push("%"+search.replace(/[\\%_]/g,ch=>String.fromCharCode(92)+ch)+"%");where+=" AND (c.name ILIKE $"+params.length+" OR c.description ILIKE $"+params.length+")";}
       const result=await db.query(
         `SELECT c.id,c.name,c.slug,c.description,c.category,c.visibility,c.image_url,c.owner_id,c.created_at,
           (SELECT count(*)::int FROM anitos_community_members m WHERE m.community_id=c.id) AS member_count,
