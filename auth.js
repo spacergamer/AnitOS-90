@@ -1370,6 +1370,132 @@ function registerAuthRoutes(app, express, db) {
       if (ownsClient && client) client.release();
     }
   });
+
+  const communityCategories=["High Fantasy","Dark Fantasy","Steampunk","Sci-Fi","Mecha","Apocalipse","Sobrevivência","Mitologia","Oriental","Cyberpunk","Cozy","One-Shot","Sandbox","Dungeon Crawler"];
+  app.get("/api/communities",requireAuth,async(req,res)=>{
+    const view=req.query.view==="mine"?"mine":"public";
+    const category=String(req.query.category||"").trim();
+    const search=String(req.query.q||"").trim().slice(0,80);
+    if(category&&!communityCategories.includes(category))return sendError(res,400,"Categoria inválida.");
+    try{
+      const params=[req.user.id];
+      let where=view==="mine"?"(c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members mine WHERE mine.community_id=c.id AND mine.user_id=$1))":"c.visibility='public'";
+      if(category){params.push(category);where+=" AND c.category=$"+params.length;}
+      if(search){params.push("%"+search.replace(/[\\%_]/g,"\\
+}
+
+function normalizeBoardCharacters")+"%");where+=" AND (c.name ILIKE $"+params.length+" OR c.description ILIKE $"+params.length+")";}
+      const result=await db.query(
+        `SELECT c.id,c.name,c.slug,c.description,c.category,c.visibility,c.image_url,c.owner_id,c.created_at,
+          (SELECT count(*)::int FROM anitos_community_members m WHERE m.community_id=c.id) AS member_count,
+          EXISTS(SELECT 1 FROM anitos_community_members me WHERE me.community_id=c.id AND me.user_id=$1) AS is_member,
+          (c.owner_id=$1) AS is_owner,
+          (SELECT r.status FROM anitos_community_requests r WHERE r.community_id=c.id AND r.user_id=$1) AS request_status
+         FROM anitos_communities c WHERE ${where}
+         ORDER BY CASE WHEN c.owner_id=$1 THEN 0 ELSE 1 END,c.updated_at DESC LIMIT 300`,params);
+      res.json({communities:result.rows,categories:communityCategories,view});
+    }catch(err){console.error("[communities] Falha ao listar:",err.message);sendError(res,500,"Não foi possível carregar as comunidades.");}
+  });
+
+  app.post("/api/communities",requireAuth,async(req,res)=>{
+    const name=String(req.body?.name||"").trim().replace(/\\s+/g," ").slice(0,80);
+    const description=String(req.body?.description||"").trim().slice(0,1000);
+    const category=String(req.body?.category||"");
+    const visibility=req.body?.visibility==="private"?"private":"public";
+    const imageUrl=String(req.body?.imageUrl||"").trim();
+    if(name.length<2)return sendError(res,400,"O nome precisa ter pelo menos 2 caracteres.");
+    if(!communityCategories.includes(category))return sendError(res,400,"Escolha uma categoria válida.");
+    if(imageUrl&&(!/^https:\\/\\//i.test(imageUrl)||imageUrl.length>1000))return sendError(res,400,"A imagem precisa usar um endereço HTTPS válido.");
+    try{
+      const id=crypto.randomUUID();
+      const base=name.normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48)||"comunidade";
+      const slug=base+"-"+crypto.randomBytes(3).toString("hex");
+      const client=await db.connect();
+      try{
+        await client.query("BEGIN");
+        const created=await client.query(
+          "INSERT INTO anitos_communities(id,owner_id,name,slug,description,category,visibility,image_url) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,name,slug,description,category,visibility,image_url,owner_id,created_at",
+          [id,req.user.id,name,slug,description,category,visibility,imageUrl||null]);
+        await client.query("INSERT INTO anitos_community_members(community_id,user_id,role) VALUES($1,$2,'owner')",[id,req.user.id]);
+        await client.query("COMMIT");
+        res.status(201).json({community:{...created.rows[0],member_count:1,is_member:true,is_owner:true}});
+      }catch(err){await client.query("ROLLBACK");throw err;}finally{client.release();}
+    }catch(err){console.error("[communities] Falha ao criar:",err.message);sendError(res,500,"Não foi possível criar a comunidade.");}
+  });
+
+  app.get("/api/communities/:id",requireAuth,async(req,res)=>{
+    try{
+      const result=await db.query(
+        `SELECT c.id,c.name,c.slug,c.description,c.category,c.visibility,c.image_url,c.owner_id,c.created_at,
+          (SELECT count(*)::int FROM anitos_community_members m WHERE m.community_id=c.id) AS member_count,
+          EXISTS(SELECT 1 FROM anitos_community_members me WHERE me.community_id=c.id AND me.user_id=$1) AS is_member,
+          (c.owner_id=$1) AS is_owner,
+          (SELECT r.status FROM anitos_community_requests r WHERE r.community_id=c.id AND r.user_id=$1) AS request_status
+         FROM anitos_communities c WHERE c.id=$2 AND (c.visibility='public' OR c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$1))`,
+        [req.user.id,req.params.id]);
+      if(!result.rows[0])return sendError(res,404,"Comunidade não encontrada ou privada.");
+      res.json({community:result.rows[0]});
+    }catch(err){console.error("[communities] Falha ao abrir:",err.message);sendError(res,500,"Não foi possível abrir a comunidade.");}
+  });
+
+  app.post("/api/communities/:id/join",requireAuth,async(req,res)=>{
+    try{
+      const result=await db.query("SELECT id,owner_id,visibility FROM anitos_communities WHERE id=$1",[req.params.id]);
+      const community=result.rows[0];if(!community)return sendError(res,404,"Comunidade não encontrada.");
+      if(community.owner_id===req.user.id)return res.json({status:"member"});
+      const existing=await db.query("SELECT role FROM anitos_community_members WHERE community_id=$1 AND user_id=$2",[community.id,req.user.id]);
+      if(existing.rows[0])return res.json({status:"member"});
+      if(community.visibility==="public"){
+        await db.query("INSERT INTO anitos_community_members(community_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[community.id,req.user.id]);
+        await db.query("UPDATE anitos_communities SET updated_at=now() WHERE id=$1",[community.id]);
+        return res.json({status:"member"});
+      }
+      await db.query("INSERT INTO anitos_community_requests(community_id,user_id,status) VALUES($1,$2,'pending') ON CONFLICT(community_id,user_id) DO UPDATE SET status='pending',updated_at=now() WHERE anitos_community_requests.status<>'pending'",[community.id,req.user.id]);
+      res.status(202).json({status:"pending"});
+    }catch(err){console.error("[communities] Falha ao entrar:",err.message);sendError(res,500,"Não foi possível solicitar entrada.");}
+  });
+
+  app.delete("/api/communities/:id/membership",requireAuth,async(req,res)=>{
+    try{
+      const owner=await db.query("SELECT owner_id FROM anitos_communities WHERE id=$1",[req.params.id]);
+      if(!owner.rows[0])return sendError(res,404,"Comunidade não encontrada.");
+      if(owner.rows[0].owner_id===req.user.id)return sendError(res,409,"O criador não pode sair sem transferir a propriedade ou excluir a comunidade.");
+      await db.query("DELETE FROM anitos_community_members WHERE community_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+      await db.query("DELETE FROM anitos_community_requests WHERE community_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+      res.json({left:true});
+    }catch(err){console.error("[communities] Falha ao sair:",err.message);sendError(res,500,"Não foi possível sair da comunidade.");}
+  });
+
+  app.get("/api/communities/:id/requests",requireAuth,async(req,res)=>{
+    try{
+      const owner=await db.query("SELECT id FROM anitos_communities WHERE id=$1 AND owner_id=$2",[req.params.id,req.user.id]);
+      if(!owner.rows[0])return sendError(res,403,"Somente o criador pode gerenciar solicitações nesta versão.");
+      const result=await db.query(
+        `SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,r.created_at
+         FROM anitos_community_requests r JOIN anitos_users u ON u.id=r.user_id
+         WHERE r.community_id=$1 AND r.status='pending' ORDER BY r.created_at`,[req.params.id]);
+      res.json({requests:result.rows});
+    }catch(err){console.error("[communities] Falha ao listar solicitações:",err.message);sendError(res,500,"Não foi possível carregar as solicitações.");}
+  });
+
+  app.post("/api/communities/:id/requests/:userId/:action",requireAuth,async(req,res)=>{
+    const action=String(req.params.action||"");
+    if(!["approve","reject"].includes(action))return sendError(res,400,"Ação inválida.");
+    const client=await db.connect();
+    try{
+      await client.query("BEGIN");
+      const owner=await client.query("SELECT id FROM anitos_communities WHERE id=$1 AND owner_id=$2 FOR UPDATE",[req.params.id,req.user.id]);
+      if(!owner.rows[0]){await client.query("ROLLBACK");return sendError(res,403,"Somente o criador pode gerenciar solicitações nesta versão.");}
+      const request=await client.query("SELECT user_id FROM anitos_community_requests WHERE community_id=$1 AND user_id=$2 AND status='pending' FOR UPDATE",[req.params.id,req.params.userId]);
+      if(!request.rows[0]){await client.query("ROLLBACK");return sendError(res,404,"Solicitação pendente não encontrada.");}
+      if(action==="approve")await client.query("INSERT INTO anitos_community_members(community_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[req.params.id,req.params.userId]);
+      await client.query("UPDATE anitos_community_requests SET status=$1,updated_at=now() WHERE community_id=$2 AND user_id=$3",[action==="approve"?"approved":"rejected",req.params.id,req.params.userId]);
+      await client.query("COMMIT");
+      res.json({status:action==="approve"?"member":"rejected"});
+    }catch(err){try{await client.query("ROLLBACK")}catch{}console.error("[communities] Falha ao responder:",err.message);sendError(res,500,"Não foi possível responder à solicitação.");}
+    finally{client.release();}
+  });
+
 }
 
 function normalizeBoardCharacters(snapshot) {
