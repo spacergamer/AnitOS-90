@@ -1594,6 +1594,11 @@
             reader.readAsText(file);
         }
 
+        function escapeHtml(value) {
+            return String(value === undefined || value === null ? '' : value)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/\"/g, '&quot;').replace(/'/g, '&#39;');
+        }
         function clearLog() {
             const div = document.getElementById('log-content');
             if (div) div.innerHTML = '';
@@ -1601,7 +1606,7 @@
 
         function logMsg(msg) {
             const div = document.getElementById('log-content');
-            div.innerHTML = `> ${msg}<br>` + div.innerHTML;
+            div.innerHTML = `&gt; ${escapeHtml(msg)}<br>` + div.innerHTML;
         }
 
         // Mostra o terminal de logs (removido por padrão). Pode ser fechado manualmente.
@@ -1689,14 +1694,14 @@
         // Gera input interativo (oninput salva imediatamente)
         function inputBind(charIndex, section, field, isNum = true, isTextarea = false, extraClass = '') {
             const val = section === 'root' ? appData.snapshots[activeChap][charIndex][field] : appData.snapshots[activeChap][charIndex][section][field];
-            if (isTextarea) return `<textarea oninput="updateCharState(${charIndex}, '${section}', '${field}', this.value)" rows="3">${val}</textarea>`;
+            if (isTextarea) return `<textarea oninput="updateCharState(${charIndex}, '${section}', '${field}', this.value)" rows="3">${escapeHtml(val)}</textarea>`;
             // Special formatting for money fields (dinheiro) -> display as 00,00
             if (field === 'dinheiro') {
                 const disp = formatMoneyDisplay(val);
-                return `<input type="text" class="${extraClass}" value="${disp}" oninput="updateCharMoneyState(${charIndex}, '${section}', '${field}', this.value)">`;
+                return `<input type="text" class="${extraClass}" value="${escapeHtml(disp)}" oninput="updateCharMoneyState(${charIndex}, '${section}', '${field}', this.value)">`;
             }
             const classes = `${isNum ? 'num' : ''} ${extraClass}`.trim();
-            return `<input type="${isNum ? 'number' : 'text'}" class="${classes}" value="${val}" oninput="updateCharState(${charIndex}, '${section}', '${field}', this.value)">`;
+            return `<input type="${isNum ? 'number' : 'text'}" class="${classes}" value="${escapeHtml(val)}" oninput="updateCharState(${charIndex}, '${section}', '${field}', this.value)">`;
         }
 
         function updateExtraState(type, index, section, field, value) {
@@ -1752,7 +1757,7 @@
             const item = list ? list[index] : null;
             const val = item ? (section === 'root' ? item[field] : (item[section] ? item[section][field] : '')) : '';
             if (type === 'pet' && field === 'dono') {
-                const chars = (appData.snapshots[activeChap] || []).map((c, i) => `<option value="${i}" ${String(i) === String(val) ? 'selected' : ''}>${c.nome}</option>`).join('');
+                const chars = (appData.snapshots[activeChap] || []).map((c, i) => `<option value="${i}" ${String(i) === String(val) ? 'selected' : ''}>${escapeHtml(c.nome)}</option>`).join('');
                 return `
                     <select class="${extraClass}" onchange="updateExtraState('pet', ${index}, 'root', 'dono', this.value)">
                         <option value="">Nenhum</option>
@@ -1760,14 +1765,14 @@
                     </select>
                 `;
             }
-            if (isTextarea) return `<textarea oninput="updateExtraState('${type}', ${index}, '${section}', '${field}', this.value)" rows="2">${val || ''}</textarea>`;
+            if (isTextarea) return `<textarea oninput="updateExtraState('${type}', ${index}, '${section}', '${field}', this.value)" rows="2">${escapeHtml(val || '')}</textarea>`;
             // Money formatting for extra entities
             if (field === 'dinheiro') {
                 const disp = formatMoneyDisplay(val);
-                return `<input type="text" class="${extraClass}" value="${disp}" oninput="updateExtraMoneyState('${type}', ${index}, '${section}', '${field}', this.value)">`;
+                return `<input type="text" class="${extraClass}" value="${escapeHtml(disp)}" oninput="updateExtraMoneyState('${type}', ${index}, '${section}', '${field}', this.value)">`;
             }
             const classes = `${isNum ? 'num' : ''} ${extraClass}`.trim();
-            return `<input type="${isNum ? 'number' : 'text'}" class="${classes}" value="${val !== undefined && val !== null ? val : ''}" oninput="updateExtraState('${type}', ${index}, '${section}', '${field}', this.value)">`;
+            return `<input type="${isNum ? 'number' : 'text'}" class="${classes}" value="${escapeHtml(val !== undefined && val !== null ? val : '')}" oninput="updateExtraState('${type}', ${index}, '${section}', '${field}', this.value)">`;
         }
 
         function getPetClassFont(pet) {
@@ -1792,39 +1797,52 @@
             if (type === 'atk') {
                 let d20 = Math.floor(Math.random() * 20) + 1;
                 result = atk + d20;
-                msg = `${name} [ATK]: D20(${d20}) + ATK(${atk}) = DANOA: ${result}`;
+                msg = `${escapeHtml(name)} [ATK]: D20(${d20}) + ATK(${atk}) = DANOA: ${result}`;
                 if (d20 === 20) msg += " (HAZARD CRÍTICO!)";
                 else if (d20 > 18) msg += " (HAZARD!)";
             } else if (type === 'def') {
                 result = def;
-                msg = `${name} [DEF]: ${result} Pronta para aparar.`;
+                msg = `${escapeHtml(name)} [DEF]: ${result} Pronta para aparar.`;
             } else if (type === 'iq') {
                 // Apply fractional IQ rule: X = (IQ - 100) / 30; success if d6 <= 3 + X
                 const iqVal = Number(iq) || 0;
                 const X = (iqVal - 100) / 30;
                 const lim = 3 + X; // fractional threshold
                 let d6 = Math.floor(Math.random() * 6) + 1;
-                msg = `${name} [IQ]: D6(${d6}) vs Alvo(${lim.toFixed(2)}). Result: ${d6 <= lim ? 'SUCESSO' : 'FALHA'}`;
+                msg = `${escapeHtml(name)} [IQ]: D6(${d6}) vs Alvo(${lim.toFixed(2)}). Result: ${d6 <= lim ? 'SUCESSO' : 'FALHA'}`;
             } else if (type === 'agi') {
                 let d20 = Math.floor(Math.random() * 20) + 1;
-                msg = `${name} [AGI]: D20(${d20}) vs AGI(${agi}). Result: ${d20 <= agi ? 'SUCESSO' : 'FALHA'}`;
+                msg = `${escapeHtml(name)} [AGI]: D20(${d20}) vs AGI(${agi}). Result: ${d20 <= agi ? 'SUCESSO' : 'FALHA'}`;
             }
             showLog(); logMsg(msg);
         }
 
         function renderSidebar() {
-            document.getElementById('list-acts').innerHTML = appData.acts.map(a =>
-                `<div class="list-item ${activeAct === a.id ? 'selected' : ''}" onclick="selectAct('${a.id}')">${a.name}</div>`
+            const listActs = document.getElementById('list-acts');
+            listActs.innerHTML = appData.acts.map(a =>
+                '<div class="list-item ' + (activeAct === a.id ? 'selected' : '') + '" data-act-id="' + escapeHtml(a.id) + '">' + escapeHtml(a.name) + '</div>'
             ).join('');
-
+            if (!listActs.dataset.safeDelegation) {
+                listActs.dataset.safeDelegation = '1';
+                listActs.addEventListener('click', event => {
+                    const item = event.target.closest('[data-act-id]');
+                    if (item && listActs.contains(item)) selectAct(item.dataset.actId);
+                });
+            }
             const listChaps = document.getElementById('list-chapters');
             if (activeAct) {
                 listChaps.innerHTML = appData.chapters.filter(c => c.actId === activeAct).map(c =>
-                    `<div class="list-item ${activeChap === c.id ? 'selected' : ''}" onclick="selectChapter('${c.id}')">${c.name}</div>`
+                    '<div class="list-item ' + (activeChap === c.id ? 'selected' : '') + '" data-chapter-id="' + escapeHtml(c.id) + '">' + escapeHtml(c.name) + '</div>'
                 ).join('');
             } else listChaps.innerHTML = '';
+            if (!listChaps.dataset.safeDelegation) {
+                listChaps.dataset.safeDelegation = '1';
+                listChaps.addEventListener('click', event => {
+                    const item = event.target.closest('[data-chapter-id]');
+                    if (item && listChaps.contains(item)) selectChapter(item.dataset.chapterId);
+                });
+            }
         }
-
         function selectAct(id) { activeAct = id; activeChap = null; saveUiState(); renderSidebar(); closeMainWindow(); }
 
         function selectChapter(id) {
@@ -1833,7 +1851,7 @@
                 document.getElementById('import-modal').classList.remove('hidden');
                 document.getElementById('import-select').innerHTML = Object.keys(appData.snapshots).map(chapId => {
                     const chap = appData.chapters.find(c => c.id === chapId);
-                    return chap ? `<option value="${chapId}">${chap.name}</option>` : '';
+                    return chap ? `<option value="${escapeHtml(chapId)}">${escapeHtml(chap.name)}</option>` : '';
                 }).join('');
             } else {
                 openMainWindow();
@@ -1854,10 +1872,10 @@
 
         function updateCombatTargets() {
             const targetSelect = document.getElementById('combat-target');
-            const charOptions = (appData.snapshots[activeChap] || []).map((c, i) => `<option value="char:${i}">${c.nome}</option>`).join('');
-            const petOptions = (appData.extraPets || []).map((c, i) => `<option value="pet:${i}">${c.nome} (PET)</option>`).join('');
-            const friendOptions = (appData.extraFriends || []).map((c, i) => `<option value="friend:${i}">${c.nome} (AMIGO)</option>`).join('');
-            const enemyOptions = (appData.extraEnemies || []).map((c, i) => `<option value="enemy:${i}">${c.nome} (INIMIGO)</option>`).join('');
+            const charOptions = (appData.snapshots[activeChap] || []).map((c, i) => `<option value="char:${i}">${escapeHtml(c.nome)}</option>`).join('');
+            const petOptions = (appData.extraPets || []).map((c, i) => `<option value="pet:${i}">${escapeHtml(c.nome)} (PET)</option>`).join('');
+            const friendOptions = (appData.extraFriends || []).map((c, i) => `<option value="friend:${i}">${escapeHtml(c.nome)} (AMIGO)</option>`).join('');
+            const enemyOptions = (appData.extraEnemies || []).map((c, i) => `<option value="enemy:${i}">${escapeHtml(c.nome)} (INIMIGO)</option>`).join('');
             targetSelect.innerHTML = `
                 <optgroup label="PERSONAGENS">${charOptions || '<option disabled>Nenhum personagem</option>'}</optgroup>
                 <optgroup label="PETS">${petOptions || '<option disabled>Nenhum pet</option>'}</optgroup>
@@ -2017,7 +2035,7 @@
             chars.forEach((c, i) => {
                 html += `<div class="char-card">
                             <div class="flex-row" style="justify-content:space-between;">
-                                <div class="${c.classFont}" style="color:${c.color || ''};">${c.nome}</div>
+                                <div class="${c.classFont}" style="color:${c.color || ''};">${escapeHtml(c.nome)}</div>
                                 <div>
                                     <button class="btn btn-small" onclick="openEditChar(${i})" style="font-size:11px; padding:2px 5px;">Editar Perfil</button>
                                     <span style="font-size:14px; color:#000080; font-weight:bold; margin-right:5px;">${c.assignedHandle ? '@' + c.assignedHandle : 'Sem atribuição'}</span>
@@ -2101,9 +2119,9 @@
                     `;
                 }
                 else if (activeTab === 'skill-path') {
-                    html += `<div style="margin-bottom:5px; font-weight:bold;">S: ${c.skills.s} | O: ${c.skills.o} | C: ${c.skills.c} | P: ${c.skills.p}</div>`;
+                    html += `<div style="margin-bottom:5px; font-weight:bold;">S: ${escapeHtml(c.skills.s)} | O: ${escapeHtml(c.skills.o)} | C: ${escapeHtml(c.skills.c)} | P: ${escapeHtml(c.skills.p)}</div>`;
                     ['fisico', 'tecnica', 'social', 'mental'].forEach(cat => {
-                        html += `<div class="section-title">${cat.toUpperCase()}</div><div class="grid-4">`;
+                        html += `<div class="section-title">${escapeHtml(cat.toUpperCase())}</div><div class="grid-4">`;
                         skillShop[cat].forEach(sk => {
                             let custoTexto = `S${sk.req.s} O${sk.req.o} C${sk.req.c} P${sk.req.p}`.replace(/[A-Z]0/g, '').trim();
                             if (sk.nome === 'NERD' && sk.req.p === 999) {
@@ -2295,7 +2313,7 @@
                     </div>
                 `).join('');
             } else if (activeExtraTab === 'pets') {
-                const ownerOptions = (appData.snapshots[activeChap] || []).map((c, i) => `<option value="${i}" ${String(activePetOwner) === String(i) ? 'selected' : ''}>${c.nome}</option>`).join('');
+                const ownerOptions = (appData.snapshots[activeChap] || []).map((c, i) => `<option value="${i}" ${String(activePetOwner) === String(i) ? 'selected' : ''}>${escapeHtml(c.nome)}</option>`).join('');
                 const petsForOwner = (appData.extraPets || []).filter(pet => String(pet.dono || '') === String(activePetOwner));
 
                 content += `
@@ -2415,7 +2433,7 @@
                             <label style="flex:1; min-width:180px;">
                                 Personagem:
                                 <select id="shop-char-${i}" style="width:100%;" onchange="updateShopMoneyDisplay(${i})">
-                                    ${(appData.snapshots[activeChap] || []).map((c, idx) => `<option value="${idx}">${c.nome}</option>`).join('')}
+                                    ${(appData.snapshots[activeChap] || []).map((c, idx) => `<option value="${idx}">${escapeHtml(c.nome)}</option>`).join('')}
                                 </select>
                             </label>
                             <div id="shop-money-display-${i}" class="status-block" style="flex:1; min-width:120px; text-align:center; background:#fff; border:1px solid var(--win-border-dark); padding:6px; font-weight:bold; color:green;">
@@ -2579,7 +2597,7 @@
             if (ownerSelect) {
                 ownerSelect.innerHTML = `
                     <option value="">Nenhum</option>
-                    ${(appData.snapshots[activeChap] || []).map((c, i) => `<option value="${i}" ${String(activePetOwner) === String(i) ? 'selected' : ''}>${c.nome}</option>`).join('')}
+                    ${(appData.snapshots[activeChap] || []).map((c, i) => `<option value="${i}" ${String(activePetOwner) === String(i) ? 'selected' : ''}>${escapeHtml(c.nome)}</option>`).join('')}
                 `;
                 if (activePetOwner) ownerSelect.value = activePetOwner;
             }
@@ -2703,11 +2721,11 @@
                     char.inv.dinheiro = currentMoney - price;
                     const currentItems = (char.inv.itens || "").trim();
                     char.inv.itens = currentItems ? `${currentItems}, ${item.nome}` : item.nome;
-                    logMsg(`${char.nome} comprou [${item.nome}] por $${formatMoneyDisplay(price)}.`);
+                    logMsg(`${escapeHtml(char.nome)} comprou [${item.nome}] por $${formatMoneyDisplay(price)}.`);
                     saveData();
                     updateShopMoneyDisplay(shopIdx);
                 } else {
-                    alert(`${char.nome} não tem dinheiro suficiente para comprar ${item.nome}!`);
+                    alert(`${escapeHtml(char.nome)} não tem dinheiro suficiente para comprar ${item.nome}!`);
                     return;
                 }
             } else if (action === 'sell') {
@@ -2718,11 +2736,11 @@
                     char.inv.itens = inventory.join(', ');
                     const sale = Number(item.venda) || 0;
                     char.inv.dinheiro = (Number(char.inv.dinheiro) || 0) + sale;
-                    logMsg(`${char.nome} vendeu [${item.nome}] por $${formatMoneyDisplay(sale)}.`);
+                    logMsg(`${escapeHtml(char.nome)} vendeu [${item.nome}] por $${formatMoneyDisplay(sale)}.`);
                     saveData();
                     updateShopMoneyDisplay(shopIdx);
                 } else {
-                    alert(`${char.nome} não possui [${item.nome}] no inventário para vender!`);
+                    alert(`${escapeHtml(char.nome)} não possui [${item.nome}] no inventário para vender!`);
                     return;
                 }
             }
@@ -2741,11 +2759,11 @@
             } else if (type === 'application/pdf' || name.toLowerCase().endsWith('.pdf')) {
                 output.innerHTML = `<iframe src="${url}" style="width:100%; height:500px; border:none;"></iframe>`;
             } else if (type.includes('word') || name.toLowerCase().endsWith('.docx') || name.toLowerCase().endsWith('.doc')) {
-                output.innerHTML = `<div style="text-align:center;"><p>Arquivos DOCX não renderizam nativamente na aba.</p><br><a href="${url}" download="${name}" class="btn">Baixar Arquivo para o Computador</a></div>`;
+                output.innerHTML = `<div style="text-align:center;"><p>Arquivos DOCX não renderizam nativamente na aba.</p><br><a href="${url}" download="${escapeHtml(name)}" class="btn">Baixar Arquivo para o Computador</a></div>`;
             } else if (type.startsWith('text/') || name.toLowerCase().endsWith('.txt') || name.toLowerCase().endsWith('.json')) {
                 const reader = new FileReader();
                 reader.onload = function (e) {
-                    output.innerHTML = `<textarea readonly style="width:100%; height:450px; background:#fff; color:#000; font-family:var(--font-sys); border:none; padding:10px;">${e.target.result}</textarea>`;
+                    output.innerHTML = `<textarea readonly style="width:100%; height:450px; background:#fff; color:#000; font-family:var(--font-sys); border:none; padding:10px;">${escapeHtml(e.target.result)}</textarea>`;
                 };
                 reader.readAsText(file);
             } else {
@@ -2765,24 +2783,24 @@
                 let d20 = Math.floor(Math.random() * 20) + 1;
                 const extraAtk = Number(c.resumo.extraAtk) || 0;
                 result = c.resumo.atk + extraAtk + d20;
-                msg = `${name} [ATK]: D20(${d20}) + ATK(${c.resumo.atk}${extraAtk>0?'+'+extraAtk:''}) = DANOA: ${result}`;
+                msg = `${escapeHtml(name)} [ATK]: D20(${d20}) + ATK(${c.resumo.atk}${extraAtk>0?'+'+extraAtk:''}) = DANOA: ${result}`;
                 if (d20 === 20) msg += " (HAZARD CRÍTICO!)";
                 else if (d20 > 18) msg += " (HAZARD!)";
             } else if (type === 'def') {
                 // Defesa base para uso tático (se houver sorte aplica manual)
                 const extraDef = Number(c.resumo.extraDef) || 0;
                 result = c.resumo.def + extraDef;
-                msg = `${name} [DEF]: ${result} (base ${c.resumo.def}${extraDef>0?'+'+extraDef:''}) Pronta para aparar.`;
+                msg = `${escapeHtml(name)} [DEF]: ${result} (base ${c.resumo.def}${extraDef>0?'+'+extraDef:''}) Pronta para aparar.`;
             } else if (type === 'iq') {
                 // Apply fractional IQ rule: X = (IQ - 100) / 30; success if d6 <= 3 + X
                 const iqVal = Number(c.resumo.iq) || 0;
                 const X = (iqVal - 100) / 30;
                 const lim = 3 + X;
                 let d6 = Math.floor(Math.random() * 6) + 1;
-                msg = `${name} [IQ]: D6(${d6}) vs Alvo(${lim.toFixed(2)}). Result: ${d6 <= lim ? 'SUCESSO' : 'FALHA'}`;
+                msg = `${escapeHtml(name)} [IQ]: D6(${d6}) vs Alvo(${lim.toFixed(2)}). Result: ${d6 <= lim ? 'SUCESSO' : 'FALHA'}`;
             } else if (type === 'agi') {
                 let d20 = Math.floor(Math.random() * 20) + 1;
-                msg = `${name} [AGI]: D20(${d20}) vs AGI(${c.resumo.agi}). Result: ${d20 <= c.resumo.agi ? 'SUCESSO' : 'FALHA'}`;
+                msg = `${escapeHtml(name)} [AGI]: D20(${d20}) vs AGI(${c.resumo.agi}). Result: ${d20 <= c.resumo.agi ? 'SUCESSO' : 'FALHA'}`;
             }
             showLog(); logMsg(msg);
         }
@@ -2819,35 +2837,35 @@
                 const totalDef = (Number(c.resumo.def) || 0) + (Number(c.resumo.extraDef) || 0);
                 amount = Math.round(Math.max(0, val - totalDef));
                 c.resumo.hp -= amount;
-                msg = `${c.nome} recebeu ${amount} DANO (Val:${val} - Def:${totalDef}). HP: ${c.resumo.hp}`;
+                msg = `${escapeHtml(c.nome)} recebeu ${amount} DANO (Val:${escapeHtml(val)} - Def:${totalDef}). HP: ${c.resumo.hp}`;
                 if (isPlayableChar && c.resumo.hp <= 0) playSoundEffect('monitorbeep');
             } else if (type === 'DANO_NEU') {
                 amount = Math.round(val);
                 c.status.neu = Math.max(0, c.status.neu - amount);
-                msg = `${c.nome} sofreu DANO MENTAL. NEU: ${c.status.neu}`;
+                msg = `${escapeHtml(c.nome)} sofreu DANO MENTAL. NEU: ${c.status.neu}`;
             } else if (type === 'HAZARD') {
                 amount = Math.round(val);
                 c.resumo.hp -= amount;
-                msg = `${c.nome} sofreu HAZARD (Ignorou DEF). HP: ${c.resumo.hp}`;
+                msg = `${escapeHtml(c.nome)} sofreu HAZARD (Ignorou DEF). HP: ${c.resumo.hp}`;
                 if (isPlayableChar && c.resumo.hp <= 0) playSoundEffect('monitorbeep');
             } else if (type === 'HAZARD_CRIT') {
                 amount = Math.round(val * 1.5);
                 c.resumo.hp -= amount;
-                msg = `${c.nome} sofreu HAZARD CRÍTICO! Dano(${amount}). HP: ${c.resumo.hp}`;
+                msg = `${escapeHtml(c.nome)} sofreu HAZARD CRÍTICO! Dano(${amount}). HP: ${c.resumo.hp}`;
                 playSoundEffect('snd_rudebuster_swing');
                 if (isPlayableChar && c.resumo.hp <= 0) playSoundEffect('monitorbeep');
             } else if (type === 'CURA_HP') {
                 amount = Math.round(val);
                 c.resumo.hp = Math.min(c.resumo.hpMax, c.resumo.hp + amount);
-                msg = `${c.nome} CUROU ${amount} de HP. Atual: ${c.resumo.hp}`;
+                msg = `${escapeHtml(c.nome)} CUROU ${amount} de HP. Atual: ${c.resumo.hp}`;
             } else if (type === 'CURA_STA') {
                 amount = Math.round(val);
                 c.resumo.sta = Math.min(c.resumo.staMax, c.resumo.sta + amount);
-                msg = `${c.nome} RECUPEROU ${amount} de STA.`;
+                msg = `${escapeHtml(c.nome)} RECUPEROU ${amount} de STA.`;
             } else if (type === 'CURA_NEU') {
                 amount = Math.round(val);
                 c.status.neu = Math.min(c.status.neuMax, c.status.neu + amount);
-                msg = `${c.nome} RECUPEROU ${amount} de NEU.`;
+                msg = `${escapeHtml(c.nome)} RECUPEROU ${amount} de NEU.`;
             }
 
             logMsg(msg);
@@ -2902,7 +2920,7 @@
 
             // Salva de volta a string convertida e unida
             c.skills.apr = arr.join('\n');
-            saveData(); renderTab(); logMsg(`${c.nome} comprou ${skillName}.`);
+            saveData(); renderTab(); logMsg(`${escapeHtml(c.nome)} comprou ${skillName}.`);
         }
 
         // Ensinar Habilidade (Desconto 25%)
@@ -2913,9 +2931,9 @@
             const c = appData.snapshots[activeChap][sourceIdx];
             const natArray = c.skills.nat.split('\n').map(s => s.trim()).filter(s => s.length > 0);
 
-            if (natArray.length === 0) return alert(`${c.nome} não tem habilidades NAT para ensinar.`);
+            if (natArray.length === 0) return alert(`${escapeHtml(c.nome)} não tem habilidades NAT para ensinar.`);
 
-            let chosen = prompt(`Qual habilidade de NAT ${c.nome} vai ensinar?\nLista: ${natArray.join(', ')}`);
+            let chosen = prompt(`Qual habilidade de NAT ${escapeHtml(c.nome)} vai ensinar?\nLista: ${natArray.join(', ')}`);
             if (!chosen) return;
 
             // Procura custo original na loja
@@ -2939,7 +2957,7 @@
 
             const targetSelect = document.getElementById('teach-target');
             targetSelect.innerHTML = appData.snapshots[activeChap]
-                .map((char, i) => i !== sourceIdx ? `<option value="${i}">${char.nome}</option>` : '')
+                .map((char, i) => i !== sourceIdx ? `<option value="${i}">${escapeHtml(char.nome)}</option>` : '')
                 .join('');
 
             document.getElementById('teach-skill-modal').classList.remove('hidden');
