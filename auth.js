@@ -1,6 +1,7 @@
 const crypto = require("node:crypto");
 const sanitizeHtml = require("sanitize-html");
 const {promisify} = require("node:util");
+const {createSecurityAuditor} = require("./security-audit");
 const {protectApiRequest} = require("./http-security");
 
 const scrypt = promisify(crypto.scrypt);
@@ -98,7 +99,11 @@ function limitAuthAttempts(db, options = {}) {
     try {
       const ipAllowed = await consumeRateLimit(db, "auth:ip:" + ip + ":" + route, ipLimit, windowMs);
       const userAllowed = !username || await consumeRateLimit(db, "auth:user:" + username + ":" + route, userLimit, windowMs);
-      if (!ipAllowed || !userAllowed) return sendError(res, 429, "Muitas tentativas. Aguarde antes de tentar novamente.");
+      if (!ipAllowed || !userAllowed) {
+        const audit = req.app?.locals?.securityAudit;
+        if (typeof audit === "function") void audit(req, "security.rate_limit", "blocked", {reason:"auth_attempt_limit",identity:username});
+        return sendError(res, 429, "Muitas tentativas. Aguarde antes de tentar novamente.");
+      }
       next();
     } catch (error) {
       console.error("[security] Rate limiter indisponível:", error.message);
@@ -114,7 +119,11 @@ function limitApiRequests(db) {
     try {
       const globalAllowed = await consumeRateLimit(db, "api:global:" + ip, 120, 60_000);
       const routeAllowed = await consumeRateLimit(db, "api:route:" + ip + ":" + req.method + ":" + normalizedRoute, 60, 60_000);
-      if (!globalAllowed || !routeAllowed) return sendError(res, 429, "Muitas requisições. Aguarde um minuto e tente novamente.");
+      if (!globalAllowed || !routeAllowed) {
+        const audit = req.app?.locals?.securityAudit;
+        if (typeof audit === "function") void audit(req, "security.rate_limit", "blocked", {reason:"api_request_limit"});
+        return sendError(res, 429, "Muitas requisições. Aguarde um minuto e tente novamente.");
+      }
       next();
     } catch (error) {
       console.error("[security] Rate limiter indisponível:", error.message);
@@ -326,6 +335,10 @@ async function initializeAuthSchema(db) {
     request_count integer NOT NULL CHECK(request_count >= 0),
     updated_at timestamptz NOT NULL DEFAULT now()
   )`);
+  await db.query("CREATE TABLE IF NOT EXISTS anitos_security_events(id bigserial PRIMARY KEY,event_type text NOT NULL,outcome text NOT NULL CHECK(outcome IN ('success','failure','blocked','error')),ip_hash text,identity_hash text,route text NOT NULL DEFAULT '',metadata jsonb NOT NULL DEFAULT '{}'::jsonb,created_at timestamptz NOT NULL DEFAULT now())");
+  await db.query("CREATE INDEX IF NOT EXISTS anitos_security_events_created_idx ON anitos_security_events(created_at DESC)");
+  await db.query("CREATE INDEX IF NOT EXISTS anitos_security_events_type_created_idx ON anitos_security_events(event_type,created_at DESC)");
+  await db.query("DELETE FROM anitos_security_events WHERE created_at < now()-interval '90 days'");
   const fs=require("node:fs"),path=require("node:path"),dir=path.join(__dirname,"migrations");
   if(!fs.existsSync(dir))return;
   for(const file of fs.readdirSync(dir).filter(name=>/^\d+_.+\.sql$/.test(name)).sort()){
@@ -479,6 +492,11 @@ function resolveApiBodyLimit(req) {
 }
 
 function registerAuthRoutes(app, express, db) {
+  app.locals.securityAudit = createSecurityAuditor(db);
+  const auditSecurity = (req, eventType, outcome, metadata = {}) => {
+    const audit = req.app?.locals?.securityAudit;
+    if (typeof audit === "function") void audit(req, eventType, outcome, metadata);
+  };
   const jsonParsers = new Map();
   function parseApiJson(req, res, next) {
     const hasBody = Number(req.headers["content-length"] || 0) > 0 || Boolean(req.headers["transfer-encoding"]);
@@ -498,6 +516,21 @@ function registerAuthRoutes(app, express, db) {
   app.use("/api", limitApiRequests(db), protectApiRequest, parseApiJson);
 
   app.get("/account", (_req, res) => res.sendFile(require("node:path").join(__dirname, "public", "account.html")));
+
+  app.get("/api/security/events", requireAuth, async (req, res) => {
+    if (!req.user.dev) return sendError(res, 403, "Acesso restrito à equipe de desenvolvimento.");
+    const limit = Math.max(1, Math.min(200, Number.parseInt(req.query.limit, 10) || 50));
+    try {
+      const [events, summary] = await Promise.all([
+        db.query("SELECT id,event_type,outcome,ip_hash,identity_hash,route,metadata,created_at FROM anitos_security_events WHERE created_at>now()-interval '30 days' ORDER BY id DESC LIMIT $1", [limit]),
+        db.query("SELECT event_type,outcome,count(*)::int AS count FROM anitos_security_events WHERE created_at>now()-interval '30 days' GROUP BY event_type,outcome ORDER BY count DESC")
+      ]);
+      return res.json({retentionDays:90,windowDays:30,events:events.rows,summary:summary.rows});
+    } catch (err) {
+      console.error("[security-audit] Falha ao consultar eventos:", err.message);
+      return sendError(res, 500, "Não foi possível consultar os eventos de segurança.");
+    }
+  });
 
   function databaseRequired(_req, res, next) {
     if (!db) return sendError(res, 503, "Contas e campanhas exigem DATABASE_URL configurado no servidor.");
@@ -572,14 +605,15 @@ function registerAuthRoutes(app, express, db) {
       const input=String(req.body?.username||"").trim();
       const username=input.replace(/^@/,"").toLowerCase();
       const password=typeof req.body?.password==="string"?req.body.password:"";
-      if(!username||!password)return sendError(res,400,"Informe seu nome de usuário e senha.");
-      if(!/^[a-z0-9_.-]{2,32}$/.test(username))return sendError(res,400,"Informe um nome de usuário válido.");
+      if(!username||!password){auditSecurity(req,"auth.login","failure",{identity:username,reason:"invalid_input"});return sendError(res,400,"Informe seu nome de usuário e senha.");}
+      if(!/^[a-z0-9_.-]{2,32}$/.test(username)){auditSecurity(req,"auth.login","failure",{identity:username,reason:"invalid_input"});return sendError(res,400,"Informe um nome de usuário válido.");}
       const result=await db.query("SELECT id,display_name,employee_name,profile_photo_url,profile_banner_url,bio,profile_fields,profile_details,motivation,profile_complete,role,is_premium,is_dev,username,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash,password_salt,password_hash FROM anitos_users WHERE lower(username)=$1",[username]);
       const user=result.rows[0];
-      if(!user)return sendError(res,401,"Nome de usuário ou senha incorretos.");
+      if(!user){auditSecurity(req,"auth.login","failure",{identity:username,reason:"invalid_credentials"});return sendError(res,401,"Nome de usuário ou senha incorretos.");}
       const candidate=await scrypt(password,user.password_salt,64),expected=Buffer.from(user.password_hash,"hex");
-      if(candidate.length!==expected.length||!crypto.timingSafeEqual(candidate,expected))return sendError(res,401,"Nome de usuário ou senha incorretos.");
+      if(candidate.length!==expected.length||!crypto.timingSafeEqual(candidate,expected)){auditSecurity(req,"auth.login","failure",{identity:username,userId:user.id,reason:"invalid_credentials"});return sendError(res,401,"Nome de usuário ou senha incorretos.");}
       await createSession(user.id,res);
+      auditSecurity(req, "auth.login", "success", {identity:username,userId:user.id});
       return res.json({user:safeUser(user)});
     }catch(err){console.error("[auth] Falha ao entrar:",err.message);return sendError(res,500,"Não foi possível iniciar a sessão.");}
   });
@@ -589,17 +623,18 @@ function registerAuthRoutes(app, express, db) {
       const username=String(req.body?.username||"").trim().replace(/^@/,"").toLowerCase();
       const food=normalizeAnswer(req.body?.favoriteFood),animal=normalizeAnswer(req.body?.favoriteAnimal);
       const recoveryCode=typeof req.body?.newRecoveryCode==="string"?req.body.newRecoveryCode.trim().toUpperCase():"";
-      if(!/^[a-z0-9_.-]{2,32}$/.test(username)||!food||!animal||!/^[A-HJ-NP-Z2-9]{16}$/.test(recoveryCode))return sendError(res,400,"Não foi possível validar os dados de recuperação.");
+      if(!/^[a-z0-9_.-]{2,32}$/.test(username)||!food||!animal||!/^[A-HJ-NP-Z2-9]{16}$/.test(recoveryCode)){auditSecurity(req,"auth.recovery_code.rotate","failure",{identity:username,reason:"invalid_input"});return sendError(res,400,"Não foi possível validar os dados de recuperação.");}
       const result=await db.query("SELECT id,recovery_salt,recovery_hash FROM anitos_users WHERE lower(username)=$1",[username]);
       const user=result.rows[0];let valid=false;
       if(user?.recovery_salt&&user?.recovery_hash){
         const candidate=await scrypt(food+"\u0000"+animal,user.recovery_salt,64),expected=Buffer.from(user.recovery_hash,"hex");
         valid=candidate.length===expected.length&&crypto.timingSafeEqual(candidate,expected);
       }
-      if(!valid)return sendError(res,403,"Os dados de recuperação não correspondem.");
+      if(!valid){auditSecurity(req,"auth.recovery_code.rotate","failure",{identity:username,reason:"invalid_recovery_answers"});return sendError(res,403,"Os dados de recuperação não correspondem.");}
       const salt=crypto.randomBytes(16).toString("hex");
       const hash=(await scrypt(recoveryCode,salt,64)).toString("hex");
       await db.query("UPDATE anitos_users SET recovery_code_salt=$1,recovery_code_hash=$2,recovery_code_expires_at=now()+interval '365 days' WHERE id=$3",[salt,hash,user.id]);
+      auditSecurity(req,"auth.recovery_code.rotate","success",{identity:username,userId:user.id});
       return res.json({ok:true,message:"Novo código registrado. O código anterior foi invalidado."});
     }catch(err){console.error("[auth] Falha ao gerar código de recuperação:",err.message);return sendError(res,500,"Não foi possível gerar o código de recuperação.");}
   });
@@ -610,23 +645,26 @@ function registerAuthRoutes(app, express, db) {
       const recoveryCode = String(req.body?.recoveryCode || "").trim().toUpperCase();
       const password = typeof req.body?.password === "string" ? req.body.password : "";
       const confirmPassword = typeof req.body?.confirmPassword === "string" ? req.body.confirmPassword : "";
-      if (!/^[a-z0-9_.-]{2,32}$/.test(username)) return sendError(res, 400, "Informe um nome de usuário válido.");
-      if (!recoveryCode) return sendError(res, 400, "Informe o código de recuperação.");
-      if (password.length < 8 || password.length > 200) return sendError(res, 400, "A nova senha deve ter pelo menos 8 caracteres e no máximo 200.");
-      if (password !== confirmPassword) return sendError(res, 400, "As senhas não coincidem.");
+      if (!/^[a-z0-9_.-]{2,32}$/.test(username) || !recoveryCode || password.length < 8 || password.length > 200 || password !== confirmPassword) {
+        auditSecurity(req,"auth.recovery","failure",{identity:username,reason:"invalid_input"});
+        if (!/^[a-z0-9_.-]{2,32}$/.test(username)) return sendError(res, 400, "Informe um nome de usuário válido.");
+        if (!recoveryCode) return sendError(res, 400, "Informe o código de recuperação.");
+        if (password.length < 8 || password.length > 200) return sendError(res, 400, "A nova senha deve ter pelo menos 8 caracteres e no máximo 200.");
+        return sendError(res, 400, "As senhas não coincidem.");
+      }
       const result = await db.query(
         "SELECT id,recovery_code_salt,recovery_code_hash,recovery_code_expires_at FROM anitos_users WHERE lower(username)=$1",
         [username]
       );
       const user = result.rows[0];
-      if (!user) return sendError(res, 403, "Os dados de recuperação não correspondem.");
+      if (!user) { auditSecurity(req,"auth.recovery","failure",{identity:username,reason:"invalid_recovery_code"}); return sendError(res, 403, "Os dados de recuperação não correspondem."); }
       let recoveryValid = false;
       if (user.recovery_code_salt && user.recovery_code_hash && user.recovery_code_expires_at && new Date(user.recovery_code_expires_at).getTime() > Date.now()) {
         const candidate = await scrypt(recoveryCode, user.recovery_code_salt, 64);
         const expected = Buffer.from(user.recovery_code_hash, "hex");
         recoveryValid = candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected);
       }
-      if (!recoveryValid) return sendError(res, 403, "Os dados de recuperação não correspondem.");
+      if (!recoveryValid) { auditSecurity(req,"auth.recovery","failure",{identity:username,userId:user.id,reason:"invalid_recovery_code"}); return sendError(res, 403, "Os dados de recuperação não correspondem."); }
       const salt = crypto.randomBytes(16).toString("hex");
       const hash = (await scrypt(password, salt, 64)).toString("hex");
       const consumed = await db.query(
@@ -641,7 +679,8 @@ function registerAuthRoutes(app, express, db) {
          SELECT id FROM consumed`,
         [salt,hash,user.id,user.recovery_code_salt,user.recovery_code_hash]
       );
-      if(!consumed.rows[0])return sendError(res,403,"Os dados de recuperação não correspondem ou o código expirou ou já foi utilizado.");
+      if(!consumed.rows[0]){auditSecurity(req,"auth.recovery","failure",{identity:username,userId:user.id,reason:"expired_or_used_code"});return sendError(res,403,"Os dados de recuperação não correspondem ou o código expirou ou já foi utilizado.");}
+      auditSecurity(req,"auth.recovery","success",{identity:username,userId:user.id});
       clearSessionCookie(res);
       return res.json({ok:true,message:"Senha redefinida. O código de recuperação foi invalidado. Entre com suas novas credenciais."});
     } catch (err) {
@@ -1762,4 +1801,4 @@ function normalizeBoardCharacters(snapshot) {
   });
 }
 
-module.exports = {initializeAuthSchema, registerAuthRoutes, normalizeBoardCharacters, assertJsonDepth, validateJsonTree, validateCampaignData, resolveApiBodyLimit, hasOnlyKeys};
+module.exports = {initializeAuthSchema, registerAuthRoutes, normalizeBoardCharacters, assertJsonDepth, validateJsonTree, validateCampaignData, resolveApiBodyLimit, hasOnlyKeys, consumeRateLimit, limitAuthAttempts, limitPostCreation};

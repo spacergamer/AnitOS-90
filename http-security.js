@@ -52,12 +52,18 @@ function applyHttpSecurity(app) {
   });
 }
 
+function auditRejectedRequest(req, reason) {
+  const audit = req.app?.locals?.securityAudit;
+  if (typeof audit === "function") void audit(req, "security.csrf", "blocked", {reason});
+}
+
 function protectApiRequest(req, res, next) {
   const method = String(req.method || "GET").toUpperCase();
   if (["GET", "HEAD", "OPTIONS"].includes(method)) return next();
 
   const fetchSite = String(req.get("sec-fetch-site") || "").toLowerCase();
   if (fetchSite === "cross-site") {
+    auditRejectedRequest(req, "fetch_site_cross_site");
     return res.status(403).json({error: "Requisição de outra origem bloqueada."});
   }
 
@@ -70,12 +76,15 @@ function protectApiRequest(req, res, next) {
       const requestHost = String(req.get("host") || "").toLowerCase();
       const requestOrigin = `${req.protocol}://${requestHost}`.toLowerCase();
       if (!["http:", "https:"].includes(sourceUrl.protocol) || sourceUrl.origin.toLowerCase() !== requestOrigin) {
+        auditRejectedRequest(req, "origin_mismatch");
         return res.status(403).json({error: "A origem da requisição não é permitida."});
       }
     } catch {
+      auditRejectedRequest(req, "invalid_origin");
       return res.status(403).json({error: "A origem da requisição é inválida."});
     }
   } else if (fetchSite && !["same-origin", "none"].includes(fetchSite)) {
+    auditRejectedRequest(req, "unverifiable_fetch_site");
     return res.status(403).json({error: "A origem da requisição não pôde ser validada."});
   }
 
