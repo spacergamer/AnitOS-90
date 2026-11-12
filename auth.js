@@ -1741,11 +1741,13 @@ function registerAuthRoutes(app, express, db) {
 }
 
 function normalizeBoardCharacters(snapshot) {
-  if (!Array.isArray(snapshot)) throw new TypeError("Snapshot must be an array.");
+  if (!Array.isArray(snapshot) || snapshot.length > 200) throw new TypeError("Snapshot must contain at most 200 characters.");
+  validateJsonTree(snapshot, {maxDepth: 20, maxNodes: 12000, maxArrayLength: 1000, maxObjectKeys: 500, maxStringLength: 20000});
   return snapshot.flatMap(character => {
-    if (!character || typeof character !== "object" || Array.isArray(character)) return [];
-    const sourceKey = String(character.id || "").trim().slice(0, 160);
-    const name = String(character.nome || character.name || sourceKey).trim().slice(0, 100);
+    if (!isPlainObject(character)) return [];
+    const sourceKey = typeof character.id === "string" ? character.id.trim().slice(0, 160) : "";
+    const rawName = typeof character.nome === "string" ? character.nome : typeof character.name === "string" ? character.name : sourceKey;
+    const name = rawName.trim().slice(0, 100);
     if (!sourceKey || !name) return [];
     return [{sourceKey, name, data: character}];
   });
