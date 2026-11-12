@@ -212,7 +212,7 @@ document.getElementById("openProfileEditor").addEventListener("click",()=>{locat
 document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventListener("click",()=>{
   const view=button.dataset.panelNav;
   if(view==="postagens"){location.href="/profiles?view=posts";return;}
-  if(view==="depoimentos"){location.href="/profiles#profileTestimonialsPanel";return;}
+  if(view==="depoimentos"){location.href="/profiles#scraps";return;}
   if(view==="correio"){location.href="/mailbox";return;}
   const status=document.getElementById("friendsStatus");
   status.hidden=false;
