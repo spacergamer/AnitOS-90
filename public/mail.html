@@ -330,7 +330,7 @@ button:disabled{opacity:.6;cursor:wait}
       <a class="site-tab active" id="navProfileTab" href="/profiles" aria-current="page">Perfil</a>
       <a class="site-tab" id="navMailTab" href="/mailbox" aria-current="page">Correio</a>
       <a class="site-tab" id="navFriendsTab" href="/friends">Amigos</a>
-      <button class="site-tab" type="button" data-nav="community">Comunidade</button>
+      <a class="site-tab" href="/community">Comunidades</a>
       <button class="site-tab" type="button" data-nav="campaigns">Campanhas</button>
       <button class="site-tab" type="button" data-nav="notifications">Notificações</button>
     </div>
@@ -1251,6 +1251,7 @@ document.addEventListener("keydown",event=>{
 document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventListener("click",()=>{
   if(button.dataset.panelNav==="postagens"){showDashboardView("posts");return;}
   if(button.dataset.panelNav==="correio"){location.href="/mailbox";return;}
+  if(button.dataset.panelNav==="comunidade"){location.href="/community";return;}
   const notice=$("dashboardNotice");
   notice.textContent=button.dataset.panelNav+" ainda não está disponível. Esta área será adicionada futuramente.";
   notice?.classList.add("visible");
@@ -1258,6 +1259,7 @@ document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventLis
 document.querySelectorAll("[data-nav]").forEach(button=>button.addEventListener("click",()=>{
   if(button.dataset.nav==="friends"){window.location.assign("/friends");return;}
   if(button.dataset.nav==="mail"){location.href="/mailbox";return;}
+  if(button.dataset.nav==="community"){location.href="/community";return;}
   const labels={mail:"Correio",friends:"Amigos",community:"Comunidade",campaigns:"Campanhas",notifications:"Notificações"};
   const feature=labels[button.dataset.nav]||"Esta área";
   const notice=$("navMessage");
