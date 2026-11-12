@@ -109,7 +109,8 @@ const serverSource = fs.readFileSync("server.js", "utf8");
 assert.match(auth, /HttpOnly; SameSite=Lax; Max-Age=.*Priority=High/);
 assert.match(auth, /process\.env\.NODE_ENV === "production" \|\| process\.env\.RENDER === "true"/);
 assert.match(auth, /app\.use\("\/api", limitApiRequests\(db\), protectApiRequest, parseApiJson\)/);
-assert.match(serverSource, /app\.disable\("x-powered-by"\)/);
+const securityModule = fs.readFileSync("http-security.js", "utf8");
+assert.match(securityModule, /app\.disable\("x-powered-by"\)/);
 assert.match(serverSource, /allowRequest:allowSocketOrigin/);
 
 main().catch(error => {
