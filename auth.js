@@ -328,6 +328,27 @@ async function initializeAuthSchema(db) {
     await db.query("INSERT INTO anitos_schema_migrations(version) VALUES($1) ON CONFLICT DO NOTHING",["0001_legacy_schema"]);
   }
   await db.query("ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS recovery_code_expires_at timestamptz");
+  await db.query("ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS moderation_status text NOT NULL DEFAULT 'active'");
+  await db.query("ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS suspended_until timestamptz");
+  await db.query("ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS moderation_reason text");
+  await db.query(`CREATE TABLE IF NOT EXISTS anitos_reports(
+    id text PRIMARY KEY, reporter_id text NOT NULL REFERENCES anitos_users(id) ON DELETE CASCADE,
+    target_id text NOT NULL REFERENCES anitos_users(id) ON DELETE CASCADE,
+    reason text NOT NULL CHECK(char_length(reason) BETWEEN 3 AND 80),
+    details text NOT NULL DEFAULT '' CHECK(char_length(details)<=1500),
+    status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','resolved')),
+    resolution text, review_note text, reviewed_by text REFERENCES anitos_users(id) ON DELETE SET NULL,
+    reviewed_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), CHECK(reporter_id<>target_id)
+  )`);
+  await db.query("CREATE INDEX IF NOT EXISTS anitos_reports_status_created_idx ON anitos_reports(status,created_at DESC)");
+  await db.query(`CREATE TABLE IF NOT EXISTS anitos_moderation_actions(
+    id text PRIMARY KEY, report_id text REFERENCES anitos_reports(id) ON DELETE SET NULL,
+    target_id text NOT NULL REFERENCES anitos_users(id) ON DELETE CASCADE,
+    actor_id text NOT NULL REFERENCES anitos_users(id) ON DELETE RESTRICT,
+    action text NOT NULL CHECK(action IN ('ban','suspend','warn','dismiss')),
+    reason text NOT NULL DEFAULT '', suspended_until timestamptz, created_at timestamptz NOT NULL DEFAULT now()
+  )`);
+
   await db.query("UPDATE anitos_users SET recovery_code_expires_at=now()+interval '365 days' WHERE recovery_code_hash IS NOT NULL AND recovery_code_expires_at IS NULL");
   await db.query(`CREATE TABLE IF NOT EXISTS anitos_rate_limits(
     key_hash text PRIMARY KEY,
@@ -543,13 +564,17 @@ function registerAuthRoutes(app, express, db) {
       const token = readCookie(req, COOKIE);
       if (!/^[a-f0-9]{64}$/.test(token)) return sendError(res, 401, "Faça login para continuar.");
       const result = await db.query(
-        `SELECT u.id,u.display_name,u.employee_name,u.profile_photo_url,u.profile_banner_url,u.bio,u.profile_fields,u.profile_details,u.motivation,u.profile_complete,u.username,u.public_code,u.recovery_salt,u.recovery_hash,u.recovery_code_salt,u.recovery_code_hash,u.role,u.is_premium,u.is_dev,u.created_at
+        `SELECT u.id,u.display_name,u.employee_name,u.profile_photo_url,u.profile_banner_url,u.bio,u.profile_fields,u.profile_details,u.motivation,u.profile_complete,u.username,u.public_code,u.recovery_salt,u.recovery_hash,u.recovery_code_salt,u.recovery_code_hash,u.role,u.is_premium,u.is_dev,u.moderation_status,u.suspended_until,u.moderation_reason,u.created_at
          FROM anitos_sessions s JOIN anitos_users u ON u.id=s.user_id
          WHERE s.token_hash=$1 AND s.expires_at>now()`,
         [tokenHash(token)]
       );
       if (!result.rows[0]) return sendError(res, 401, "Sua sessão expirou. Entre novamente.");
-      req.user = safeUser(result.rows[0]);
+      const account=result.rows[0];
+      if(account.moderation_status==="banned")return sendError(res,403,"Esta conta foi banida pela equipe de moderação.");
+      if(account.moderation_status==="suspended"&&account.suspended_until&&new Date(account.suspended_until)>new Date())return sendError(res,403,"Esta conta está suspensa até "+new Date(account.suspended_until).toLocaleString("pt-BR")+".");
+      if(account.moderation_status==="suspended"&&account.suspended_until&&new Date(account.suspended_until)<=new Date())await db.query("UPDATE anitos_users SET moderation_status='active',suspended_until=NULL,moderation_reason=NULL WHERE id=$1",[account.id]);
+      req.user = safeUser(account);
       next();
     } catch (err) {
       console.error("[auth] Falha ao validar sessão:", err.message);
@@ -782,6 +807,69 @@ function registerAuthRoutes(app, express, db) {
       console.error("[profile] Falha ao obter frase diária:",err.message);
       return sendError(res,500,"Não foi possível carregar a frase do dia.");
     }
+  });
+
+
+  // Denúncias de contas e fila de revisão exclusiva da equipe DEV.
+  app.post("/api/reports", requireAuth, async (req,res) => {
+    const username=typeof req.body?.targetUsername==="string"?req.body.targetUsername.trim().replace(/^@/,"").toLowerCase():"";
+    const reason=typeof req.body?.reason==="string"?req.body.reason.trim().slice(0,80):"";
+    const details=typeof req.body?.details==="string"?req.body.details.trim().slice(0,1500):"";
+    const allowedReasons=["Assédio ou intimidação","Discurso de ódio","Spam ou conteúdo enganoso","Conteúdo impróprio","Personificação ou fraude","Outro"];
+    if(!/^[a-z0-9_.-]{2,32}$/.test(username)||!allowedReasons.includes(reason))return sendError(res,400,"Informe uma conta e um motivo válido para a denúncia.");
+    try{
+      const target=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) LIMIT 1",[username]);
+      if(!target.rows[0])return sendError(res,404,"Conta não encontrada.");
+      if(target.rows[0].id===req.user.id)return sendError(res,400,"Você não pode denunciar sua própria conta.");
+      const recent=await db.query("SELECT id FROM anitos_reports WHERE reporter_id=$1 AND target_id=$2 AND created_at>now()-interval '24 hours' LIMIT 1",[req.user.id,target.rows[0].id]);
+      if(recent.rows[0])return sendError(res,409,"Você já enviou uma denúncia contra esta conta nas últimas 24 horas.");
+      const id=crypto.randomUUID();
+      await db.query("INSERT INTO anitos_reports(id,reporter_id,target_id,reason,details) VALUES($1,$2,$3,$4,$5)",[id,req.user.id,target.rows[0].id,reason,details]);
+      auditSecurity(req,"moderation.report","success",{reportId:id,targetUsername:username});
+      return res.status(201).json({ok:true,message:"Denúncia enviada ao Correio dos DEV para revisão."});
+    }catch(err){console.error("[reports] Falha ao registrar denúncia:",err.message);return sendError(res,500,"Não foi possível enviar a denúncia.");}
+  });
+
+  app.get("/api/reports", requireAuth, async (req,res) => {
+    if(!req.user.dev)return sendError(res,403,"Acesso restrito à equipe de desenvolvimento.");
+    try{
+      const result=await db.query(`SELECT r.id,r.reason,r.details,r.status,r.resolution,r.review_note,r.created_at,r.reviewed_at,
+        reporter.username AS reporter_username,target.id AS target_id,target.username AS target_username,
+        coalesce(nullif(trim(target.display_name),''),target.employee_name,target.username) AS target_display_name,
+        reviewer.username AS reviewer_username
+        FROM anitos_reports r JOIN anitos_users reporter ON reporter.id=r.reporter_id
+        JOIN anitos_users target ON target.id=r.target_id
+        LEFT JOIN anitos_users reviewer ON reviewer.id=r.reviewed_by
+        ORDER BY CASE WHEN r.status='pending' THEN 0 ELSE 1 END,r.created_at DESC LIMIT 250`);
+      return res.json({reports:result.rows});
+    }catch(err){console.error("[reports] Falha ao listar denúncias:",err.message);return sendError(res,500,"Não foi possível carregar as denúncias.");}
+  });
+
+  app.post("/api/reports/:id/review", requireAuth, async (req,res) => {
+    if(!req.user.dev)return sendError(res,403,"Acesso restrito à equipe de desenvolvimento.");
+    const action=String(req.body?.action||"");
+    const note=typeof req.body?.note==="string"?req.body.note.trim().slice(0,1000):"";
+    const days=Math.max(1,Math.min(365,Number.parseInt(req.body?.days,10)||7));
+    if(!["ban","suspend","warn","dismiss"].includes(action))return sendError(res,400,"Ação de moderação inválida.");
+    const client=await db.connect();
+    try{
+      await client.query("BEGIN");
+      const found=await client.query("SELECT id,target_id,status FROM anitos_reports WHERE id=$1 FOR UPDATE",[req.params.id]);
+      const report=found.rows[0];
+      if(!report){await client.query("ROLLBACK");return sendError(res,404,"Denúncia não encontrada.");}
+      if(report.status!=="pending"){await client.query("ROLLBACK");return sendError(res,409,"Esta denúncia já foi revisada.");}
+      const until=action==="suspend"?new Date(Date.now()+days*86400000):null;
+      if(action==="ban")await client.query("UPDATE anitos_users SET moderation_status='banned',suspended_until=NULL,moderation_reason=$1 WHERE id=$2",[note||"Banimento aplicado após revisão de denúncia.",report.target_id]);
+      if(action==="suspend")await client.query("UPDATE anitos_users SET moderation_status='suspended',suspended_until=$1,moderation_reason=$2 WHERE id=$3",[until,note||"Suspensão aplicada após revisão de denúncia.",report.target_id]);
+      if(action==="warn")await client.query("UPDATE anitos_users SET moderation_reason=$1 WHERE id=$2 AND moderation_status='active'",[note||"A equipe DEV emitiu um aviso para esta conta.",report.target_id]);
+      if(action==="ban"||action==="suspend")await client.query("DELETE FROM anitos_sessions WHERE user_id=$1",[report.target_id]);
+      await client.query("INSERT INTO anitos_moderation_actions(id,report_id,target_id,actor_id,action,reason,suspended_until) VALUES($1,$2,$3,$4,$5,$6,$7)",[crypto.randomUUID(),report.id,report.target_id,req.user.id,action,note,until]);
+      await client.query("UPDATE anitos_reports SET status='resolved',resolution=$1,review_note=$2,reviewed_by=$3,reviewed_at=now() WHERE id=$4",[action,note,req.user.id,report.id]);
+      await client.query("COMMIT");
+      auditSecurity(req,"moderation.review","success",{reportId:report.id,action});
+      return res.json({ok:true,action,suspendedUntil:until});
+    }catch(err){try{await client.query("ROLLBACK")}catch{}console.error("[reports] Falha ao revisar denúncia:",err.message);return sendError(res,500,"Não foi possível concluir a revisão.");}
+    finally{client.release();}
   });
 
   app.get("/api/mail/updates", requireAuth, async (_req,res) => {
