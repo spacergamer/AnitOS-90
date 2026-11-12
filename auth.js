@@ -424,16 +424,16 @@ function validateCampaignData(data) {
   if (!isPlainObject(data.snapshots) || Object.keys(data.snapshots).length > 300) throw new TypeError("A lista de fichas da campanha é inválida.");
   const actIds = new Set();
   for (const act of data.acts) {
-    if (!isPlainObject(act) || typeof act.id !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(act.id) || typeof act.name !== "string" || !act.name.trim() || act.name.length > 120 || actIds.has(act.id)) throw new TypeError("A campanha contém um ato inválido.");
+    if (!isPlainObject(act) || typeof act.id !== "string" || !act.id.trim().length > 0 && act.id.length <= 160 && !/[\u0000-\u001F<>]/.test(act.id) || typeof act.name !== "string" || !act.name.trim() || act.name.length > 120 || actIds.has(act.id)) throw new TypeError("A campanha contém um ato inválido.");
     actIds.add(act.id);
   }
   const chapterIds = new Set();
   for (const chapter of data.chapters) {
-    if (!isPlainObject(chapter) || typeof chapter.id !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(chapter.id) || typeof chapter.name !== "string" || !chapter.name.trim() || chapter.name.length > 160 || typeof chapter.actId !== "string" || !actIds.has(chapter.actId) || chapterIds.has(chapter.id)) throw new TypeError("A campanha contém um capítulo inválido.");
+    if (!isPlainObject(chapter) || typeof chapter.id !== "string" || !chapter.id.trim().length > 0 && chapter.id.length <= 160 && !/[\u0000-\u001F<>]/.test(chapter.id) || typeof chapter.name !== "string" || !chapter.name.trim() || chapter.name.length > 160 || typeof chapter.actId !== "string" || !actIds.has(chapter.actId) || chapterIds.has(chapter.id)) throw new TypeError("A campanha contém um capítulo inválido.");
     chapterIds.add(chapter.id);
   }
   for (const [chapterId, snapshot] of Object.entries(data.snapshots)) {
-    if (!chapterIds.has(chapterId) || !Array.isArray(snapshot) || snapshot.length > 200) throw new TypeError("A campanha contém uma lista de personagens inválida.");
+    if (!chapterId.trim() || chapterId.length > 160 || !Array.isArray(snapshot) || snapshot.length > 200) throw new TypeError("A campanha contém uma lista de personagens inválida.");
     validateJsonTree(snapshot, {maxDepth: 20, maxNodes: 12000, maxArrayLength: 1000, maxObjectKeys: 500, maxStringLength: 20000});
   }
   for (const key of ["extraFriends", "extraEnemies", "extraPets", "shops"]) {
@@ -682,6 +682,11 @@ function registerAuthRoutes(app, express, db) {
 
   app.post("/api/auth/profile",databaseRequired,requireAuth,limitAuthAttempts(db),async(req,res)=>{
     try{
+      if(!hasOnlyKeys(req.body,["displayName","profilePhoto","profileBanner","motivation","profileDetails","customFields"]))return sendError(res,400,"Os campos enviados para o perfil são inválidos.");
+      const allowedProfileKeys=["country","gender","civilStatus","motivation","under18","showAge","childrenVisibility","childrenCount","petsVisibility","petNames","biography","activities","education","college","diploma","course","sector","profession"];
+      if(req.body.profileDetails!==undefined&&(!isPlainObject(req.body.profileDetails)||!Object.keys(req.body.profileDetails).every(key=>allowedProfileKeys.includes(key))))return sendError(res,400,"Os detalhes do perfil contêm campos inválidos.");
+      if(req.body.customFields!==undefined&&(!Array.isArray(req.body.customFields)||req.body.customFields.length>40||req.body.customFields.some(field=>!hasOnlyKeys(field,["label","value"])||typeof field.label!=="string"||typeof field.value!=="string"||field.label.length>40||field.value.length>120)))return sendError(res,400,"Os campos personalizados do perfil são inválidos.");
+      if(["displayName","profilePhoto","profileBanner","motivation"].some(key=>req.body[key]!==undefined&&typeof req.body[key]!=="string"))return sendError(res,400,"Um campo textual do perfil possui formato inválido.");
       const displayName=String(req.body?.displayName||"").trim().replace(/\s+/g," ").slice(0,48);
       const profilePhoto=String(req.body?.profilePhoto||"").trim();
       const profileBanner=String(req.body?.profileBanner||"").trim();
@@ -1240,6 +1245,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/campaigns", requireAuth, async (req, res) => {
+    if (!hasOnlyKeys(req.body, ["title", "campaignPassword"]) || typeof req.body.title !== "string" || typeof req.body.campaignPassword !== "string") return sendError(res, 400, "Os dados da campanha são inválidos.");
     if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem criar campanhas.");
     const title = String(req.body?.title || "").trim().replace(/\s+/g, " ").slice(0, 100);
     const campaignPassword = typeof req.body?.campaignPassword === "string" ? req.body.campaignPassword : "";
@@ -1261,6 +1267,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/campaigns/join", requireAuth, async (req, res) => {
+    if (!hasOnlyKeys(req.body, ["joinCode", "campaignPassword"]) || typeof req.body.joinCode !== "string" || typeof req.body.campaignPassword !== "string") return sendError(res, 400, "Os dados de entrada na campanha são inválidos.");
     if (req.user.role !== "player") return sendError(res, 403, "Somente Jogadores podem entrar em campanhas por código.");
     const joinCode = String(req.body?.joinCode || "").trim().toUpperCase();
     const campaignPassword = typeof req.body?.campaignPassword === "string" ? req.body.campaignPassword : "";
@@ -1301,6 +1308,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.patch("/api/campaigns/:id/password", requireAuth, async (req, res) => {
+    if (!hasOnlyKeys(req.body, ["campaignPassword"]) || typeof req.body.campaignPassword !== "string") return sendError(res, 400, "A senha da campanha possui formato inválido.");
     if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem alterar a senha da campanha.");
     const password = typeof req.body?.campaignPassword === "string" ? req.body.campaignPassword : "";
     if (password.length < 8 || password.length > 128) return sendError(res, 400, "A senha da campanha precisa ter entre 8 e 128 caracteres.");
@@ -1314,6 +1322,9 @@ function registerAuthRoutes(app, express, db) {
 
   app.patch("/api/campaigns/:id", requireAuth, async (req, res) => {
     try {
+      if (!hasOnlyKeys(req.body, ["title", "data"]) || (!Object.hasOwn(req.body, "title") && !Object.hasOwn(req.body, "data"))) return sendError(res, 400, "Os campos enviados para a campanha são inválidos.");
+      if (req.body.title !== undefined && (typeof req.body.title !== "string" || req.body.title.trim().length < 2 || req.body.title.length > 100)) return sendError(res, 400, "O título deve ter entre 2 e 100 caracteres.");
+      if (req.body.data !== undefined) { try { validateCampaignData(req.body.data); } catch (validationError) { return sendError(res, 400, validationError.message); } }
       if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem editar campanhas.");
       const title = req.body?.title === undefined ? null : String(req.body.title).trim().slice(0, 100);
       const data = req.body?.data;
