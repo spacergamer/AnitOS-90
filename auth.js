@@ -48,11 +48,11 @@ async function consumeRateLimit(db, key, limit, windowMs) {
          VALUES($1,now(),1,now())
          ON CONFLICT(key_hash) DO UPDATE SET
            request_count=CASE
-             WHEN anitos_rate_limits.window_started_at <= now()-($2 * interval '1 millisecond') THEN 1
+             WHEN anitos_rate_limits.window_started_at <= now()-($2::double precision * interval '1 millisecond') THEN 1
              ELSE anitos_rate_limits.request_count+1
            END,
            window_started_at=CASE
-             WHEN anitos_rate_limits.window_started_at <= now()-($2 * interval '1 millisecond') THEN now()
+             WHEN anitos_rate_limits.window_started_at <= now()-($2::double precision * interval '1 millisecond') THEN now()
              ELSE anitos_rate_limits.window_started_at
            END,
            updated_at=now()
