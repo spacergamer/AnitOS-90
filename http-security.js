@@ -29,7 +29,7 @@ function buildContentSecurityPolicy(req = {}) {
     `script-src 'self' ${SCRIPT_HASHES.join(" ")}`,
     `script-src-attr ${isBoardDocument(req.path) ? "'unsafe-inline'" : "'none'"}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com data:",
+    "font-src 'self' https://fonts.gstatic.com https://use.typekit.net data:",
     "img-src 'self' data: blob: https:",
     "media-src 'self' data: blob: https:",
     "connect-src 'self' ws: wss:",
