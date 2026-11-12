@@ -25,7 +25,7 @@ const htmlFiles = [
 
 for (const path of htmlFiles) {
   const html = fs.readFileSync(path, "utf8");
-  const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
     .map(match => match[1])
     .filter(script => script.trim());
   for (const script of scripts) {
@@ -43,7 +43,7 @@ assert.match(boardPolicy, /script-src-attr 'unsafe-inline'/);
 assert.match(normalPolicy, /object-src 'none'/);
 assert.match(normalPolicy, /frame-ancestors 'none'/);
 assert.match(normalPolicy, /base-uri 'self'/);
-assert.match(normalPolicy, /frame-src https:\\/\\/www\\.youtube-nocookie\\.com/);
+assert.match(normalPolicy, /frame-src https:\/\/www\.youtube-nocookie\.com/);
 assert.equal(SCRIPT_HASHES.length, 10);
 
 async function main() {
@@ -107,9 +107,9 @@ async function main() {
 const auth = fs.readFileSync("auth.js", "utf8");
 const serverSource = fs.readFileSync("server.js", "utf8");
 assert.match(auth, /HttpOnly; SameSite=Lax; Max-Age=.*Priority=High/);
-assert.match(auth, /process\\.env\\.NODE_ENV === "production" \\|\\| process\\.env\\.RENDER === "true"/);
-assert.match(auth, /app\\.use\\("\\/api", limitApiRequests\\(db\\), protectApiRequest, parseApiJson\\)/);
-assert.match(serverSource, /app\\.disable\\("x-powered-by"\\)/);
+assert.match(auth, /process\.env\.NODE_ENV === "production" \|\| process\.env\.RENDER === "true"/);
+assert.match(auth, /app\.use\("\/api", limitApiRequests\(db\), protectApiRequest, parseApiJson\)/);
+assert.match(serverSource, /app\.disable\("x-powered-by"\)/);
 assert.match(serverSource, /allowRequest:allowSocketOrigin/);
 
 main().catch(error => {
