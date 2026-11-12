@@ -27,7 +27,7 @@ async function main() {
         const user=[...users.values()].find(row=>row.username.toLowerCase()===params[0]);
         return {rows:user?[{id:user.id,recovery_salt:user.recovery_salt,recovery_hash:user.recovery_hash}]:[]};
       }
-      if (sql.includes("UPDATE anitos_users SET recovery_code_salt=$1,recovery_code_hash=$2 WHERE id=$3")) {
+      if (sql.includes("UPDATE anitos_users SET recovery_code_salt=$1,recovery_code_hash=$2")) {
         const user=users.get(params[2]);
         if(user){user.recovery_code_salt=params[0];user.recovery_code_hash=params[1];user.recovery_code_expires_at=new Date(Date.now()+365*24*60*60*1000);}
         return {rows:[]};
@@ -84,18 +84,29 @@ async function main() {
     const reveal=await post("/api/auth/reveal-recovery-code",{
       username,favoriteFood:" pudim ",favoriteAnimal:"AXOLOTE",newRecoveryCode:"BCDEFGHJKLMNPQRS"
     });
-    assert.equal(reveal.status,200,"favorite answers should reveal a freshly generated recovery code");
+    assert.equal(reveal.status,200,"valid recovery answers should register a new code");
     const revealed=await reveal.json();
     assert.equal(Object.hasOwn(revealed,"recoveryCode"),false,"recovery secrets must never be returned by the API");
+    users.get(created.user.id).recovery_code_expires_at=new Date(Date.now()-1000);
+    const expiredCode=await post("/api/auth/recover-account",{
+      username,recoveryCode:"BCDEFGHJKLMNPQRS",
+      password:"NovaSenha123!",confirmPassword:"NovaSenha123!"
+    });
+    assert.equal(expiredCode.status,403,"expired recovery codes must be rejected");
+
+    const renewed=await post("/api/auth/reveal-recovery-code",{
+      username,favoriteFood:"Pudim",favoriteAnimal:"Axolote",newRecoveryCode:"CDEFGHJKLMNPQRST"
+    });
+    assert.equal(renewed.status,200,"valid recovery answers should renew an expired code");
 
     const codeRecovery=await post("/api/auth/recover-account",{
-      username,recoveryCode:"BCDEFGHJKLMNPQRS",
+      username,recoveryCode:"CDEFGHJKLMNPQRST",
       password:"NovaSenha123!",confirmPassword:"NovaSenha123!"
     });
     assert.equal(codeRecovery.status,200,"the recovery code should reset the password");
     assert.equal(sessionDeletes,1,"successful recovery must invalidate existing sessions");
     const reusedCode=await post("/api/auth/recover-account",{
-      username,recoveryCode:"BCDEFGHJKLMNPQRS",
+      username,recoveryCode:"CDEFGHJKLMNPQRST",
       password:"OutraSenha123!",confirmPassword:"OutraSenha123!"
     });
     assert.equal(reusedCode.status,403,"a recovery code must be single-use");
@@ -103,7 +114,7 @@ async function main() {
     const login=await post("/api/auth/login",{username,password:"NovaSenha123!"});
     assert.equal(login.status,200,"the new password must work with username and account number");
     const loginPayload=await login.json();
-    assert.equal(loginPayload.user.credentialsReady,true);
+    assert.equal(loginPayload.user.credentialsReady,false,"the consumed recovery code must be invalidated after password reset");
 
     const oldPassword=await post("/api/auth/login",{username,password:"Senha1234!"});
     assert.equal(oldPassword.status,401,"the old password must stop working after recovery");
