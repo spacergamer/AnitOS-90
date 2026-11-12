@@ -924,7 +924,7 @@ async function loadPublicProfilePage(username){
   $("profileAvatar").src=postAvatar(p.profilePhoto,p.displayName);
   $("profileCover").style.backgroundImage=p.profileBanner?"url("+JSON.stringify(p.profileBanner)+")":"";
   $("profileExtra").textContent="";
-  const isOwnProfile=p.id===currentUser?.id;
+  const isOwnProfile=(p.id!=null&&currentUser?.id!=null&&String(p.id)===String(currentUser.id))||String(p.username||"").trim().toLowerCase()===String(currentUser?.username||"").trim().toLowerCase();
   $("openProfileEditor").hidden=!isOwnProfile;
   $("openProfileEditor").classList.remove("active");
   document.querySelectorAll(".profile-menu-section").forEach((section,index)=>{if(index===0)section.hidden=!isOwnProfile;});
