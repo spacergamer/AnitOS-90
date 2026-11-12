@@ -1,0 +1,104 @@
+"use strict";
+
+const SCRIPT_HASHES = [
+  "'sha256-n+fX9LSR21g/yMlhvEHNR/9kDSLw4tagriqTxXA3TLM='",
+  "'sha256-v+D6tetA96TsYkwPISts/ZGGWjx01W05woYqY3d2c9E='",
+  "'sha256-aFYk0DRhYriDRk8/Nxxv2NNb6R1/ZUzRKsF1cA3xJWQ='",
+  "'sha256-VAhbST48H7T/4QzxnjQGKWZ6uqp/5UBa0hVnyedhKJY='",
+  "'sha256-isGMGmj2s4nLwIDNFfJ6iL4kRqgTP3uaCocF6uAlkgs='",
+  "'sha256-aSwlH64AiaOEsOruqAt5V7PM/EdQHPh7I0iShw85Hs0='",
+  "'sha256-3qwDr8sCzfY7jP6lP5z//cwKdmRE4xnDRxxqWUYNlzU='",
+  "'sha256-hBGHeIQztWAfiQwLsU1SP8C9LeoFSp2ylTwSlZscNSI='",
+  "'sha256-U85bgZs3proQNJSofDrghF42KFr+42t4zr2yhVP0Jss='",
+  "'sha256-2Uxky4g8y1XGFF7opw7+RRSFOVkoAIRXS2omnAgc1Ic='"
+];
+
+function isBoardDocument(pathname) {
+  return pathname === "/board.html" || pathname === "/anitopeboard/" || pathname === "/anitopeboard";
+}
+
+function buildContentSecurityPolicy(req = {}) {
+  const directives = [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    "form-action 'self'",
+    `script-src 'self' ${SCRIPT_HASHES.join(" ")}`,
+    `script-src-attr ${isBoardDocument(req.path) ? "'unsafe-inline'" : "'none'"}`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' data: blob: https:",
+    "connect-src 'self' ws: wss:",
+    "frame-src https://www.youtube-nocookie.com",
+    "manifest-src 'self'"
+  ];
+  return directives.join("; ");
+}
+
+function applyHttpSecurity(app) {
+  app.disable("x-powered-by");
+  app.use((req, res, next) => {
+    res.setHeader("Content-Security-Policy", buildContentSecurityPolicy(req));
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    if (req.secure || process.env.NODE_ENV === "production" || process.env.RENDER === "true") {
+      res.setHeader("Strict-Transport-Security", "max-age=31536000");
+    }
+    next();
+  });
+}
+
+function protectApiRequest(req, res, next) {
+  const method = String(req.method || "GET").toUpperCase();
+  if (["GET", "HEAD", "OPTIONS"].includes(method)) return next();
+
+  const fetchSite = String(req.get("sec-fetch-site") || "").toLowerCase();
+  if (fetchSite === "cross-site") {
+    return res.status(403).json({error: "Requisição de outra origem bloqueada."});
+  }
+
+  const origin = req.get("origin");
+  const referer = req.get("referer");
+  const source = origin || referer;
+  if (source) {
+    try {
+      const sourceUrl = new URL(source);
+      const requestHost = String(req.get("host") || "").toLowerCase();
+      if (!["http:", "https:"].includes(sourceUrl.protocol) || sourceUrl.host.toLowerCase() !== requestHost) {
+        return res.status(403).json({error: "A origem da requisição não é permitida."});
+      }
+    } catch {
+      return res.status(403).json({error: "A origem da requisição é inválida."});
+    }
+  } else if (fetchSite && !["same-origin", "none"].includes(fetchSite)) {
+    return res.status(403).json({error: "A origem da requisição não pôde ser validada."});
+  }
+
+  next();
+}
+
+function allowSocketOrigin(req, callback) {
+  const origin = req.headers.origin;
+  if (!origin) return callback(null, true);
+  try {
+    const parsed = new URL(origin);
+    const requestHost = String(req.headers.host || "").toLowerCase();
+    const allowed = ["http:", "https:"].includes(parsed.protocol) && parsed.host.toLowerCase() === requestHost;
+    return callback(null, allowed);
+  } catch {
+    return callback(null, false);
+  }
+}
+
+module.exports = {
+  SCRIPT_HASHES,
+  isBoardDocument,
+  buildContentSecurityPolicy,
+  applyHttpSecurity,
+  protectApiRequest,
+  allowSocketOrigin
+};
