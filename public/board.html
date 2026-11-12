@@ -2845,35 +2845,35 @@
                 const totalDef = (Number(c.resumo.def) || 0) + (Number(c.resumo.extraDef) || 0);
                 amount = Math.round(Math.max(0, val - totalDef));
                 c.resumo.hp -= amount;
-                msg = `${escapeHtml(c.nome)} recebeu ${amount} DANO (Val:${escapeHtml(val)} - Def:${totalDef}). HP: ${c.resumo.hp}`;
+                msg = `${c.nome} recebeu ${amount} DANO (Val:${val} - Def:${totalDef}). HP: ${c.resumo.hp}`;
                 if (isPlayableChar && c.resumo.hp <= 0) playSoundEffect('monitorbeep');
             } else if (type === 'DANO_NEU') {
                 amount = Math.round(val);
                 c.status.neu = Math.max(0, c.status.neu - amount);
-                msg = `${escapeHtml(c.nome)} sofreu DANO MENTAL. NEU: ${c.status.neu}`;
+                msg = `${c.nome} sofreu DANO MENTAL. NEU: ${c.status.neu}`;
             } else if (type === 'HAZARD') {
                 amount = Math.round(val);
                 c.resumo.hp -= amount;
-                msg = `${escapeHtml(c.nome)} sofreu HAZARD (Ignorou DEF). HP: ${c.resumo.hp}`;
+                msg = `${c.nome} sofreu HAZARD (Ignorou DEF). HP: ${c.resumo.hp}`;
                 if (isPlayableChar && c.resumo.hp <= 0) playSoundEffect('monitorbeep');
             } else if (type === 'HAZARD_CRIT') {
                 amount = Math.round(val * 1.5);
                 c.resumo.hp -= amount;
-                msg = `${escapeHtml(c.nome)} sofreu HAZARD CRÍTICO! Dano(${amount}). HP: ${c.resumo.hp}`;
+                msg = `${c.nome} sofreu HAZARD CRÍTICO! Dano(${amount}). HP: ${c.resumo.hp}`;
                 playSoundEffect('snd_rudebuster_swing');
                 if (isPlayableChar && c.resumo.hp <= 0) playSoundEffect('monitorbeep');
             } else if (type === 'CURA_HP') {
                 amount = Math.round(val);
                 c.resumo.hp = Math.min(c.resumo.hpMax, c.resumo.hp + amount);
-                msg = `${escapeHtml(c.nome)} CUROU ${amount} de HP. Atual: ${c.resumo.hp}`;
+                msg = `${c.nome} CUROU ${amount} de HP. Atual: ${c.resumo.hp}`;
             } else if (type === 'CURA_STA') {
                 amount = Math.round(val);
                 c.resumo.sta = Math.min(c.resumo.staMax, c.resumo.sta + amount);
-                msg = `${escapeHtml(c.nome)} RECUPEROU ${amount} de STA.`;
+                msg = `${c.nome} RECUPEROU ${amount} de STA.`;
             } else if (type === 'CURA_NEU') {
                 amount = Math.round(val);
                 c.status.neu = Math.min(c.status.neuMax, c.status.neu + amount);
-                msg = `${escapeHtml(c.nome)} RECUPEROU ${amount} de NEU.`;
+                msg = `${c.nome} RECUPEROU ${amount} de NEU.`;
             }
 
             logMsg(msg);
