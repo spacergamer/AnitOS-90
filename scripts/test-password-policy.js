@@ -6,6 +6,7 @@ async function main() {
   let databaseWrites = 0;
   const db = {
     async query(sql, params = []) {
+      if (sql.includes("INSERT INTO anitos_rate_limits")) return {rows:[{request_count:1}]};
       databaseWrites++;
       if (sql.includes("INSERT INTO anitos_users")) {
         return {rows: [{
@@ -34,6 +35,7 @@ async function main() {
         username: "policy_" + suffix.replace(/[^a-z0-9]/g, "_"),
         favoriteFood: "Pizza",
         favoriteAnimal: "Gato",
+        recoveryCode: "ABCDEFGHJKLMNPQR",
         password,
         confirmPassword: password
       })
@@ -54,7 +56,7 @@ async function main() {
       const payload = await response.json();
       assert.equal(payload.user.credentialsReady, true, "new account must receive recovery credentials");
       assert.equal(payload.userTag, payload.user.username);
-      assert.match(payload.recoveryCode, /^[A-Z2-9]{16}$/);
+      assert.equal(Object.hasOwn(payload,"recoveryCode"),false,"recovery secrets must not be returned by the API");
       assert.equal(payload.user.publicCode, null, "missing public code must be normalized to null");
     }
     const shortResponse = await register("Ab1!sho", "short");
