@@ -1042,6 +1042,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/posts", requireAuth, limitPostCreation(db), async (req, res) => {
+    if (!hasOnlyKeys(req.body, ["subject", "content", "visibility"]) || typeof req.body.content !== "string" || (req.body.subject !== undefined && (typeof req.body.subject !== "string" || req.body.subject.length > 50)) || (req.body.visibility !== undefined && !["public", "private"].includes(req.body.visibility))) return sendError(res, 400, "Os campos enviados para a publicação são inválidos.");
     const subject = typeof req.body?.subject === "string" ? req.body.subject.trim().slice(0,50) : "";
     const rawContent = typeof req.body?.content === "string" ? req.body.content.trim() : "";
     const content = sanitizeProfileBiography(rawContent).trim();
@@ -1063,6 +1064,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.patch("/api/posts/:id", requireAuth, async (req,res) => {
+    if (!hasOnlyKeys(req.body, ["subject", "content"]) || typeof req.body.content !== "string" || (req.body.subject !== undefined && (typeof req.body.subject !== "string" || req.body.subject.length > 50))) return sendError(res, 400, "Os campos enviados para a postagem são inválidos.");
     const subject=typeof req.body?.subject==="string"?req.body.subject.trim().slice(0,50):"";
     const rawContent=typeof req.body?.content==="string"?req.body.content.trim():"";
     const content=sanitizeProfileBiography(rawContent).trim();
