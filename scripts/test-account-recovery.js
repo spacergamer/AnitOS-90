@@ -32,7 +32,7 @@ async function main() {
         if(user){user.recovery_code_salt=params[0];user.recovery_code_hash=params[1];user.recovery_code_expires_at=new Date(Date.now()+365*24*60*60*1000);}
         return {rows:[]};
       }
-      if (sql.includes("SELECT id,recovery_code_salt,recovery_code_hash FROM anitos_users WHERE lower(username)=$1")) {
+      if (sql.includes("SELECT id,recovery_code_salt,recovery_code_hash,recovery_code_expires_at FROM anitos_users WHERE lower(username)=$1")) {
         const user=[...users.values()].find(row=>row.username.toLowerCase()===params[0]);
         return {rows:user?[{id:user.id,recovery_code_salt:user.recovery_code_salt,recovery_code_hash:user.recovery_code_hash,recovery_code_expires_at:user.recovery_code_expires_at}]:[]};
       }
