@@ -57,7 +57,7 @@ main{width:min(1600px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
   <nav class="site-nav" aria-label="Navegação principal">
     <div class="site-nav-group site-nav-left">
       <a class="site-tab" href="/home">Inicio</a>
-      <a class="site-tab" href="/home?view=profile">Perfil</a>
+      <a class="site-tab" href="/profiles">Perfil</a>
       <a class="site-tab" href="/mailbox">Correio</a>
       <a class="site-tab active" href="/friends" aria-current="page">Amigos</a>
       <a class="site-tab" href="/home?view=community">Comunidade</a>
@@ -94,7 +94,7 @@ main{width:min(1600px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
           <button class="profile-menu-item active" type="button" id="profileHomeButton">perfil</button>
           <button class="profile-menu-item" type="button" data-panel-nav="postagens">postagens</button>
           <button class="profile-menu-item" type="button" data-panel-nav="depoimentos">depoimentos</button>
-          <a class="profile-menu-item" href="/home#campaignsPanel">campanhas</a>
+          <a class="profile-menu-item" href="/profiles#campaignsPanel">campanhas</a>
         </div>
         <div class="profile-menu-section">
           <button class="profile-menu-item" type="button" data-panel-nav="bate-papo">bate-papo</button>
@@ -207,11 +207,12 @@ document.getElementById("friendsAlbum").addEventListener("click",async event=>{
   const extra=[d.country?"Nacionalidade: "+d.country:"",d.gender&&d.gender!=="Não exibir"?"Gênero: "+d.gender:"",d.profession?"Profissão: "+d.profession:d.sector?"Setor: "+d.sector:""].filter(Boolean);
   document.getElementById("profileExtra").textContent=extra.join("\n");
 }catch(e){if(e.status===401){location.replace("/login.html");return}const n=document.getElementById("friendsStatus");n.hidden=false;n.textContent="Não foi possível confirmar sua sessão: "+e.message}})();
-document.getElementById("profileHomeButton").addEventListener("click",()=>{location.href="/home?view=profile";});
+document.getElementById("profileHomeButton").addEventListener("click",()=>{location.href="/profiles";});
 document.getElementById("openProfileEditor").addEventListener("click",()=>{location.href="/profiles?view=edit";});
 document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventListener("click",()=>{
   const view=button.dataset.panelNav;
-  if(view==="postagens"){location.href="/home?view=posts";return;}
+  if(view==="postagens"){location.href="/profiles?view=posts";return;}
+  if(view==="depoimentos"){location.href="/profiles#profileTestimonialsPanel";return;}
   if(view==="correio"){location.href="/mailbox";return;}
   const status=document.getElementById("friendsStatus");
   status.hidden=false;
