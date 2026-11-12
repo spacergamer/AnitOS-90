@@ -2791,24 +2791,24 @@
                 let d20 = Math.floor(Math.random() * 20) + 1;
                 const extraAtk = Number(c.resumo.extraAtk) || 0;
                 result = c.resumo.atk + extraAtk + d20;
-                msg = `${escapeHtml(name)} [ATK]: D20(${d20}) + ATK(${c.resumo.atk}${extraAtk>0?'+'+extraAtk:''}) = DANOA: ${result}`;
+                msg = `${name} [ATK]: D20(${d20}) + ATK(${c.resumo.atk}${extraAtk>0?'+'+extraAtk:''}) = DANOA: ${result}`;
                 if (d20 === 20) msg += " (HAZARD CRÍTICO!)";
                 else if (d20 > 18) msg += " (HAZARD!)";
             } else if (type === 'def') {
                 // Defesa base para uso tático (se houver sorte aplica manual)
                 const extraDef = Number(c.resumo.extraDef) || 0;
                 result = c.resumo.def + extraDef;
-                msg = `${escapeHtml(name)} [DEF]: ${result} (base ${c.resumo.def}${extraDef>0?'+'+extraDef:''}) Pronta para aparar.`;
+                msg = `${name} [DEF]: ${result} (base ${c.resumo.def}${extraDef>0?'+'+extraDef:''}) Pronta para aparar.`;
             } else if (type === 'iq') {
                 // Apply fractional IQ rule: X = (IQ - 100) / 30; success if d6 <= 3 + X
                 const iqVal = Number(c.resumo.iq) || 0;
                 const X = (iqVal - 100) / 30;
                 const lim = 3 + X;
                 let d6 = Math.floor(Math.random() * 6) + 1;
-                msg = `${escapeHtml(name)} [IQ]: D6(${d6}) vs Alvo(${lim.toFixed(2)}). Result: ${d6 <= lim ? 'SUCESSO' : 'FALHA'}`;
+                msg = `${name} [IQ]: D6(${d6}) vs Alvo(${lim.toFixed(2)}). Result: ${d6 <= lim ? 'SUCESSO' : 'FALHA'}`;
             } else if (type === 'agi') {
                 let d20 = Math.floor(Math.random() * 20) + 1;
-                msg = `${escapeHtml(name)} [AGI]: D20(${d20}) vs AGI(${c.resumo.agi}). Result: ${d20 <= c.resumo.agi ? 'SUCESSO' : 'FALHA'}`;
+                msg = `${name} [AGI]: D20(${d20}) vs AGI(${c.resumo.agi}). Result: ${d20 <= c.resumo.agi ? 'SUCESSO' : 'FALHA'}`;
             }
             showLog(); logMsg(msg);
         }
