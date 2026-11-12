@@ -518,6 +518,12 @@ button:disabled{opacity:.6;cursor:wait}
         <div class="orkut-box-title">Correio</div>
         <div class="orkut-box-content mail-panel-content">
           <p class="mail-intro">Atualizações oficiais do site e da sua conta.</p>
+          <section class="mail-dev-composer" id="devReportsPanel" hidden>
+            <h2>Denúncias de contas</h2>
+            <p class="muted">Fila privada de revisão. Somente contas DEV podem acessar estas informações.</p>
+            <div id="devReportsList"><p class="empty-state">Carregando denúncias...</p></div>
+          </section>
+
           <section class="mail-dev-composer" id="mailDevComposer" hidden>
             <h2 id="mailComposerHeading">Publicar atualização</h2>
             <form id="mailUpdateForm">
@@ -682,7 +688,45 @@ async function loadAuthenticatedUser(){
  throw lastError;
 }
 
+
 let editingMailUpdateId=null;
+async function loadDevReports(){
+ const panel=$("devReportsPanel"),host=$("devReportsList");
+ if(!currentUser?.dev||!panel||!host)return;
+ panel.hidden=false;host.replaceChildren();
+ try{
+  const result=await api("/api/reports",{cache:"no-store"}),reports=Array.isArray(result.reports)?result.reports:[];
+  if(!reports.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Nenhuma denúncia recebida.";host.append(empty);return;}
+  reports.forEach(report=>{
+   const card=document.createElement("article");card.className="mail-update";
+   const heading=document.createElement("h3");heading.className="mail-update-title";heading.textContent="@"+report.target_username+" — "+report.reason;
+   const meta=document.createElement("p");meta.className="mail-update-meta";meta.textContent="Denunciante: @"+report.reporter_username+" · "+new Date(report.created_at).toLocaleString("pt-BR")+" · "+(report.status==="pending"?"Pendente":"Revisada");
+   const details=document.createElement("p");details.textContent=report.details||"Nenhuma descrição adicional.";
+   card.append(heading,meta,details);
+   if(report.status==="resolved"){
+    const resolution=document.createElement("p");resolution.textContent="Decisão: "+({ban:"Banimento",suspend:"Suspensão",warn:"Aviso",dismiss:"Arquivada"}[report.resolution]||report.resolution||"Revisada")+(report.reviewer_username?" · DEV: @"+report.reviewer_username:"")+(report.review_note?" · "+report.review_note:"");
+    card.append(resolution);
+   }else{
+    const note=document.createElement("textarea");note.maxLength=1000;note.placeholder="Observação da moderação (opcional)";note.setAttribute("aria-label","Observação da moderação");
+    const actions=document.createElement("div");actions.className="mail-update-actions";
+    const run=async(action,days=7)=>{
+     if(action==="ban"&&!confirm("Banir permanentemente @"+report.target_username+"?"))return;
+     const buttons=[...actions.querySelectorAll("button")];buttons.forEach(button=>button.disabled=true);
+     try{await api("/api/reports/"+encodeURIComponent(report.id)+"/review",{method:"POST",body:JSON.stringify({action,days,note:note.value})});await loadDevReports();}
+     catch(error){alert(error.message);buttons.forEach(button=>button.disabled=false);}
+    };
+    [["ban","Banir"],["suspend","Suspender"],["warn","Avisar"],["dismiss","Arquivar"]].forEach(([action,label])=>{
+     const button=document.createElement("button");button.type="button";button.textContent=label;
+     button.addEventListener("click",()=>run(action,action==="suspend"?Math.max(1,Math.min(365,Number.parseInt(prompt("Duração da suspensão em dias:","7"),10)||7)):7));
+     actions.append(button);
+    });
+    card.append(note,actions);
+   }
+   host.append(card);
+  });
+ }catch(error){const message=document.createElement("p");message.className="empty-state";message.textContent="Não foi possível carregar a fila: "+error.message;host.append(message);}
+}
+
 async function loadMailUpdates(){
  const host=$("mailUpdatesList");host.replaceChildren();
  try{
@@ -1505,7 +1549,7 @@ $("profileForm").addEventListener("submit",async event=>{
   }
 })();
 renderDemoFriends();
-(async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;loadMonthlySummary();pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\/profiles\/([^/]+)\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");showDashboardView("mail");}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
+(async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;loadDevReports();loadMonthlySummary();pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\/profiles\/([^/]+)\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");showDashboardView("mail");}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
 </script>
 </body>
 </html>
