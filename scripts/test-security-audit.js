@@ -40,9 +40,9 @@ async function main() {
     const server = fs.readFileSync("server.js","utf8");
     assert.match(auth,/app\.get\("\/api\/security\/events", requireAuth/);
     assert.match(auth,/if \(!req\.user\.dev\)/);
-    assert.match(auth,/auth\.login", "success"/);
-    assert.match(auth,/auth\.recovery", "success"/);
-    assert.match(auth,/auth\.recovery_code\.rotate", "success"/);
+    assert.match(auth,/auth\.login",\s*"success"/);
+    assert.match(auth,/auth\.recovery",\s*"success"/);
+    assert.match(auth,/auth\.recovery_code\.rotate",\s*"success"/);
     assert.match(http,/security\.csrf/);
     assert.match(server,/security\.socket_origin/);
     console.log("Security audit logging and access-control tests passed.");
