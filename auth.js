@@ -822,7 +822,7 @@ function registerAuthRoutes(app, express, db) {
     const username=typeof req.body?.targetUsername==="string"?req.body.targetUsername.trim().replace(/^@/,"").toLowerCase():"";
     const reason=typeof req.body?.reason==="string"?req.body.reason.trim().slice(0,80):"";
     const details=typeof req.body?.details==="string"?req.body.details.trim().slice(0,1500):"";
-    const allowedReasons=["Assédio ou intimidação","Discurso de ódio","Spam ou conteúdo enganoso","Conteúdo impróprio","Personificação ou fraude","Outro"];
+    const allowedReasons=["Ofensivo ou discurso de ódio","Assédio ou ameaça","Spam ou propaganda","Nudez ou conteúdo sexual","Violência","Outro motivo"];
     if(!/^[a-z0-9_.-]{2,32}$/.test(username)||!allowedReasons.includes(reason))return sendError(res,400,"Informe uma conta e um motivo válido para a denúncia.");
     try{
       const target=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) LIMIT 1",[username]);
