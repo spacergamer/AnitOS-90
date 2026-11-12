@@ -60,7 +60,7 @@ main{width:min(1600px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
       <a class="site-tab" href="/profiles">Perfil</a>
       <a class="site-tab" href="/mailbox">Correio</a>
       <a class="site-tab active" href="/friends" aria-current="page">Amigos</a>
-      <button class="site-tab" type="button">Comunidade</button>
+      <a class="site-tab" href="/community">Comunidades</a>
       <button class="site-tab" type="button">Campanhas</button>
       <button class="site-tab" type="button">Notificações</button>
     </div>
@@ -214,6 +214,7 @@ document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventLis
   if(view==="postagens"){location.href="/profiles?view=posts";return;}
   if(view==="depoimentos"){location.href="/profiles#scraps";return;}
   if(view==="correio"){location.href="/mailbox";return;}
+  if(view==="comunidade"){location.href="/community";return;}
   const status=document.getElementById("friendsStatus");
   status.hidden=false;
   status.textContent=view+" ainda não está disponível nesta página.";
