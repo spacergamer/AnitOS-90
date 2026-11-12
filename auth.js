@@ -424,12 +424,12 @@ function validateCampaignData(data) {
   if (!isPlainObject(data.snapshots) || Object.keys(data.snapshots).length > 300) throw new TypeError("A lista de fichas da campanha é inválida.");
   const actIds = new Set();
   for (const act of data.acts) {
-    if (!isPlainObject(act) || typeof act.id !== "string" || !act.id.trim().length > 0 && act.id.length <= 160 && !/[\u0000-\u001F<>]/.test(act.id) || typeof act.name !== "string" || !act.name.trim() || act.name.length > 120 || actIds.has(act.id)) throw new TypeError("A campanha contém um ato inválido.");
+    if (!isPlainObject(act) || typeof act.id !== "string" || !act.id.trim() || act.id.length > 160 || /[\u0000-\u001F<>]/.test(act.id) || typeof act.name !== "string" || !act.name.trim() || act.name.length > 120 || actIds.has(act.id)) throw new TypeError("A campanha contém um ato inválido.");
     actIds.add(act.id);
   }
   const chapterIds = new Set();
   for (const chapter of data.chapters) {
-    if (!isPlainObject(chapter) || typeof chapter.id !== "string" || !chapter.id.trim().length > 0 && chapter.id.length <= 160 && !/[\u0000-\u001F<>]/.test(chapter.id) || typeof chapter.name !== "string" || !chapter.name.trim() || chapter.name.length > 160 || typeof chapter.actId !== "string" || !actIds.has(chapter.actId) || chapterIds.has(chapter.id)) throw new TypeError("A campanha contém um capítulo inválido.");
+    if (!isPlainObject(chapter) || typeof chapter.id !== "string" || !chapter.id.trim() || chapter.id.length > 160 || /[\u0000-\u001F<>]/.test(chapter.id) || typeof chapter.name !== "string" || !chapter.name.trim() || chapter.name.length > 160 || typeof chapter.actId !== "string" || !actIds.has(chapter.actId) || chapterIds.has(chapter.id)) throw new TypeError("A campanha contém um capítulo inválido.");
     chapterIds.add(chapter.id);
   }
   for (const [chapterId, snapshot] of Object.entries(data.snapshots)) {
