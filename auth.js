@@ -338,6 +338,7 @@ async function initializeAuthSchema(db) {
   await db.query("CREATE TABLE IF NOT EXISTS anitos_security_events(id bigserial PRIMARY KEY,event_type text NOT NULL,outcome text NOT NULL CHECK(outcome IN ('success','failure','blocked','error')),ip_hash text,identity_hash text,route text NOT NULL DEFAULT '',metadata jsonb NOT NULL DEFAULT '{}'::jsonb,created_at timestamptz NOT NULL DEFAULT now())");
   await db.query("CREATE INDEX IF NOT EXISTS anitos_security_events_created_idx ON anitos_security_events(created_at DESC)");
   await db.query("CREATE INDEX IF NOT EXISTS anitos_security_events_type_created_idx ON anitos_security_events(event_type,created_at DESC)");
+  await db.query("DELETE FROM anitos_security_events WHERE created_at < now()-interval '90 days'");
   const fs=require("node:fs"),path=require("node:path"),dir=path.join(__dirname,"migrations");
   if(!fs.existsSync(dir))return;
   for(const file of fs.readdirSync(dir).filter(name=>/^\d+_.+\.sql$/.test(name)).sort()){
@@ -1800,4 +1801,4 @@ function normalizeBoardCharacters(snapshot) {
   });
 }
 
-module.exports = {initializeAuthSchema, registerAuthRoutes, normalizeBoardCharacters, assertJsonDepth, validateJsonTree, validateCampaignData, resolveApiBodyLimit, hasOnlyKeys, consumeRateLimit};
+module.exports = {initializeAuthSchema, registerAuthRoutes, normalizeBoardCharacters, assertJsonDepth, validateJsonTree, validateCampaignData, resolveApiBodyLimit, hasOnlyKeys, consumeRateLimit, limitAuthAttempts, limitPostCreation};
