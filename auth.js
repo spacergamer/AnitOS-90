@@ -514,12 +514,12 @@ function registerAuthRoutes(app, express, db) {
            WHERE id=$3 AND recovery_code_salt=$4 AND recovery_code_hash=$5 AND recovery_code_expires_at>now()
            RETURNING id
          ), deleted AS (
-           DELETE FROM anitos_sessions WHERE user_id IN (SELECT id FROM consumed)
+           DELETE FROM anitos_sessions WHERE user_id IN (SELECT id FROM consumed) RETURNING user_id
          )
          SELECT id FROM consumed`,
         [salt,hash,user.id,user.recovery_code_salt,user.recovery_code_hash]
       );
-      if(!consumed.rows[0])return sendError(res,403,"Os dados de recuperação não correspondem ou o código expirou/ já foi utilizado.");
+      if(!consumed.rows[0])return sendError(res,403,"Os dados de recuperação não correspondem ou o código expirou ou já foi utilizado.");
       clearSessionCookie(res);
       return res.json({ok:true,message:"Senha redefinida. O código de recuperação foi invalidado. Entre com suas novas credenciais."});
     } catch (err) {
