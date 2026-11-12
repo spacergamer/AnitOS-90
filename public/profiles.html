@@ -1052,7 +1052,8 @@ async function refreshSocialActions(username){
   const friend=$("friendActionButton"),block=$("blockActionButton");
   friend.disabled=["self","friends","blocked","blocked_by_them"].includes(state);
   friend.textContent=state==="friends"?"Amigos":state==="sent"?"Cancelar pedido":state==="received"?"Aceitar pedido":"Adicionar amigo";
-  block.disabled=state==="blocked"||state==="blocked_by_them"||state==="self";\n  $("reportProfileButton").disabled=state==="self";
+  block.disabled=state==="blocked"||state==="blocked_by_them"||state==="self";
+  $("reportProfileButton").disabled=state==="self";
   block.textContent=state==="blocked"?"Bloqueado":state==="blocked_by_them"?"Indisponível":"Bloquear";
   friend.dataset.relationship=state;
   block.dataset.relationship=state;
