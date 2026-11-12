@@ -1,0 +1,27 @@
+name: Security P0 validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - "security/**"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Node.js checks and regression tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run syntax checks and regression suite
+        run: npm test
