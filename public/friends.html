@@ -208,7 +208,7 @@ document.getElementById("friendsAlbum").addEventListener("click",async event=>{
   document.getElementById("profileExtra").textContent=extra.join("\n");
 }catch(e){if(e.status===401){location.replace("/login.html");return}const n=document.getElementById("friendsStatus");n.hidden=false;n.textContent="Não foi possível confirmar sua sessão: "+e.message}})();
 document.getElementById("profileHomeButton").addEventListener("click",()=>{location.href="/profiles";});
-document.getElementById("openProfileEditor").addEventListener("click",()=>{location.href="/profiles?edit=1";});
+document.getElementById("openProfileEditor").addEventListener("click",()=>{location.href="/profiles?view=edit";});
 document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventListener("click",()=>{
   const view=button.dataset.panelNav;
   if(view==="postagens"){location.href="/home?view=posts";return;}
