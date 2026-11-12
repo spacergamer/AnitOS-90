@@ -1797,4 +1797,4 @@ function normalizeBoardCharacters(snapshot) {
   });
 }
 
-module.exports = {initializeAuthSchema, registerAuthRoutes, normalizeBoardCharacters, assertJsonDepth, validateJsonTree, validateCampaignData, resolveApiBodyLimit, hasOnlyKeys};
+module.exports = {initializeAuthSchema, registerAuthRoutes, normalizeBoardCharacters, assertJsonDepth, validateJsonTree, validateCampaignData, resolveApiBodyLimit, hasOnlyKeys, consumeRateLimit};
