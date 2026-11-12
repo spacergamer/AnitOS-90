@@ -833,7 +833,7 @@ function registerAuthRoutes(app, express, db) {
       const id=crypto.randomUUID();
       await db.query("INSERT INTO anitos_reports(id,reporter_id,target_id,reason,details) VALUES($1,$2,$3,$4,$5)",[id,req.user.id,target.rows[0].id,reason,details]);
       auditSecurity(req,"moderation.report","success",{reportId:id,targetUsername:username});
-      return res.status(201).json({ok:true,message:"Denúncia enviada ao Correio dos DEV para revisão."});
+      return res.status(201).json({ok:true,message:"Denúncia enviada. Aguarde a avaliação dos moderadores."});
     }catch(err){console.error("[reports] Falha ao registrar denúncia:",err.message);return sendError(res,500,"Não foi possível enviar a denúncia.");}
   });
 
