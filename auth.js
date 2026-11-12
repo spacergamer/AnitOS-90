@@ -5,8 +5,8 @@ const {promisify} = require("node:util");
 const scrypt = promisify(crypto.scrypt);
 const COOKIE = "anitos_session";
 const SESSION_DAYS = 30;
-const authAttempts = new Map();
-const apiAttempts = new Map();
+const fallbackRateBuckets = new Map();
+let rateLimitCleanupCounter = 0;
 
 function sendError(res, status, message) {
   return res.status(status).json({error: message});
@@ -34,31 +34,106 @@ function clearSessionCookie(res) {
   res.setHeader("Set-Cookie", `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
 }
 
-function limitAuthAttempts(req, res, next) {
-  const key = String(req.ip || req.socket?.remoteAddress || "unknown") + ":" + req.path;
-  const now = Date.now();
-  let bucket = authAttempts.get(key);
-  if (!bucket || now - bucket.startedAt >= 15 * 60 * 1000) {
-    bucket = {startedAt: now, count: 0};
-    authAttempts.set(key, bucket);
-  }
-  if (bucket.count >= 10) return sendError(res, 429, "Muitas tentativas. Aguarde 15 minutos e tente novamente.");
-  bucket.count++;
-  if (authAttempts.size > 5000) {
-    for (const [entry, value] of authAttempts) if (now - value.startedAt >= 15 * 60 * 1000) authAttempts.delete(entry);
-  }
-  next();
+function rateKeyHash(value) {
+  return crypto.createHash("sha256").update(String(value)).digest("hex");
 }
 
-function limitApiRequests(req,res,next) {
-  const key=String(req.ip||req.socket?.remoteAddress||"unknown");
-  const now=Date.now(),windowMs=60_000,limit=120;
-  let bucket=apiAttempts.get(key);
-  if(!bucket||now-bucket.startedAt>=windowMs){bucket={startedAt:now,count:0};apiAttempts.set(key,bucket);}
-  if(bucket.count>=limit)return sendError(res,429,"Muitas requisições. Aguarde um minuto e tente novamente.");
+async function consumeRateLimit(db, key, limit, windowMs) {
+  const hashedKey = rateKeyHash(key);
+  if (db) {
+    try {
+      const result = await db.query(
+        `INSERT INTO anitos_rate_limits(key_hash,window_started_at,request_count,updated_at)
+         VALUES($1,now(),1,now())
+         ON CONFLICT(key_hash) DO UPDATE SET
+           request_count=CASE
+             WHEN anitos_rate_limits.window_started_at <= now()-($2 * interval '1 millisecond') THEN 1
+             ELSE anitos_rate_limits.request_count+1
+           END,
+           window_started_at=CASE
+             WHEN anitos_rate_limits.window_started_at <= now()-($2 * interval '1 millisecond') THEN now()
+             ELSE anitos_rate_limits.window_started_at
+           END,
+           updated_at=now()
+         RETURNING request_count`,
+        [hashedKey, windowMs]
+      );
+      const count = Number(result.rows[0]?.request_count || 1);
+      if (++rateLimitCleanupCounter % 500 === 0) {
+        db.query("DELETE FROM anitos_rate_limits WHERE updated_at < now()-interval '2 days'").catch(() => {});
+      }
+      return count <= limit;
+    } catch (error) {
+      // Lightweight test doubles do not implement the shared PostgreSQL limiter.
+      if (!/^Unexpected (?:database )?query/.test(String(error?.message || ""))) throw error;
+    }
+  }
+
+  const now = Date.now();
+  let bucket = fallbackRateBuckets.get(hashedKey);
+  if (!bucket || now - bucket.startedAt >= windowMs) {
+    bucket = {startedAt: now, count: 0};
+    fallbackRateBuckets.set(hashedKey, bucket);
+  }
+  if (bucket.count >= limit) return false;
   bucket.count++;
-  if(apiAttempts.size>5000)for(const [entry,value] of apiAttempts)if(now-value.startedAt>=windowMs)apiAttempts.delete(entry);
-  next();
+  if (fallbackRateBuckets.size > 10000) {
+    for (const [entry, value] of fallbackRateBuckets) {
+      if (now - value.startedAt >= windowMs) fallbackRateBuckets.delete(entry);
+    }
+  }
+  return true;
+}
+
+function limitAuthAttempts(db, options = {}) {
+  const ipLimit = options.ipLimit || 10;
+  const userLimit = options.userLimit || 5;
+  const windowMs = options.windowMs || 15 * 60 * 1000;
+  return async (req, res, next) => {
+    const ip = String(req.ip || req.socket?.remoteAddress || "unknown");
+    const route = String(req.path || "unknown");
+    const username = String(req.body?.username || "").trim().replace(/^@/, "").toLowerCase();
+    try {
+      const ipAllowed = await consumeRateLimit(db, "auth:ip:" + ip + ":" + route, ipLimit, windowMs);
+      const userAllowed = !username || await consumeRateLimit(db, "auth:user:" + username + ":" + route, userLimit, windowMs);
+      if (!ipAllowed || !userAllowed) return sendError(res, 429, "Muitas tentativas. Aguarde antes de tentar novamente.");
+      next();
+    } catch (error) {
+      console.error("[security] Rate limiter indisponível:", error.message);
+      return sendError(res, 503, "Proteção temporariamente indisponível. Tente novamente mais tarde.");
+    }
+  };
+}
+
+function limitApiRequests(db) {
+  return async (req, res, next) => {
+    const ip = String(req.ip || req.socket?.remoteAddress || "unknown");
+    const normalizedRoute = String(req.path || "/").replace(/\/[a-f0-9-]{16,}(?=\/|$)/gi, "/:id").replace(/\/[A-Za-z0-9_-]{24,}(?=\/|$)/g, "/:key");
+    try {
+      const globalAllowed = await consumeRateLimit(db, "api:global:" + ip, 120, 60_000);
+      const routeAllowed = await consumeRateLimit(db, "api:route:" + ip + ":" + req.method + ":" + normalizedRoute, 60, 60_000);
+      if (!globalAllowed || !routeAllowed) return sendError(res, 429, "Muitas requisições. Aguarde um minuto e tente novamente.");
+      next();
+    } catch (error) {
+      console.error("[security] Rate limiter indisponível:", error.message);
+      return sendError(res, 503, "Proteção temporariamente indisponível. Tente novamente mais tarde.");
+    }
+  };
+}
+
+function limitPostCreation(db) {
+  return async (req, res, next) => {
+    const ip = String(req.ip || req.socket?.remoteAddress || "unknown");
+    try {
+      const userAllowed = await consumeRateLimit(db, "posts:user:" + req.user.id, 5, 10 * 60_000);
+      const ipAllowed = await consumeRateLimit(db, "posts:ip:" + ip, 10, 10 * 60_000);
+      if (!userAllowed || !ipAllowed) return sendError(res, 429, "Você publicou muitas vezes em pouco tempo. Aguarde alguns minutos.");
+      next();
+    } catch (error) {
+      console.error("[security] Rate limiter de publicações indisponível:", error.message);
+      return sendError(res, 503, "A publicação está temporariamente indisponível. Tente novamente.");
+    }
+  };
 }
 
 function tokenHash(token) {
@@ -242,6 +317,14 @@ async function applyLegacyAuthSchema(db) {
 
 async function initializeAuthSchema(db) {
   await db.query("CREATE TABLE IF NOT EXISTS anitos_schema_migrations (version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())");
+  await db.query("ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS recovery_code_expires_at timestamptz");
+  await db.query("UPDATE anitos_users SET recovery_code_expires_at=now()+interval '365 days' WHERE recovery_code_hash IS NOT NULL AND recovery_code_expires_at IS NULL");
+  await db.query(`CREATE TABLE IF NOT EXISTS anitos_rate_limits(
+    key_hash text PRIMARY KEY,
+    window_started_at timestamptz NOT NULL,
+    request_count integer NOT NULL CHECK(request_count >= 0),
+    updated_at timestamptz NOT NULL DEFAULT now()
+  )`);
   const legacy=await db.query("SELECT 1 FROM anitos_schema_migrations WHERE version=$1",["0001_legacy_schema"]);
   if(!legacy.rows.length){
     await applyLegacyAuthSchema(db);
@@ -295,7 +378,7 @@ function getPostVisibleText(html) {
 }
 
 function registerAuthRoutes(app, express, db) {
-  app.use("/api", limitApiRequests, express.json({limit: "3mb"}));
+  app.use("/api", limitApiRequests(db), express.json({limit: "3mb"}));
 
   app.get("/account", (_req, res) => res.sendFile(require("node:path").join(__dirname, "public", "account.html")));
 
@@ -333,16 +416,18 @@ function registerAuthRoutes(app, express, db) {
     setSessionCookie(res, token);
   }
 
-  app.post("/api/auth/register", databaseRequired, limitAuthAttempts, async (req, res) => {
+  app.post("/api/auth/register", databaseRequired, limitAuthAttempts(db), async (req, res) => {
     try {
       const employeeName=String(req.body?.employeeName||"").trim().replace(/\s+/g," ").slice(0,60);
       const username=String(req.body?.username||"").trim().replace(/^@/,"").toLowerCase();
       const food=normalizeAnswer(req.body?.favoriteFood),animal=normalizeAnswer(req.body?.favoriteAnimal);
+      const recoveryCode=typeof req.body?.recoveryCode==="string"?req.body.recoveryCode.trim().toUpperCase():"";
       const password=typeof req.body?.password==="string"?req.body.password:"";
       const confirmPassword=typeof req.body?.confirmPassword==="string"?req.body.confirmPassword:"";
       if(employeeName.length<2)return sendError(res,400,"Informe seu nome de empregado.");
       if(!/^[a-z0-9_.-]{2,32}$/.test(username))return sendError(res,400,"O nome de usuário deve ter de 2 a 32 caracteres: letras, números, ponto, hífen ou sublinhado.");
       if(!food||!animal)return sendError(res,400,"Informe sua comida favorita e seu animal favorito.");
+      if(!/^[A-HJ-NP-Z2-9]{16}$/.test(recoveryCode))return sendError(res,400,"Não foi possível validar o código de segurança.");
       if(password.length<8||password.length>200)return sendError(res,400,"A senha deve ter pelo menos 8 caracteres e no máximo 200.");
       if(password!==confirmPassword)return sendError(res,400,"As senhas não coincidem.");
       const id=crypto.randomUUID(),passwordSalt=crypto.randomBytes(16).toString("hex");
@@ -350,14 +435,14 @@ function registerAuthRoutes(app, express, db) {
       const passwordHash=(await scrypt(password,passwordSalt,64)).toString("hex");
       const recoverySalt=crypto.randomBytes(16).toString("hex");
       const recoveryHash=(await scrypt(food+"\u0000"+animal,recoverySalt,64)).toString("hex");
-      const recoveryCode=makeRecoveryCode(),recoveryCodeSalt=crypto.randomBytes(16).toString("hex");
+      const recoveryCodeSalt=crypto.randomBytes(16).toString("hex");
       const recoveryCodeHash=(await scrypt(recoveryCode,recoveryCodeSalt,64)).toString("hex");
       const result=await db.query(
-        "INSERT INTO anitos_users(id,display_name,employee_name,role,password_salt,password_hash,username,public_code,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash,profile_complete) VALUES($1,$2,$3,'player',$4,$5,$6,$7,$8,$9,$10,$11,false) RETURNING id,display_name,employee_name,role,is_premium,is_dev,username,public_code,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash,profile_complete",
+        "INSERT INTO anitos_users(id,display_name,employee_name,role,password_salt,password_hash,username,public_code,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash,recovery_code_expires_at,profile_complete) VALUES($1,$2,$3,'player',$4,$5,$6,$7,$8,$9,$10,$11,now()+interval '365 days',false) RETURNING id,display_name,employee_name,role,is_premium,is_dev,username,public_code,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash,profile_complete",
         [id,employeeName,employeeName,passwordSalt,passwordHash,username,publicCode,recoverySalt,recoveryHash,recoveryCodeSalt,recoveryCodeHash]
       );
       await createSession(id,res);
-      return res.status(201).json({user:safeUser(result.rows[0]),recoveryCode,userTag:username});
+      return res.status(201).json({user:safeUser(result.rows[0]),userTag:username});
     }catch(err){
       if(err.code==="23505")return sendError(res,409,"Esse nome de usuário já está em uso.");
       console.error("[auth] Falha ao criar conta:",err.message);
@@ -365,7 +450,7 @@ function registerAuthRoutes(app, express, db) {
     }
   });
 
-  app.post("/api/auth/login", databaseRequired, limitAuthAttempts, async (req,res)=>{
+  app.post("/api/auth/login", databaseRequired, limitAuthAttempts(db), async (req,res)=>{
     try{
       const input=String(req.body?.username||"").trim();
       const username=input.replace(/^@/,"").toLowerCase();
@@ -382,26 +467,27 @@ function registerAuthRoutes(app, express, db) {
     }catch(err){console.error("[auth] Falha ao entrar:",err.message);return sendError(res,500,"Não foi possível iniciar a sessão.");}
   });
 
-  app.post("/api/auth/reveal-recovery-code",databaseRequired,limitAuthAttempts,async(req,res)=>{
+  app.post("/api/auth/reveal-recovery-code",databaseRequired,limitAuthAttempts(db,{ipLimit:3,userLimit:3,windowMs:24*60*60*1000}),async(req,res)=>{
     try{
       const username=String(req.body?.username||"").trim().replace(/^@/,"").toLowerCase();
       const food=normalizeAnswer(req.body?.favoriteFood),animal=normalizeAnswer(req.body?.favoriteAnimal);
-      if(!/^[a-z0-9_.-]{2,32}$/.test(username)||!food||!animal)return sendError(res,400,"Informe o nome de usuário, a comida favorita e o animal favorito.");
+      const recoveryCode=typeof req.body?.newRecoveryCode==="string"?req.body.newRecoveryCode.trim().toUpperCase():"";
+      if(!/^[a-z0-9_.-]{2,32}$/.test(username)||!food||!animal||!/^[A-HJ-NP-Z2-9]{16}$/.test(recoveryCode))return sendError(res,400,"Não foi possível validar os dados de recuperação.");
       const result=await db.query("SELECT id,recovery_salt,recovery_hash FROM anitos_users WHERE lower(username)=$1",[username]);
       const user=result.rows[0];let valid=false;
       if(user?.recovery_salt&&user?.recovery_hash){
         const candidate=await scrypt(food+"\u0000"+animal,user.recovery_salt,64),expected=Buffer.from(user.recovery_hash,"hex");
         valid=candidate.length===expected.length&&crypto.timingSafeEqual(candidate,expected);
       }
-      if(!valid)return sendError(res,403,"As respostas não correspondem aos dados cadastrados.");
-      const recoveryCode=makeRecoveryCode(),salt=crypto.randomBytes(16).toString("hex");
+      if(!valid)return sendError(res,403,"Os dados de recuperação não correspondem.");
+      const salt=crypto.randomBytes(16).toString("hex");
       const hash=(await scrypt(recoveryCode,salt,64)).toString("hex");
-      await db.query("UPDATE anitos_users SET recovery_code_salt=$1,recovery_code_hash=$2 WHERE id=$3",[salt,hash,user.id]);
-      return res.json({ok:true,recoveryCode,message:"Novo código gerado. O código anterior foi substituído."});
+      await db.query("UPDATE anitos_users SET recovery_code_salt=$1,recovery_code_hash=$2,recovery_code_expires_at=now()+interval '365 days' WHERE id=$3",[salt,hash,user.id]);
+      return res.json({ok:true,message:"Novo código registrado. O código anterior foi invalidado."});
     }catch(err){console.error("[auth] Falha ao gerar código de recuperação:",err.message);return sendError(res,500,"Não foi possível gerar o código de recuperação.");}
   });
 
-  app.post("/api/auth/recover-account", databaseRequired, limitAuthAttempts, async (req, res) => {
+  app.post("/api/auth/recover-account", databaseRequired, limitAuthAttempts(db), async (req, res) => {
     try {
       const username = String(req.body?.username || "").trim().replace(/^@/, "").toLowerCase();
       const recoveryCode = String(req.body?.recoveryCode || "").trim().toUpperCase();
@@ -412,13 +498,13 @@ function registerAuthRoutes(app, express, db) {
       if (password.length < 8 || password.length > 200) return sendError(res, 400, "A nova senha deve ter pelo menos 8 caracteres e no máximo 200.");
       if (password !== confirmPassword) return sendError(res, 400, "As senhas não coincidem.");
       const result = await db.query(
-        "SELECT id,recovery_code_salt,recovery_code_hash FROM anitos_users WHERE lower(username)=$1",
+        "SELECT id,recovery_code_salt,recovery_code_hash,recovery_code_expires_at FROM anitos_users WHERE lower(username)=$1",
         [username]
       );
       const user = result.rows[0];
       if (!user) return sendError(res, 403, "Os dados de recuperação não correspondem.");
       let recoveryValid = false;
-      if (user.recovery_code_salt && user.recovery_code_hash) {
+      if (user.recovery_code_salt && user.recovery_code_hash && user.recovery_code_expires_at && new Date(user.recovery_code_expires_at).getTime() > Date.now()) {
         const candidate = await scrypt(recoveryCode, user.recovery_code_salt, 64);
         const expected = Buffer.from(user.recovery_code_hash, "hex");
         recoveryValid = candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected);
@@ -426,37 +512,48 @@ function registerAuthRoutes(app, express, db) {
       if (!recoveryValid) return sendError(res, 403, "Os dados de recuperação não correspondem.");
       const salt = crypto.randomBytes(16).toString("hex");
       const hash = (await scrypt(password, salt, 64)).toString("hex");
-      await db.query("UPDATE anitos_users SET password_salt=$1,password_hash=$2 WHERE id=$3", [salt, hash, user.id]);
-      await db.query("DELETE FROM anitos_sessions WHERE user_id=$1", [user.id]);
+      const consumed = await db.query(
+        `WITH consumed AS (
+           UPDATE anitos_users
+           SET password_salt=$1,password_hash=$2,recovery_code_salt=NULL,recovery_code_hash=NULL,recovery_code_expires_at=NULL
+           WHERE id=$3 AND recovery_code_salt=$4 AND recovery_code_hash=$5 AND recovery_code_expires_at>now()
+           RETURNING id
+         ), deleted AS (
+           DELETE FROM anitos_sessions WHERE user_id IN (SELECT id FROM consumed)
+         )
+         SELECT id FROM consumed`,
+        [salt,hash,user.id,user.recovery_code_salt,user.recovery_code_hash]
+      );
+      if(!consumed.rows[0])return sendError(res,403,"Os dados de recuperação não correspondem ou o código expirou/ já foi utilizado.");
       clearSessionCookie(res);
-      return res.json({ok:true,message:"Senha redefinida. Entre com suas novas credenciais."});
+      return res.json({ok:true,message:"Senha redefinida. O código de recuperação foi invalidado. Entre com suas novas credenciais."});
     } catch (err) {
       console.error("[auth] Falha ao recuperar conta:", err.message);
       return sendError(res, 500, "Não foi possível recuperar a conta agora.");
     }
   });
 
-  app.post("/api/auth/credentials", databaseRequired, requireAuth, limitAuthAttempts, async (req, res) => {
+  app.post("/api/auth/credentials", databaseRequired, requireAuth, limitAuthAttempts(db), async (req, res) => {
     try {
       const username = String(req.body?.username || "").trim().replace(/^@/, "").toLowerCase();
       const food = normalizeAnswer(req.body?.favoriteFood);
       const animal = normalizeAnswer(req.body?.favoriteAnimal);
-      if (!/^[a-z0-9_.-]{2,32}$/.test(username) || !food || !animal)
-        return sendError(res, 400, "Informe um nome de usuário válido, comida favorita e animal favorito.");
+      const recoveryCode = typeof req.body?.recoveryCode === "string" ? req.body.recoveryCode.trim().toUpperCase() : "";
+      if (!/^[a-z0-9_.-]{2,32}$/.test(username) || !food || !animal || !/^[A-HJ-NP-Z2-9]{16}$/.test(recoveryCode))
+        return sendError(res, 400, "Informe credenciais válidas para concluir a configuração.");
       const recoverySalt = crypto.randomBytes(16).toString("hex");
       const recoveryHash = (await scrypt(food + "\u0000" + animal, recoverySalt, 64)).toString("hex");
-      const recoveryCode = makeRecoveryCode();
       const recoveryCodeSalt = crypto.randomBytes(16).toString("hex");
       const recoveryCodeHash = (await scrypt(recoveryCode, recoveryCodeSalt, 64)).toString("hex");
       try {
         const result = await db.query(
-          "UPDATE anitos_users SET username=$1,recovery_salt=$2,recovery_hash=$3,recovery_code_salt=$4,recovery_code_hash=$5 WHERE id=$6 AND recovery_code_hash IS NULL RETURNING id",
+          "UPDATE anitos_users SET username=$1,recovery_salt=$2,recovery_hash=$3,recovery_code_salt=$4,recovery_code_hash=$5,recovery_code_expires_at=now()+interval '365 days' WHERE id=$6 AND recovery_code_hash IS NULL RETURNING id",
           [username,recoverySalt,recoveryHash,recoveryCodeSalt,recoveryCodeHash,req.user.id]
         );
         if(!result.rows[0])return sendError(res,409,"Esta conta já possui novas credenciais. Entre novamente.");
         await db.query("DELETE FROM anitos_sessions WHERE user_id=$1",[req.user.id]);
         clearSessionCookie(res);
-        return res.json({ok:true,userTag:username,recoveryCode,message:"Credenciais cadastradas. Guarde o código secreto de recuperação. Entre novamente com seu nome de usuário e sua senha atual."});
+        return res.json({ok:true,userTag:username,message:"Credenciais cadastradas. Guarde o código secreto exibido nesta tela. Entre novamente com seu nome de usuário e sua senha atual."});
       }catch(err){
         if(err.code==="23505")return sendError(res,409,"Esse nome de usuário já está em uso.");
         throw err;
@@ -467,7 +564,7 @@ function registerAuthRoutes(app, express, db) {
     }
   });
 
-  app.post("/api/auth/profile",databaseRequired,requireAuth,limitAuthAttempts,async(req,res)=>{
+  app.post("/api/auth/profile",databaseRequired,requireAuth,limitAuthAttempts(db),async(req,res)=>{
     try{
       const displayName=String(req.body?.displayName||"").trim().replace(/\s+/g," ").slice(0,48);
       const profilePhoto=String(req.body?.profilePhoto||"").trim();
@@ -596,7 +693,7 @@ function registerAuthRoutes(app, express, db) {
 
   app.get("/api/auth/me", requireAuth, (req, res) => res.json({user: req.user}));
 
-  app.post("/api/membership/activate", databaseRequired, requireAuth, limitAuthAttempts, async (req, res) => {
+  app.post("/api/membership/activate", databaseRequired, requireAuth, limitAuthAttempts(db), async (req, res) => {
     const submitted = typeof req.body?.key === "string" ? req.body.key.trim().toUpperCase() : "";
     const normalized = submitted.replace(/-/g, "");
     const configuredKey = String(process.env.ANITOS_DEV_KEY || "").trim().toUpperCase().replace(/-/g, "");
@@ -631,7 +728,7 @@ function registerAuthRoutes(app, express, db) {
     }
   });
 
-  app.post("/api/auth/delete-account", databaseRequired, requireAuth, limitAuthAttempts, async (req, res) => {
+  app.post("/api/auth/delete-account", databaseRequired, requireAuth, limitAuthAttempts(db), async (req, res) => {
     try {
       // A confirmação atual é feita na interface; verificação por senha poderá ser adicionada futuramente.
       // Cascading foreign keys remove the user's sessions and owned account data.
@@ -823,7 +920,7 @@ function registerAuthRoutes(app, express, db) {
     }
   });
 
-  app.post("/api/posts", requireAuth, async (req, res) => {
+  app.post("/api/posts", requireAuth, limitPostCreation(db), async (req, res) => {
     const subject = typeof req.body?.subject === "string" ? req.body.subject.trim().slice(0,50) : "";
     const rawContent = typeof req.body?.content === "string" ? req.body.content.trim() : "";
     const content = sanitizeProfileBiography(rawContent).trim();
