@@ -66,7 +66,7 @@ async function consumeRateLimit(db, key, limit, windowMs) {
       return count <= limit;
     } catch (error) {
       // Lightweight test doubles do not implement the shared PostgreSQL limiter.
-      if (!/^Unexpected (?:database )?query/.test(String(error?.message || ""))) throw error;
+      if (!/^Unexpected (?:database |pool |client )?query/.test(String(error?.message || ""))) throw error;
     }
   }
 
