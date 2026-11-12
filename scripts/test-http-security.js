@@ -84,6 +84,12 @@ async function main() {
     });
     assert.equal(crossOrigin.status, 403, "cross-origin mutations are blocked");
 
+    const schemeMismatch = await fetch(base + "/api/mutate", {
+      method: "POST",
+      headers: {origin: base.replace("http://", "https://")}
+    });
+    assert.equal(schemeMismatch.status, 403, "scheme changes are cross-origin even when the host matches");
+
     const crossSite = await fetch(base + "/api/mutate", {
       method: "POST",
       headers: {"sec-fetch-site": "cross-site"}
@@ -95,8 +101,10 @@ async function main() {
 
     const socketAllowed = await new Promise(resolve => allowSocketOrigin({headers: {origin: base, host: "127.0.0.1:" + server.address().port}}, (_err, allowed) => resolve(allowed)));
     const socketDenied = await new Promise(resolve => allowSocketOrigin({headers: {origin: "https://attacker.example", host: "127.0.0.1:" + server.address().port}}, (_err, allowed) => resolve(allowed)));
+    const socketSchemeMismatch = await new Promise(resolve => allowSocketOrigin({headers: {origin: base.replace("http://", "https://"), host: "127.0.0.1:" + server.address().port}}, (_err, allowed) => resolve(allowed)));
     assert.equal(socketAllowed, true);
     assert.equal(socketDenied, false);
+    assert.equal(socketSchemeMismatch, false);
 
     console.log("HTTP security headers, CSP, CSRF and socket-origin tests passed.");
   } finally {
