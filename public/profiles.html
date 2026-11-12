@@ -1052,7 +1052,7 @@ async function refreshSocialActions(username){
   const friend=$("friendActionButton"),block=$("blockActionButton");
   friend.disabled=["self","friends","blocked","blocked_by_them"].includes(state);
   friend.textContent=state==="friends"?"Amigos":state==="sent"?"Cancelar pedido":state==="received"?"Aceitar pedido":"Adicionar amigo";
-  block.disabled=state==="blocked"||state==="blocked_by_them"||state==="self";
+  block.disabled=state==="blocked"||state==="blocked_by_them"||state==="self";\n  $("reportProfileButton").disabled=state==="self";
   block.textContent=state==="blocked"?"Bloqueado":state==="blocked_by_them"?"Indisponível":"Bloquear";
   friend.dataset.relationship=state;
   block.dataset.relationship=state;
@@ -1080,6 +1080,21 @@ $("friendActionButton").addEventListener("click",async()=>{
     $("socialActionFeedback").textContent="Não foi possível concluir: "+error.message;
     button.disabled=false;
   }
+});
+$("reportProfileButton").addEventListener("click",async()=>{
+  const username=profileViewUser?.username;if(!username)return;
+  const choices=["Assédio ou intimidação","Discurso de ódio","Spam ou conteúdo enganoso","Conteúdo impróprio","Personificação ou fraude","Outro"];
+  const selected=window.prompt("Motivo da denúncia:\n"+choices.map((item,index)=>(index+1)+". "+item).join("\n")+"\n\nDigite o número correspondente:");
+  if(selected===null)return;
+  const index=Number.parseInt(selected,10)-1;
+  if(!Number.isInteger(index)||index<0||index>=choices.length){$("socialActionFeedback").textContent="Escolha um motivo válido.";return;}
+  const details=window.prompt("Descreva o ocorrido (opcional):")||"";
+  const button=$("reportProfileButton");button.disabled=true;
+  $("socialActionFeedback").textContent="Enviando denúncia...";
+  try{
+    const result=await api("/api/reports",{method:"POST",body:JSON.stringify({targetUsername:username,reason:choices[index],details})});
+    $("socialActionFeedback").textContent=result.message||"Denúncia enviada aos DEV.";
+  }catch(error){$("socialActionFeedback").textContent=error.message;button.disabled=false;}
 });
 $("blockActionButton").addEventListener("click",async()=>{
   const username=profileViewUser?.username;if(!username)return;
