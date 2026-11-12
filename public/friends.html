@@ -207,6 +207,23 @@ document.getElementById("friendsAlbum").addEventListener("click",async event=>{
   const extra=[d.country?"Nacionalidade: "+d.country:"",d.gender&&d.gender!=="Não exibir"?"Gênero: "+d.gender:"",d.profession?"Profissão: "+d.profession:d.sector?"Setor: "+d.sector:""].filter(Boolean);
   document.getElementById("profileExtra").textContent=extra.join("\n");
 }catch(e){if(e.status===401){location.replace("/login.html");return}const n=document.getElementById("friendsStatus");n.hidden=false;n.textContent="Não foi possível confirmar sua sessão: "+e.message}})();
+document.getElementById("profileHomeButton").addEventListener("click",()=>{location.href="/profiles";});
+document.getElementById("openProfileEditor").addEventListener("click",()=>{location.href="/profiles?edit=1";});
+document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventListener("click",()=>{
+  const view=button.dataset.panelNav;
+  if(view==="postagens"){location.href="/home?view=posts";return;}
+  if(view==="correio"){location.href="/mailbox";return;}
+  const status=document.getElementById("friendsStatus");
+  status.hidden=false;
+  status.textContent=view+" ainda não está disponível nesta página.";
+}));
+document.querySelector('a[href="#campaignsPanel"]')?.addEventListener("click",event=>{
+  event.preventDefault();
+  const status=document.getElementById("friendsStatus");
+  status.hidden=false;
+  status.textContent="Campanhas podem ser acessadas pela página Início.";
+  location.href="/home?view=campaigns";
+});
 document.getElementById("navLogout").addEventListener("click",async e=>{e.currentTarget.disabled=true;try{await api("/api/auth/logout",{method:"POST",body:"{}"})}catch{}location.replace("/login.html")});
 </script>
 </body>
