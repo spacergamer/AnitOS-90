@@ -4,7 +4,7 @@ const express = require("express");
 const {registerAuthRoutes} = require("../auth");
 
 async function main() {
-  const tokens = {guest: "g".repeat(64), member: "m".repeat(64), owner: "o".repeat(64)};
+  const tokens = {guest: "c".repeat(64), member: "d".repeat(64), owner: "e".repeat(64)};
   const users = {guest: "guest-1", member: "member-1", owner: "owner-1"};
   const calls = [];
   const db = {
