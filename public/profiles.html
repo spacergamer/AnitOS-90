@@ -316,6 +316,25 @@ button:disabled{opacity:.6;cursor:wait}
 .mail-dev-composer textarea{resize:vertical;min-height:130px;white-space:pre-wrap}
 .mail-composer-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 #mailUpdateFeedback{font-size:17px;color:#333}
+
+.report-modal-backdrop{position:fixed;inset:0;z-index:10030;background:rgba(0,0,0,.76)}
+.report-modal{position:fixed;z-index:10031;left:50%;top:50%;transform:translate(-50%,-50%);width:min(510px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:5px 5px 0 #000;padding:4px}
+.report-modal-titlebar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;font-size:23px}
+.report-modal-close{width:27px;height:25px;padding:0;font:bold 22px/18px 'VT323',monospace}
+.report-modal-content{padding:13px;background:#e5e5e5}
+.report-modal-intro{margin:0 0 5px;font-size:20px;line-height:1.25}
+.report-modal-target{margin:0 0 12px;color:#333;font-size:19px}
+.report-modal-legend{margin:0 0 7px;font-weight:bold;font-size:21px}
+.report-reason-list{display:grid;gap:5px;margin:0;padding:0;border:0}
+.report-reason-option{display:flex;align-items:center;gap:8px;margin:0;padding:6px 8px;background:#f7f7f7;border:1px solid #aaa;font-weight:normal;cursor:pointer}
+.report-reason-option:hover{background:#fff}
+.report-reason-option input{width:17px;height:17px;flex:0 0 17px;margin:0;accent-color:var(--blue)}
+.report-modal-details-label{margin:13px 0 4px;font-weight:bold}
+.report-modal-details{min-height:84px;max-height:180px;resize:vertical}
+.report-modal-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px}
+.report-modal-actions button{min-width:92px}
+.report-modal-feedback{min-height:20px;margin:9px 0 0;font-size:19px}
+@media(max-width:420px){.report-modal-content{padding:9px}.report-modal-actions button{flex:1}}
 </style>
 </head>
 <body>
@@ -1082,20 +1101,50 @@ $("friendActionButton").addEventListener("click",async()=>{
     button.disabled=false;
   }
 });
-$("reportProfileButton").addEventListener("click",async()=>{
-  const username=profileViewUser?.username;if(!username)return;
-  const choices=["Assédio ou intimidação","Discurso de ódio","Spam ou conteúdo enganoso","Conteúdo impróprio","Personificação ou fraude","Outro"];
-  const selected=window.prompt("Motivo da denúncia:\n"+choices.map((item,index)=>(index+1)+". "+item).join("\n")+"\n\nDigite o número correspondente:");
-  if(selected===null)return;
-  const index=Number.parseInt(selected,10)-1;
-  if(!Number.isInteger(index)||index<0||index>=choices.length){$("socialActionFeedback").textContent="Escolha um motivo válido.";return;}
-  const details=window.prompt("Descreva o ocorrido (opcional):")||"";
-  const button=$("reportProfileButton");button.disabled=true;
-  $("socialActionFeedback").textContent="Enviando denúncia...";
+$("reportProfileButton").addEventListener("click",()=>{
+  if(!profileViewUser?.username)return;
+  $("reportProfileTarget").textContent="@"+profileViewUser.username;
+  $("reportProfileForm").reset();
+  $("reportProfileFeedback").textContent="";
+  $("reportProfileFeedback").className="report-modal-feedback";
+  $("reportProfileSubmit").disabled=false;
+  $("reportProfileModal").hidden=false;
+  $("reportProfileBackdrop").hidden=false;
+  document.body.style.overflow="hidden";
+  $("reportProfileModal").querySelector('input[name="reportReason"]').focus();
+});
+function closeReportProfileModal(){
+  $("reportProfileModal").hidden=true;
+  $("reportProfileBackdrop").hidden=true;
+  document.body.style.overflow="";
+}
+$("reportProfileCancel").addEventListener("click",closeReportProfileModal);
+$("reportProfileClose").addEventListener("click",closeReportProfileModal);
+$("reportProfileBackdrop").addEventListener("click",closeReportProfileModal);
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&!$("reportProfileModal").hidden)closeReportProfileModal();
+});
+$("reportProfileForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const username=profileViewUser?.username;
+  const selected=$("reportProfileForm").querySelector('input[name="reportReason"]:checked')?.value;
+  if(!username||!selected){$("reportProfileFeedback").textContent="Selecione um motivo para continuar.";return;}
+  const details=$("reportProfileDetails").value.trim();
+  const submit=$("reportProfileSubmit");
+  submit.disabled=true;
+  $("reportProfileFeedback").textContent="Enviando denúncia...";
+  $("reportProfileFeedback").className="report-modal-feedback";
   try{
-    const result=await api("/api/reports",{method:"POST",body:JSON.stringify({targetUsername:username,reason:choices[index],details})});
-    $("socialActionFeedback").textContent=result.message||"Denúncia enviada aos DEV.";
-  }catch(error){$("socialActionFeedback").textContent=error.message;button.disabled=false;}
+    const result=await api("/api/reports",{method:"POST",body:JSON.stringify({targetUsername:username,reason:selected,details})});
+    $("reportProfileFeedback").textContent=result.message||"Denúncia enviada. A moderação fará a análise.";
+    $("reportProfileFeedback").className="report-modal-feedback success";
+    $("reportProfileForm").querySelectorAll("input,textarea").forEach(field=>field.disabled=true);
+    $("reportProfileCancel").textContent="Fechar";
+  }catch(error){
+    $("reportProfileFeedback").textContent=error.message;
+    $("reportProfileFeedback").className="report-modal-feedback error";
+    submit.disabled=false;
+  }
 });
 $("blockActionButton").addEventListener("click",async()=>{
   const username=profileViewUser?.username;if(!username)return;
@@ -1614,5 +1663,33 @@ async function loadOwnCampaigns(){
 }
 (async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;loadMonthlySummary();pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\/profiles\/([^/]+)\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");if(requestedView==="mail"){location.replace("/mailbox");return;}showDashboardView(requestedView==="edit"?"edit":requestedView==="posts"?"posts":"about");renderDemoFriends();loadOwnCampaigns();}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
 </script>
+
+<div class="report-modal-backdrop" id="reportProfileBackdrop" hidden></div>
+<section class="report-modal" id="reportProfileModal" role="dialog" aria-modal="true" aria-labelledby="reportProfileTitle" aria-describedby="reportProfileDescription" hidden>
+  <div class="report-modal-titlebar">
+    <strong id="reportProfileTitle">denunciar este perfil</strong>
+    <button class="report-modal-close" id="reportProfileClose" type="button" aria-label="Fechar">×</button>
+  </div>
+  <form class="report-modal-content" id="reportProfileForm">
+    <p class="report-modal-intro" id="reportProfileDescription">Quem você denunciou não fica sabendo. A moderação olha cada denúncia.</p>
+    <p class="report-modal-target" id="reportProfileTarget"></p>
+    <fieldset class="report-reason-list">
+      <legend class="report-modal-legend">o que está errado?</legend>
+      <label class="report-reason-option"><input type="radio" name="reportReason" value="Ofensivo ou discurso de ódio" required> ofensivo ou discurso de ódio</label>
+      <label class="report-reason-option"><input type="radio" name="reportReason" value="Assédio ou ameaça"> assédio ou ameaça</label>
+      <label class="report-reason-option"><input type="radio" name="reportReason" value="Spam ou propaganda"> spam ou propaganda</label>
+      <label class="report-reason-option"><input type="radio" name="reportReason" value="Nudez ou conteúdo sexual"> nudez ou conteúdo sexual</label>
+      <label class="report-reason-option"><input type="radio" name="reportReason" value="Violência"> violência</label>
+      <label class="report-reason-option"><input type="radio" name="reportReason" value="Outro motivo"> outro motivo</label>
+    </fieldset>
+    <label class="report-modal-details-label" for="reportProfileDetails">quer contar mais? (opcional)</label>
+    <textarea class="report-modal-details" id="reportProfileDetails" name="details" maxlength="1500" placeholder="Conte um pouco mais sobre o que aconteceu..."></textarea>
+    <p class="report-modal-feedback" id="reportProfileFeedback" role="status" aria-live="polite"></p>
+    <div class="report-modal-actions">
+      <button id="reportProfileCancel" type="button">Cancelar</button>
+      <button class="primary-button" id="reportProfileSubmit" type="submit">Enviar denúncia</button>
+    </div>
+  </form>
+</section>
 </body>
 </html>
