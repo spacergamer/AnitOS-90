@@ -1466,6 +1466,17 @@ function normalizeBoardCharacters")+"%");where+=" AND (c.name ILIKE $"+params.le
     }catch(err){console.error("[communities] Falha ao sair:",err.message);sendError(res,500,"Não foi possível sair da comunidade.");}
   });
 
+  app.get("/api/communities/:id/members",requireAuth,async(req,res)=>{
+    try{
+      const access=await db.query("SELECT id FROM anitos_communities c WHERE c.id=$1 AND (c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2))",[req.params.id,req.user.id]);
+      if(!access.rows[0])return sendError(res,404,"Comunidade não encontrada ou privada.");
+      const result=await db.query(`SELECT u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,m.role,m.joined_at
+        FROM anitos_community_members m JOIN anitos_users u ON u.id=m.user_id
+        WHERE m.community_id=$1 ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'moderator' THEN 1 ELSE 2 END,m.joined_at LIMIT 500`,[req.params.id]);
+      res.json({members:result.rows});
+    }catch(err){console.error("[communities] Falha ao listar membros:",err.message);sendError(res,500,"Não foi possível carregar os membros.");}
+  });
+
   app.get("/api/communities/:id/requests",requireAuth,async(req,res)=>{
     try{
       const owner=await db.query("SELECT id FROM anitos_communities WHERE id=$1 AND owner_id=$2",[req.params.id,req.user.id]);
