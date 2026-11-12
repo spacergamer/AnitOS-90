@@ -107,7 +107,7 @@ textarea{width:100%;min-height:130px;font:18px 'VT323',monospace;padding:8px;bor
       <h2 id="registrationCredentialsTitle">Suas credenciais</h2>
       <p>Nome de usuário</p><strong id="createdUsername" class="membership-code"></strong>
       <p>Código de segurança</p><div class="row"><strong id="createdRecoveryCode" class="membership-code"></strong><button type="button" id="copyCreatedRecoveryCode">Copiar</button></div><p id="createdRecoveryCodeMessage" class="muted" role="status" aria-live="polite"></p>
-      <p class="muted"><strong>Guarde este código em um local seguro</strong>. Ele será exibido somente agora e poderá ser útil no futuro.</p>
+      <p class="muted"><strong>Guarde este código em um local seguro</strong>. Ele será exibido somente agora, expira em 365 dias e só pode ser utilizado uma vez.</p>
       <button type="button" id="continueAfterCredentials">Continuar</button>
     </div>
   </section>
@@ -198,6 +198,12 @@ async function api(url,options={}) {
   }
   return payload;
 }
+function generateRecoveryCode(){
+  const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes=new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes,value=>alphabet[value%alphabet.length]).join("");
+}
 function message(id,text,type=""){const node=$(id);node.textContent=text;node.className=type||"muted";}
 function setMode(next){
   mode=next;
@@ -246,7 +252,9 @@ $("authForm").addEventListener("submit",async event=>{
   event.preventDefault();
   const registering=mode==="register";
   const body={username:$("username").value.trim(),password:$("password").value};
+  const localRecoveryCode=registering?generateRecoveryCode():null;
   if(registering){
+    body.recoveryCode=localRecoveryCode;
     body.employeeName=$("employeeName").value;
     body.favoriteFood=$("favoriteFood").value;
     body.favoriteAnimal=$("favoriteAnimal").value;
@@ -259,7 +267,7 @@ $("authForm").addEventListener("submit",async event=>{
     if(result.user&&!result.user.credentialsReady){await showNewCredentials();return;}
     if(registering){
       $("createdUsername").textContent=result.user?.username||body.username;
-      $("createdRecoveryCode").textContent=result.recoveryCode;
+      $("createdRecoveryCode").textContent=localRecoveryCode;
       pendingCredentialsAction=async()=>{if(!result.user.profileComplete){await showProfileSetup(result.user);return;}await showApp(result.user);};
       $("registrationCredentialsModal").hidden=false;
       $("continueAfterCredentials").focus();
@@ -295,12 +303,13 @@ $("closeRecoveryModal").addEventListener("click",()=>$("recoveryModal").hidden=t
 $("revealRecoveryCode").addEventListener("click",async()=>{
   $("revealRecoveryCode").disabled=true;message("modalRecoveryMessage","Verificando respostas…");
   try{
-    const result=await api("/api/auth/reveal-recovery-code",{method:"POST",body:JSON.stringify({username:$("modalRecoveryUsername").value,favoriteFood:$("modalRecoveryFood").value,favoriteAnimal:$("modalRecoveryAnimal").value})});
-    $("revealedRecoveryCode").textContent=result.recoveryCode;
+    const localRecoveryCode=generateRecoveryCode();
+    const result=await api("/api/auth/reveal-recovery-code",{method:"POST",body:JSON.stringify({username:$("modalRecoveryUsername").value,favoriteFood:$("modalRecoveryFood").value,favoriteAnimal:$("modalRecoveryAnimal").value,newRecoveryCode:localRecoveryCode})});
+    $("revealedRecoveryCode").textContent=localRecoveryCode;
     $("revealedCodeArea").hidden=false;
-    $("recoveryCode").value=result.recoveryCode;
+    $("recoveryCode").value=localRecoveryCode;
     $("recoveryUsername").value=$("modalRecoveryUsername").value.trim();
-    message("modalRecoveryMessage","Código gerado. Copie e guarde em local seguro.","success");
+    message("modalRecoveryMessage","Novo código registrado. Ele vale por 365 dias e só pode ser utilizado uma vez. Guarde-o em local seguro.","success");
   }catch(error){message("modalRecoveryMessage",error.message,"error");}
   finally{$("revealRecoveryCode").disabled=false;}
 });
@@ -325,10 +334,11 @@ async function showNewCredentials(){
 $("newCredentialsForm").addEventListener("submit",async event=>{
   event.preventDefault();$("saveCredentials").disabled=true;
   try{
-    const result=await api("/api/auth/credentials",{method:"POST",body:JSON.stringify({username:$("newUsername").value,favoriteFood:$("newFavoriteFood").value,favoriteAnimal:$("newFavoriteAnimal").value})});
+    const localRecoveryCode=generateRecoveryCode();
+    const result=await api("/api/auth/credentials",{method:"POST",body:JSON.stringify({username:$("newUsername").value,favoriteFood:$("newFavoriteFood").value,favoriteAnimal:$("newFavoriteAnimal").value,recoveryCode:localRecoveryCode})});
     $("newCredentialsWindow").hidden=true;$("authWindow").hidden=false;$("newCredentialsForm").reset();
     $("createdUsername").textContent=result.userTag||$("newUsername").value;
-    $("createdRecoveryCode").textContent=result.recoveryCode;
+    $("createdRecoveryCode").textContent=localRecoveryCode;
     pendingCredentialsAction=async()=>{await api("/api/auth/logout",{method:"POST",body:"{}"});setMode("login");};
     $("registrationCredentialsModal").hidden=false;
     $("continueAfterCredentials").focus();
