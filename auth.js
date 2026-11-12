@@ -818,6 +818,7 @@ function registerAuthRoutes(app, express, db) {
 
   // Denúncias de contas e fila de revisão exclusiva da equipe DEV.
   app.post("/api/reports", requireAuth, async (req,res) => {
+    if(!hasOnlyKeys(req.body,["targetUsername","reason","details"]))return sendError(res,400,"A denúncia contém campos inválidos.");
     const username=typeof req.body?.targetUsername==="string"?req.body.targetUsername.trim().replace(/^@/,"").toLowerCase():"";
     const reason=typeof req.body?.reason==="string"?req.body.reason.trim().slice(0,80):"";
     const details=typeof req.body?.details==="string"?req.body.details.trim().slice(0,1500):"";
@@ -859,6 +860,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/reports/:id/review", requireAuth, async (req,res) => {
+    if(!hasOnlyKeys(req.body,["action","note","days"]))return sendError(res,400,"A revisão contém campos inválidos.");
     if(!req.user.dev)return sendError(res,403,"Acesso restrito à equipe de desenvolvimento.");
     const action=String(req.body?.action||"");
     const note=typeof req.body?.note==="string"?req.body.note.trim().slice(0,1000):"";
