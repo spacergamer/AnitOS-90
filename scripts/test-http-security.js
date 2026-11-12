@@ -119,6 +119,7 @@ assert.match(auth, /process\.env\.NODE_ENV === "production" \|\| process\.env\.R
 assert.match(auth, /app\.use\("\/api", limitApiRequests\(db\), protectApiRequest, parseApiJson\)/);
 const securityModule = fs.readFileSync("http-security.js", "utf8");
 assert.match(securityModule, /app\.disable\("x-powered-by"\)/);
+assert.match(serverSource, /applyHttpSecurity\(app\)/);
 assert.match(serverSource, /allowRequest:allowSocketOrigin/);
 
 main().catch(error => {
