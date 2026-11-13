@@ -27,7 +27,77 @@ const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 let rateChecks=0;
 let persistQueue=Promise.resolve();
 
+// Bloqueio global de contas penalizadas: páginas, arquivos estáticos e APIs.
+app.use(async(req,res,next)=>{
+ const raw=(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("anitos_session="))?.slice("anitos_session=".length)||"";
+ if(!raw||!db||req.path==="/suspended")return next();
+ try{
+  let token=raw;try{token=decodeURIComponent(raw)}catch{}
+  if(!/^[a-f0-9]{64}$/.test(token))return next();
+  const hash=createHash("sha256").update(token).digest("hex");
+  const result=await db.query(
+   "SELECT u.id,u.moderation_status,u.suspended_until FROM anitos_sessions s JOIN anitos_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()",
+   [hash]
+  );
+  const account=result.rows[0];
+  if(!account)return next();
+  if(account.moderation_status==="suspended"&&account.suspended_until&&new Date(account.suspended_until)<=new Date()){
+   await db.query("UPDATE anitos_users SET moderation_status='active',suspended_until=NULL,moderation_reason=NULL WHERE id=$1",[account.id]);
+   return next();
+  }
+  const blocked=account.moderation_status==="banned"||(account.moderation_status==="suspended"&&(!account.suspended_until||new Date(account.suspended_until)>new Date()));
+  if(!blocked)return next();
+  res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");
+  if(req.path.startsWith("/api/"))return res.status(403).json({error:account.moderation_status==="banned"?"Esta conta foi banida pela equipe de moderação.":"Esta conta está suspensa pela equipe de moderação."});
+  return res.redirect(302,"/suspended");
+ }catch(err){
+  console.error("[moderation] Falha no bloqueio global:",err.message);
+  return res.status(503).send("Não foi possível validar o status da conta. Tente novamente.");
+ }
+});
+
 registerAuthRoutes(app,express,db);
+
+// Página exclusiva para contas suspensas ou banidas.
+const escapeModerationHtml=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+app.get("/suspended",async(req,res)=>{
+ try{
+  if(!db)return res.redirect(302,"/login.html");
+  const raw=(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("anitos_session="))?.slice("anitos_session=".length)||"";
+  let token=raw;try{token=decodeURIComponent(raw)}catch{}
+  if(!/^[a-f0-9]{64}$/.test(token))return res.redirect(302,"/login.html");
+  const hash=createHash("sha256").update(token).digest("hex");
+  const found=await db.query(
+   "SELECT u.id,u.moderation_status,u.suspended_until,u.moderation_reason FROM anitos_sessions s JOIN anitos_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()",
+   [hash]
+  );
+  const account=found.rows[0];
+  if(!account)return res.redirect(302,"/login.html");
+  if(account.moderation_status==="suspended"&&account.suspended_until&&new Date(account.suspended_until)<=new Date()){
+   await db.query("UPDATE anitos_users SET moderation_status='active',suspended_until=NULL,moderation_reason=NULL WHERE id=$1",[account.id]);
+   return res.redirect(302,"/home");
+  }
+  const banned=account.moderation_status==="banned";
+  const suspended=account.moderation_status==="suspended"&&(!account.suspended_until||new Date(account.suspended_until)>new Date());
+  if(!banned&&!suspended)return res.redirect(302,"/home");
+  const notice=await db.query("SELECT metadata,created_at FROM anitos_user_notices WHERE user_id=$1 AND notice_type IN ('moderation_warning','moderation_penalty') ORDER BY created_at DESC LIMIT 1",[account.id]);
+  const metadata=notice.rows[0]?.metadata||{};
+  const reviewedAt=metadata.reviewedAt||notice.rows[0]?.created_at||null;
+  const reviewedText=reviewedAt?new Date(reviewedAt).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"}):"Não informado";
+  const period=banned?"Permanente":metadata.suspensionDays?metadata.suspensionDays+" dias":account.suspended_until?Math.max(1,Math.ceil((new Date(account.suspended_until)-new Date(notice.rows[0]?.created_at||Date.now()))/86400000))+" dias":"Indeterminado";
+  const note=metadata.moderatorNote||account.moderation_reason||"Não informada.";
+  const reason=metadata.reportReason||"Não informada.";
+  const transcript=metadata.reportDetails||"Não fornecida.";
+  const heading=banned?"Conta Banida":"Conta Suspensa";
+  const intro=banned?"Nossos moderadores determinaram que seu comportamento na Anitope Network violou nossos Termos de Uso.":"Nossos moderadores determinaram que seu comportamento na Anitope Network violou nossos Termos de Uso.";
+  const footer=banned?"Esteja longe dos nossos serviços e comunidade para que RPGs possam ser divertidos para todos.":"Esteja por dentro dos nossos guias e comunidade para que RPGs possam ser divertidos para todos.";
+  const finalText=banned?"Sua conta foi finalizada.":"Sua conta foi penalizada.";
+  res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");
+  res.type("html").send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${heading} — Anitope Network</title><style>
+  *{box-sizing:border-box}html,body{min-height:100%;margin:0}body{background:#008080;color:#111;font:22px 'Courier New',monospace;display:grid;place-items:center;padding:20px;position:relative}body:before,body:after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.25) 50%);background-size:100% 4px}body:before{z-index:2;animation:scan 8s linear infinite}body:after{z-index:1}@keyframes scan{to{background-position:0 100%}}@media(prefers-reduced-motion:reduce){body:before{animation:none}}main{position:relative;z-index:3;width:min(760px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#c0c0c0;border:3px solid;border-color:#fff #000 #000 #fff;box-shadow:9px 9px 0 rgba(0,0,0,.4)}header{background:linear-gradient(90deg,#000080,#1084d0);color:#fff;padding:8px 14px;font-weight:bold}article{padding:20px;line-height:1.35}h1{font-size:32px;color:#000080;margin:0 0 12px}p{margin:8px 0}.meta{font-size:18px;color:#333}.section{margin:16px 0}.section strong{display:block;margin-bottom:5px}.section p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}.rule{border:0;border-top:1px solid #777;border-bottom:1px solid #fff;margin:16px 0}.footer{margin-top:20px} 
+  </style></head><body><main><header>ANITOPE NETWORK — MODERAÇÃO</header><article><h1>${heading}</h1><p>${intro}</p><p class="meta">Revisão: ${escapeModerationHtml(reviewedText)} - Horário de Brasília</p><p class="meta">Período: ${escapeModerationHtml(period)}</p><hr class="rule"><div class="section"><strong>Nota do moderador:</strong><p>${escapeModerationHtml(note)}</p></div><div class="section"><strong>Razão:</strong><p>${escapeModerationHtml(reason)}</p></div><div class="section"><strong>Transcrição:</strong><p>${escapeModerationHtml(transcript)}</p></div><hr class="rule"><p class="footer">${footer}</p><p><strong>${finalText}</strong></p></article></main></body></html>`);
+ }catch(err){console.error("[moderation] Falha ao exibir bloqueio:",err.message);return res.status(503).send("Não foi possível carregar a tela de moderação. Tente novamente.");}
+});
 
 // Recursos do lobby RGN legado.
 app.use("/img",express.static(path.join(__dirname,"img")));
