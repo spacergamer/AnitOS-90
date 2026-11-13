@@ -45,6 +45,7 @@ assert.equal(normalizeBoardCharacters(validCampaign.snapshots.c0).length, 1);
 assert.throws(() => normalizeBoardCharacters(Array(201).fill({id: "x", nome: "Personagem"})), /at most 200/i);
 
 const auth = fs.readFileSync("auth.js", "utf8");
+const server = fs.readFileSync("server.js", "utf8");
 const board = fs.readFileSync("public/board.html", "utf8");
 const moderationPopup = fs.readFileSync("public/moderation.js", "utf8");
 const mailbox = fs.readFileSync("public/mail.html", "utf8");
@@ -69,6 +70,13 @@ assert.ok(auth.includes("notice_type IN (\'moderation_warning\',\'moderation_pen
 assert.ok(auth.includes("A equipe de moderação emitiu um aviso para esta conta."));
 assert.ok(auth.includes("penaltyType:\"ban\""));
 assert.ok(auth.includes("penaltyType:\"suspend\""));
+assert.ok(auth.includes("CREATE TABLE IF NOT EXISTS anitos_banned_usernames"));
+assert.ok(auth.includes("SELECT 1 FROM anitos_banned_usernames WHERE username_hash=$1"));
+assert.ok(auth.includes("DELETE FROM anitos_users WHERE id=$1 RETURNING id"));
+assert.ok(auth.includes("DELETE FROM anitos_moderation_actions WHERE actor_id=$1"));
+assert.ok(auth.includes('if(action!=="ban")'));
+assert.ok(auth.includes('socket.data?.userId===report.target_id)socket.disconnect(true)'));
+assert.ok(server.includes('app.set("io",io)'));
 assert.ok(auth.includes("moderation_status===\"banned\"&&!isModerationRead"));
 assert.ok(moderationPopup.includes("SUSPENSÃO"));
 assert.ok(moderationPopup.includes("BANIMENTO"));
