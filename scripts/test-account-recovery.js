@@ -14,7 +14,7 @@ async function main() {
           id:params[0], display_name:params[1], employee_name:params[2], role:"player",
           password_salt:params[3], password_hash:params[4], is_premium:false, is_dev:false,
           username:params[5], public_code:params[6], recovery_salt:params[7], recovery_hash:params[8],
-          recovery_code_salt:params[9], recovery_code_hash:params[10], recovery_code_expires_at:new Date(Date.now()+365*24*60*60*1000), profile_complete:false
+          recovery_code_salt:params[9], recovery_code_hash:params[10], recovery_code_expires_at:new Date(Date.now()+365*24*60*60*1000), profile_complete:false, moderation_status:"active"
         };
         users.set(user.id,user);
         return {rows:[{...user}]};
@@ -32,9 +32,9 @@ async function main() {
         if(user){user.recovery_code_salt=params[0];user.recovery_code_hash=params[1];user.recovery_code_expires_at=new Date(Date.now()+365*24*60*60*1000);}
         return {rows:[]};
       }
-      if (sql.includes("SELECT id,recovery_code_salt,recovery_code_hash,recovery_code_expires_at FROM anitos_users WHERE lower(username)=$1")) {
+      if (sql.includes("SELECT id,recovery_code_salt,recovery_code_hash,recovery_code_expires_at,moderation_status FROM anitos_users WHERE lower(username)=$1")) {
         const user=[...users.values()].find(row=>row.username.toLowerCase()===params[0]);
-        return {rows:user?[{id:user.id,recovery_code_salt:user.recovery_code_salt,recovery_code_hash:user.recovery_code_hash,recovery_code_expires_at:user.recovery_code_expires_at}]:[]};
+        return {rows:user?[{id:user.id,recovery_code_salt:user.recovery_code_salt,recovery_code_hash:user.recovery_code_hash,recovery_code_expires_at:user.recovery_code_expires_at,moderation_status:user.moderation_status}]:[]};
       }
       if (sql.includes("WITH consumed AS")) {
         const user=users.get(params[2]);
@@ -124,6 +124,14 @@ async function main() {
       password:"OutraSenha123!",confirmPassword:"OutraSenha123!"
     });
     assert.equal(badUsername.status,400,"invalid usernames must be rejected");
+
+    users.get(created.user.id).moderation_status="banned";
+    const bannedRecovery=await post("/api/auth/recover-account",{
+      username,recoveryCode:"CDEFGHJKLMNPQRST",
+      password:"OutraSenha123!",confirmPassword:"OutraSenha123!"
+    });
+    assert.equal(bannedRecovery.status,403,"banned accounts must not recover access");
+
     console.log("Username account recovery tests passed.");
   }finally{
     await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
