@@ -189,5 +189,6 @@ document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventLis
 document.getElementById("navLogout").addEventListener("click",async e=>{e.currentTarget.disabled=true;try{await api("/api/auth/logout",{method:"POST",body:"{}"});}catch{}location.replace("/login.html");});
 renderCategories();loadCommunities();
 </script>
+  <script src="/moderation.js" defer></script>
 </body>
 </html>
