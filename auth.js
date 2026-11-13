@@ -941,10 +941,8 @@ function registerAuthRoutes(app, express, db) {
         const metadata={penaltyType:"suspend",moderatorNote:note,reportReason:report.reason,reportDetails:report.details||"",reviewedAt:new Date().toISOString(),suspensionDays:days,suspendedUntil:until.toISOString()};
         await client.query("INSERT INTO anitos_user_notices(id,user_id,title,content,notice_type,metadata) VALUES($1,$2,$3,$4,'moderation_penalty',$5::jsonb)",[crypto.randomUUID(),report.target_id,"Conta suspensa","Sua conta foi suspensa por "+days+" dias.",JSON.stringify(metadata)]);
       }
-      if(action!=="ban"){
-        await client.query("INSERT INTO anitos_moderation_actions(id,report_id,target_id,actor_id,action,reason,suspended_until) VALUES($1,$2,$3,$4,$5,$6,$7)",[crypto.randomUUID(),report.id,report.target_id,req.user.id,action,note,action==="warn"?null:until]);
-        await client.query("UPDATE anitos_reports SET status='resolved',resolution=$1,review_note=$2,reviewed_by=$3,reviewed_at=now() WHERE id=$4",[action,note,req.user.id,report.id]);
-      }
+      await client.query("INSERT INTO anitos_moderation_actions(id,report_id,target_id,actor_id,action,reason,suspended_until) VALUES($1,$2,$3,$4,$5,$6,$7)",[crypto.randomUUID(),report.id,report.target_id,req.user.id,action,note,action==="warn"?null:until]);
+      await client.query("UPDATE anitos_reports SET status='resolved',resolution=$1,review_note=$2,reviewed_by=$3,reviewed_at=now() WHERE id=$4",[action,note,req.user.id,report.id]);
       await client.query("COMMIT");
       auditSecurity(req,"moderation.review","success",{reportId:report.id,action});
       return res.json({ok:true,action,suspendedUntil:until,warningCount,autoSuspended});
