@@ -760,16 +760,17 @@ function registerAuthRoutes(app, express, db) {
 
   app.post("/api/auth/profile",databaseRequired,requireAuth,limitAuthAttempts(db),async(req,res)=>{
     try{
-      if(!hasOnlyKeys(req.body,["displayName","profilePhoto","profileBanner","motivation","profileDetails","customFields"]))return sendError(res,400,"Os campos enviados para o perfil são inválidos.");
+      if(!hasOnlyKeys(req.body,["displayName","profilePhoto","profileBanner","motivation","bio","profileDetails","customFields"]))return sendError(res,400,"Os campos enviados para o perfil são inválidos.");
       const allowedProfileKeys=["country","gender","civilStatus","motivation","under18","showAge","childrenVisibility","childrenCount","petsVisibility","petNames","biography","activities","education","college","diploma","course","sector","profession"];
       if(req.body.profileDetails!==undefined&&(!isPlainObject(req.body.profileDetails)||!Object.keys(req.body.profileDetails).every(key=>allowedProfileKeys.includes(key))))return sendError(res,400,"Os detalhes do perfil contêm campos inválidos.");
       if(req.body.customFields!==undefined&&(!Array.isArray(req.body.customFields)||req.body.customFields.length>40||req.body.customFields.some(field=>!hasOnlyKeys(field,["label","value"])||typeof field.label!=="string"||typeof field.value!=="string"||field.label.length>40||field.value.length>120)))return sendError(res,400,"Os campos personalizados do perfil são inválidos.");
-      if(["displayName","profilePhoto","profileBanner","motivation"].some(key=>req.body[key]!==undefined&&typeof req.body[key]!=="string"))return sendError(res,400,"Um campo textual do perfil possui formato inválido.");
+      if(["displayName","profilePhoto","profileBanner","motivation","bio"].some(key=>req.body[key]!==undefined&&typeof req.body[key]!=="string"))return sendError(res,400,"Um campo textual do perfil possui formato inválido.");
       const displayName=String(req.body?.displayName||"").trim().replace(/\s+/g," ").slice(0,48);
       const profilePhoto=String(req.body?.profilePhoto||"").trim();
       const profileBanner=String(req.body?.profileBanner||"").trim();
       const motivation=typeof req.body?.motivation==="string"?req.body.motivation.trim().slice(0,3000):"";
       const submitted=req.body?.profileDetails&&typeof req.body.profileDetails==="object"&&!Array.isArray(req.body.profileDetails)?req.body.profileDetails:{};
+      if(typeof req.body?.bio==="string"&&typeof submitted.biography!=="string")submitted.biography=req.body.bio;
       const submittedFields=Array.isArray(req.body?.customFields)?req.body.customFields:(Array.isArray(req.user.customFields)?req.user.customFields:[]);
       if(submittedFields.length>40)return sendError(res,400,"Você pode adicionar no máximo 40 informações ao perfil.");
       const customFields=submittedFields.map(field=>({label:String(field?.label||"").trim().slice(0,40),value:String(field?.value||"").trim().slice(0,120)})).filter(field=>field.label&&field.value);
