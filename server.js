@@ -68,6 +68,11 @@ app.get("/room.html",async(q,r)=>{
  }catch(err){console.error("[auth] Falha ao proteger RGN:",err.message);return r.redirect(302,"/login.html")}
 });
 app.get("/rgn",(_q,r)=>r.redirect(302,"/room.html"));
+
+// Sirva scripts, imagens, estilos e demais recursos públicos do diretório public/.
+// As rotas explícitas das páginas acima mantêm prioridade sobre os arquivos estáticos.
+app.use(express.static(path.join(__dirname,"public"),{index:false}));
+
 app.get("/",(_q,r)=>r.redirect(302,"/home"));
 
 function code(){
