@@ -70,10 +70,11 @@ assert.ok(auth.includes("notice_type IN (\'moderation_warning\',\'moderation_pen
 assert.ok(auth.includes("A equipe de moderação emitiu um aviso para esta conta."));
 assert.ok(auth.includes("penaltyType:\"ban\""));
 assert.ok(auth.includes("penaltyType:\"suspend\""));
-assert.ok(auth.includes("CREATE TABLE IF NOT EXISTS anitos_banned_usernames"));
-assert.ok(auth.includes("SELECT 1 FROM anitos_banned_usernames WHERE username_hash=$1"));
-assert.ok(auth.includes("DELETE FROM anitos_users WHERE id=$1 RETURNING id"));
-assert.ok(auth.includes("DELETE FROM anitos_moderation_actions WHERE actor_id=$1"));
+assert.ok(auth.includes("moderation_status='banned'"));
+assert.ok(auth.includes("profile_photo_url=NULL,profile_banner_url=NULL"));
+assert.ok(auth.includes("profile_fields='[]'::jsonb,profile_details='{}'::jsonb"));
+assert.ok(auth.includes("DELETE FROM anitos_posts WHERE user_id=$1"));
+assert.ok(auth.includes("socket.data?.userId===report.target_id)socket.disconnect(true)"));
 assert.ok(auth.includes('if(action!=="ban")'));
 assert.ok(auth.includes('socket.data?.userId===report.target_id)socket.disconnect(true)'));
 assert.ok(server.includes('app.set("io",io)'));
