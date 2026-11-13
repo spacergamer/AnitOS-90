@@ -5,7 +5,11 @@
   const style = document.createElement("style");
   style.textContent = `
     .anitos-warning-backdrop{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:18px;overflow-y:auto;isolation:isolate}
-    .anitos-warning-backdrop::after{content:"";position:fixed;inset:0;z-index:5;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.24) 50%);background-size:100% 4px;mix-blend-mode:multiply}
+    .anitos-warning-backdrop::before,.anitos-warning-backdrop::after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.25) 50%);background-size:100% 4px}
+    .anitos-warning-backdrop::before{z-index:5;animation:anitos-popup-scroll-lines 8s linear infinite}
+    .anitos-warning-backdrop::after{z-index:4}
+    @keyframes anitos-popup-scroll-lines{0%{background-position:0 0}100%{background-position:0 100%}}
+    @media(prefers-reduced-motion:reduce){.anitos-warning-backdrop::before{animation:none}}
     .anitos-warning-window{position:relative;z-index:1;width:min(680px,100%);max-height:min(90vh,900px);overflow:auto;background:#c0c0c0;color:#111;border:3px solid;border-color:#fff #000 #000 #fff;box-shadow:8px 8px 0 rgba(0,0,0,.45);font-family:"VT323",monospace;font-size:22px;filter:contrast(1.04) saturate(.92)}
     .anitos-warning-titlebar{background:linear-gradient(90deg,#000080,#1084d0);color:#fff;padding:5px 10px;font-weight:700;font-size:25px;letter-spacing:.04em;text-shadow:1px 1px #000}
     .anitos-warning-content{padding:15px 18px;line-height:1.25;font-size:22px}
