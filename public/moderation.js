@@ -31,7 +31,9 @@
     return node;
   };
 
+  let warningDialogOpen = false;
   async function showPendingWarning() {
+    if (warningDialogOpen) return;
     let result;
     try {
       const response = await fetch("/api/moderation/notices/pending", {
@@ -43,6 +45,7 @@
     } catch (_) { return; }
     const notice = result.notice;
     if (!notice) return;
+    warningDialogOpen = true;
 
     const metadata = notice.metadata && typeof notice.metadata === "object" ? notice.metadata : {};
     const backdrop = document.createElement("div");
@@ -102,6 +105,7 @@
         if (!response.ok) throw new Error("Não foi possível registrar o fechamento. Tente novamente.");
         backdrop.remove();
         document.body.classList.remove("anitos-warning-open");
+        warningDialogOpen = false;
         await showPendingWarning();
       } catch (err) {
         error.textContent = err.message || "Não foi possível fechar o aviso.";
@@ -123,4 +127,5 @@
   } else {
     showPendingWarning();
   }
+  window.setInterval(showPendingWarning, 12000);
 })();
