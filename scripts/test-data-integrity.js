@@ -46,6 +46,8 @@ assert.throws(() => normalizeBoardCharacters(Array(201).fill({id: "x", nome: "Pe
 
 const auth = fs.readFileSync("auth.js", "utf8");
 const board = fs.readFileSync("public/board.html", "utf8");
+const moderationPopup = fs.readFileSync("public/moderation.js", "utf8");
+const mailbox = fs.readFileSync("public/mail.html", "utf8");
 assert.match(auth, /express\.json\(\{limit, strict: true, verify:/);
 assert.match(auth, /entity\.too\.large/);
 assert.match(auth, /entity\.too\.deep/);
@@ -57,6 +59,17 @@ assert.match(auth, /u\.moderation_status=\x27active\x27 OR \(u\.moderation_statu
 assert.match(auth, /author\.moderation_status=\x27active\x27 OR \(author\.moderation_status=\x27suspended\x27 AND author\.suspended_until IS NOT NULL AND author\.suspended_until<=now\(\)\)/);
 assert.match(auth, /FROM anitos_posts p JOIN anitos_users u ON u\.id=p\.user_id/);
 assert.match(auth, /JOIN anitos_users author ON author\.id=p\.user_id/);
+assert.match(auth, /count\\(\\*\\)::int AS count FROM anitos_moderation_actions WHERE target_id=\\$1 AND action='warn'/);
+assert.match(auth, /warningCount>=3/);
+assert.match(auth, /14\\*86400000/);
+assert.match(auth, /SELECT id FROM anitos_users WHERE is_dev=true/);
+assert.match(auth, /popup_dismissed_at IS NULL/);
+assert.match(auth, /notice_type='moderation_warning'/);
+assert.match(moderationPopup, /Avisos: /);
+assert.match(moderationPopup, /Transcrição:/);
+assert.match(moderationPopup, /setInterval\\(showPendingWarning, 12000\\)/);
+assert.match(mailbox, /metadata\\.warningCount/);
+assert.match(mailbox, /dev_moderation_alert/);
 assert.match(auth, /c\.visibility='public' OR c\.owner_id=\$1 OR EXISTS\(SELECT 1 FROM anitos_community_members access_member/);
 assert.match(auth, /WHERE id=\$3 AND owner_id=\$4 RETURNING id,campaign_id,name,data/);
 assert.match(auth, /WHERE id=\$3 AND owner_id=\$4 RETURNING id,owner_id,title,join_code,data,updated_at/);
