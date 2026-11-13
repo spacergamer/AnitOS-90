@@ -345,6 +345,9 @@ async function initializeAuthSchema(db) {
     id text PRIMARY KEY, user_id text NOT NULL REFERENCES anitos_users(id) ON DELETE CASCADE,
     title text NOT NULL, content text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
   )`);
+  await db.query("ALTER TABLE anitos_user_notices ADD COLUMN IF NOT EXISTS notice_type text NOT NULL DEFAULT 'general'");
+  await db.query("ALTER TABLE anitos_user_notices ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb");
+  await db.query("ALTER TABLE anitos_user_notices ADD COLUMN IF NOT EXISTS popup_dismissed_at timestamptz");
   await db.query("CREATE INDEX IF NOT EXISTS anitos_user_notices_user_created_idx ON anitos_user_notices(user_id,created_at DESC)");
 
   await db.query(`CREATE TABLE IF NOT EXISTS anitos_moderation_actions(
@@ -578,7 +581,11 @@ function registerAuthRoutes(app, express, db) {
       if (!result.rows[0]) return sendError(res, 401, "Sua sessão expirou. Entre novamente.");
       const account=result.rows[0];
       if(account.moderation_status==="banned")return sendError(res,403,"Esta conta foi banida pela equipe de moderação.");
-      if(account.moderation_status==="suspended"&&account.suspended_until&&new Date(account.suspended_until)>new Date())return sendError(res,403,"Esta conta está suspensa até "+new Date(account.suspended_until).toLocaleString("pt-BR")+".");
+      if(account.moderation_status==="suspended"&&account.suspended_until&&new Date(account.suspended_until)>new Date()){
+        const moderationAccess=["/api/auth/me","/api/moderation/notices","/api/moderation/notices/pending"];
+        const isDismissRoute=req.method==="POST"&&/^\\/api\\/moderation\\/notices\\/[^/]+\\/dismiss$/.test(req.path);
+        if(!moderationAccess.includes(req.path)&&!isDismissRoute)return sendError(res,403,"Esta conta está suspensa até "+new Date(account.suspended_until).toLocaleString("pt-BR")+".");
+      }
       if(account.moderation_status==="suspended"&&account.suspended_until&&new Date(account.suspended_until)<=new Date())await db.query("UPDATE anitos_users SET moderation_status='active',suspended_until=NULL,moderation_reason=NULL WHERE id=$1",[account.id]);
       req.user = safeUser(account);
       next();
@@ -839,9 +846,24 @@ function registerAuthRoutes(app, express, db) {
 
   app.get("/api/moderation/notices", requireAuth, async (req,res) => {
     try{
-      const result=await db.query("SELECT id,title,content,created_at FROM anitos_user_notices WHERE user_id=$1 ORDER BY created_at DESC LIMIT 30",[req.user.id]);
+      const result=await db.query("SELECT id,title,content,notice_type,metadata,created_at FROM anitos_user_notices WHERE user_id=$1 ORDER BY created_at DESC LIMIT 30",[req.user.id]);
       return res.json({notices:result.rows});
     }catch(err){console.error("[moderation] Falha ao listar avisos:",err.message);return sendError(res,500,"Não foi possível carregar os avisos da moderação.");}
+  });
+
+  app.get("/api/moderation/notices/pending", requireAuth, async (req,res) => {
+    try{
+      const result=await db.query("SELECT id,title,content,notice_type,metadata,created_at FROM anitos_user_notices WHERE user_id=$1 AND notice_type='moderation_warning' AND popup_dismissed_at IS NULL ORDER BY created_at ASC LIMIT 1",[req.user.id]);
+      return res.json({notice:result.rows[0]||null});
+    }catch(err){console.error("[moderation] Falha ao carregar aviso pendente:",err.message);return sendError(res,500,"Não foi possível carregar o aviso da moderação.");}
+  });
+
+  app.post("/api/moderation/notices/:id/dismiss", requireAuth, async (req,res) => {
+    try{
+      const result=await db.query("UPDATE anitos_user_notices SET popup_dismissed_at=COALESCE(popup_dismissed_at,now()) WHERE id=$1 AND user_id=$2 AND notice_type='moderation_warning' RETURNING id",[req.params.id,req.user.id]);
+      if(!result.rows[0])return sendError(res,404,"Aviso não encontrado.");
+      return res.json({ok:true});
+    }catch(err){console.error("[moderation] Falha ao fechar aviso:",err.message);return sendError(res,500,"Não foi possível fechar o aviso.");}
   });
 
   app.get("/api/reports", requireAuth, async (req,res) => {
@@ -869,21 +891,39 @@ function registerAuthRoutes(app, express, db) {
     const client=await db.connect();
     try{
       await client.query("BEGIN");
-      const found=await client.query("SELECT id,target_id,status FROM anitos_reports WHERE id=$1 FOR UPDATE",[req.params.id]);
+      const found=await client.query("SELECT id,target_id,status,reason,details,created_at FROM anitos_reports WHERE id=$1 FOR UPDATE",[req.params.id]);
       const report=found.rows[0];
       if(!report){await client.query("ROLLBACK");return sendError(res,404,"Denúncia não encontrada.");}
       if(report.status!=="pending"){await client.query("ROLLBACK");return sendError(res,409,"Esta denúncia já foi revisada.");}
-      const until=action==="suspend"?new Date(Date.now()+days*86400000):null;
+      let warningCount=0;
+      let autoSuspended=false;
+      let until=action==="suspend"?new Date(Date.now()+days*86400000):null;
+      if(action==="warn"){
+        const countResult=await client.query("SELECT count(*)::int AS count FROM anitos_moderation_actions WHERE target_id=$1 AND action='warn'",[report.target_id]);
+        warningCount=(Number(countResult.rows[0]?.count)||0)+1;
+        autoSuspended=warningCount>=3;
+        if(autoSuspended)until=new Date(Date.now()+14*86400000);
+        const reasonText=note||"A equipe DEV emitiu um aviso para esta conta.";
+        await client.query("UPDATE anitos_users SET moderation_reason=$1,moderation_status=$2,suspended_until=$3 WHERE id=$4 AND moderation_status='active'",[reasonText,autoSuspended?"suspended":"active",autoSuspended?until:null,report.target_id]);
+        const metadata={warningCount,reportReason:report.reason,reportDetails:report.details||"",moderatorNote:reasonText,reviewedAt:new Date().toISOString(),autoSuspended,suspendedUntil:autoSuspended?until.toISOString():null};
+        const content="Você recebeu o aviso "+warningCount+"/3. Razão: "+report.reason+". Nota do moderador: "+reasonText+(autoSuspended?" Sua conta foi suspensa por 14 dias.":"");
+        await client.query("INSERT INTO anitos_user_notices(id,user_id,title,content,notice_type,metadata) VALUES($1,$2,$3,$4,'moderation_warning',$5::jsonb)",[crypto.randomUUID(),report.target_id,"Você foi avisado.",content,JSON.stringify(metadata)]);
+        if(autoSuspended){
+          await client.query("INSERT INTO anitos_moderation_actions(id,report_id,target_id,actor_id,action,reason,suspended_until) VALUES($1,$2,$3,$4,'suspend',$5,$6)",[crypto.randomUUID(),report.id,report.target_id,req.user.id,"Suspensão automática após o terceiro aviso.",until]);
+          const devs=await client.query("SELECT id FROM anitos_users WHERE is_dev=true");
+          for(const dev of devs.rows){
+            await client.query("INSERT INTO anitos_user_notices(id,user_id,title,content,notice_type,metadata) VALUES($1,$2,$3,$4,'dev_moderation_alert',$5::jsonb)",[crypto.randomUUID(),dev.id,"Alerta de moderação","@"+(report.target_id)+" atingiu 3/3 avisos e recebeu suspensão automática de 14 dias.",JSON.stringify({targetId:report.target_id,reportId:report.id,warningCount,suspendedUntil:until.toISOString()})]);
+          }
+        }
+      }
       if(action==="ban")await client.query("UPDATE anitos_users SET moderation_status='banned',suspended_until=NULL,moderation_reason=$1 WHERE id=$2",[note||"Banimento aplicado após revisão de denúncia.",report.target_id]);
       if(action==="suspend")await client.query("UPDATE anitos_users SET moderation_status='suspended',suspended_until=$1,moderation_reason=$2 WHERE id=$3",[until,note||"Suspensão aplicada após revisão de denúncia.",report.target_id]);
-      if(action==="warn")await client.query("UPDATE anitos_users SET moderation_reason=$1 WHERE id=$2 AND moderation_status='active'",[note||"A equipe DEV emitiu um aviso para esta conta.",report.target_id]);
-      if(action==="warn")await client.query("INSERT INTO anitos_user_notices(id,user_id,title,content) VALUES($1,$2,$3,$4)",[crypto.randomUUID(),report.target_id,"Aviso da equipe AnitOS",note||"A equipe de desenvolvimento revisou uma denúncia e emitiu um aviso para sua conta."]);
       if(action==="ban"||action==="suspend")await client.query("DELETE FROM anitos_sessions WHERE user_id=$1",[report.target_id]);
-      await client.query("INSERT INTO anitos_moderation_actions(id,report_id,target_id,actor_id,action,reason,suspended_until) VALUES($1,$2,$3,$4,$5,$6,$7)",[crypto.randomUUID(),report.id,report.target_id,req.user.id,action,note,until]);
+      await client.query("INSERT INTO anitos_moderation_actions(id,report_id,target_id,actor_id,action,reason,suspended_until) VALUES($1,$2,$3,$4,$5,$6,$7)",[crypto.randomUUID(),report.id,report.target_id,req.user.id,action,note,action==="warn"?null:until]);
       await client.query("UPDATE anitos_reports SET status='resolved',resolution=$1,review_note=$2,reviewed_by=$3,reviewed_at=now() WHERE id=$4",[action,note,req.user.id,report.id]);
       await client.query("COMMIT");
       auditSecurity(req,"moderation.review","success",{reportId:report.id,action});
-      return res.json({ok:true,action,suspendedUntil:until});
+      return res.json({ok:true,action,suspendedUntil:until,warningCount,autoSuspended});
     }catch(err){try{await client.query("ROLLBACK")}catch{}console.error("[reports] Falha ao revisar denúncia:",err.message);return sendError(res,500,"Não foi possível concluir a revisão.");}
     finally{client.release();}
   });
