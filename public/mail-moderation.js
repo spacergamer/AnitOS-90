@@ -54,6 +54,15 @@
     noteLabel.append(note);
     body.append(noteLabel);
 
+    const transcriptionLabel = document.createElement("label");
+    transcriptionLabel.textContent = "Transcrição (opcional):";
+    const transcription = document.createElement("textarea");
+    transcription.maxLength = 1500;
+    transcription.value = typeof report.details === "string" ? report.details : "";
+    transcription.placeholder = "Texto que será exibido ao usuário na decisão...";
+    transcriptionLabel.append(transcription);
+    body.append(transcriptionLabel);
+
     let daysInput = null;
     if (action === "suspend") {
       const daysLabel = document.createElement("label");
@@ -111,7 +120,7 @@
       try {
         await api("/api/reports/" + encodeURIComponent(report.id) + "/review", {
           method: "POST",
-          body: JSON.stringify({ action, days, note: note.value })
+          body: JSON.stringify({ action, days, note: note.value, transcription: transcription.value })
         });
         close();
         await window.loadDevReports();
