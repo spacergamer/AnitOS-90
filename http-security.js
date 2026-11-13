@@ -1,18 +1,19 @@
 "use strict";
 
 const SCRIPT_HASHES = [
-  "'sha256-n+fX9LSR21g/yMlhvEHNR/9kDSLw4tagriqTxXA3TLM='",
-  "'sha256-v+D6tetA96TsYkwPISts/ZGGWjx01W05woYqY3d2c9E='",
-  "'sha256-aFYk0DRhYriDRk8/Nxxv2NNb6R1/ZUzRKsF1cA3xJWQ='",
-  "'sha256-VAhbST48H7T/4QzxnjQGKWZ6uqp/5UBa0hVnyedhKJY='",
-  "'sha256-isGMGmj2s4nLwIDNFfJ6iL4kRqgTP3uaCocF6uAlkgs='",
-  "'sha256-aSwlH64AiaOEsOruqAt5V7PM/EdQHPh7I0iShw85Hs0='",
-  "'sha256-3qwDr8sCzfY7jP6lP5z//cwKdmRE4xnDRxxqWUYNlzU='",
-  "'sha256-hBGHeIQztWAfiQwLsU1SP8C9LeoFSp2ylTwSlZscNSI='",
-  "'sha256-U85bgZs3proQNJSofDrghF42KFr+42t4zr2yhVP0Jss='",
-  "'sha256-2Uxky4g8y1XGFF7opw7+RRSFOVkoAIRXS2omnAgc1Ic='",
-  "'sha256-sSVpnOQ2IrnczUkLbFeabg/DH327V9pLPbJzXWZZT7s='",
-  "'sha256-Ku3bGYmhxWiSLkEJWg5HN+LbbbnJ1Tx46W6L4S5fntI='"
+  'sha256-n+fX9LSR21g/yMlhvEHNR/9kDSLw4tagriqTxXA3TLM=',
+  'sha256-v+D6tetA96TsYkwPISts/ZGGWjx01W05woYqY3d2c9E=',
+  'sha256-aFYk0DRhYriDRk8/Nxxv2NNb6R1/ZUzRKsF1cA3xJWQ=',
+  'sha256-VAhbST48H7T/4QzxnjQGKWZ6uqp/5UBa0hVnyedhKJY=',
+  'sha256-isGMGmj2s4nLwIDNFfJ6iL4kRqgTP3uaCocF6uAlkgs=',
+  'sha256-aSwlH64AiaOEsOruqAt5V7PM/EdQHPh7I0iShw85Hs0=',
+  'sha256-3qwDr8sCzfY7jP6lP5z//cwKdmRE4xnDRxxqWUYNlzU=',
+  'sha256-hBGHeIQztWAfiQwLsU1SP8C9LeoFSp2ylTwSlZscNSI=',
+  'sha256-U85bgZs3proQNJSofDrghF42KFr+42t4zr2yhVP0Jss=',
+  'sha256-2Uxky4g8y1XGFF7opw7+RRSFOVkoAIRXS2omnAgc1Ic=',
+  'sha256-sSVpnOQ2IrnczUkLbFeabg/DH327V9pLPbJzXWZZT7s=',
+  'sha256-Ku3bGYmhxWiSLkEJWg5HN+LbbbnJ1Tx46W6L4S5fntI=',
+  'sha256-yg9JbjLX2H8LiyEcJRNGpwRUQXJ/fMXZoo+kK2Ofrjw='
 ];
 
 function isBoardDocument(pathname) {
