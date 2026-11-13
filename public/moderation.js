@@ -111,7 +111,7 @@
     content.append(section("Nota do moderador:", moderatorNote));
     content.append(textNode("hr", "", "anitos-warning-rule"));
     content.append(section("Razão:", metadata.reportReason || "Não informada."));
-    content.append(section("Transcrição:", metadata.transcription || metadata.reportDetails || "Não fornecida."));
+    content.append(section("Transcrição:", typeof metadata.transcription === "string" ? metadata.transcription : (metadata.reportDetails || "Não fornecida.")));
     content.append(textNode("hr", "", "anitos-warning-rule"));
     content.append(textNode("p", "Por favor, esteja por dentro dos nossos guias e comunidade para que RPGs possam ser divertidos para todos.", "anitos-warning-footer"));
     if (metadata.autoSuspended) {
