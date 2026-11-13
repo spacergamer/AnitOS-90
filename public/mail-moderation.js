@@ -125,9 +125,7 @@
   window.loadDevReports = async function loadDevReports() {
     const panel = document.getElementById("devReportsPanel");
     const host = document.getElementById("devReportsList");
-    if (!window.currentUser?.dev && !panel) return;
-    if (!panel || !host) return;
-    if (!window.currentUser?.dev) return;
+    if (!panel || !host || !currentUser?.dev) return;
     panel.hidden = false;
     host.replaceChildren();
 
