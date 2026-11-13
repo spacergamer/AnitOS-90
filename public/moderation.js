@@ -96,7 +96,7 @@
     content.append(textNode("p", "Nossos moderadores determinaram que seu comportamento na Anitope Network violou nossos Termos de Uso."));
     const reviewedAt = metadata.reviewedAt || notice.created_at;
     const reviewedDate = reviewedAt ? new Date(reviewedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "Não informado";
-    content.append(textNode("p", "Revisão: " + reviewedDate + " · " + getUserRegionLabel(), "anitos-warning-meta"));
+    content.append(textNode("p", "Revisão: " + reviewedDate + " - " + getUserRegionLabel(), "anitos-warning-meta"));
     if (notice.notice_type === "moderation_warning") content.append(textNode("p", "Avisos: " + Math.min(3, Number(metadata.warningCount) || 1) + "/3", "anitos-warning-count"));
 
     const section = (label, value) => {
@@ -107,7 +107,8 @@
       return wrapper;
     };
     const defaultNote = metadata.penaltyType === "ban" ? "A equipe de moderação aplicou um banimento a esta conta." : metadata.penaltyType === "suspend" || metadata.autoSuspended ? "A equipe de moderação aplicou uma suspensão a esta conta." : "A equipe de moderação emitiu um aviso para esta conta.";
-    content.append(section("Nota do moderador:", metadata.moderatorNote || defaultNote));
+    const moderatorNote = metadata.moderatorNote === "A equipe DEV emitiu um aviso para esta conta." ? "A equipe de moderação emitiu um aviso para esta conta." : (metadata.moderatorNote || defaultNote);
+    content.append(section("Nota do moderador:", moderatorNote));
     content.append(textNode("hr", "", "anitos-warning-rule"));
     content.append(section("Razão:", metadata.reportReason || "Não informada."));
     content.append(section("Transcrição:", metadata.reportDetails || "Não fornecida."));
