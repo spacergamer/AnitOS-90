@@ -331,6 +331,7 @@ async function initializeAuthSchema(db) {
   await db.query("ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS moderation_status text NOT NULL DEFAULT 'active'");
   await db.query("ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS suspended_until timestamptz");
   await db.query("ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS moderation_reason text");
+  await db.query("CREATE TABLE IF NOT EXISTS anitos_banned_usernames(username_hash text PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now())");
   await db.query(`CREATE TABLE IF NOT EXISTS anitos_reports(
     id text PRIMARY KEY, reporter_id text NOT NULL REFERENCES anitos_users(id) ON DELETE CASCADE,
     target_id text NOT NULL REFERENCES anitos_users(id) ON DELETE CASCADE,
@@ -613,6 +614,8 @@ function registerAuthRoutes(app, express, db) {
       const confirmPassword=typeof req.body?.confirmPassword==="string"?req.body.confirmPassword:"";
       if(employeeName.length<2)return sendError(res,400,"Informe seu nome de empregado.");
       if(!/^[a-z0-9_.-]{2,32}$/.test(username))return sendError(res,400,"O nome de usuário deve ter de 2 a 32 caracteres: letras, números, ponto, hífen ou sublinhado.");
+      const bannedUsername=await db.query("SELECT 1 FROM anitos_banned_usernames WHERE username_hash=$1",[rateKeyHash("banned-username:"+username)]);
+      if(bannedUsername.rows.length)return sendError(res,403,"Este nome de usuário não está disponível.");
       if(!food||!animal)return sendError(res,400,"Informe sua comida favorita e seu animal favorito.");
       if(!/^[A-HJ-NP-Z2-9]{16}$/.test(recoveryCode))return sendError(res,400,"Não foi possível validar o código de segurança.");
       if(password.length<8||password.length>200)return sendError(res,400,"A senha deve ter pelo menos 8 caracteres e no máximo 200.");
@@ -919,9 +922,24 @@ function registerAuthRoutes(app, express, db) {
       }
       if(action==="ban"){
         const reasonText=note||"A equipe de moderação aplicou um banimento a esta conta.";
-        await client.query("UPDATE anitos_users SET moderation_status='banned',suspended_until=NULL,moderation_reason=$1 WHERE id=$2",[reasonText,report.target_id]);
-        const metadata={penaltyType:"ban",moderatorNote:note,reportReason:report.reason,reportDetails:report.details||"",reviewedAt:new Date().toISOString()};
-        await client.query("INSERT INTO anitos_user_notices(id,user_id,title,content,notice_type,metadata) VALUES($1,$2,$3,$4,'moderation_penalty',$5::jsonb)",[crypto.randomUUID(),report.target_id,"Conta banida","Sua conta foi banida pela equipe de moderação.",JSON.stringify(metadata)]);
+        const metadata={penaltyType:"ban",moderatorNote:note||reasonText,reportReason:report.reason,reportDetails:report.details||"",reviewedAt:new Date().toISOString()};
+        // Keep only a keyed username fingerprint to prevent the banned identity from registering again.
+        await client.query("INSERT INTO anitos_banned_usernames(username_hash) VALUES($1) ON CONFLICT DO NOTHING",[rateKeyHash("banned-username:"+String(report.target_username||"").toLowerCase())]);
+        const devs=await client.query("SELECT id FROM anitos_users WHERE is_dev=true");
+        for(const dev of devs.rows){
+          await client.query("INSERT INTO anitos_user_notices(id,user_id,title,content,notice_type,metadata) VALUES($1,$2,$3,$4,'dev_moderation_alert',$5::jsonb)",[crypto.randomUUID(),dev.id,"Alerta de banimento","@"+(report.target_username||report.target_id)+" foi banido e teve a conta e os conteúdos excluídos.",JSON.stringify({targetId:report.target_id,targetUsername:report.target_username||null,...metadata})]);
+        }
+        // Remove historical actions where this account was the actor (actor_id is RESTRICT).
+        await client.query("DELETE FROM anitos_moderation_actions WHERE actor_id=$1",[report.target_id]);
+        // ON DELETE CASCADE removes profile data, posts, replies, reactions, communities, notices and sessions.
+        const deleted=await client.query("DELETE FROM anitos_users WHERE id=$1 RETURNING id",[report.target_id]);
+        if(!deleted.rows.length)throw new Error("A conta denunciada não existe mais; banimento não concluído.");
+        const io=req.app?.get("io");
+        if(io?.sockets?.sockets){
+          for(const socket of io.sockets.sockets.values()){
+            if(socket.data?.userId===report.target_id)socket.disconnect(true);
+          }
+        }
       }
       if(action==="suspend"){
         const reasonText=note||"A equipe de moderação aplicou uma suspensão a esta conta.";
@@ -929,8 +947,10 @@ function registerAuthRoutes(app, express, db) {
         const metadata={penaltyType:"suspend",moderatorNote:note,reportReason:report.reason,reportDetails:report.details||"",reviewedAt:new Date().toISOString(),suspensionDays:days,suspendedUntil:until.toISOString()};
         await client.query("INSERT INTO anitos_user_notices(id,user_id,title,content,notice_type,metadata) VALUES($1,$2,$3,$4,'moderation_penalty',$5::jsonb)",[crypto.randomUUID(),report.target_id,"Conta suspensa","Sua conta foi suspensa por "+days+" dias.",JSON.stringify(metadata)]);
       }
-      await client.query("INSERT INTO anitos_moderation_actions(id,report_id,target_id,actor_id,action,reason,suspended_until) VALUES($1,$2,$3,$4,$5,$6,$7)",[crypto.randomUUID(),report.id,report.target_id,req.user.id,action,note,action==="warn"?null:until]);
-      await client.query("UPDATE anitos_reports SET status='resolved',resolution=$1,review_note=$2,reviewed_by=$3,reviewed_at=now() WHERE id=$4",[action,note,req.user.id,report.id]);
+      if(action!=="ban"){
+        await client.query("INSERT INTO anitos_moderation_actions(id,report_id,target_id,actor_id,action,reason,suspended_until) VALUES($1,$2,$3,$4,$5,$6,$7)",[crypto.randomUUID(),report.id,report.target_id,req.user.id,action,note,action==="warn"?null:until]);
+        await client.query("UPDATE anitos_reports SET status='resolved',resolution=$1,review_note=$2,reviewed_by=$3,reviewed_at=now() WHERE id=$4",[action,note,req.user.id,report.id]);
+      }
       await client.query("COMMIT");
       auditSecurity(req,"moderation.review","success",{reportId:report.id,action});
       return res.json({ok:true,action,suspendedUntil:until,warningCount,autoSuspended});
