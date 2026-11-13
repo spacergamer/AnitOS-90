@@ -15,6 +15,7 @@ const io=new Server(server,{maxHttpBufferSize:1e6,perMessageDeflate:false,connec
  if(!allowed&&typeof app.locals.securityAudit==="function")void app.locals.securityAudit(req,"security.socket_origin","blocked",{reason:"origin_rejected"});
  callback(error,allowed);
 })});
+app.set("io",io);
 const PORT=process.env.PORT||3000;
 const db=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_SSL==="disable"?false:{rejectUnauthorized:false}}):null;
 const rooms=new Map();
