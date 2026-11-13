@@ -883,10 +883,11 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/reports/:id/review", requireAuth, async (req,res) => {
-    if(!hasOnlyKeys(req.body,["action","note","days"]))return sendError(res,400,"A revisão contém campos inválidos.");
+    if(!hasOnlyKeys(req.body,["action","note","days","transcription"]))return sendError(res,400,"A revisão contém campos inválidos.");
     if(!req.user.dev)return sendError(res,403,"Acesso restrito à equipe de desenvolvimento.");
     const action=String(req.body?.action||"");
     const note=typeof req.body?.note==="string"?req.body.note.trim().slice(0,1000):"";
+    const transcription=typeof req.body?.transcription==="string"?req.body.transcription.trim().slice(0,1500):"";
     const days=Math.max(1,Math.min(365,Number.parseInt(req.body?.days,10)||7));
     if(!["ban","suspend","warn","dismiss"].includes(action))return sendError(res,400,"Ação de moderação inválida.");
     const client=await db.connect();
@@ -907,7 +908,7 @@ function registerAuthRoutes(app, express, db) {
         if(autoSuspended)until=new Date(Date.now()+14*86400000);
         const reasonText=note||"A equipe de moderação emitiu um aviso para esta conta.";
         await client.query("UPDATE anitos_users SET moderation_reason=$1,moderation_status=$2,suspended_until=$3 WHERE id=$4 AND moderation_status='active'",[reasonText,autoSuspended?"suspended":"active",autoSuspended?until:null,report.target_id]);
-        const metadata={warningCount,reportReason:report.reason,reportDetails:report.details||"",moderatorNote:reasonText,reviewedAt:new Date().toISOString(),autoSuspended,suspendedUntil:autoSuspended?until.toISOString():null};
+        const metadata={warningCount,reportReason:report.reason,reportDetails:report.details||"",transcription,moderatorNote:reasonText,reviewedAt:new Date().toISOString(),autoSuspended,suspendedUntil:autoSuspended?until.toISOString():null};
         const content="Você recebeu o aviso "+warningCount+"/3. Razão: "+report.reason+". Nota do moderador: "+reasonText+(autoSuspended?" Sua conta foi suspensa por 14 dias.":"");
         await client.query("INSERT INTO anitos_user_notices(id,user_id,title,content,notice_type,metadata) VALUES($1,$2,$3,$4,'moderation_warning',$5::jsonb)",[crypto.randomUUID(),report.target_id,"Você foi avisado.",content,JSON.stringify(metadata)]);
         if(autoSuspended){
@@ -926,7 +927,7 @@ function registerAuthRoutes(app, express, db) {
         );
         // A ban permanently removes every post and its dependent replies/reactions.
         await client.query("DELETE FROM anitos_posts WHERE user_id=$1",[report.target_id]);
-        const metadata={penaltyType:"ban",moderatorNote:note,reportReason:report.reason,reportDetails:report.details||"",reviewedAt:new Date().toISOString()};
+        const metadata={penaltyType:"ban",moderatorNote:note,reportReason:report.reason,reportDetails:report.details||"",transcription,reviewedAt:new Date().toISOString()};
         await client.query("INSERT INTO anitos_user_notices(id,user_id,title,content,notice_type,metadata) VALUES($1,$2,$3,$4,'moderation_penalty',$5::jsonb)",[crypto.randomUUID(),report.target_id,"Conta banida","Sua conta foi banida pela equipe de moderação.",JSON.stringify(metadata)]);
         const io=req.app?.get("io");
         if(io?.sockets?.sockets){
@@ -938,7 +939,7 @@ function registerAuthRoutes(app, express, db) {
       if(action==="suspend"){
         const reasonText=note||"A equipe de moderação aplicou uma suspensão a esta conta.";
         await client.query("UPDATE anitos_users SET moderation_status='suspended',suspended_until=$1,moderation_reason=$2 WHERE id=$3",[until,reasonText,report.target_id]);
-        const metadata={penaltyType:"suspend",moderatorNote:note,reportReason:report.reason,reportDetails:report.details||"",reviewedAt:new Date().toISOString(),suspensionDays:days,suspendedUntil:until.toISOString()};
+        const metadata={penaltyType:"suspend",moderatorNote:note,reportReason:report.reason,reportDetails:report.details||"",transcription,reviewedAt:new Date().toISOString(),suspensionDays:days,suspendedUntil:until.toISOString()};
         await client.query("INSERT INTO anitos_user_notices(id,user_id,title,content,notice_type,metadata) VALUES($1,$2,$3,$4,'moderation_penalty',$5::jsonb)",[crypto.randomUUID(),report.target_id,"Conta suspensa","Sua conta foi suspensa por "+days+" dias.",JSON.stringify(metadata)]);
       }
       await client.query("INSERT INTO anitos_moderation_actions(id,report_id,target_id,actor_id,action,reason,suspended_until) VALUES($1,$2,$3,$4,$5,$6,$7)",[crypto.randomUUID(),report.id,report.target_id,req.user.id,action,note,action==="warn"?null:until]);
