@@ -74,6 +74,10 @@ assert.ok(auth.includes("moderation_status='banned'"));
 assert.ok(auth.includes("profile_photo_url=NULL,profile_banner_url=NULL"));
 assert.ok(auth.includes("profile_fields='[]'::jsonb,profile_details='{}'::jsonb"));
 assert.ok(auth.includes("DELETE FROM anitos_posts WHERE user_id=$1"));
+assert.ok(auth.includes('if(user.moderation_status==="banned")'));
+assert.ok(auth.includes('user.moderation_status==="banned") { auditSecurity(req,"auth.recovery"'));
+assert.ok(auth.includes("moderation_status<>'banned'"));
+
 assert.ok(auth.includes("socket.data?.userId===report.target_id)socket.disconnect(true)"));
 assert.ok(auth.includes('if(action!=="ban")'));
 assert.ok(auth.includes('socket.data?.userId===report.target_id)socket.disconnect(true)'));
