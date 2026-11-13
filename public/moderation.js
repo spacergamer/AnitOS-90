@@ -57,18 +57,19 @@
     dialog.setAttribute("role", "dialog");
     dialog.setAttribute("aria-modal", "true");
     dialog.setAttribute("aria-labelledby", "anitosWarningHeading");
-    const windowTitle = metadata.autoSuspended ? "SUSPENSÃO" : metadata.penaltyType === "ban" ? "BANIMENTO" : "AVISO";
+    const windowTitle = metadata.autoSuspended || metadata.penaltyType === "suspend" ? "SUSPENSÃO" : metadata.penaltyType === "ban" ? "BANIMENTO" : "AVISO";
     const titlebar = textNode("div", windowTitle, "anitos-warning-titlebar");
     const content = document.createElement("div");
     content.className = "anitos-warning-content";
-    const heading = textNode("h2", "Você foi avisado.");
+    const headingText = metadata.penaltyType === "ban" ? "Sua conta foi banida." : metadata.penaltyType === "suspend" || metadata.autoSuspended ? "Sua conta foi suspensa." : "Você foi avisado.";
+    const heading = textNode("h2", headingText);
     heading.id = "anitosWarningHeading";
     content.append(heading);
     content.append(textNode("p", "Nossos moderadores determinaram que seu comportamento na Anitope Network violaram nossos Termos de Uso."));
     const reviewedAt = metadata.reviewedAt || notice.created_at;
     const reviewedDate = reviewedAt ? new Date(reviewedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "Não informado";
     content.append(textNode("p", "Revisão: " + reviewedDate + " · " + (Intl.DateTimeFormat().resolvedOptions().timeZone || "região local"), "anitos-warning-meta"));
-    content.append(textNode("p", "Avisos: " + Math.min(3, Number(metadata.warningCount) || 1) + "/3", "anitos-warning-count"));
+    if (notice.notice_type === "moderation_warning") content.append(textNode("p", "Avisos: " + Math.min(3, Number(metadata.warningCount) || 1) + "/3", "anitos-warning-count"));
 
     const section = (label, value) => {
       const wrapper = document.createElement("div");
@@ -77,7 +78,8 @@
       wrapper.append(textNode("p", value || "Não informado."));
       return wrapper;
     };
-    content.append(section("Nota do moderador:", metadata.moderatorNote || "A equipe de moderação emitiu um aviso para esta conta."));
+    const defaultNote = metadata.penaltyType === "ban" ? "A equipe de moderação aplicou um banimento a esta conta." : metadata.penaltyType === "suspend" || metadata.autoSuspended ? "A equipe de moderação aplicou uma suspensão a esta conta." : "A equipe de moderação emitiu um aviso para esta conta.";
+    content.append(section("Nota do moderador:", metadata.moderatorNote || defaultNote));
     content.append(textNode("hr", "", "anitos-warning-rule"));
     content.append(section("Razão:", metadata.reportReason || "Não informada."));
     content.append(section("Transcrição:", metadata.reportDetails || "Não fornecida."));
@@ -85,6 +87,10 @@
     content.append(textNode("p", "Por favor, esteja por dentro dos nossos guias e comunidade para que RPGs possam ser divertidos para todos.", "anitos-warning-footer"));
     if (metadata.autoSuspended) {
       content.append(textNode("p", "Sua conta foi suspensa por 14 dias."));
+    } else if (metadata.penaltyType === "suspend") {
+      content.append(textNode("p", "Sua conta foi suspensa por " + (Number(metadata.suspensionDays) || 7) + " dias."));
+    } else if (metadata.penaltyType === "ban") {
+      content.append(textNode("p", "O acesso à sua conta foi encerrado permanentemente."));
     }
     content.append(textNode("p", "Sua conta foi penalizada."));
 
