@@ -1377,7 +1377,7 @@ function registerAuthRoutes(app, express, db) {
 
   app.get("/api/public-profile/:username/campaigns",requireAuth,async(req,res)=>{
     try{
-      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1)",[String(req.params.username||"").slice(0,32)]);
+      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
       if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
       const result=await db.query(
         `SELECT c.id,c.title,(c.owner_id=$1) AS is_owner
@@ -1394,7 +1394,7 @@ function registerAuthRoutes(app, express, db) {
 
   app.get("/api/public-profile/:username/testimonials",requireAuth,async(req,res)=>{
     try{
-      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1)",[String(req.params.username||"").slice(0,32)]);
+      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
       if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
       const result=await db.query(`SELECT t.id,t.content,t.created_at,t.author_id,
         coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,u.username,u.profile_photo_url
@@ -1409,7 +1409,7 @@ function registerAuthRoutes(app, express, db) {
     if(!content)return sendError(res,400,"Escreva um depoimento.");
     if(content.length>1000)return sendError(res,400,"O depoimento deve ter no máximo 1.000 caracteres.");
     try{
-      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1)",[String(req.params.username||"").slice(0,32)]);
+      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
       if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
       if(profile.rows[0].id===req.user.id)return sendError(res,400,"Você não pode deixar um depoimento no próprio perfil.");
       const id=crypto.randomUUID();
