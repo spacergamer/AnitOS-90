@@ -1086,7 +1086,7 @@ function registerAuthRoutes(app, express, db) {
 
   // Relacionamentos sociais persistidos no Supabase.
   async function findSocialUser(username) {
-    const result=await db.query("SELECT id,username,display_name,employee_name,profile_photo_url FROM anitos_users WHERE lower(username)=lower($1) LIMIT 1",[String(username||"").slice(0,32)]);
+    const result=await db.query("SELECT id,username,display_name,employee_name,profile_photo_url FROM anitos_users WHERE lower(username)=lower($1) AND moderation_status<>'banned' LIMIT 1",[String(username||"").slice(0,32)]);
     return result.rows[0]||null;
   }
   function orderedPair(a,b){return a<b?[a,b]:[b,a];}
@@ -1346,7 +1346,7 @@ function registerAuthRoutes(app, express, db) {
   app.get("/api/public-profile/:username",requireAuth,async(req,res)=>{
     try{
       const result=await db.query(`SELECT id,display_name,employee_name,username,profile_photo_url,profile_banner_url,profile_fields,profile_details,motivation,created_at
-        FROM anitos_users WHERE lower(username)=lower($1) LIMIT 1`,[String(req.params.username||"").slice(0,32)]);
+        FROM anitos_users WHERE lower(username)=lower($1) AND moderation_status<>'banned' LIMIT 1`,[String(req.params.username||"").slice(0,32)]);
       if(!result.rows[0])return sendError(res,404,"Perfil não encontrado.");
       const row=result.rows[0];
       const displayName=(row.display_name&&row.display_name.trim())||row.employee_name||row.username||"Usuário";
@@ -1361,7 +1361,7 @@ function registerAuthRoutes(app, express, db) {
 
   app.get("/api/public-profile/:username/friends",requireAuth,async(req,res)=>{
     try{
-      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1)",[String(req.params.username||"").slice(0,32)]);
+      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
       if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
       const result=await db.query(
         `SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url
