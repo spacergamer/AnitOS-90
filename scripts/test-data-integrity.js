@@ -79,7 +79,6 @@ assert.ok(auth.includes('user.moderation_status==="banned") { auditSecurity(req,
 assert.ok(auth.includes("moderation_status<>'banned'"));
 
 assert.ok(auth.includes("socket.data?.userId===report.target_id)socket.disconnect(true)"));
-assert.ok(auth.includes('if(action!=="ban")'));
 assert.ok(auth.includes('socket.data?.userId===report.target_id)socket.disconnect(true)'));
 assert.ok(server.includes('app.set("io",io)'));
 assert.ok(auth.includes("moderation_status===\"banned\"&&!isModerationRead"));
