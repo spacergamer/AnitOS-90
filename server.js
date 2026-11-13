@@ -96,8 +96,8 @@ app.get("/suspended",async(req,res)=>{
   res.type("html").send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${heading} — Anitope Network</title><style>
   @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
   :root{--win:#c0c0c0;--light:#fff;--dark:#808080;--black:#000;--blue:#000080;--cyan:#05ffa1;--teal:#008080}
-  *{box-sizing:border-box}html{min-height:100%;background:var(--teal)}html,body{min-height:100%;margin:0}
-  body{overflow-x:hidden;background:linear-gradient(180deg,var(--teal),#000033);font-family:'VT323',monospace;font-size:22px;color:#111;padding:20px;display:grid;place-items:center;position:relative}
+  *{box-sizing:border-box}html{min-height:100%;background:var(--teal)}
+  body{margin:0;min-height:100vh;overflow-x:hidden;background:linear-gradient(180deg,var(--teal),#000033);font-family:'VT323',monospace;font-size:22px;color:#111;padding:20px;display:grid;place-items:center;position:relative}
   body:before,body:after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.25) 50%);background-size:100% 4px}
   body:before{z-index:10005;animation:scroll-lines 8s linear infinite}body:after{z-index:10004}
   @keyframes scroll-lines{0%{background-position:0 0}100%{background-position:0 100%}}
