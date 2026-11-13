@@ -899,6 +899,7 @@ function registerAuthRoutes(app, express, db) {
       let autoSuspended=false;
       let until=action==="suspend"?new Date(Date.now()+days*86400000):null;
       if(action==="warn"){
+        await client.query("SELECT id FROM anitos_users WHERE id=$1 FOR UPDATE",[report.target_id]);
         const countResult=await client.query("SELECT count(*)::int AS count FROM anitos_moderation_actions WHERE target_id=$1 AND action='warn'",[report.target_id]);
         warningCount=(Number(countResult.rows[0]?.count)||0)+1;
         autoSuspended=warningCount>=3;
