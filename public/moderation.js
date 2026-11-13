@@ -59,7 +59,7 @@
     const titlebar = textNode("div", "ANITOPE NETWORK — MODERAÇÃO", "anitos-warning-titlebar");
     const content = document.createElement("div");
     content.className = "anitos-warning-content";
-    const heading = textNode("h2", "# Você foi avisado.");
+    const heading = textNode("h2", "Você foi avisado.");
     heading.id = "anitosWarningHeading";
     content.append(heading);
     content.append(textNode("p", "Nossos moderadores determinaram que seu comportamento na Anitope Network violaram nossos Termos de Uso."));
