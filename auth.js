@@ -905,7 +905,7 @@ function registerAuthRoutes(app, express, db) {
         warningCount=(Number(countResult.rows[0]?.count)||0)+1;
         autoSuspended=warningCount>=3;
         if(autoSuspended)until=new Date(Date.now()+14*86400000);
-        const reasonText=note||"A equipe DEV emitiu um aviso para esta conta.";
+        const reasonText=note||"A equipe de moderação emitiu um aviso para esta conta.";
         await client.query("UPDATE anitos_users SET moderation_reason=$1,moderation_status=$2,suspended_until=$3 WHERE id=$4 AND moderation_status='active'",[reasonText,autoSuspended?"suspended":"active",autoSuspended?until:null,report.target_id]);
         const metadata={warningCount,reportReason:report.reason,reportDetails:report.details||"",moderatorNote:reasonText,reviewedAt:new Date().toISOString(),autoSuspended,suspendedUntil:autoSuspended?until.toISOString():null};
         const content="Você recebeu o aviso "+warningCount+"/3. Razão: "+report.reason+". Nota do moderador: "+reasonText+(autoSuspended?" Sua conta foi suspensa por 14 dias.":"");
