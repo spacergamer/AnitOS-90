@@ -53,6 +53,10 @@ const postLimitChecks = (auth.match(/Array\.from\(visibleText\)\.length\s*>\s*50
 assert.equal(postLimitChecks, 2, "both post creation and editing enforce the 500-character backend limit");
 assert.ok(auth.includes('hasOnlyKeys(req.body, ["subject", "content", "visibility"])'));
 assert.ok(auth.includes('hasOnlyKeys(req.body, ["subject", "content"])'));
+assert.match(auth, /u\.moderation_status=\x27active\x27 OR \(u\.moderation_status=\x27suspended\x27 AND u\.suspended_until IS NOT NULL AND u\.suspended_until<=now\(\)\)/);
+assert.match(auth, /author\.moderation_status=\x27active\x27 OR \(author\.moderation_status=\x27suspended\x27 AND author\.suspended_until IS NOT NULL AND author\.suspended_until<=now\(\)\)/);
+assert.match(auth, /FROM anitos_posts p JOIN anitos_users u ON u\.id=p\.user_id/);
+assert.match(auth, /JOIN anitos_users author ON author\.id=p\.user_id/);
 assert.match(auth, /c\.visibility='public' OR c\.owner_id=\$1 OR EXISTS\(SELECT 1 FROM anitos_community_members access_member/);
 assert.match(auth, /WHERE id=\$3 AND owner_id=\$4 RETURNING id,campaign_id,name,data/);
 assert.match(auth, /WHERE id=\$3 AND owner_id=\$4 RETURNING id,owner_id,title,join_code,data,updated_at/);
