@@ -66,7 +66,7 @@
     const reviewedAt = metadata.reviewedAt || notice.created_at;
     const reviewedDate = reviewedAt ? new Date(reviewedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "Não informado";
     content.append(textNode("p", "Revisão: " + reviewedDate + " · " + (Intl.DateTimeFormat().resolvedOptions().timeZone || "região local"), "anitos-warning-meta"));
-    content.append(textNode("p", "Avisos: " + (Number(metadata.warningCount) || 1) + "/3", "anitos-warning-count"));
+    content.append(textNode("p", "Avisos: " + Math.min(3, Number(metadata.warningCount) || 1) + "/3", "anitos-warning-count"));
 
     const section = (label, value) => {
       const wrapper = document.createElement("div");
