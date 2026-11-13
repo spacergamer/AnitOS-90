@@ -94,7 +94,7 @@ assert.ok(moderationActions.includes("JSON.stringify({ action, days, note: note.
 assert.ok(auth.includes('["action","note","days","transcription"]'));
 assert.ok(auth.includes('transcription=typeof req.body?.transcription==="string"?req.body.transcription.trim().slice(0,1500):""'));
 assert.ok(auth.includes("reportDetails:report.details||\"\",transcription"));
-assert.ok(moderationPopup.includes('metadata.transcription || metadata.reportDetails'));
+assert.ok(moderationPopup.includes('typeof metadata.transcription === "string" ? metadata.transcription : (metadata.reportDetails || "Não fornecida.")'));
 assert.ok(moderationPopup.includes("Avisos: "));
 assert.ok(moderationPopup.includes("Transcrição:"));
 assert.ok(moderationPopup.includes("setInterval(showPendingWarning, 12000)"));
