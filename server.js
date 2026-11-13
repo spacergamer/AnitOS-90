@@ -89,6 +89,7 @@ app.get("/suspended",async(req,res)=>{
   const reason=metadata.reportReason||"Não informada.";
   const transcript=metadata.reportDetails||"Não fornecida.";
   const heading=banned?"Conta Banida":"Conta Suspensa";
+  const windowTitle=banned?"BANIMENTO":"SUSPENSÃO";
   const intro=banned?"Nossos moderadores determinaram que seu comportamento na Anitope Network violou nossos Termos de Uso.":"Nossos moderadores determinaram que seu comportamento na Anitope Network violou nossos Termos de Uso.";
   const footer=banned?"Esteja longe dos nossos serviços e comunidade para que RPGs possam ser divertidos para todos.":"Esteja por dentro dos nossos guias e comunidade para que RPGs possam ser divertidos para todos.";
   const finalText=banned?"Sua conta foi finalizada.":"Sua conta foi penalizada.";
@@ -105,7 +106,7 @@ app.get("/suspended",async(req,res)=>{
   main{position:relative;z-index:1;width:min(760px,100%);max-height:calc(100vh - 40px);overflow:auto;background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:9px 9px 0 rgba(0,0,0,.4)}
   header{background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;padding:8px 14px;font-weight:bold}
   article{padding:20px;line-height:1.35}h1{font-size:32px;color:var(--blue);margin:0 0 12px}p{margin:8px 0}.meta{font-size:18px;color:#333}.section{margin:16px 0}.section strong{display:block;margin-bottom:5px}.section p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}.rule{border:0;border-top:1px solid #777;border-bottom:1px solid #fff;margin:16px 0}.footer{margin-top:20px}
-  </style></head><body><main><header>ANITOPE NETWORK — MODERAÇÃO</header><article><h1>${heading}</h1><p>${intro}</p><p class="meta">Revisão: ${escapeModerationHtml(reviewedText)} - Horário de Brasília</p><p class="meta">Período: ${escapeModerationHtml(period)}</p><hr class="rule"><div class="section"><strong>Nota do moderador:</strong><p>${escapeModerationHtml(note)}</p></div><div class="section"><strong>Razão:</strong><p>${escapeModerationHtml(reason)}</p></div><div class="section"><strong>Transcrição:</strong><p>${escapeModerationHtml(transcript)}</p></div><hr class="rule"><p class="footer">${footer}</p><p><strong>${finalText}</strong></p></article></main></body></html>`);
+  </style></head><body><main><header>${windowTitle}</header><article><h1>${heading}</h1><p>${intro}</p><p class="meta">Revisão: ${escapeModerationHtml(reviewedText)} - Horário de Brasília</p><p class="meta">Período: ${escapeModerationHtml(period)}</p><hr class="rule"><div class="section"><strong>Nota do moderador:</strong><p>${escapeModerationHtml(note)}</p></div><div class="section"><strong>Razão:</strong><p>${escapeModerationHtml(reason)}</p></div><div class="section"><strong>Transcrição:</strong><p>${escapeModerationHtml(transcript)}</p></div><hr class="rule"><p class="footer">${footer}</p><p><strong>${finalText}</strong></p></article></main></body></html>`);
  }catch(err){console.error("[moderation] Falha ao exibir bloqueio:",err.message);return res.status(503).send("Não foi possível carregar a tela de moderação. Tente novamente.");}
 });
 
