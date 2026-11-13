@@ -65,7 +65,7 @@
     const heading = textNode("h2", headingText);
     heading.id = "anitosWarningHeading";
     content.append(heading);
-    content.append(textNode("p", "Nossos moderadores determinaram que seu comportamento na Anitope Network violaram nossos Termos de Uso."));
+    content.append(textNode("p", "Nossos moderadores determinaram que seu comportamento na Anitope Network violou nossos Termos de Uso."));
     const reviewedAt = metadata.reviewedAt || notice.created_at;
     const reviewedDate = reviewedAt ? new Date(reviewedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "Não informado";
     content.append(textNode("p", "Revisão: " + reviewedDate + " · " + (Intl.DateTimeFormat().resolvedOptions().timeZone || "região local"), "anitos-warning-meta"));
