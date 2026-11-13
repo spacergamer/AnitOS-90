@@ -29,6 +29,30 @@
   `;
   document.head.append(style);
 
+  const getUserRegionLabel = () => {
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    const city = timeZone.split("/").pop().replace(/_/g, " ");
+    const knownRegions = {
+      "Sao Paulo": "São Paulo",
+      "Rio Branco": "Rio Branco",
+      "Porto Velho": "Porto Velho",
+      "Boa Vista": "Boa Vista",
+      "Manaus": "Manaus",
+      "Belem": "Belém",
+      "Fortaleza": "Fortaleza",
+      "Recife": "Recife",
+      "Maceio": "Maceió",
+      "Araguaina": "Araguaína",
+      "Bahia": "Bahia",
+      "Campo Grande": "Campo Grande",
+      "Cuiaba": "Cuiabá",
+      "Santarem": "Santarém",
+      "Noronha": "Fernando de Noronha"
+    };
+    if (!city) return "região local";
+    return knownRegions[city] || city.replace(/\\b\\w/g, letter => letter.toLocaleUpperCase("pt-BR"));
+  };
+
   const textNode = (tag, text, className) => {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -72,7 +96,7 @@
     content.append(textNode("p", "Nossos moderadores determinaram que seu comportamento na Anitope Network violou nossos Termos de Uso."));
     const reviewedAt = metadata.reviewedAt || notice.created_at;
     const reviewedDate = reviewedAt ? new Date(reviewedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "Não informado";
-    content.append(textNode("p", "Revisão: " + reviewedDate + " · " + (Intl.DateTimeFormat().resolvedOptions().timeZone || "região local"), "anitos-warning-meta"));
+    content.append(textNode("p", "Revisão: " + reviewedDate + " · " + getUserRegionLabel(), "anitos-warning-meta"));
     if (notice.notice_type === "moderation_warning") content.append(textNode("p", "Avisos: " + Math.min(3, Number(metadata.warningCount) || 1) + "/3", "anitos-warning-count"));
 
     const section = (label, value) => {
