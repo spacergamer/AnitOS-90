@@ -706,8 +706,19 @@ async function loadModerationNotices(){
    const item=document.createElement("article");item.className="mail-update";
    const title=document.createElement("h3");title.className="mail-update-title";title.textContent=notice.title;
    const date=document.createElement("p");date.className="mail-update-meta";date.textContent=new Date(notice.created_at).toLocaleString("pt-BR");
-   const body=document.createElement("p");body.textContent=notice.content;
-   item.append(title,date,body);host.append(item);
+   item.append(title,date);
+   const metadata=notice.metadata&&typeof notice.metadata==="object"?notice.metadata:{};
+   if(notice.notice_type==="moderation_warning"){
+    const count=document.createElement("p");count.className="mail-update-meta";count.textContent="Avisos: "+(Number(metadata.warningCount)||1)+"/3";item.append(count);
+    const addSection=(label,value)=>{const section=document.createElement("div");section.className="mail-update-body";const heading=document.createElement("strong");heading.textContent=label;const body=document.createElement("p");body.textContent=value||"Não informado.";section.append(heading,body);item.append(section);};
+    addSection("Nota do moderador:",metadata.moderatorNote||notice.content);
+    addSection("Razão:",metadata.reportReason||"Não informada.");
+    addSection("Transcrição:",metadata.reportDetails||"Não fornecida.");
+    if(metadata.autoSuspended)addSection("Penalidade:","Suspensão automática de 14 dias.");
+   }else{
+    const body=document.createElement("p");body.textContent=notice.content;item.append(body);
+   }
+   host.append(item);
   });
  }catch(error){console.warn("[mail] Não foi possível carregar avisos:",error.message);}
 }
