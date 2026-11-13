@@ -4,20 +4,21 @@
 
   const style = document.createElement("style");
   style.textContent = `
-    .anitos-warning-backdrop{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.76);display:flex;align-items:center;justify-content:center;padding:18px;overflow-y:auto}
-    .anitos-warning-window{width:min(680px,100%);max-height:min(90vh,900px);overflow:auto;background:#c0c0c0;color:#111;border:2px solid #fff;border-right-color:#404040;border-bottom-color:#404040;box-shadow:8px 8px 0 rgba(0,0,0,.45);font-family:Tahoma,Arial,sans-serif}
-    .anitos-warning-titlebar{background:#000080;color:#fff;padding:9px 12px;font-weight:700;font-size:15px}
-    .anitos-warning-content{padding:18px;line-height:1.5;font-size:14px}
-    .anitos-warning-content h2{font-size:20px;margin:0 0 12px}
-    .anitos-warning-meta{margin:0 0 14px;color:#333}
-    .anitos-warning-count{font-weight:700;margin:10px 0 16px}
+    .anitos-warning-backdrop{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:18px;overflow-y:auto;isolation:isolate}
+    .anitos-warning-backdrop::after{content:"";position:fixed;inset:0;z-index:5;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.24) 50%);background-size:100% 4px;mix-blend-mode:multiply}
+    .anitos-warning-window{position:relative;z-index:1;width:min(680px,100%);max-height:min(90vh,900px);overflow:auto;background:#c0c0c0;color:#111;border:3px solid;border-color:#fff #000 #000 #fff;box-shadow:8px 8px 0 rgba(0,0,0,.45);font-family:"VT323",monospace;font-size:22px;filter:contrast(1.04) saturate(.92)}
+    .anitos-warning-titlebar{background:linear-gradient(90deg,#000080,#1084d0);color:#fff;padding:5px 10px;font-weight:700;font-size:25px;letter-spacing:.04em;text-shadow:1px 1px #000}
+    .anitos-warning-content{padding:15px 18px;line-height:1.25;font-size:22px}
+    .anitos-warning-content h2{font-size:30px;margin:0 0 10px;color:#000080}
+    .anitos-warning-meta{margin:0 0 14px;color:#333;font-size:19px}
+    .anitos-warning-count{font-weight:700;margin:10px 0 16px;color:#000080}
     .anitos-warning-section{margin:14px 0}
     .anitos-warning-section strong{display:block;margin-bottom:5px}
     .anitos-warning-section p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
     .anitos-warning-rule{border:0;border-top:1px solid #777;border-bottom:1px solid #fff;margin:14px 0}
     .anitos-warning-footer{margin:18px 0 8px}
     .anitos-warning-actions{display:flex;justify-content:flex-end;margin-top:18px}
-    .anitos-warning-close{min-width:100px;padding:7px 18px;background:#c0c0c0;border:2px solid #fff;border-right-color:#404040;border-bottom-color:#404040;color:#111;font-weight:700;cursor:pointer}
+    .anitos-warning-close{min-width:100px;padding:5px 18px;background:#c0c0c0;border:2px outset #fff;color:#111;font:22px "VT323",monospace;font-weight:700;cursor:pointer}
     .anitos-warning-close:disabled{opacity:.65;cursor:wait}
     .anitos-warning-error{color:#8b0000;margin-top:10px}
     body.anitos-warning-open{overflow:hidden}
@@ -56,7 +57,8 @@
     dialog.setAttribute("role", "dialog");
     dialog.setAttribute("aria-modal", "true");
     dialog.setAttribute("aria-labelledby", "anitosWarningHeading");
-    const titlebar = textNode("div", "ANITOPE NETWORK — MODERAÇÃO", "anitos-warning-titlebar");
+    const windowTitle = metadata.autoSuspended ? "SUSPENSÃO" : metadata.penaltyType === "ban" ? "BANIMENTO" : "AVISO";
+    const titlebar = textNode("div", windowTitle, "anitos-warning-titlebar");
     const content = document.createElement("div");
     content.className = "anitos-warning-content";
     const heading = textNode("h2", "Você foi avisado.");
@@ -75,7 +77,7 @@
       wrapper.append(textNode("p", value || "Não informado."));
       return wrapper;
     };
-    content.append(section("Nota do moderador:", metadata.moderatorNote || notice.content));
+    content.append(section("Nota do moderador:", metadata.moderatorNote || "A equipe de moderação emitiu um aviso para esta conta."));
     content.append(textNode("hr", "", "anitos-warning-rule"));
     content.append(section("Razão:", metadata.reportReason || "Não informada."));
     content.append(section("Transcrição:", metadata.reportDetails || "Não fornecida."));
