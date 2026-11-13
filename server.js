@@ -280,7 +280,18 @@ function expireDisconnectedPlayer(r,p){
 io.use(async(socket,next)=>{
  try{
   const raw=(socket.handshake.headers.cookie||"").split(";").map(x=>x.trim()).map(x=>x.startsWith("anitos_session=")?x.slice(15):"").find(Boolean)||"";
-  if(raw&&db){let token=raw;try{token=decodeURIComponent(raw)}catch{}const hash=createHash("sha256").update(token).digest("hex");const result=await db.query("SELECT user_id FROM anitos_sessions WHERE token_hash=$1 AND expires_at>now()",[hash]);if(result.rows[0])socket.data.userId=result.rows[0].user_id}
+  if(raw&&db){
+   let token=raw;try{token=decodeURIComponent(raw)}catch{}
+   if(!/^[a-f0-9]{64}$/.test(token))return next(new Error("Sessão inválida."));
+   const hash=createHash("sha256").update(token).digest("hex");
+   const result=await db.query("SELECT u.id,u.moderation_status,u.suspended_until FROM anitos_sessions s JOIN anitos_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()",[hash]);
+   const account=result.rows[0];
+   if(account){
+    if(account.moderation_status==="banned"||(account.moderation_status==="suspended"&&(!account.suspended_until||new Date(account.suspended_until)>new Date())))return next(new Error("Conta suspensa ou banida. Acesse somente a tela de moderação."));
+    if(account.moderation_status==="suspended"&&account.suspended_until&&new Date(account.suspended_until)<=new Date())await db.query("UPDATE anitos_users SET moderation_status='active',suspended_until=NULL,moderation_reason=NULL WHERE id=$1",[account.id]);
+    socket.data.userId=account.id;
+   }
+  }
   next();
  }catch(err){next(new Error("Não foi possível validar a sessão da conta."))}
 });
