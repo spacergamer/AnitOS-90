@@ -5,7 +5,11 @@
   const style = document.createElement("style");
   style.textContent = `
     .moderation-review-backdrop{position:fixed;inset:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.78);isolation:isolate}
-    .moderation-review-backdrop::after{content:"";position:fixed;inset:0;z-index:5;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.24) 50%);background-size:100% 4px;mix-blend-mode:multiply}
+    .moderation-review-backdrop::before,.moderation-review-backdrop::after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.25) 50%);background-size:100% 4px}
+    .moderation-review-backdrop::before{z-index:5;animation:anitos-popup-scroll-lines 8s linear infinite}
+    .moderation-review-backdrop::after{z-index:4}
+    @keyframes anitos-popup-scroll-lines{0%{background-position:0 0}100%{background-position:0 100%}}
+    @media(prefers-reduced-motion:reduce){.moderation-review-backdrop::before{animation:none}}
     .moderation-review-window{position:relative;z-index:1;width:min(560px,100%);max-height:90vh;overflow:auto;background:#c0c0c0;color:#111;border:3px solid;border-color:#fff #000 #000 #fff;box-shadow:8px 8px 0 rgba(0,0,0,.5);font:22px 'VT323',monospace;filter:contrast(1.04) saturate(.92)}
     .moderation-review-title{padding:5px 10px;background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font-size:25px;font-weight:bold;text-shadow:1px 1px #000}
     .moderation-review-body{padding:14px 16px;display:grid;gap:9px}
