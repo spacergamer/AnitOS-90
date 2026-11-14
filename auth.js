@@ -1004,7 +1004,7 @@ function registerAuthRoutes(app, express, db) {
   app.get("/api/mail/account", requireAuth, async (req,res) => {
     try {
       const result=await db.query(`SELECT id,username,created_at,moderation_status,suspended_until,
-        (username IS NOT NULL AND recovery_salt IS NOT NULL AND recovery_hash IS NOT NULL) AS credentials_ready
+        (username IS NOT NULL AND password_salt IS NOT NULL AND password_hash IS NOT NULL) AS credentials_ready
         FROM anitos_users WHERE id=$1 LIMIT 1`,[req.user.id]);
       const account=result.rows[0];
       if(!account)return sendError(res,404,"Conta não encontrada.");
