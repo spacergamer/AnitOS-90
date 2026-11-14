@@ -75,18 +75,33 @@
       host.replaceChildren(node("p","error","Não foi possível carregar as mensagens enviadas: "+(error.message||"erro desconhecido")));
     }
   }
+  let siteUpdates=[];
   function renderSite(){
-    const source=byId("mailUpdatesList"),host=byId("mailSiteUpdates"),pager=byId("mailSitePagination");
-    if(!source||!host||!pager)return;
-    const cards=[...source.querySelectorAll("article.mail-update")];
-    paginate(cards,sitePage,host,pager,card=>host.append(card.cloneNode(true)));
+    const host=byId("mailSiteUpdates"),pager=byId("mailSitePagination");if(!host||!pager)return;
+    paginate(siteUpdates,sitePage,host,pager,update=>{
+      const item=node("article","mail-update");
+      const head=node("div","mail-update-head");
+      head.append(node("h3","mail-update-title",update.title));
+      const date=new Date(update.edited_at||update.created_at);
+      head.append(node("p","mail-update-meta","Atualização do Site · "+(update.author_name||"ANITOPE NETWORK")+" · "+(Number.isNaN(date.getTime())?"":date.toLocaleString("pt-BR"))));
+      const body=node("div","mail-update-body");body.innerHTML=update.content||"";item.append(head,body);
+      if(window.currentUser?.dev||typeof currentUser!=="undefined"&&currentUser?.dev){
+        const actions=node("div","mail-update-actions");
+        const edit=node("button","","Editar");edit.type="button";edit.addEventListener("click",()=>{
+          byId("mailDevTabs").hidden=false;byId("mailDevSendPanel").hidden=false;byId("mailDevSentPanel").hidden=true;
+          byId("mailPrivateComposer").hidden=false;byId("mailDevComposer").hidden=false;byId("mailDevComposer").open=true;
+          byId("mailComposerHeading").textContent="Editar atualização";byId("mailUpdateSubmit").textContent="Salvar edição";byId("mailUpdateCancel").hidden=false;
+          byId("mailUpdateTitle").value=update.title;byId("mailUpdateContent").innerHTML=update.content||"";window.editingMailUpdateId=update.id;
+        });
+        const del=node("button","","Excluir");del.type="button";del.addEventListener("click",async()=>{if(!window.confirm("Excluir esta atualização do site para todos?"))return;del.disabled=true;try{await api("/api/mail/updates/"+encodeURIComponent(update.id),{method:"DELETE"});await loadSiteUpdates();}catch(error){del.disabled=false;window.alert(error.message);}});
+        actions.append(edit,del);item.append(actions);
+      }
+    });
   }
-  function watchPublicMailCards(){
-    const source=byId("mailUpdatesList");if(!source||typeof MutationObserver==="undefined")return;
-    const capture=()=>{sitePage=1;renderSite();};
-    new MutationObserver(capture).observe(source,{childList:true,subtree:true});capture();
+  async function loadSiteUpdates(){
+    try{const data=await api("/api/mail/updates",{cache:"no-store"});siteUpdates=Array.isArray(data.updates)?data.updates:[];sitePage=1;renderSite();}
+    catch(error){byId("mailSiteUpdates").replaceChildren(node("p","error",error.message||"Não foi possível carregar as atualizações do site."));}
   }
-  watchPublicMailCards();
   function setupMainTabs(){
     const tabs=byId("mailMainTabs");if(!tabs||tabs.dataset.bound==="true")return;tabs.dataset.bound="true";
     tabs.addEventListener("click",event=>{
@@ -110,6 +125,9 @@
         panel.hidden=panel.dataset.mailDevPanel!==name;
       });
       const sending=name==="send";
+      if(byId("mailMainTabs"))byId("mailMainTabs").hidden=true;
+      if(byId("mailAccountPanel"))byId("mailAccountPanel").hidden=true;
+      if(byId("mailSitePanel"))byId("mailSitePanel").hidden=true;
       ["mailPrivateComposer","mailDevComposer"].forEach(id=>{
         const composer=byId(id);
         if(composer)composer.open=sending;
@@ -156,6 +174,7 @@
     });
   }
   setupMainTabs();
+  loadSiteUpdates();
   revealDevComposer();
   loadMessages();
 })();
