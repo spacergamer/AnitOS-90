@@ -16,6 +16,7 @@ async function main() {
           recovery_code_salt: params[8], recovery_code_hash: params[9], profile_complete: false
         }]};
       }
+      if (sql.includes("INSERT INTO anitos_private_messages")) return {rows: []};
       if (sql.includes("INSERT INTO anitos_sessions")) return {rows: []};
       throw new Error("Unexpected database query in password-policy test: " + sql);
     }
@@ -69,7 +70,7 @@ async function main() {
       body: JSON.stringify({employeeName:"Teste",username:"mismatch",favoriteFood:"Pizza",favoriteAnimal:"Gato",password:"Senha1234!",confirmPassword:"Senha4321!"})
     });
     assert.equal(mismatchResponse.status, 400, "password confirmation mismatch must be rejected");
-    assert.equal(databaseWrites, cases.length * 2, "each accepted account creates a user and a session; invalid passwords must not write");
+    assert.equal(databaseWrites, cases.length * 3, "each accepted account creates a user, a welcome correspondence and a session; invalid passwords must not write");
     console.log("Registration password policy and generated account credential tests passed.");
   } finally {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
