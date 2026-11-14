@@ -303,7 +303,7 @@ button:disabled{opacity:.6;cursor:wait}
 .dashboard-grid.mail-view .mail-panel{display:block;grid-area:center;width:100%;min-width:0}
 .mail-panel{margin:0;min-width:0}.mail-panel-content{display:grid;gap:14px}.mail-intro{margin:0 0 2px;color:#444}
 .mail-updates-list{display:grid;gap:0;border:1px solid #888}
-.mail-update{padding:15px 18px;border-bottom:1px solid #999;min-width:0;animation:mail-update-rise .32s ease-out both}@keyframes mail-update-rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.mail-update{animation:none}}
+.mail-update{padding:15px 18px;border-bottom:1px solid #999;min-width:0}
 .mail-update:last-child{border-bottom:0}.mail-update:nth-child(odd){background:#e5e5e5}.mail-update:nth-child(even){background:#c8c8c8}
 .mail-update-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
 .mail-update-title{margin:0;font-size:26px;line-height:1.1;color:#111}
@@ -796,7 +796,7 @@ async function loadDevReports(){
 async function loadMailUpdates(scrollToNewest=false){
  const host=$("mailUpdatesList");host.replaceChildren();
  try{
-  const result=await api("/api/mail/updates",{cache:"no-store"}),updates=Array.isArray(result.updates)?result.updates:[];updates.sort((a,b)=>new Date(b.edited_at||b.created_at).getTime()-new Date(a.edited_at||a.created_at).getTime()||String(b.id).localeCompare(String(a.id)));
+  const result=await api("/api/mail/updates",{cache:"no-store"}),updates=Array.isArray(result.updates)?result.updates:[];
   if(!updates.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Ainda não há comunicados.";host.append(empty);return;}
   updates.forEach(update=>{
    const item=document.createElement("article");item.className="mail-update";
@@ -816,7 +816,7 @@ async function loadMailUpdates(scrollToNewest=false){
    }
    host.append(item);
   });
-  if(scrollToNewest&&host.firstElementChild){host.firstElementChild.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});}
+  if(scrollToNewest&&host.firstElementChild){host.firstElementChild.scrollIntoView({behavior:"auto",block:"start"});}
  }catch(error){const message=document.createElement("p");message.className="empty-state";message.textContent=error.message||"Não foi possível carregar o Correio.";host.append(message);}
 }
 function resetMailEditor(){editingMailUpdateId=null;$("mailUpdateForm").reset();$("mailUpdateContent").innerHTML="";$("mailComposerHeading").textContent="Publicar atualização";$("mailUpdateSubmit").textContent="Publicar no Correio";$("mailUpdateCancel").hidden=true;}
