@@ -1010,9 +1010,13 @@ function registerAuthRoutes(app, express, db) {
   // CORREIO: mensagens privadas vinculadas exclusivamente ao destinatário autenticado.
   app.get("/api/mail/messages", requireAuth, async (req,res) => {
     try {
-      const result=await db.query(`SELECT m.id,m.title,m.content,m.message_type,m.created_at,m.read_at,COALESCE(u.username,'ANITOPE SYSTEM') AS sender_name
-        FROM anitos_private_messages m LEFT JOIN anitos_users u ON u.id=m.sender_id WHERE m.recipient_id=$1
-        ORDER BY created_at DESC,id DESC LIMIT 100`,[req.user.id]);
+      const result=await db.query(`SELECT id,title,content,message_type,created_at,read_at,sender_name FROM (
+          SELECT m.id,m.title,m.content,m.message_type,m.created_at,m.read_at,COALESCE(u.username,'ANITOPE NETWORK') AS sender_name
+          FROM anitos_private_messages m LEFT JOIN anitos_users u ON u.id=m.sender_id WHERE m.recipient_id=$1
+          UNION ALL
+          SELECT 'notice:'||n.id AS id,n.title,n.content,'moderation' AS message_type,n.created_at,n.mail_read_at AS read_at,'Equipe de Moderação' AS sender_name
+          FROM anitos_user_notices n WHERE n.user_id=$1 AND n.notice_type IN ('moderation_warning','moderation_penalty')
+        ) inbox ORDER BY m.created_at DESC,m.id DESC LIMIT 100`,[req.user.id]);
       return res.json({messages:result.rows.map(item=>({...item,content:sanitizeProfileBiography(item.content)}))});
     } catch(err) {
       console.error("[mail] Falha ao listar mensagens privadas:",err.message);
@@ -1046,8 +1050,12 @@ function registerAuthRoutes(app, express, db) {
 
   app.post("/api/mail/messages/:id/read", requireAuth, async (req,res) => {
     try {
-      const result=await db.query(`UPDATE anitos_private_messages SET read_at=COALESCE(read_at,now())
-        WHERE id=$1 AND recipient_id=$2 RETURNING id,read_at`,[req.params.id,req.user.id]);
+      const messageId=String(req.params.id||"");
+      const result=messageId.startsWith("notice:")
+        ? await db.query(`UPDATE anitos_user_notices SET mail_read_at=COALESCE(mail_read_at,now())
+            WHERE id=$1 AND user_id=$2 AND notice_type IN ('moderation_warning','moderation_penalty') RETURNING id,mail_read_at AS read_at`,[messageId.slice(7),req.user.id])
+        : await db.query(`UPDATE anitos_private_messages SET read_at=COALESCE(read_at,now())
+            WHERE id=$1 AND recipient_id=$2 RETURNING id,read_at`,[messageId,req.user.id]);
       if(!result.rows[0])return sendError(res,404,"Mensagem não encontrada.");
       return res.json({message:result.rows[0]});
     } catch(err) {
