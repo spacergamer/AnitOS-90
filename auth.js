@@ -629,6 +629,15 @@ function registerAuthRoutes(app, express, db) {
         "INSERT INTO anitos_users(id,display_name,employee_name,role,password_salt,password_hash,username,public_code,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash,recovery_code_expires_at,profile_complete) VALUES($1,$2,$3,'player',$4,$5,$6,$7,$8,$9,$10,$11,now()+interval '365 days',false) RETURNING id,display_name,employee_name,role,is_premium,is_dev,username,public_code,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash,profile_complete",
         [id,employeeName,employeeName,passwordSalt,passwordHash,username,publicCode,recoverySalt,recoveryHash,recoveryCodeSalt,recoveryCodeHash]
       );
+      try {
+        await db.query(
+          "INSERT INTO anitos_private_messages(id,recipient_id,sender_id,title,content,message_type) VALUES($1,$2,NULL,$3,$4,'system')",
+          [crypto.randomUUID(),id,"Bem-vindo ao Anitope Network",
+            "Olá, Usuário! Seja bem-vindo(a) ao Anitope Network. Esta aqui é a sua primeira correspondência, aqui, ficará por dentro de todas nossas notícias e informações da sua conta.\n\nVocê também começa com 10 convites. Cada um é uma vaga para alguém que você quer ver por aqui, então escolhe bem quem entra!\n\nAgora é com você: põe uma foto, preenche o \"Sobre mim\" e manda mensagem para os amigos.\n\nUm grande abraço e até mais,\n\nSpacer"]
+        );
+      } catch(mailError) {
+        console.error("[mail] Não foi possível criar a correspondência de boas-vindas:",mailError.message);
+      }
       await createSession(id,res);
       return res.status(201).json({user:safeUser(result.rows[0]),userTag:username});
     }catch(err){
@@ -1014,7 +1023,7 @@ function registerAuthRoutes(app, express, db) {
       const result=await db.query(`SELECT id,title,content,message_type,created_at,read_at,sender_name,
           report_id,report_reason,report_details,report_status,report_resolution,report_review_note,report_target_username,report_reviewer_username
         FROM (
-          SELECT m.id,m.id AS sort_id,m.title,m.content,m.message_type,m.created_at,m.read_at,COALESCE(u.username,'ANITOPE NETWORK') AS sender_name,
+          SELECT m.id,m.id AS sort_id,m.title,m.content,m.message_type,m.created_at,m.read_at,COALESCE(u.username,'@anitope.network') AS sender_name,
             NULL::text AS report_id,NULL::text AS report_reason,NULL::text AS report_details,NULL::text AS report_status,
             NULL::text AS report_resolution,NULL::text AS report_review_note,NULL::text AS report_target_username,NULL::text AS report_reviewer_username
           FROM anitos_private_messages m LEFT JOIN anitos_users u ON u.id=m.sender_id WHERE m.recipient_id=$1
