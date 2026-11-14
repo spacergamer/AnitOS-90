@@ -789,10 +789,10 @@ async function loadDevReports(){
 }
 
 async function loadMailUpdates(scrollToNewest=false){
- const host=$("mailUpdatesList");host.replaceChildren();window.__mailPublicCards=[];
+ const host=$("mailUpdatesList");host.replaceChildren();
  try{
   const result=await api("/api/mail/updates",{cache:"no-store"}),updates=Array.isArray(result.updates)?result.updates:[];
-  if(!updates.length){renderUnifiedMailFeed();return;}
+  if(!updates.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Ainda não há comunicados.";host.append(empty);return;}
   updates.forEach(update=>{
    const item=document.createElement("article");item.className="mail-update";
    const head=document.createElement("div");head.className="mail-update-head";
@@ -809,9 +809,8 @@ async function loadMailUpdates(scrollToNewest=false){
     const del=document.createElement("button");del.type="button";del.textContent="Excluir";del.addEventListener("click",async()=>{if(!confirm("Excluir esta atualização do Correio?"))return;del.disabled=true;try{await api("/api/mail/updates/"+encodeURIComponent(update.id),{method:"DELETE"});if(editingMailUpdateId===update.id)resetMailEditor();await loadMailUpdates();}catch(error){$("mailUpdateFeedback").textContent=error.message;del.disabled=false;}});
     actions.append(edit,del);item.append(actions);
    }
-   window.__mailPublicCards.push(item);
+   host.append(item);
   });
-  window.renderUnifiedMailFeed?.();
   if(scrollToNewest&&host.firstElementChild){host.firstElementChild.scrollIntoView({behavior:"auto",block:"start"});}
  }catch(error){const message=document.createElement("p");message.className="empty-state";message.textContent=error.message||"Não foi possível carregar o Correio.";host.append(message);}
 }
