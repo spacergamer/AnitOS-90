@@ -67,6 +67,24 @@
       host.replaceChildren(node("p","error","Não foi possível carregar suas mensagens: "+(error.message||"erro desconhecido")));
     }
   }
+  const passwordForm=byId("mailPasswordForm");
+  if(passwordForm){
+    passwordForm.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const button=passwordForm.querySelector('button[type="submit"]'),feedback=byId("mailPasswordFeedback");
+      button.disabled=true;feedback.textContent="Atualizando senha...";
+      try{
+        const result=await api("/api/auth/password/change",{method:"POST",body:JSON.stringify({
+          currentPassword:byId("mailCurrentPassword").value,
+          newPassword:byId("mailNewPassword").value,
+          confirmPassword:byId("mailConfirmPassword").value
+        })});
+        passwordForm.reset();
+        feedback.textContent=result.message||"Senha alterada.";
+      }catch(error){feedback.textContent=error.message||"Não foi possível alterar a senha.";}
+      finally{button.disabled=false;}
+    });
+  }
   const form=byId("mailPrivateForm");
   if(form){
     if(typeof currentUser!=="undefined"&&currentUser?.dev)byId("mailPrivateComposer").hidden=false;
