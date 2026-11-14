@@ -11,6 +11,7 @@
   let accountMessages=[];
   let accountPage=1;
   let sitePage=1;
+  const selectedMessages=new Set();
   const pageSize=10;
   function paginate(items,page,host,pager,render){
     const pages=Math.max(1,Math.ceil(items.length/pageSize));
@@ -34,7 +35,9 @@
       const date=new Date(message.created_at);
       const meta=node("p","mail-update-meta",(message.message_type==="system"?"SISTEMA":message.message_type==="moderation"?"MODERAÇÃO":"CORREIO")+" · "+(Number.isNaN(date.getTime())?"":date.toLocaleString("pt-BR"))+" · "+(message.read_at?"Lida":"Não lida"));
       const sender=node("p","mail-update-meta","Remetente: "+(message.sender_name||"@anitope.network"));
-      item.append(node("h3","mail-update-title",message.title),meta,sender);
+      const heading=node("div","mail-message-heading");
+      const checkbox=node("input","mail-message-select");checkbox.type="checkbox";checkbox.value=message.id;checkbox.checked=selectedMessages.has(message.id);checkbox.setAttribute("aria-label","Selecionar "+message.title);checkbox.addEventListener("change",()=>{if(checkbox.checked)selectedMessages.add(message.id);else selectedMessages.delete(message.id);updateBulkControls();});
+      heading.append(checkbox,node("h3","mail-update-title",message.title));item.append(heading,meta,sender);
       const body=node("div","mail-update-body");body.innerHTML=message.content||"";item.append(body);
       if(message.message_type==="report"){
         item.append(node("p","mail-update-meta","Conta denunciada: @"+message.report_target_username));
@@ -69,10 +72,12 @@
       }
       if(actions.childNodes.length)item.append(actions);
     });
+    updateBulkControls();
   }
+  function updateBulkControls(){const button=byId("mailDeleteSelected");if(button)button.disabled=selectedMessages.size===0;}
   async function loadMessages(){
     const host=byId("mailPrivateMessages");if(!host)return;
-    try{const data=await api("/api/mail/messages",{cache:"no-store"});accountMessages=Array.isArray(data.messages)?data.messages:[];accountPage=1;renderAccount();}
+    try{const data=await api("/api/mail/messages",{cache:"no-store"});accountMessages=Array.isArray(data.messages)?data.messages:[];accountPage=1;selectedMessages.clear();renderAccount();}
     catch(error){byId("mailAccountMessages").replaceChildren(node("p","error","Não foi possível carregar sua correspondência: "+(error.message||"erro desconhecido")));}
   }
   async function loadSentMessages(){
@@ -128,6 +133,18 @@
   }
   const publicUpdateSource=byId("mailUpdatesList");
   if(publicUpdateSource&&typeof MutationObserver!=="undefined")new MutationObserver(()=>loadSiteUpdates()).observe(publicUpdateSource,{childList:true,subtree:true});
+  function setupBulkSelection(){
+    byId("mailSelectAll")?.addEventListener("click",()=>{accountMessages.forEach(message=>{if(message.message_type!=="report")selectedMessages.add(message.id);});renderAccount();});
+    byId("mailSelectNone")?.addEventListener("click",()=>{selectedMessages.clear();renderAccount();});
+    byId("mailDeleteSelected")?.addEventListener("click",async()=>{
+      const ids=[...selectedMessages];if(!ids.length)return;
+      if(!window.confirm("Apagar "+ids.length+" correspondência(s) selecionada(s) da sua caixa?"))return;
+      const button=byId("mailDeleteSelected");button.disabled=true;
+      try{for(const id of ids)await api("/api/mail/messages/"+encodeURIComponent(id),{method:"DELETE"});selectedMessages.clear();await loadMessages();}
+      catch(error){window.alert(error.message||"Não foi possível apagar todas as correspondências.");await loadMessages();}
+      finally{updateBulkControls();}
+    });
+  }
   function setupMainTabs(){
     const tabs=byId("mailMainTabs");if(!tabs||tabs.dataset.bound==="true")return;tabs.dataset.bound="true";
     tabs.addEventListener("click",event=>{
@@ -202,6 +219,7 @@
     });
   }
   setupMainTabs();
+  setupBulkSelection();
   loadSiteUpdates();
   revealDevComposer();
   loadMessages();
