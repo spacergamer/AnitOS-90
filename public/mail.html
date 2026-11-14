@@ -525,14 +525,12 @@ button:disabled{opacity:.6;cursor:wait}
             <button type="button" class="mail-dev-tab" id="mailDevTabSend" data-mail-dev-tab="send" aria-selected="false">Escrever</button>
           </nav>
           <section class="mail-dev-tab-panel" id="mailDevUpdatesPanel" data-mail-dev-panel="updates">
-          <section class="mail-public-updates" aria-label="Atualizações do site">
-            <h2>Atualizações do site</h2>
-            <div class="mail-updates-list" id="mailUpdatesList"><p class="empty-state">Carregando comunicados...</p></div>
-          </section>
+          <div class="mail-updates-list" id="mailUnifiedList"><p class="empty-state">Carregando Correio...</p></div>
+          <div id="mailUpdatesList" hidden></div>
           <section class="mail-account-inbox" id="mailAccountPanel">
             <h2>Atualizações da Conta</h2>
             <p class="muted">Mensagens enviadas diretamente para você pelo Correio.</p>
-            <div id="mailPrivateMessages" class="mail-updates-list"><p class="empty-state">Carregando sua caixa de entrada...</p></div>
+            <div id="mailPrivateMessages" hidden></div>
           </section>
           </section>
           <section class="mail-dev-tab-panel" id="mailDevSentPanel" data-mail-dev-panel="sent" hidden>
