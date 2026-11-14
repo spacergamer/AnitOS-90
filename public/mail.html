@@ -317,6 +317,9 @@ button:disabled{opacity:.6;cursor:wait}
 .mail-composer-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 #mailUpdateFeedback{font-size:17px;color:#333}
 .dashboard-grid.mail-view{grid-template-columns:minmax(0,1fr);grid-template-areas:"center"}.dashboard-grid.mail-view .profile-sidebar,.dashboard-grid.mail-view .social-side-stack{display:none}.dashboard-grid.mail-view .dashboard-main{grid-area:center;width:100%;min-width:0}.mail-panel{margin:0;min-width:0}.mail-panel-content{display:grid;gap:14px}.mail-intro{margin:0 0 2px;color:#444}.mail-updates-list{display:grid;gap:0;border:1px solid #888}.mail-update{padding:15px 18px;border-bottom:1px solid #999;min-width:0}.mail-update:last-child{border-bottom:0}.mail-update:nth-child(odd){background:#e5e5e5}.mail-update:nth-child(even){background:#c8c8c8}.mail-update-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}.mail-update-title{margin:0;font-size:26px;line-height:1.1;color:#111}.mail-update-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:16px;color:#444}.mail-update-category{font-weight:bold;color:#000;text-transform:uppercase}.mail-update-body{margin:0;color:#171717;font-size:20px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;text-align:justify}.mail-dev-composer{padding:12px;background:#d5d5d5;border:2px inset #888}.mail-dev-composer h2{margin:0 0 10px;font-size:24px}.mail-dev-composer form{display:grid;gap:7px}.mail-dev-composer label{font-weight:bold}.mail-dev-composer input,.mail-dev-composer select{width:100%;min-width:0;padding:8px;border:2px inset #888;background:#fff;color:#111;font:19px 'VT323',monospace}.mail-rich-editor{min-height:220px;max-height:55vh;overflow:auto}.mail-composer-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}#mailUpdateFeedback{font-size:17px;color:#333}.mail-update-actions{display:flex;gap:6px;justify-content:flex-end;margin-top:10px}.mail-update-actions button{padding:4px 10px;background:#c0c0c0;border:2px outset #fff;cursor:pointer;font:18px VT323,monospace}
+
+.mail-pagination{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;padding:10px 4px}.mail-pagination button{min-width:66px}.mail-page-status{padding:4px 8px;font-weight:bold;color:#111}.mail-main-tabs{margin-bottom:8px}.mail-update{overflow-wrap:anywhere}
+.mail-selection-toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:4px 0 10px;padding:7px;background:#d0d0d0;border:2px inset #888}.mail-selection-toolbar button{padding:4px 9px}.mail-message-select{width:auto;margin:0 8px 0 0;vertical-align:middle}.mail-message-heading{display:flex;align-items:center;gap:5px}
 </style>
 </head>
 <body>
@@ -518,20 +521,29 @@ button:disabled{opacity:.6;cursor:wait}
       <section class="orkut-box mail-panel" id="mailPanel" hidden>
         <div class="orkut-box-title">Correio</div>
         <div class="orkut-box-content mail-panel-content">
-          <p class="mail-intro">Comunicados públicos e mensagens destinadas à sua conta.</p>
-          <nav class="mail-dev-tabs" id="mailDevTabs" aria-label="Ferramentas DEV" hidden>
-            <button type="button" class="mail-dev-tab active" id="mailDevTabUpdates" data-mail-dev-tab="updates" aria-selected="true">Atualizações</button>
-            <button type="button" class="mail-dev-tab" id="mailDevTabSent" data-mail-dev-tab="sent" aria-selected="false">Enviados</button>
-            <button type="button" class="mail-dev-tab" id="mailDevTabSend" data-mail-dev-tab="send" aria-selected="false">Escrever</button>
+          <p class="mail-intro">Correspondência e comunicados do Anitope Network.</p>
+          <nav class="mail-dev-tabs mail-main-tabs" id="mailMainTabs" aria-label="Pastas do Correio">
+            <button type="button" class="mail-dev-tab active" data-mail-folder="account" aria-selected="true">Meu correio (<span id="mailAccountCount">0</span>)</button>
+            <button type="button" class="mail-dev-tab" data-mail-folder="site" aria-selected="false">Atualizações do Site</button>
           </nav>
-          <section class="mail-dev-tab-panel" id="mailDevUpdatesPanel" data-mail-dev-panel="updates">
-          <div class="mail-updates-list" id="mailUnifiedList"><p class="empty-state">Carregando Correio...</p></div>
+          <section class="mail-dev-tab-panel" id="mailAccountPanel">
+            <div class="mail-selection-toolbar"><button type="button" id="mailDeleteSelected" disabled>excluir recados selecionados</button><span>Selecionar:</span><button type="button" id="mailSelectAll">Todos</button><button type="button" id="mailSelectNone">Nenhum</button></div>
+            <div class="mail-updates-list" id="mailAccountMessages"><p class="empty-state">Carregando correspondência...</p></div>
+            <nav class="mail-pagination" id="mailAccountPagination" aria-label="Paginação do meu correio"></nav>
+          </section>
+          <section class="mail-dev-tab-panel" id="mailSitePanel" hidden>
+            <div class="mail-updates-list" id="mailSiteUpdates"><p class="empty-state">Carregando atualizações...</p></div>
+            <nav class="mail-pagination" id="mailSitePagination" aria-label="Paginação das atualizações do site"></nav>
+          </section>
           <div id="mailUpdatesList" hidden></div>
           <div id="mailPrivateMessages" hidden></div>
-          </section>
+          <nav class="mail-dev-tabs" id="mailDevTabs" aria-label="Ferramentas DEV" hidden>
+            <button type="button" class="mail-dev-tab active" data-mail-dev-tab="mail" aria-selected="true">Correio</button>
+            <button type="button" class="mail-dev-tab" data-mail-dev-tab="sent" aria-selected="false">Enviados</button>
+            <button type="button" class="mail-dev-tab" data-mail-dev-tab="send" aria-selected="false">Escrever</button>
+          </nav>
           <section class="mail-dev-tab-panel" id="mailDevSentPanel" data-mail-dev-panel="sent" hidden>
             <h2>Mensagens enviadas</h2>
-            <p class="muted">Mensagens privadas enviadas por esta conta DEV.</p>
             <div id="mailSentMessages" class="mail-updates-list"><p class="empty-state">Carregando mensagens enviadas...</p></div>
           </section>
           <section class="mail-dev-tab-panel" id="mailDevSendPanel" data-mail-dev-panel="send" hidden>
