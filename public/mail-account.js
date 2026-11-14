@@ -54,6 +54,11 @@
       document.querySelectorAll("[data-mail-dev-panel]").forEach(panel=>{
         panel.hidden=panel.dataset.mailDevPanel!==name;
       });
+      const sending=name==="send";
+      ["mailPrivateComposer","mailDevComposer"].forEach(id=>{
+        const composer=byId(id);
+        if(composer)composer.open=sending;
+      });
     };
     tabs.addEventListener("click",event=>{
       const button=event.target.closest("[data-mail-dev-tab]");
