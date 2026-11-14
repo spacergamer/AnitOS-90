@@ -72,6 +72,7 @@ button:disabled{opacity:.6;cursor:wait}
 .profile-editor-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:10001}
 .profile-editor-modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;z-index:10002;margin:0;box-shadow:4px 4px 0 #000}
 [hidden]{display:none!important}
+.mail-composer-accordion{padding:0;background:#e5e5e5;border:2px outset #fff;margin:10px 0}.mail-composer-accordion>summary{padding:7px 10px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;cursor:pointer;font-weight:bold;list-style-position:inside}.mail-composer-accordion[open]>summary{border-bottom:2px inset #777}.mail-composer-accordion-body{padding:10px}.mail-composer-accordion>summary:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .profile-editor{display:grid;grid-template-columns:1fr;gap:10px}
 .profile-editor .wide{grid-column:auto}
 .profile-editor textarea{min-height:90px}
@@ -520,11 +521,12 @@ button:disabled{opacity:.6;cursor:wait}
           <p class="mail-intro">Comunicados públicos e mensagens destinadas à sua conta.</p>
           <section class="mail-account-inbox" id="mailAccountPanel">
             <h2>Atualizações da Conta</h2>
-            <p class="muted">Mensagens enviadas diretamente para você pelo Correio, pelo Sistema ou pela Moderação/DEV.</p>
+            <p class="muted">Mensagens enviadas diretamente para você pelo Correio.</p>
             <div id="mailPrivateMessages" class="mail-updates-list"><p class="empty-state">Carregando sua caixa de entrada...</p></div>
           </section>
-          <section class="mail-dev-composer" id="mailPrivateComposer" hidden>
-            <h2>Enviar mensagem privada (DEV)</h2>
+          <details class="mail-dev-composer mail-composer-accordion" id="mailPrivateComposer" hidden>
+            <summary>Mensagem</summary>
+            <div class="mail-composer-accordion-body">
             <form id="mailPrivateForm">
               <label for="mailPrivateRecipient">Usuário destinatário</label>
               <input id="mailPrivateRecipient" maxlength="32" autocomplete="off" required placeholder="username">
@@ -537,14 +539,17 @@ button:disabled{opacity:.6;cursor:wait}
               <p id="mailPrivateFeedback" role="status" aria-live="polite"></p>
               <button class="primary-button" type="submit">Enviar mensagem</button>
             </form>
-          </section>
+            </div>
+          </details>
           <section class="mail-dev-composer" id="devReportsPanel" hidden>
             <h2>Denúncias de contas</h2>
             <p class="muted">Fila privada de revisão. Somente contas DEV podem acessar estas informações.</p>
             <div id="devReportsList"><p class="empty-state">Carregando denúncias...</p></div>
           </section>
 
-          <section class="mail-dev-composer" id="mailDevComposer" hidden>
+          <details class="mail-dev-composer mail-composer-accordion" id="mailDevComposer" hidden>
+            <summary>Atualização</summary>
+            <div class="mail-composer-accordion-body">
             <h2 id="mailComposerHeading">Publicar atualização</h2>
             <form id="mailUpdateForm">
               <label for="mailUpdateCategory">Tipo de atualização</label>
@@ -558,7 +563,8 @@ button:disabled{opacity:.6;cursor:wait}
               <div id="mailUpdateContent" class="post-rich-editor mail-rich-editor" contenteditable="true" role="textbox" aria-label="Texto do comunicado" aria-multiline="true" data-placeholder="Escreva o comunicado..."></div>
               <div class="mail-composer-footer"><span id="mailUpdateFeedback" role="status" aria-live="polite"></span><div><button type="button" id="mailUpdateCancel" hidden>Cancelar edição</button> <button class="primary-button" type="submit" id="mailUpdateSubmit">Publicar no Correio</button></div></div>
             </form>
-          </section>
+            </div>
+          </details>
           <div class="mail-updates-list" id="mailUpdatesList"><p class="empty-state">Carregando comunicados...</p></div>
         </div>
       </section>
@@ -791,7 +797,7 @@ async function loadMailUpdates(){
    const body=document.createElement("div");body.className="mail-update-body";body.innerHTML=update.content||"";item.append(head,body);
    if(currentUser?.dev){
     const actions=document.createElement("div");actions.className="mail-update-actions";
-    const edit=document.createElement("button");edit.type="button";edit.textContent="Editar";edit.addEventListener("click",()=>{editingMailUpdateId=update.id;$("mailComposerHeading").textContent="Editar atualização";$("mailUpdateSubmit").textContent="Salvar edição";$("mailUpdateCancel").hidden=false;$("mailUpdateCategory").value=update.category;$("mailUpdateTitle").value=update.title;$("mailUpdateContent").innerHTML=update.content||"";$("mailUpdateFeedback").textContent="Editando comunicado.";$("mailDevComposer").scrollIntoView({behavior:"smooth",block:"start"});});
+    const edit=document.createElement("button");edit.type="button";edit.textContent="Editar";edit.addEventListener("click",()=>{editingMailUpdateId=update.id;$("mailDevComposer").open=true;$("mailComposerHeading").textContent="Editar atualização";$("mailUpdateSubmit").textContent="Salvar edição";$("mailUpdateCancel").hidden=false;$("mailUpdateCategory").value=update.category;$("mailUpdateTitle").value=update.title;$("mailUpdateContent").innerHTML=update.content||"";$("mailUpdateFeedback").textContent="Editando comunicado.";$("mailDevComposer").scrollIntoView({behavior:"smooth",block:"start"});});
     const del=document.createElement("button");del.type="button";del.textContent="Excluir";del.addEventListener("click",async()=>{if(!confirm("Excluir esta atualização do Correio?"))return;del.disabled=true;try{await api("/api/mail/updates/"+encodeURIComponent(update.id),{method:"DELETE"});if(editingMailUpdateId===update.id)resetMailEditor();await loadMailUpdates();}catch(error){$("mailUpdateFeedback").textContent=error.message;del.disabled=false;}});
     actions.append(edit,del);item.append(actions);
    }
