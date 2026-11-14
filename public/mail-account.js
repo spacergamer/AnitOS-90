@@ -80,6 +80,14 @@
     try{const data=await api("/api/mail/messages",{cache:"no-store"});accountMessages=Array.isArray(data.messages)?data.messages:[];accountPage=1;selectedMessages.clear();renderAccount();}
     catch(error){byId("mailAccountMessages").replaceChildren(node("p","error","Não foi possível carregar sua correspondência: "+(error.message||"erro desconhecido")));}
   }
+  function relativeMailDate(value){
+    const date=new Date(value);
+    if(Number.isNaN(date.getTime()))return "";
+    const days=Math.floor((Date.now()-date.getTime())/86400000);
+    if(days<=0)return "hoje";
+    if(days===1)return "ontem";
+    return days+" dias atrás";
+  }
   async function loadSentMessages(){
     const host=byId("mailSentMessages");
     if(!host)return;
@@ -91,13 +99,21 @@
       messages.forEach(message=>{
         const item=node("article","mail-update");
         item.dataset.createdAt=message.created_at||"";
-        const title=node("h3","mail-update-title",message.title);
-        const date=new Date(message.created_at).toLocaleString("pt-BR");
-        const type=labels[message.message_type]||"CORREIO";
-        const meta=node("p","mail-update-meta",type+" · "+date+" · "+(message.read_at?"Lida pelo destinatário":"Ainda não lida"));
-        const recipient=node("p","mail-update-meta","Destinatário: @"+message.recipient_username);
-        const body=node("p","mail-update-body",message.content);
-        item.append(title,meta,recipient,body);
+        const date=new Date(message.created_at);
+        const stamp=Number.isNaN(date.getTime())?"":date.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
+        const recipient=node("p","mail-update-meta","[]@"+(message.recipient_username||"usuário")+" "+stamp+" ("+relativeMailDate(message.created_at)+")");
+        const heading=node("h3","mail-update-title",message.title);
+        const body=node("div","mail-update-body");body.textContent=message.content||"";
+        const actions=node("div","mail-update-actions");
+        const del=node("button","","[apagar]");del.type="button";
+        del.addEventListener("click",async()=>{
+          if(!window.confirm("Apagar esta mensagem enviada?"))return;
+          del.disabled=true;
+          try{await api("/api/mail/sent/"+encodeURIComponent(message.id),{method:"DELETE"});await loadSentMessages();}
+          catch(error){del.disabled=false;window.alert(error.message||"Não foi possível apagar a mensagem enviada.");}
+        });
+        actions.append(del);
+        item.append(recipient,heading,body,actions);
         host.append(item);
       });
     }catch(error){
