@@ -522,6 +522,17 @@ button:disabled{opacity:.6;cursor:wait}
             <h2>Atualizações da Conta</h2>
             <p class="muted">Informações privadas da sua conta e mensagens enviadas diretamente para você.</p>
             <div id="mailAccountStatus" class="mail-update"><p>Carregando informações da conta...</p></div>
+            <h3>Segurança da conta</h3>
+            <form id="mailPasswordForm" class="mail-password-form">
+              <label for="mailCurrentPassword">Senha atual</label>
+              <input id="mailCurrentPassword" type="password" autocomplete="current-password" maxlength="200" required>
+              <label for="mailNewPassword">Nova senha</label>
+              <input id="mailNewPassword" type="password" autocomplete="new-password" minlength="8" maxlength="200" required>
+              <label for="mailConfirmPassword">Confirmar nova senha</label>
+              <input id="mailConfirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="200" required>
+              <p id="mailPasswordFeedback" role="status" aria-live="polite"></p>
+              <button type="submit" class="primary-button">Alterar senha</button>
+            </form>
             <h3>Correio privado</h3>
             <div id="mailPrivateMessages" class="mail-updates-list"><p class="empty-state">Carregando mensagens...</p></div>
             <p id="mailSiteContact" class="muted" hidden></p>
