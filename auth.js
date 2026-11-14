@@ -580,7 +580,7 @@ function registerAuthRoutes(app, express, db) {
       );
       if (!result.rows[0]) return sendError(res, 401, "Sua sessão expirou. Entre novamente.");
       const account=result.rows[0];
-      const moderationAccess=["/api/auth/me","/api/moderation/notices","/api/moderation/notices/pending","/api/mail/account"];
+      const moderationAccess=["/api/auth/me","/api/moderation/notices","/api/moderation/notices/pending"];
       const isDismissRoute=req.method==="POST"&&req.path.startsWith("/api/moderation/notices/")&&req.path.endsWith("/dismiss")&&req.path.split("/").length===6;
       const isModerationRead=moderationAccess.includes(req.path)||isDismissRoute;
       if(account.moderation_status==="banned"&&!isModerationRead)return sendError(res,403,"Esta conta foi banida pela equipe de moderação.");
@@ -651,6 +651,12 @@ function registerAuthRoutes(app, express, db) {
       if(candidate.length!==expected.length||!crypto.timingSafeEqual(candidate,expected)){auditSecurity(req,"auth.login","failure",{identity:username,userId:user.id,reason:"invalid_credentials"});return sendError(res,401,"Nome de usuário ou senha incorretos.");}
       if(user.moderation_status==="banned"){auditSecurity(req,"auth.login","blocked",{identity:username,userId:user.id,reason:"banned_account"});return sendError(res,403,"Esta conta foi banida pela equipe de moderação.");}
       await createSession(user.id,res);
+      try {
+        await db.query("INSERT INTO anitos_private_messages(id,recipient_id,sender_id,title,content,message_type) VALUES($1,$2,NULL,$3,$4,'system')", [
+          crypto.randomUUID(), user.id, "Alerta de segurança",
+          "Detectamos um novo login na sua Conta da Anitope Network em um dispositivo. Se foi você que fez isso, nenhuma ação é necessária. Se não foi, ajudaremos a proteger sua conta."
+        ]);
+      } catch (mailError) { console.error("[mail] Não foi possível registrar o alerta de novo login:", mailError.message); }
       auditSecurity(req, "auth.login", "success", {identity:username,userId:user.id});
       return res.json({user:safeUser(user)});
     }catch(err){console.error("[auth] Falha ao entrar:",err.message);return sendError(res,500,"Não foi possível iniciar a sessão.");}
@@ -1001,74 +1007,11 @@ function registerAuthRoutes(app, express, db) {
 
 
   // CORREIO: mensagens privadas vinculadas exclusivamente ao destinatário autenticado.
-  app.post("/api/auth/password/change", requireAuth, async (req,res) => {
-    if(!hasOnlyKeys(req.body,["currentPassword","newPassword","confirmPassword"]))return sendError(res,400,"A solicitação contém campos inválidos.");
-    const currentPassword=typeof req.body?.currentPassword==="string"?req.body.currentPassword:"";
-    const newPassword=typeof req.body?.newPassword==="string"?req.body.newPassword:"";
-    const confirmPassword=typeof req.body?.confirmPassword==="string"?req.body.confirmPassword:"";
-    if(newPassword.length<8||newPassword.length>200)return sendError(res,400,"A nova senha deve ter entre 8 e 200 caracteres.");
-    if(newPassword!==confirmPassword)return sendError(res,400,"A confirmação da nova senha não coincide.");
-    if(!await consumeRateLimit(db,"password-change:user:"+req.user.id,5,15*60*1000)||
-       !await consumeRateLimit(db,"password-change:ip:"+String(req.ip||req.socket?.remoteAddress||"unknown"),10,15*60*1000)){
-      auditSecurity(req,"auth.password_change","blocked",{reason:"rate_limit"});
-      return sendError(res,429,"Muitas tentativas de alteração de senha. Aguarde antes de tentar novamente.");
-    }
-    const client=await db.connect();
-    try{
-      await client.query("BEGIN");
-      const found=await client.query("SELECT password_salt,password_hash FROM anitos_users WHERE id=$1 FOR UPDATE",[req.user.id]);
-      const account=found.rows[0];
-      if(!account){await client.query("ROLLBACK");return sendError(res,404,"Conta não encontrada.");}
-      const candidate=await scrypt(currentPassword,account.password_salt,64);
-      const expected=Buffer.from(account.password_hash,"hex");
-      if(candidate.length!==expected.length||!crypto.timingSafeEqual(candidate,expected)){
-        await client.query("ROLLBACK");
-        auditSecurity(req,"auth.password_change","failure",{reason:"current_password_mismatch"});
-        return sendError(res,401,"A senha atual está incorreta.");
-      }
-      const samePassword=await scrypt(newPassword,account.password_salt,64);
-      if(samePassword.length===expected.length&&crypto.timingSafeEqual(samePassword,expected)){
-        await client.query("ROLLBACK");
-        return sendError(res,400,"A nova senha deve ser diferente da atual.");
-      }
-      const salt=crypto.randomBytes(16).toString("hex");
-      const hash=(await scrypt(newPassword,salt,64)).toString("hex");
-      await client.query("UPDATE anitos_users SET password_salt=$1,password_hash=$2 WHERE id=$3",[salt,hash,req.user.id]);
-      const token=readCookie(req,COOKIE);
-      if(/^[a-f0-9]{64}$/.test(token))await client.query("DELETE FROM anitos_sessions WHERE user_id=$1 AND token_hash<>$2",[req.user.id,tokenHash(token)]);
-      await client.query("COMMIT");
-      auditSecurity(req,"auth.password_change","success",{sessionsInvalidated:true});
-      return res.json({ok:true,message:"Senha alterada. As outras sessões foram encerradas."});
-    }catch(err){
-      try{await client.query("ROLLBACK");}catch{}
-      console.error("[auth] Falha ao alterar senha:",err.message);
-      return sendError(res,500,"Não foi possível alterar sua senha.");
-    }finally{client.release();}
-  });
-
-  app.get("/api/mail/account", requireAuth, async (req,res) => {
-    try {
-      const result=await db.query(`SELECT id,username,created_at,moderation_status,suspended_until,
-        (username IS NOT NULL AND password_salt IS NOT NULL AND password_hash IS NOT NULL) AS credentials_ready
-        FROM anitos_users WHERE id=$1 LIMIT 1`,[req.user.id]);
-      const account=result.rows[0];
-      if(!account)return sendError(res,404,"Conta não encontrada.");
-      return res.json({account:{
-        username:account.username,createdAt:account.created_at,
-        status:account.moderation_status||"active",suspendedUntil:account.suspended_until,
-        credentialsReady:Boolean(account.credentials_ready),
-        externalLogin:{available:false,message:"Nenhum provedor externo está vinculado a esta conta."}
-      },siteContact:process.env.ANITOS_SUPPORT_CONTACT||null});
-    } catch(err) {
-      console.error("[mail] Falha ao carregar dados da conta:",err.message);
-      return sendError(res,500,"Não foi possível carregar as informações da conta.");
-    }
-  });
-
+  // CORREIO: mensagens privadas vinculadas exclusivamente ao destinatário autenticado.
   app.get("/api/mail/messages", requireAuth, async (req,res) => {
     try {
-      const result=await db.query(`SELECT id,title,content,message_type,created_at,read_at
-        FROM anitos_private_messages WHERE recipient_id=$1
+      const result=await db.query(`SELECT m.id,m.title,m.content,m.message_type,m.created_at,m.read_at,COALESCE(u.username,'ANITOPE SYSTEM') AS sender_name
+        FROM anitos_private_messages m LEFT JOIN anitos_users u ON u.id=m.sender_id WHERE m.recipient_id=$1
         ORDER BY created_at DESC,id DESC LIMIT 100`,[req.user.id]);
       return res.json({messages:result.rows.map(item=>({...item,content:sanitizeProfileBiography(item.content)}))});
     } catch(err) {
@@ -1083,7 +1026,7 @@ function registerAuthRoutes(app, express, db) {
     const username=typeof req.body?.recipientUsername==="string"?req.body.recipientUsername.trim().replace(/^@/,"").toLowerCase():"";
     const title=typeof req.body?.title==="string"?req.body.title.trim().slice(0,120):"";
     const content=sanitizeProfileBiography(typeof req.body?.content==="string"?req.body.content.trim():"").trim();
-    const messageType=["general","account","security"].includes(req.body?.messageType)?req.body.messageType:"general";
+    const messageType=["mail","system","moderation"].includes(req.body?.messageType)?req.body.messageType:"mail";
     if(!/^[a-z0-9_.-]{2,32}$/.test(username)||!title||!content)return sendError(res,400,"Informe destinatário, título e conteúdo válidos.");
     if(Array.from(getPostVisibleText(content)).length>12000)return sendError(res,400,"A mensagem deve ter no máximo 12.000 caracteres.");
     try {
