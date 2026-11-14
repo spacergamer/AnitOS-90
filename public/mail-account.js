@@ -15,7 +15,8 @@
       const data=await api("/api/mail/messages",{cache:"no-store"});
       const messages=Array.isArray(data.messages)?data.messages:[];
       host.replaceChildren();
-      if(!messages.length){host.append(node("p","empty-state","Sua caixa de entrada está vazia."));return;}
+      unifiedPrivateCards.length=0;
+      if(!messages.length){renderUnifiedMailFeed();return;}
       messages.forEach(message=>{
         const item=node("article","mail-update");
         item.dataset.createdAt=message.created_at||"";
@@ -71,8 +72,9 @@
           });
           item.append(button);
         }
-        host.append(item);
+        unifiedPrivateCards.push(item);
       });
+      renderUnifiedMailFeed();
     }catch(error){
       host.replaceChildren(node("p","error","Não foi possível carregar sua caixa de entrada: "+(error.message||"erro desconhecido")));
     }
@@ -101,30 +103,36 @@
       host.replaceChildren(node("p","error","Não foi possível carregar as mensagens enviadas: "+(error.message||"erro desconhecido")));
     }
   }
-  function reorderMailSectionsByNewest(){
-    const publicSection=document.querySelector(".mail-public-updates");
-    const inboxSection=byId("mailAccountPanel");
-    const publicCards=[...(byId("mailUpdatesList")?.querySelectorAll("article.mail-update")||[])];
-    const inboxCards=[...(byId("mailPrivateMessages")?.querySelectorAll("article.mail-update")||[])];
-    const newest=cards=>cards.reduce((latest,card)=>{
-      const value=Date.parse(card.dataset.createdAt||card.querySelector("time")?.dateTime||"");
-      return Number.isFinite(value)?Math.max(latest,value):latest;
-    },0);
-    if(!publicSection||!inboxSection)return;
-    const parent=publicSection.parentElement;
-    if(parent!==inboxSection.parentElement)return;
-    const publicTime=newest(publicCards),inboxTime=newest(inboxCards);
-    if(publicTime>=inboxTime)parent.insertBefore(publicSection,inboxSection);
-    else parent.insertBefore(inboxSection,publicSection);
+  const unifiedPublicCards=[];
+  const unifiedPrivateCards=[];
+  function renderUnifiedMailFeed(){
+    const host=byId("mailUnifiedList");
+    if(!host)return;
+    const cards=[...(window.__mailPublicCards||[]),...unifiedPrivateCards];
+    cards.sort((a,b)=>{
+      const timeA=Date.parse(a.dataset.createdAt||a.querySelector("time")?.dateTime||"")||0;
+      const timeB=Date.parse(b.dataset.createdAt||b.querySelector("time")?.dateTime||"")||0;
+      return timeB-timeA;
+    });
+    host.replaceChildren();
+    if(!cards.length){host.append(node("p","empty-state","Ainda não há mensagens no Correio."));return;}
+    cards.forEach(card=>host.append(card));
   }
-  function watchMailSectionOrder(){
-    const targets=[byId("mailUpdatesList"),byId("mailPrivateMessages")].filter(Boolean);
-    if(!targets.length||typeof MutationObserver==="undefined")return;
-    const observer=new MutationObserver(reorderMailSectionsByNewest);
-    targets.forEach(target=>observer.observe(target,{childList:true,subtree:true}));
-    reorderMailSectionsByNewest();
+  window.renderUnifiedMailFeed=renderUnifiedMailFeed;
+  function watchPublicMailCards(){
+    const source=byId("mailUpdatesList");
+    if(!source||typeof MutationObserver==="undefined")return;
+    const capture=()=>{
+      const cards=[...source.querySelectorAll("article.mail-update")];
+      if(cards.length){
+        window.__mailPublicCards=cards;
+        renderUnifiedMailFeed();
+      }
+    };
+    new MutationObserver(capture).observe(source,{childList:true,subtree:true});
+    capture();
   }
-  watchMailSectionOrder();
+  watchPublicMailCards();
   function setupDevTabs(){
     const tabs=byId("mailDevTabs");
     if(!tabs||tabs.dataset.bound==="true")return;
