@@ -524,6 +524,20 @@ button:disabled{opacity:.6;cursor:wait}
             <p class="muted">Mensagens enviadas diretamente para você pelo Correio.</p>
             <div id="mailPrivateMessages" class="mail-updates-list"><p class="empty-state">Carregando sua caixa de entrada...</p></div>
           </section>
+
+          <section class="mail-dev-composer" id="devReportsPanel" hidden>
+            <h2>Denúncias de contas</h2>
+            <p class="muted">Fila privada de revisão. Somente contas DEV podem acessar estas informações.</p>
+            <div id="devReportsList"><p class="empty-state">Carregando denúncias...</p></div>
+          </section>
+          <nav class="mail-dev-tabs" id="mailDevTabs" aria-label="Ferramentas DEV" hidden>
+            <button type="button" class="mail-dev-tab active" id="mailDevTabUpdates" data-mail-dev-tab="updates" aria-selected="true">Atualizações</button>
+            <button type="button" class="mail-dev-tab" id="mailDevTabSend" data-mail-dev-tab="send" aria-selected="false">Envio</button>
+          </nav>
+          <section class="mail-dev-tab-panel" id="mailDevUpdatesPanel" data-mail-dev-panel="updates">
+          <div class="mail-updates-list" id="mailUpdatesList"><p class="empty-state">Carregando comunicados...</p></div>
+          </section>
+          <section class="mail-dev-tab-panel" id="mailDevSendPanel" data-mail-dev-panel="send" hidden>
           <details class="mail-dev-composer mail-composer-accordion" id="mailPrivateComposer" hidden>
             <summary>Mensagem</summary>
             <div class="mail-composer-accordion-body">
@@ -541,19 +555,6 @@ button:disabled{opacity:.6;cursor:wait}
             </form>
             </div>
           </details>
-          <section class="mail-dev-composer" id="devReportsPanel" hidden>
-            <h2>Denúncias de contas</h2>
-            <p class="muted">Fila privada de revisão. Somente contas DEV podem acessar estas informações.</p>
-            <div id="devReportsList"><p class="empty-state">Carregando denúncias...</p></div>
-          </section>
-          <nav class="mail-dev-tabs" id="mailDevTabs" aria-label="Ferramentas DEV" hidden>
-            <button type="button" class="mail-dev-tab active" id="mailDevTabUpdates" data-mail-dev-tab="updates" aria-selected="true">Atualizações</button>
-            <button type="button" class="mail-dev-tab" id="mailDevTabSend" data-mail-dev-tab="send" aria-selected="false">Envio</button>
-          </nav>
-          <section class="mail-dev-tab-panel" id="mailDevUpdatesPanel" data-mail-dev-panel="updates">
-          <div class="mail-updates-list" id="mailUpdatesList"><p class="empty-state">Carregando comunicados...</p></div>
-          </section>
-          <section class="mail-dev-tab-panel" id="mailDevSendPanel" data-mail-dev-panel="send" hidden>
           <details class="mail-dev-composer mail-composer-accordion" id="mailDevComposer" hidden>
             <summary>Atualização</summary>
             <div class="mail-composer-accordion-body">
