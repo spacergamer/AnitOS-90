@@ -580,7 +580,7 @@ function registerAuthRoutes(app, express, db) {
       );
       if (!result.rows[0]) return sendError(res, 401, "Sua sessão expirou. Entre novamente.");
       const account=result.rows[0];
-      const moderationAccess=["/api/auth/me","/api/moderation/notices","/api/moderation/notices/pending"];
+      const moderationAccess=["/api/auth/me","/api/moderation/notices","/api/moderation/notices/pending","/api/mail/account"];
       const isDismissRoute=req.method==="POST"&&req.path.startsWith("/api/moderation/notices/")&&req.path.endsWith("/dismiss")&&req.path.split("/").length===6;
       const isModerationRead=moderationAccess.includes(req.path)||isDismissRoute;
       if(account.moderation_status==="banned"&&!isModerationRead)return sendError(res,403,"Esta conta foi banida pela equipe de moderação.");
