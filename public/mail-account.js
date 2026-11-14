@@ -41,6 +41,29 @@
       host.replaceChildren(node("p","error","Não foi possível carregar sua caixa de entrada: "+(error.message||"erro desconhecido")));
     }
   }
+  async function loadSentMessages(){
+    const host=byId("mailSentMessages");
+    if(!host)return;
+    try{
+      const data=await api("/api/mail/sent",{cache:"no-store"});
+      const messages=Array.isArray(data.messages)?data.messages:[];
+      host.replaceChildren();
+      if(!messages.length){host.append(node("p","empty-state","Você ainda não enviou mensagens."));return;}
+      messages.forEach(message=>{
+        const item=node("article","mail-update");
+        const title=node("h3","mail-update-title",message.title);
+        const date=new Date(message.created_at).toLocaleString("pt-BR");
+        const type=labels[message.message_type]||"CORREIO";
+        const meta=node("p","mail-update-meta",type+" · "+date+" · "+(message.read_at?"Lida pelo destinatário":"Ainda não lida"));
+        const recipient=node("p","mail-update-meta","Destinatário: @"+message.recipient_username);
+        const body=node("p","mail-update-body",message.content);
+        item.append(title,meta,recipient,body);
+        host.append(item);
+      });
+    }catch(error){
+      host.replaceChildren(node("p","error","Não foi possível carregar as mensagens enviadas: "+(error.message||"erro desconhecido")));
+    }
+  }
   function setupDevTabs(){
     const tabs=byId("mailDevTabs");
     if(!tabs||tabs.dataset.bound==="true")return;
@@ -59,6 +82,7 @@
         const composer=byId(id);
         if(composer)composer.open=sending;
       });
+      if(name==="sent")loadSentMessages();
     };
     tabs.addEventListener("click",event=>{
       const button=event.target.closest("[data-mail-dev-tab]");
@@ -94,7 +118,7 @@
           content:byId("mailPrivateContent").value,
           messageType:byId("mailPrivateType").value
         })});
-        form.reset();feedback.textContent="Mensagem enviada.";
+        form.reset();feedback.textContent="Mensagem enviada.";await loadSentMessages();
       }catch(error){feedback.textContent=error.message||"Não foi possível enviar a mensagem.";}
       finally{button.disabled=false;}
     });
