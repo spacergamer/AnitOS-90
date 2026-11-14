@@ -36,6 +36,30 @@
       const sender=node("p","mail-update-meta","Remetente: "+(message.sender_name||"@anitope.network"));
       item.append(node("h3","mail-update-title",message.title),meta,sender);
       const body=node("div","mail-update-body");body.innerHTML=message.content||"";item.append(body);
+      if(message.message_type==="report"){
+        item.append(node("p","mail-update-meta","Conta denunciada: @"+message.report_target_username));
+        item.append(node("p","mail-update-meta","Motivo: "+message.report_reason));
+        if(message.report_status==="resolved"){
+          item.append(node("p","mail-update-meta","Status: Revisada · Decisão: "+(message.report_resolution||"Revisada")));
+          if(message.report_review_note)item.append(node("p","mail-update-body","Nota da moderação: "+message.report_review_note));
+        }else{
+          const note=node("textarea","","");note.maxLength=1000;note.placeholder="Observação da moderação (opcional)";item.append(note);
+          const moderation=node("div","mail-update-actions");
+          [["ban","Banir"],["suspend","Suspender"],["warn","Avisar"],["dismiss","Arquivar"]].forEach(([action,label])=>{
+            const button=node("button","",label);button.type="button";
+            button.addEventListener("click",async()=>{
+              let days=7;
+              if(action==="ban"&&!window.confirm("Banir permanentemente @"+message.report_target_username+"?"))return;
+              if(action==="suspend"){const value=window.prompt("Duração da suspensão em dias:","7");if(value===null)return;days=Number.parseInt(value,10);if(!Number.isInteger(days)||days<1||days>365){window.alert("Informe um prazo entre 1 e 365 dias.");return;}}
+              button.disabled=true;
+              try{await api("/api/reports/"+encodeURIComponent(message.report_id)+"/review",{method:"POST",body:JSON.stringify({action,days,note:note.value})});await loadMessages();}
+              catch(error){button.disabled=false;window.alert(error.message||"Não foi possível revisar a denúncia.");}
+            });
+            moderation.append(button);
+          });
+          item.append(moderation);
+        }
+      }
       const actions=node("div","mail-update-actions");
       if(!message.read_at){
         const read=node("button","","Marcar como lida");read.type="button";read.addEventListener("click",async()=>{read.disabled=true;try{await api("/api/mail/messages/"+encodeURIComponent(message.id)+"/read",{method:"POST",body:"{}"});await loadMessages();}catch(error){read.disabled=false;window.alert(error.message);}});actions.append(read);
