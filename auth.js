@@ -1024,6 +1024,17 @@ function registerAuthRoutes(app, express, db) {
     }
   });
 
+  // Lista as mensagens privadas enviadas pela própria conta DEV.
+  app.get("/api/mail/sent", requireAuth, async (req,res) => {
+    if(!req.user.dev)return sendError(res,403,"Somente contas DEV podem consultar mensagens enviadas.");
+    try {
+      const result=await db.query("SELECT m.id,m.title,m.content,m.message_type,m.created_at,m.read_at,u.username AS recipient_username FROM anitos_private_messages m INNER JOIN anitos_users u ON u.id=m.recipient_id WHERE m.sender_id=$1 ORDER BY m.created_at DESC,m.id DESC LIMIT 100",[req.user.id]);
+      return res.json({messages:result.rows.map(item=>({...item,content:sanitizeProfileBiography(item.content)}))});
+    } catch(err) {
+      console.error("[mail] Falha ao listar mensagens enviadas:",err.message);
+      return sendError(res,500,"Não foi possível carregar as mensagens enviadas.");
+    }
+  });
   app.post("/api/mail/messages", requireAuth, async (req,res) => {
     if(!req.user.dev)return sendError(res,403,"Somente contas DEV podem enviar mensagens privadas.");
     if(!hasOnlyKeys(req.body,["recipientUsername","title","content","messageType"]))return sendError(res,400,"A mensagem contém campos inválidos.");
