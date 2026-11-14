@@ -41,10 +41,39 @@
       host.replaceChildren(node("p","error","Não foi possível carregar sua caixa de entrada: "+(error.message||"erro desconhecido")));
     }
   }
+  function setupDevTabs(){
+    const tabs=byId("mailDevTabs");
+    if(!tabs||tabs.dataset.bound==="true")return;
+    tabs.dataset.bound="true";
+    const selectTab=name=>{
+      tabs.querySelectorAll("[data-mail-dev-tab]").forEach(button=>{
+        const active=button.dataset.mailDevTab===name;
+        button.classList.toggle("active",active);
+        button.setAttribute("aria-selected",String(active));
+      });
+      document.querySelectorAll("[data-mail-dev-panel]").forEach(panel=>{
+        panel.hidden=panel.dataset.mailDevPanel!==name;
+      });
+    };
+    tabs.addEventListener("click",event=>{
+      const button=event.target.closest("[data-mail-dev-tab]");
+      if(button)selectTab(button.dataset.mailDevTab);
+    });
+    byId("mailUpdatesList")?.addEventListener("click",event=>{
+      const button=event.target.closest("button");
+      if(button&&button.textContent.trim()==="Editar")selectTab("send");
+    });
+    selectTab("updates");
+  }
   async function revealDevComposer(){
     try{
       const session=await api("/api/auth/me",{cache:"no-store"});
-      if(session.user?.dev&&byId("mailPrivateComposer"))byId("mailPrivateComposer").hidden=false;
+      if(session.user?.dev){
+        if(byId("mailPrivateComposer"))byId("mailPrivateComposer").hidden=false;
+        if(byId("mailDevComposer"))byId("mailDevComposer").hidden=false;
+        if(byId("mailDevTabs"))byId("mailDevTabs").hidden=false;
+        setupDevTabs();
+      }
     }catch{}
   }
   const form=byId("mailPrivateForm");
