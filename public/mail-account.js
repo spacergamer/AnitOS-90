@@ -119,6 +119,20 @@
     cards.forEach(card=>host.append(card));
   }
   window.renderUnifiedMailFeed=renderUnifiedMailFeed;
+  function watchPublicMailCards(){
+    const source=byId("mailUpdatesList");
+    if(!source||typeof MutationObserver==="undefined")return;
+    const capture=()=>{
+      const cards=[...source.querySelectorAll("article.mail-update")];
+      if(cards.length){
+        window.__mailPublicCards=cards;
+        renderUnifiedMailFeed();
+      }
+    };
+    new MutationObserver(capture).observe(source,{childList:true,subtree:true});
+    capture();
+  }
+  watchPublicMailCards();
   function setupDevTabs(){
     const tabs=byId("mailDevTabs");
     if(!tabs||tabs.dataset.bound==="true")return;
