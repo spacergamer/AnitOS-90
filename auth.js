@@ -999,6 +999,75 @@ function registerAuthRoutes(app, express, db) {
     catch(err){console.error("[mail] Falha ao excluir atualização:",err.message);sendError(res,500,"Não foi possível excluir a atualização.");}
   });
 
+
+  // CORREIO: mensagens privadas vinculadas exclusivamente ao destinatário autenticado.
+  app.get("/api/mail/account", requireAuth, async (req,res) => {
+    try {
+      const result=await db.query(`SELECT id,username,created_at,moderation_status,suspended_until,
+        (username IS NOT NULL AND recovery_salt IS NOT NULL AND recovery_hash IS NOT NULL) AS credentials_ready
+        FROM anitos_users WHERE id=$1 LIMIT 1`,[req.user.id]);
+      const account=result.rows[0];
+      if(!account)return sendError(res,404,"Conta não encontrada.");
+      return res.json({account:{
+        username:account.username,createdAt:account.created_at,
+        status:account.moderation_status||"active",suspendedUntil:account.suspended_until,
+        credentialsReady:Boolean(account.credentials_ready),
+        externalLogin:{available:false,message:"Nenhum provedor externo está vinculado a esta conta."}
+      },siteContact:process.env.ANITOS_SUPPORT_CONTACT||null});
+    } catch(err) {
+      console.error("[mail] Falha ao carregar dados da conta:",err.message);
+      return sendError(res,500,"Não foi possível carregar as informações da conta.");
+    }
+  });
+
+  app.get("/api/mail/messages", requireAuth, async (req,res) => {
+    try {
+      const result=await db.query(`SELECT id,title,content,message_type,created_at,read_at
+        FROM anitos_private_messages WHERE recipient_id=$1
+        ORDER BY created_at DESC,id DESC LIMIT 100`,[req.user.id]);
+      return res.json({messages:result.rows.map(item=>({...item,content:sanitizeProfileBiography(item.content)}))});
+    } catch(err) {
+      console.error("[mail] Falha ao listar mensagens privadas:",err.message);
+      return sendError(res,500,"Não foi possível carregar suas mensagens.");
+    }
+  });
+
+  app.post("/api/mail/messages", requireAuth, async (req,res) => {
+    if(!req.user.dev)return sendError(res,403,"Somente contas DEV podem enviar mensagens privadas.");
+    if(!hasOnlyKeys(req.body,["recipientUsername","title","content","messageType"]))return sendError(res,400,"A mensagem contém campos inválidos.");
+    const username=typeof req.body?.recipientUsername==="string"?req.body.recipientUsername.trim().replace(/^@/,"").toLowerCase():"";
+    const title=typeof req.body?.title==="string"?req.body.title.trim().slice(0,120):"";
+    const content=sanitizeProfileBiography(typeof req.body?.content==="string"?req.body.content.trim():"").trim();
+    const messageType=["general","account","security"].includes(req.body?.messageType)?req.body.messageType:"general";
+    if(!/^[a-z0-9_.-]{2,32}$/.test(username)||!title||!content)return sendError(res,400,"Informe destinatário, título e conteúdo válidos.");
+    if(Array.from(getPostVisibleText(content)).length>12000)return sendError(res,400,"A mensagem deve ter no máximo 12.000 caracteres.");
+    try {
+      const recipient=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) LIMIT 1",[username]);
+      if(!recipient.rows[0])return sendError(res,404,"Destinatário não encontrado.");
+      const id=crypto.randomUUID();
+      const result=await db.query(`INSERT INTO anitos_private_messages(id,recipient_id,sender_id,title,content,message_type)
+        VALUES($1,$2,$3,$4,$5,$6) RETURNING id,title,message_type,created_at,read_at`,
+        [id,recipient.rows[0].id,req.user.id,title,content,messageType]);
+      auditSecurity(req,"mail.private_message","success",{messageId:id,recipientUsername:username});
+      return res.status(201).json({message:result.rows[0]});
+    } catch(err) {
+      console.error("[mail] Falha ao enviar mensagem privada:",err.message);
+      return sendError(res,500,"Não foi possível enviar a mensagem.");
+    }
+  });
+
+  app.post("/api/mail/messages/:id/read", requireAuth, async (req,res) => {
+    try {
+      const result=await db.query(`UPDATE anitos_private_messages SET read_at=COALESCE(read_at,now())
+        WHERE id=$1 AND recipient_id=$2 RETURNING id,read_at`,[req.params.id,req.user.id]);
+      if(!result.rows[0])return sendError(res,404,"Mensagem não encontrada.");
+      return res.json({message:result.rows[0]});
+    } catch(err) {
+      console.error("[mail] Falha ao marcar mensagem como lida:",err.message);
+      return sendError(res,500,"Não foi possível atualizar a leitura da mensagem.");
+    }
+  });
+
   app.get("/api/profile/monthly-summary", requireAuth, async (req,res) => {
     try{
       const [sessionRows,replies,reactions]=await Promise.all([
