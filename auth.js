@@ -1016,7 +1016,7 @@ function registerAuthRoutes(app, express, db) {
           UNION ALL
           SELECT 'notice:'||n.id AS id,n.title,n.content,'moderation' AS message_type,n.created_at,n.mail_read_at AS read_at,'Equipe de Moderação' AS sender_name
           FROM anitos_user_notices n WHERE n.user_id=$1 AND n.notice_type IN ('moderation_warning','moderation_penalty')
-        ) inbox ORDER BY m.created_at DESC,m.id DESC LIMIT 100`,[req.user.id]);
+        ) inbox ORDER BY created_at DESC,id DESC LIMIT 100`,[req.user.id]);
       return res.json({messages:result.rows.map(item=>({...item,content:sanitizeProfileBiography(item.content)}))});
     } catch(err) {
       console.error("[mail] Falha ao listar mensagens privadas:",err.message);
