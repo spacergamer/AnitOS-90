@@ -108,7 +108,7 @@
   function renderUnifiedMailFeed(){
     const host=byId("mailUnifiedList");
     if(!host)return;
-    const cards=[...unifiedPublicCards,...unifiedPrivateCards];
+    const cards=[...(window.__mailPublicCards||[]),...unifiedPrivateCards];
     cards.sort((a,b)=>{
       const timeA=Date.parse(a.dataset.createdAt||a.querySelector("time")?.dateTime||"")||0;
       const timeB=Date.parse(b.dataset.createdAt||b.querySelector("time")?.dateTime||"")||0;
@@ -118,6 +118,7 @@
     if(!cards.length){host.append(node("p","empty-state","Ainda não há mensagens no Correio."));return;}
     cards.forEach(card=>host.append(card));
   }
+  window.renderUnifiedMailFeed=renderUnifiedMailFeed;
   function setupDevTabs(){
     const tabs=byId("mailDevTabs");
     if(!tabs||tabs.dataset.bound==="true")return;
