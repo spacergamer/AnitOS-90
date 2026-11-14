@@ -1014,16 +1014,16 @@ function registerAuthRoutes(app, express, db) {
       const result=await db.query(`SELECT id,title,content,message_type,created_at,read_at,sender_name,
           report_id,report_reason,report_details,report_status,report_resolution,report_review_note,report_target_username,report_reviewer_username
         FROM (
-          SELECT m.id,m.title,m.content,m.message_type,m.created_at,m.read_at,COALESCE(u.username,'ANITOPE NETWORK') AS sender_name,
+          SELECT m.id,m.id AS sort_id,m.title,m.content,m.message_type,m.created_at,m.read_at,COALESCE(u.username,'ANITOPE NETWORK') AS sender_name,
             NULL::text AS report_id,NULL::text AS report_reason,NULL::text AS report_details,NULL::text AS report_status,
             NULL::text AS report_resolution,NULL::text AS report_review_note,NULL::text AS report_target_username,NULL::text AS report_reviewer_username
           FROM anitos_private_messages m LEFT JOIN anitos_users u ON u.id=m.sender_id WHERE m.recipient_id=$1
           UNION ALL
-          SELECT 'notice:'||n.id AS id,n.title,n.content,'moderation' AS message_type,n.created_at,n.mail_read_at AS read_at,'Equipe de Moderação' AS sender_name,
+          SELECT 'notice:'||n.id AS id,n.id AS sort_id,n.title,n.content,'moderation' AS message_type,n.created_at,n.mail_read_at AS read_at,'Equipe de Moderação' AS sender_name,
             NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text
           FROM anitos_user_notices n WHERE n.user_id=$1 AND n.notice_type IN ('moderation_warning','moderation_penalty')
           UNION ALL
-          SELECT 'report:'||r.id AS id,'Denúncia: @'||target.username AS title,
+          SELECT 'report:'||r.id AS id,r.id AS sort_id,'Denúncia: @'||target.username AS title,
             COALESCE(NULLIF(r.details,''),'Nenhuma descrição adicional.') AS content,'report' AS message_type,
             r.created_at,r.mail_read_at AS read_at,reporter.username AS sender_name,
             r.id AS report_id,r.reason AS report_reason,r.details AS report_details,r.status AS report_status,
@@ -1034,7 +1034,7 @@ function registerAuthRoutes(app, express, db) {
           JOIN anitos_users target ON target.id=r.target_id
           LEFT JOIN anitos_users reviewer ON reviewer.id=r.reviewed_by
           WHERE $2::boolean=true
-        ) inbox ORDER BY created_at DESC,id DESC LIMIT 100`,[req.user.id,Boolean(req.user.dev)]);
+        ) inbox ORDER BY created_at DESC,sort_id DESC LIMIT 100`,[req.user.id,Boolean(req.user.dev)]);
       return res.json({messages:result.rows.map(item=>({...item,content:sanitizeProfileBiography(item.content)}))});
     } catch(err) {
       console.error("[mail] Falha ao listar mensagens privadas:",err.message);
