@@ -1001,6 +1001,43 @@ function registerAuthRoutes(app, express, db) {
 
 
   // CORREIO: mensagens privadas vinculadas exclusivamente ao destinatário autenticado.
+  app.post("/api/auth/password/change", requireAuth, async (req,res) => {
+    if(!hasOnlyKeys(req.body,["currentPassword","newPassword","confirmPassword"]))return sendError(res,400,"A solicitação contém campos inválidos.");
+    const currentPassword=typeof req.body?.currentPassword==="string"?req.body.currentPassword:"";
+    const newPassword=typeof req.body?.newPassword==="string"?req.body.newPassword:"";
+    const confirmPassword=typeof req.body?.confirmPassword==="string"?req.body.confirmPassword:"";
+    if(newPassword.length<8||newPassword.length>200)return sendError(res,400,"A nova senha deve ter entre 8 e 200 caracteres.");
+    if(newPassword!==confirmPassword)return sendError(res,400,"A confirmação da nova senha não coincide.");
+    if(!await consumeRateLimit(db,"password-change:user:"+req.user.id,5,15*60*1000)||
+       !await consumeRateLimit(db,"password-change:ip:"+String(req.ip||req.socket?.remoteAddress||"unknown"),10,15*60*1000)){
+      auditSecurity(req,"auth.password_change","blocked",{reason:"rate_limit"});
+      return sendError(res,429,"Muitas tentativas de alteração de senha. Aguarde antes de tentar novamente.");
+    }
+    try{
+      const found=await db.query("SELECT password_salt,password_hash FROM anitos_users WHERE id=$1",[req.user.id]);
+      const account=found.rows[0];
+      if(!account)return sendError(res,404,"Conta não encontrada.");
+      const candidate=await scrypt(currentPassword,account.password_salt,64);
+      const expected=Buffer.from(account.password_hash,"hex");
+      if(candidate.length!==expected.length||!crypto.timingSafeEqual(candidate,expected)){
+        auditSecurity(req,"auth.password_change","failure",{reason:"current_password_mismatch"});
+        return sendError(res,401,"A senha atual está incorreta.");
+      }
+      const samePassword=await scrypt(newPassword,account.password_salt,64);
+      if(samePassword.length===expected.length&&crypto.timingSafeEqual(samePassword,expected))return sendError(res,400,"A nova senha deve ser diferente da atual.");
+      const salt=crypto.randomBytes(16).toString("hex");
+      const hash=(await scrypt(newPassword,salt,64)).toString("hex");
+      await db.query("UPDATE anitos_users SET password_salt=$1,password_hash=$2 WHERE id=$3",[salt,hash,req.user.id]);
+      const token=readCookie(req,COOKIE);
+      if(/^[a-f0-9]{64}$/.test(token))await db.query("DELETE FROM anitos_sessions WHERE user_id=$1 AND token_hash<>$2",[req.user.id,tokenHash(token)]);
+      auditSecurity(req,"auth.password_change","success",{sessionsInvalidated:true});
+      return res.json({ok:true,message:"Senha alterada. As outras sessões foram encerradas."});
+    }catch(err){
+      console.error("[auth] Falha ao alterar senha:",err.message);
+      return sendError(res,500,"Não foi possível alterar sua senha.");
+    }
+  });
+
   app.get("/api/mail/account", requireAuth, async (req,res) => {
     try {
       const result=await db.query(`SELECT id,username,created_at,moderation_status,suspended_until,
