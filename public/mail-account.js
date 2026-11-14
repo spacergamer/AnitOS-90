@@ -54,10 +54,19 @@
       document.querySelectorAll("[data-mail-dev-panel]").forEach(panel=>{
         panel.hidden=panel.dataset.mailDevPanel!==name;
       });
+      const privateComposer=byId("mailPrivateComposer");
+      const updateComposer=byId("mailDevComposer");
+      if(name==="send"){
+        if(privateComposer)privateComposer.open=true;
+        if(updateComposer)updateComposer.open=true;
+      }else{
+        if(privateComposer)privateComposer.open=false;
+        if(updateComposer)updateComposer.open=false;
+      }
     };
-    tabs.addEventListener("click",event=>{
+    document.addEventListener("click",event=>{
       const button=event.target.closest("[data-mail-dev-tab]");
-      if(button)selectTab(button.dataset.mailDevTab);
+      if(button&&tabs.contains(button))selectTab(button.dataset.mailDevTab);
     });
     byId("mailUpdatesList")?.addEventListener("click",event=>{
       const button=event.target.closest("button");
