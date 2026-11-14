@@ -517,25 +517,11 @@ button:disabled{opacity:.6;cursor:wait}
       <section class="orkut-box mail-panel" id="mailPanel" hidden>
         <div class="orkut-box-title">Correio</div>
         <div class="orkut-box-content mail-panel-content">
-          <p class="mail-intro">Atualizações oficiais do site e da sua conta.</p>
-          <section class="mail-dev-composer" id="mailAccountPanel">
+          <p class="mail-intro">Comunicados públicos e mensagens destinadas à sua conta.</p>
+          <section class="mail-account-inbox" id="mailAccountPanel">
             <h2>Atualizações da Conta</h2>
-            <p class="muted">Informações privadas da sua conta e mensagens enviadas diretamente para você.</p>
-            <div id="mailAccountStatus" class="mail-update"><p>Carregando informações da conta...</p></div>
-            <h3>Segurança da conta</h3>
-            <form id="mailPasswordForm" class="mail-password-form">
-              <label for="mailCurrentPassword">Senha atual</label>
-              <input id="mailCurrentPassword" type="password" autocomplete="current-password" maxlength="200" required>
-              <label for="mailNewPassword">Nova senha</label>
-              <input id="mailNewPassword" type="password" autocomplete="new-password" minlength="8" maxlength="200" required>
-              <label for="mailConfirmPassword">Confirmar nova senha</label>
-              <input id="mailConfirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="200" required>
-              <p id="mailPasswordFeedback" role="status" aria-live="polite"></p>
-              <button type="submit" class="primary-button">Alterar senha</button>
-            </form>
-            <h3>Correio privado</h3>
-            <div id="mailPrivateMessages" class="mail-updates-list"><p class="empty-state">Carregando mensagens...</p></div>
-            <p id="mailSiteContact" class="muted" hidden></p>
+            <p class="muted">Mensagens enviadas diretamente para você pelo Correio, pelo Sistema ou pela Moderação/DEV.</p>
+            <div id="mailPrivateMessages" class="mail-updates-list"><p class="empty-state">Carregando sua caixa de entrada...</p></div>
           </section>
           <section class="mail-dev-composer" id="mailPrivateComposer" hidden>
             <h2>Enviar mensagem privada (DEV)</h2>
@@ -545,18 +531,13 @@ button:disabled{opacity:.6;cursor:wait}
               <label for="mailPrivateTitle">Título</label>
               <input id="mailPrivateTitle" maxlength="120" required>
               <label for="mailPrivateType">Tipo</label>
-              <select id="mailPrivateType"><option value="general">Geral</option><option value="account">Conta</option><option value="security">Segurança</option></select>
+              <select id="mailPrivateType"><option value="mail">Correio</option><option value="system">Sistema</option><option value="moderation">Moderação/DEV</option></select>
               <label for="mailPrivateContent">Mensagem</label>
               <textarea id="mailPrivateContent" maxlength="12000" required></textarea>
               <p id="mailPrivateFeedback" role="status" aria-live="polite"></p>
               <button class="primary-button" type="submit">Enviar mensagem</button>
             </form>
           </section>
-          <section class="mail-dev-composer" id="moderationNoticesPanel" hidden>
-            <h2>Avisos da moderação</h2>
-            <div id="moderationNoticesList"></div>
-          </section>
-
           <section class="mail-dev-composer" id="devReportsPanel" hidden>
             <h2>Denúncias de contas</h2>
             <p class="muted">Fila privada de revisão. Somente contas DEV podem acessar estas informações.</p>
@@ -1617,7 +1598,8 @@ $("profileForm").addEventListener("submit",async event=>{
 renderDemoFriends();
 (async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;loadModerationNotices();loadDevReports();loadMonthlySummary();pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\/profiles\/([^/]+)\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");showDashboardView("mail");}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
 </script>
-  <script src="/mail-account.js" defer></script>\n  <script src="/mail-moderation.js" defer></script>
+  <script src="/mail-account.js" defer></script>
+  <script src="/mail-moderation.js" defer></script>
   <script src="/moderation.js" defer></script>
 </body>
 </html>

@@ -1,56 +1,30 @@
 (() => {
   "use strict";
   const byId = id => document.getElementById(id);
-  const escapeText = value => String(value ?? "");
-  function node(tag, className, text) {
+  const labels = {mail:"CORREIO",system:"SISTEMA",moderation:"MODERAÇÃO / DEV"};
+  function node(tag,className,text){
     const el=document.createElement(tag);
     if(className)el.className=className;
-    if(text!==undefined)el.textContent=text;
+    if(text!==undefined)el.textContent=String(text);
     return el;
   }
-  async function loadAccount() {
-    const status=byId("mailAccountStatus"),contact=byId("mailSiteContact");
-    if(!status)return;
-    try {
-      const data=await api("/api/mail/account",{cache:"no-store"});
-      const a=data.account||{};
-      status.replaceChildren();
-      const rows=[
-        ["Usuário","@"+escapeText(a.username)],
-        ["Situação",a.status==="active"?"Ativa":a.status==="suspended"?"Suspensa":a.status==="banned"?"Banida":escapeText(a.status)],
-        ["Cadastro",a.createdAt?new Date(a.createdAt).toLocaleDateString("pt-BR"):"Indisponível"],
-        ["Credenciais","username e senha "+(a.credentialsReady?"configurados":"pendentes")],
-        ["Login externo",a.externalLogin?.available?"Vinculado":a.externalLogin?.message||"Não informado"]
-      ];
-      rows.forEach(([label,value])=>{
-        const p=node("p","mail-update-meta");
-        const strong=node("strong","",label+": ");
-        p.append(strong,document.createTextNode(value));
-        status.append(p);
-      });
-      if(a.suspendedUntil)status.append(node("p","mail-update-meta","Suspensão até: "+new Date(a.suspendedUntil).toLocaleString("pt-BR")));
-      if(data.siteContact){
-        contact.hidden=false;
-        contact.textContent="Contato do site: "+data.siteContact;
-      }else contact.hidden=true;
-    } catch(error) {
-      status.replaceChildren(node("p","error","Não foi possível carregar os dados da conta: "+(error.message||"erro desconhecido")));
-    }
-  }
-  async function loadMessages() {
+  async function loadMessages(){
     const host=byId("mailPrivateMessages");
     if(!host)return;
-    try {
+    try{
       const data=await api("/api/mail/messages",{cache:"no-store"});
       const messages=Array.isArray(data.messages)?data.messages:[];
       host.replaceChildren();
-      if(!messages.length){host.append(node("p","empty-state","Você ainda não recebeu mensagens privadas."));return;}
+      if(!messages.length){host.append(node("p","empty-state","Sua caixa de entrada está vazia."));return;}
       messages.forEach(message=>{
         const item=node("article","mail-update");
         const title=node("h3","mail-update-title",message.title);
-        const meta=node("p","mail-update-meta",(message.message_type==="security"?"SEGURANÇA":message.message_type==="account"?"CONTA":"GERAL")+" · "+new Date(message.created_at).toLocaleString("pt-BR")+" · "+(message.read_at?"Lida":"Não lida"));
+        const type=labels[message.message_type]||"CORREIO";
+        const date=new Date(message.created_at).toLocaleString("pt-BR");
+        const meta=node("p","mail-update-meta",type+" · "+date+" · "+(message.read_at?"Lida":"Não lida"));
+        const sender=node("p","mail-update-meta","Remetente: "+(message.sender_name||"ANITOPE NETWORK"));
         const body=node("p","mail-update-body",message.content);
-        item.append(title,meta,body);
+        item.append(title,meta,sender,body);
         if(!message.read_at){
           const button=node("button","","Marcar como lida");
           button.type="button";
@@ -63,31 +37,18 @@
         }
         host.append(item);
       });
-    } catch(error) {
-      host.replaceChildren(node("p","error","Não foi possível carregar suas mensagens: "+(error.message||"erro desconhecido")));
+    }catch(error){
+      host.replaceChildren(node("p","error","Não foi possível carregar sua caixa de entrada: "+(error.message||"erro desconhecido")));
     }
   }
-  const passwordForm=byId("mailPasswordForm");
-  if(passwordForm){
-    passwordForm.addEventListener("submit",async event=>{
-      event.preventDefault();
-      const button=passwordForm.querySelector('button[type="submit"]'),feedback=byId("mailPasswordFeedback");
-      button.disabled=true;feedback.textContent="Atualizando senha...";
-      try{
-        const result=await api("/api/auth/password/change",{method:"POST",body:JSON.stringify({
-          currentPassword:byId("mailCurrentPassword").value,
-          newPassword:byId("mailNewPassword").value,
-          confirmPassword:byId("mailConfirmPassword").value
-        })});
-        passwordForm.reset();
-        feedback.textContent=result.message||"Senha alterada.";
-      }catch(error){feedback.textContent=error.message||"Não foi possível alterar a senha.";}
-      finally{button.disabled=false;}
-    });
+  async function revealDevComposer(){
+    try{
+      const session=await api("/api/auth/me",{cache:"no-store"});
+      if(session.user?.dev&&byId("mailPrivateComposer"))byId("mailPrivateComposer").hidden=false;
+    }catch{}
   }
   const form=byId("mailPrivateForm");
   if(form){
-    if(typeof currentUser!=="undefined"&&currentUser?.dev)byId("mailPrivateComposer").hidden=false;
     form.addEventListener("submit",async event=>{
       event.preventDefault();
       const button=form.querySelector('button[type="submit"]'),feedback=byId("mailPrivateFeedback");
@@ -104,6 +65,6 @@
       finally{button.disabled=false;}
     });
   }
-  loadAccount();
+  revealDevComposer();
   loadMessages();
 })();
