@@ -1062,6 +1062,20 @@ function registerAuthRoutes(app, express, db) {
       return sendError(res,500,"Não foi possível carregar as mensagens enviadas.");
     }
   });
+  app.delete("/api/mail/sent/:id", requireAuth, async (req,res) => {
+    if(!req.user.dev)return sendError(res,403,"Somente contas DEV podem apagar mensagens enviadas.");
+    try {
+      const messageId=String(req.params.id||"");
+      const result=await db.query("DELETE FROM anitos_private_messages WHERE id=$1 AND sender_id=$2 RETURNING id",[messageId,req.user.id]);
+      if(!result.rows[0])return sendError(res,404,"Mensagem enviada não encontrada.");
+      auditSecurity(req,"mail.sent_message.delete","success",{messageId});
+      return res.json({deleted:true});
+    }catch(err){
+      console.error("[mail] Falha ao apagar mensagem enviada:",err.message);
+      return sendError(res,500,"Não foi possível apagar a mensagem enviada.");
+    }
+  });
+
   app.post("/api/mail/messages", requireAuth, async (req,res) => {
     if(!req.user.dev)return sendError(res,403,"Somente contas DEV podem enviar mensagens privadas.");
     if(!hasOnlyKeys(req.body,["recipientUsername","title","content","messageType"]))return sendError(res,400,"A mensagem contém campos inválidos.");
