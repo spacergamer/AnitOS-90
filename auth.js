@@ -1098,6 +1098,24 @@ function registerAuthRoutes(app, express, db) {
     }
   });
 
+  app.delete("/api/mail/messages/:id", requireAuth, async (req,res) => {
+    try {
+      const messageId=String(req.params.id||"");
+      const result=messageId.startsWith("notice:")
+        ? await db.query("DELETE FROM anitos_user_notices WHERE id=$1 AND user_id=$2 AND notice_type IN ('moderation_warning','moderation_penalty') RETURNING id",[messageId.slice(7),req.user.id])
+        : messageId.startsWith("report:")
+        ? req.user.dev
+          ? await db.query("DELETE FROM anitos_reports WHERE id=$1 AND reporter_id=$2 RETURNING id",[messageId.slice(7),req.user.id])
+          : {rows:[]}
+        : await db.query("DELETE FROM anitos_private_messages WHERE id=$1 AND recipient_id=$2 RETURNING id",[messageId,req.user.id]);
+      if(!result.rows[0])return sendError(res,404,"Correspondência não encontrada.");
+      return res.json({deleted:true});
+    }catch(err){
+      console.error("[mail] Falha ao apagar correspondência:",err.message);
+      return sendError(res,500,"Não foi possível apagar a correspondência.");
+    }
+  });
+
   app.get("/api/profile/monthly-summary", requireAuth, async (req,res) => {
     try{
       const [sessionRows,replies,reactions]=await Promise.all([
