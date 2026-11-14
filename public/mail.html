@@ -521,7 +521,8 @@ button:disabled{opacity:.6;cursor:wait}
           <p class="mail-intro">Comunicados públicos e mensagens destinadas à sua conta.</p>
           <nav class="mail-dev-tabs" id="mailDevTabs" aria-label="Ferramentas DEV" hidden>
             <button type="button" class="mail-dev-tab active" id="mailDevTabUpdates" data-mail-dev-tab="updates" aria-selected="true">Atualizações</button>
-            <button type="button" class="mail-dev-tab" id="mailDevTabSend" data-mail-dev-tab="send" aria-selected="false">Envio</button>
+            <button type="button" class="mail-dev-tab" id="mailDevTabSent" data-mail-dev-tab="sent" aria-selected="false">Enviados</button>
+            <button type="button" class="mail-dev-tab" id="mailDevTabSend" data-mail-dev-tab="send" aria-selected="false">Escrever</button>
           </nav>
           <section class="mail-dev-tab-panel" id="mailDevUpdatesPanel" data-mail-dev-panel="updates">
           <section class="mail-account-inbox" id="mailAccountPanel">
@@ -536,6 +537,11 @@ button:disabled{opacity:.6;cursor:wait}
             <div id="devReportsList"><p class="empty-state">Carregando denúncias...</p></div>
           </section>
           <div class="mail-updates-list" id="mailUpdatesList"><p class="empty-state">Carregando comunicados...</p></div>
+          </section>
+          <section class="mail-dev-tab-panel" id="mailDevSentPanel" data-mail-dev-panel="sent" hidden>
+            <h2>Mensagens enviadas</h2>
+            <p class="muted">Mensagens privadas enviadas por esta conta DEV.</p>
+            <div id="mailSentMessages" class="mail-updates-list"><p class="empty-state">Carregando mensagens enviadas...</p></div>
           </section>
           <section class="mail-dev-tab-panel" id="mailDevSendPanel" data-mail-dev-panel="send" hidden>
           <details class="mail-dev-composer mail-composer-accordion" id="mailPrivateComposer" hidden>
