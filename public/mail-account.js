@@ -13,7 +13,7 @@
     if(!host)return;
     try{
       const data=await api("/api/mail/messages",{cache:"no-store"});
-      const messages=Array.isArray(data.messages)?data.messages:[];messages.sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime()||String(b.id).localeCompare(String(a.id)));
+      const messages=Array.isArray(data.messages)?data.messages:[];
       host.replaceChildren();
       if(!messages.length){host.append(node("p","empty-state","Sua caixa de entrada está vazia."));return;}
       messages.forEach(message=>{
@@ -81,7 +81,7 @@
     if(!host)return;
     try{
       const data=await api("/api/mail/sent",{cache:"no-store"});
-      const messages=Array.isArray(data.messages)?data.messages:[];messages.sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime()||String(b.id).localeCompare(String(a.id)));
+      const messages=Array.isArray(data.messages)?data.messages:[];
       host.replaceChildren();
       if(!messages.length){host.append(node("p","empty-state","Você ainda não enviou mensagens."));return;}
       messages.forEach(message=>{
