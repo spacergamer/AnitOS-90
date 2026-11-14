@@ -518,20 +518,27 @@ button:disabled{opacity:.6;cursor:wait}
       <section class="orkut-box mail-panel" id="mailPanel" hidden>
         <div class="orkut-box-title">Correio</div>
         <div class="orkut-box-content mail-panel-content">
-          <p class="mail-intro">Comunicados públicos e mensagens destinadas à sua conta.</p>
-          <nav class="mail-dev-tabs" id="mailDevTabs" aria-label="Ferramentas DEV" hidden>
-            <button type="button" class="mail-dev-tab active" id="mailDevTabUpdates" data-mail-dev-tab="updates" aria-selected="true">Atualizações</button>
-            <button type="button" class="mail-dev-tab" id="mailDevTabSent" data-mail-dev-tab="sent" aria-selected="false">Enviados</button>
-            <button type="button" class="mail-dev-tab" id="mailDevTabSend" data-mail-dev-tab="send" aria-selected="false">Escrever</button>
+          <p class="mail-intro">Correspondência e comunicados do Anitope Network.</p>
+          <nav class="mail-dev-tabs mail-main-tabs" id="mailMainTabs" aria-label="Pastas do Correio">
+            <button type="button" class="mail-dev-tab active" data-mail-folder="account" aria-selected="true">Meu correio (<span id="mailAccountCount">0</span>)</button>
+            <button type="button" class="mail-dev-tab" data-mail-folder="site" aria-selected="false">Atualizações do Site</button>
           </nav>
-          <section class="mail-dev-tab-panel" id="mailDevUpdatesPanel" data-mail-dev-panel="updates">
-          <div class="mail-updates-list" id="mailUnifiedList"><p class="empty-state">Carregando Correio...</p></div>
+          <section class="mail-dev-tab-panel" id="mailAccountPanel">
+            <div class="mail-updates-list" id="mailAccountMessages"><p class="empty-state">Carregando correspondência...</p></div>
+            <nav class="mail-pagination" id="mailAccountPagination" aria-label="Paginação do meu correio"></nav>
+          </section>
+          <section class="mail-dev-tab-panel" id="mailSitePanel" hidden>
+            <div class="mail-updates-list" id="mailSiteUpdates"><p class="empty-state">Carregando atualizações...</p></div>
+            <nav class="mail-pagination" id="mailSitePagination" aria-label="Paginação das atualizações do site"></nav>
+          </section>
           <div id="mailUpdatesList" hidden></div>
           <div id="mailPrivateMessages" hidden></div>
-          </section>
+          <nav class="mail-dev-tabs" id="mailDevTabs" aria-label="Ferramentas DEV" hidden>
+            <button type="button" class="mail-dev-tab active" data-mail-dev-tab="sent" aria-selected="true">Enviados</button>
+            <button type="button" class="mail-dev-tab" data-mail-dev-tab="send" aria-selected="false">Escrever</button>
+          </nav>
           <section class="mail-dev-tab-panel" id="mailDevSentPanel" data-mail-dev-panel="sent" hidden>
             <h2>Mensagens enviadas</h2>
-            <p class="muted">Mensagens privadas enviadas por esta conta DEV.</p>
             <div id="mailSentMessages" class="mail-updates-list"><p class="empty-state">Carregando mensagens enviadas...</p></div>
           </section>
           <section class="mail-dev-tab-panel" id="mailDevSendPanel" data-mail-dev-panel="send" hidden>
