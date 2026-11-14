@@ -41,9 +41,14 @@
       host.replaceChildren(node("p","error","Não foi possível carregar sua caixa de entrada: "+(error.message||"erro desconhecido")));
     }
   }
+  async function revealDevComposer(){
+    try{
+      const session=await api("/api/auth/me",{cache:"no-store"});
+      if(session.user?.dev&&byId("mailPrivateComposer"))byId("mailPrivateComposer").hidden=false;
+    }catch{}
+  }
   const form=byId("mailPrivateForm");
   if(form){
-    if(typeof currentUser!=="undefined"&&currentUser?.dev)byId("mailPrivateComposer").hidden=false;
     form.addEventListener("submit",async event=>{
       event.preventDefault();
       const button=form.querySelector('button[type="submit"]'),feedback=byId("mailPrivateFeedback");
@@ -60,5 +65,6 @@
       finally{button.disabled=false;}
     });
   }
+  revealDevComposer();
   loadMessages();
 })();
