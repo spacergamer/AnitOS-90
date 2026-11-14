@@ -125,9 +125,11 @@
         panel.hidden=panel.dataset.mailDevPanel!==name;
       });
       const sending=name==="send";
-      if(byId("mailMainTabs"))byId("mailMainTabs").hidden=true;
-      if(byId("mailAccountPanel"))byId("mailAccountPanel").hidden=true;
+      const mailbox=name==="mail";
+      if(byId("mailMainTabs"))byId("mailMainTabs").hidden=!mailbox;
+      if(byId("mailAccountPanel"))byId("mailAccountPanel").hidden=!mailbox;
       if(byId("mailSitePanel"))byId("mailSitePanel").hidden=true;
+      if(mailbox){const accountTab=byId("mailMainTabs")?.querySelector('[data-mail-folder="account"]');accountTab?.click();}
       ["mailPrivateComposer","mailDevComposer"].forEach(id=>{
         const composer=byId(id);
         if(composer)composer.open=sending;
