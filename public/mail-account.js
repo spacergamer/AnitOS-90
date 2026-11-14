@@ -103,19 +103,19 @@
   }
   function reorderMailSectionsByNewest(){
     const publicSection=document.querySelector(".mail-public-updates");
-    const mailPanel=byId("mailPanel");
+    const inboxSection=byId("mailAccountPanel");
     const publicCards=[...(byId("mailUpdatesList")?.querySelectorAll("article.mail-update")||[])];
     const inboxCards=[...(byId("mailPrivateMessages")?.querySelectorAll("article.mail-update")||[])];
     const newest=cards=>cards.reduce((latest,card)=>{
       const value=Date.parse(card.dataset.createdAt||card.querySelector("time")?.dateTime||"");
       return Number.isFinite(value)?Math.max(latest,value):latest;
     },0);
+    if(!publicSection||!inboxSection)return;
+    const parent=publicSection.parentElement;
+    if(parent!==inboxSection.parentElement)return;
     const publicTime=newest(publicCards),inboxTime=newest(inboxCards);
-    if(!publicSection||!mailPanel||!publicTime||!inboxTime)return;
-    const parent=mailPanel.parentElement;
-    if(parent!==publicSection.parentElement)return;
-    if(publicTime>=inboxTime)parent.insertBefore(publicSection,mailPanel);
-    else parent.insertBefore(mailPanel,publicSection);
+    if(publicTime>=inboxTime)parent.insertBefore(publicSection,inboxSection);
+    else parent.insertBefore(inboxSection,publicSection);
   }
   function watchMailSectionOrder(){
     const targets=[byId("mailUpdatesList"),byId("mailPrivateMessages")].filter(Boolean);

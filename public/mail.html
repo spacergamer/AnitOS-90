@@ -515,9 +515,6 @@ button:disabled{opacity:.6;cursor:wait}
         <section class="orkut-box" id="profileTestimonialsPanel"><div class="orkut-box-title">Depoimentos</div><div class="orkut-box-content"><div id="profileTestimonials" class="public-profile-testimonials"></div><form id="profileTestimonialForm" class="public-testimonial-form" hidden><input id="profileTestimonialInput" maxlength="1000" placeholder="Escreva um depoimento..." required><button class="primary-button" type="submit">Enviar</button></form><p id="profileTestimonialFeedback" class="muted"></p></div></section>
       </div>
     </section>
-      <section class="mail-public-updates" aria-label="Atualizações do site">
-        <div class="mail-updates-list" id="mailUpdatesList"><p class="empty-state">Carregando comunicados...</p></div>
-      </section>
       <section class="orkut-box mail-panel" id="mailPanel" hidden>
         <div class="orkut-box-title">Correio</div>
         <div class="orkut-box-content mail-panel-content">
@@ -528,6 +525,10 @@ button:disabled{opacity:.6;cursor:wait}
             <button type="button" class="mail-dev-tab" id="mailDevTabSend" data-mail-dev-tab="send" aria-selected="false">Escrever</button>
           </nav>
           <section class="mail-dev-tab-panel" id="mailDevUpdatesPanel" data-mail-dev-panel="updates">
+          <section class="mail-public-updates" aria-label="Atualizações do site">
+            <h2>Atualizações do site</h2>
+            <div class="mail-updates-list" id="mailUpdatesList"><p class="empty-state">Carregando comunicados...</p></div>
+          </section>
           <section class="mail-account-inbox" id="mailAccountPanel">
             <h2>Atualizações da Conta</h2>
             <p class="muted">Mensagens enviadas diretamente para você pelo Correio.</p>
