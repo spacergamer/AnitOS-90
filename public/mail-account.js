@@ -115,7 +115,7 @@
           byId("mailDevTabs").hidden=false;byId("mailDevSendPanel").hidden=false;byId("mailDevSentPanel").hidden=true;
           byId("mailPrivateComposer").hidden=false;byId("mailDevComposer").hidden=false;byId("mailDevComposer").open=true;
           byId("mailComposerHeading").textContent="Editar atualização";byId("mailUpdateSubmit").textContent="Salvar edição";byId("mailUpdateCancel").hidden=false;
-          byId("mailUpdateTitle").value=update.title;byId("mailUpdateContent").innerHTML=update.content||"";window.editingMailUpdateId=update.id;
+          byId("mailUpdateTitle").value=update.title;byId("mailUpdateContent").innerHTML=update.content||"";if(typeof editingMailUpdateId!=="undefined")editingMailUpdateId=update.id;
         });
         const del=node("button","","Excluir");del.type="button";del.addEventListener("click",async()=>{if(!window.confirm("Excluir esta atualização do site para todos?"))return;del.disabled=true;try{await api("/api/mail/updates/"+encodeURIComponent(update.id),{method:"DELETE"});await loadSiteUpdates();}catch(error){del.disabled=false;window.alert(error.message);}});
         actions.append(edit,del);item.append(actions);
@@ -123,9 +123,11 @@
     });
   }
   async function loadSiteUpdates(){
-    try{const data=await api("/api/mail/updates",{cache:"no-store"});siteUpdates=Array.isArray(data.updates)?data.updates:[];sitePage=1;renderSite();}
+    try{const data=await api("/api/mail/updates",{cache:"no-store"});siteUpdates=Array.isArray(data.updates)?data.updates:[];sitePage=Math.min(sitePage,Math.max(1,Math.ceil(siteUpdates.length/pageSize)));renderSite();}
     catch(error){byId("mailSiteUpdates").replaceChildren(node("p","error",error.message||"Não foi possível carregar as atualizações do site."));}
   }
+  const publicUpdateSource=byId("mailUpdatesList");
+  if(publicUpdateSource&&typeof MutationObserver!=="undefined")new MutationObserver(()=>loadSiteUpdates()).observe(publicUpdateSource,{childList:true,subtree:true});
   function setupMainTabs(){
     const tabs=byId("mailMainTabs");if(!tabs||tabs.dataset.bound==="true")return;tabs.dataset.bound="true";
     tabs.addEventListener("click",event=>{
