@@ -18,6 +18,7 @@
       if(!messages.length){host.append(node("p","empty-state","Sua caixa de entrada está vazia."));return;}
       messages.forEach(message=>{
         const item=node("article","mail-update");
+        item.dataset.createdAt=message.created_at||"";
         const title=node("h3","mail-update-title",message.title);
         const type=labels[message.message_type]||(message.message_type==="report"?"DENÚNCIA":"CORREIO");
         const date=new Date(message.created_at).toLocaleString("pt-BR");
@@ -86,6 +87,7 @@
       if(!messages.length){host.append(node("p","empty-state","Você ainda não enviou mensagens."));return;}
       messages.forEach(message=>{
         const item=node("article","mail-update");
+        item.dataset.createdAt=message.created_at||"";
         const title=node("h3","mail-update-title",message.title);
         const date=new Date(message.created_at).toLocaleString("pt-BR");
         const type=labels[message.message_type]||"CORREIO";
@@ -99,6 +101,30 @@
       host.replaceChildren(node("p","error","Não foi possível carregar as mensagens enviadas: "+(error.message||"erro desconhecido")));
     }
   }
+  function reorderMailSectionsByNewest(){
+    const publicSection=document.querySelector(".mail-public-updates");
+    const mailPanel=byId("mailPanel");
+    const publicCards=[...(byId("mailUpdatesList")?.querySelectorAll("article.mail-update")||[])];
+    const inboxCards=[...(byId("mailPrivateMessages")?.querySelectorAll("article.mail-update")||[])];
+    const newest=cards=>cards.reduce((latest,card)=>{
+      const value=Date.parse(card.dataset.createdAt||card.querySelector("time")?.dateTime||"");
+      return Number.isFinite(value)?Math.max(latest,value):latest;
+    },0);
+    const publicTime=newest(publicCards),inboxTime=newest(inboxCards);
+    if(!publicSection||!mailPanel||!publicTime||!inboxTime)return;
+    const parent=mailPanel.parentElement;
+    if(parent!==publicSection.parentElement)return;
+    if(publicTime>=inboxTime)parent.insertBefore(publicSection,mailPanel);
+    else parent.insertBefore(mailPanel,publicSection);
+  }
+  function watchMailSectionOrder(){
+    const targets=[byId("mailUpdatesList"),byId("mailPrivateMessages")].filter(Boolean);
+    if(!targets.length||typeof MutationObserver==="undefined")return;
+    const observer=new MutationObserver(reorderMailSectionsByNewest);
+    targets.forEach(target=>observer.observe(target,{childList:true,subtree:true}));
+    reorderMailSectionsByNewest();
+  }
+  watchMailSectionOrder();
   function setupDevTabs(){
     const tabs=byId("mailDevTabs");
     if(!tabs||tabs.dataset.bound==="true")return;
