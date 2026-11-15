@@ -93,7 +93,7 @@ assert.ok(moderationPopup.includes("Transcrição:"));
 assert.ok(moderationPopup.includes("setInterval(showPendingWarning, 12000)"));
 assert.ok(moderationPopup.includes("metadata.warningCount"));
 assert.ok(auth.includes("dev_moderation_alert"));
-assert.match(auth, /c\.visibility='public' OR c\.owner_id=\$1 OR EXISTS\(SELECT 1 FROM anitos_community_members access_member/);
+assert.match(auth, /c\.visibility IN \('public','secret'\) OR c\.owner_id=\$1 OR EXISTS\(SELECT 1 FROM anitos_community_members access_member/);
 assert.match(auth, /WHERE id=\$3 AND owner_id=\$4 RETURNING id,campaign_id,name,data/);
 assert.match(auth, /WHERE id=\$3 AND owner_id=\$4 RETURNING id,owner_id,title,join_code,data,updated_at/);
 assert.match(board, /function escapeHtml\(value\)/);
