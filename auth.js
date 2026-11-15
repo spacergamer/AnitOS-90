@@ -1982,7 +1982,7 @@ function registerAuthRoutes(app, express, db) {
     const description=sanitizeHtml(String(req.body?.description||"").trim().slice(0,12000),communityDescriptionOptions);
     const category=String(req.body?.category||"");
     const visibility=["public","private","secret"].includes(req.body?.visibility)?req.body.visibility:"public";
-    const icon=String(req.body?.icon||"🌐").trim().slice(0,12)||"🌐";
+    const icon=String(req.body?.icon||"🌐").trim().slice(0,32)||"🌐";
     const imageUrl=String(req.body?.imageUrl||"").trim();
     if(name.length<2)return sendError(res,400,"O nome precisa ter pelo menos 2 caracteres.");
     if(!communityCategories.includes(category))return sendError(res,400,"Escolha uma categoria válida.");
