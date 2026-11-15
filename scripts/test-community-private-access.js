@@ -36,11 +36,13 @@ async function main() {
         }
         return {rows: []};
       }
+      if (normalized.includes("FROM anitos_communities c WHERE")) return {rows: []};
       throw new Error("Unexpected query: " + normalized);
     }
   };
 
   const app = express();
+  app.use(express.json());
   registerAuthRoutes(app, express, db);
   const server = await new Promise(resolve => {
     const listener = app.listen(0, "127.0.0.1", () => resolve(listener));
@@ -51,6 +53,28 @@ async function main() {
   });
 
   try {
+    const categoriesResponse = await fetch(base + "/api/communities", {
+      headers: {cookie: "anitos_session=" + tokens.guest}
+    });
+    assert.equal(categoriesResponse.status, 200);
+    const categoriesPayload = await categoriesResponse.json();
+    assert.deepEqual(categoriesPayload.categories, [
+      "Fórum e discussão", "Artes e designs", "Mesas online", "Criação de mapas",
+      "Roleplay", "Fã-clube", "Amizade", "Dicas e suporte"
+    ], "the API must expose only the eight approved community categories");
+
+    const legacyCategoryFilter = await fetch(base + "/api/communities?category=High%20Fantasy", {
+      headers: {cookie: "anitos_session=" + tokens.guest}
+    });
+    assert.equal(legacyCategoryFilter.status, 400, "legacy RPG models must not be exposed as community categories");
+
+    const legacyCategoryCreate = await fetch(base + "/api/communities", {
+      method: "POST",
+      headers: {cookie: "anitos_session=" + tokens.guest, "content-type": "application/json"},
+      body: JSON.stringify({name: "Teste", category: "High Fantasy"})
+    });
+    assert.equal(legacyCategoryCreate.status, 400, "the API must reject legacy model names as community categories");
+
     const hidden = await get("private-1", tokens.guest);
     assert.equal(hidden.status, 404, "private community details must be hidden from non-members");
     const member = await get("private-1", tokens.member);
