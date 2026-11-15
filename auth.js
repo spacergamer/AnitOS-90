@@ -1953,7 +1953,19 @@ function registerAuthRoutes(app, express, db) {
   });
 
   const communityCategories=["Fórum e discussão","Artes e designs","Mesas online","Criação de mapas","Roleplay","Fã-clube","Amizade","Dicas e suporte"];
-  const communityDescriptionOptions={allowedTags:["p","div","br","strong","b","em","i","u","s","strike","ul","ol","li","blockquote","h1","h2","h3","span","img"],allowedAttributes:{div:["style"],p:["style"],span:["style"],img:["src","alt","class"]},allowedClasses:{img:["anitope-emoji"]},allowedStyles:{"*":{"text-align":[/^left$/i,/^right$/i,/^center$/i,/^justify$/i],"font-family":[/^[a-z0-9 ,\x27"-]{1,80}$/i],"color":[/^#[0-9a-f]{3,8}$/i],"font-size":[/^\d{1,3}(px|pt|em|rem|%)$/i]}},allowedSchemes:["https","data"],allowedSchemesByTag:{img:["https","data"]},transformTags:{img:(tag,attrs)=>{const src=String(attrs.src||"");if(!/^\/img\/emojo\/[A-Za-z0-9_-]+\.png$/i.test(src))return {tagName:"span",attribs:{}};return {tagName:"img",attribs:{src,alt:String(attrs.alt||"").slice(0,80),class:"anitope-emoji"}};}}};
+  const communityDescriptionOptions={
+    allowedTags:["p","div","br","strong","b","em","i","u","s","strike","ul","ol","li","blockquote","h1","h2","h3","span","img","audio","iframe"],
+    allowedAttributes:{div:["class","style"],p:["style"],span:["style"],img:["src","alt","class"],audio:["src","controls","preload"],iframe:["src","title","width","height","allow","allowfullscreen","class"]},
+    allowedClasses:{div:["post-media-align"],img:["anitope-emoji","post-media-item"],iframe:["post-media-item"]},
+    allowedStyles:{"*":{"text-align":[/^left$/i,/^right$/i,/^center$/i,/^justify$/i],"font-family":[/^[a-z0-9 ,\x27"-]{1,80}$/i],"color":[/^#[0-9a-f]{3,8}$/i],"font-size":[/^\d{1,3}(px|pt|em|rem|%)$/i]}},
+    allowedSchemes:["https","data"],allowedSchemesByTag:{img:["https","data"],audio:["data"],iframe:["https"]},
+    allowedIframeHostnames:["www.youtube-nocookie.com"],
+    transformTags:{
+      img:(tag,attrs)=>{const src=String(attrs.src||"");if(/^\/img\/emojo\/[A-Za-z0-9_-]+\.png$/i.test(src))return {tagName:"img",attribs:{src,alt:String(attrs.alt||"").slice(0,80),class:"anitope-emoji"}};if(src.length<=520000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/i.test(src))return {tagName:"img",attribs:{src,alt:String(attrs.alt||"").slice(0,120),class:"post-media-item"}};return {tagName:"span",attribs:{}};},
+      audio:(tag,attrs)=>{const src=String(attrs.src||"");if(src.length>700000||!/^data:audio\/(mpeg|ogg|wav|mp4|webm);base64,[A-Za-z0-9+/=]+$/i.test(src))return {tagName:"span",attribs:{}};return {tagName:"audio",attribs:{src,controls:"",preload:"none"}};},
+      iframe:(tag,attrs)=>{const src=String(attrs.src||"");if(!/^https:\/\/www\.youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]{11}(?:\?[^\s]*)?$/i.test(src))return {tagName:"span",attribs:{}};return {tagName:"iframe",attribs:{src,title:"Vídeo do YouTube",width:"560",height:"315",loading:"lazy",sandbox:"allow-scripts allow-same-origin allow-presentation",allow:"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen",allowfullscreen:""}};}
+    }
+  };
   app.get("/api/communities",requireAuth,async(req,res)=>{
     const view=req.query.view==="mine"?"mine":"public";
     const category=String(req.query.category||"").trim();
@@ -1979,7 +1991,7 @@ function registerAuthRoutes(app, express, db) {
   app.post("/api/communities",requireAuth,async(req,res)=>{
     if(!hasOnlyKeys(req.body,["name","description","category","visibility","imageUrl","icon"])||typeof req.body.name!=="string"||typeof req.body.category!=="string"||(req.body.description!==undefined&&typeof req.body.description!=="string")||(req.body.visibility!==undefined&&!["public","private","secret"].includes(req.body.visibility))||(req.body.imageUrl!==undefined&&typeof req.body.imageUrl!=="string")||(req.body.icon!==undefined&&typeof req.body.icon!=="string"))return sendError(res,400,"Os dados da comunidade são inválidos.");
     const name=String(req.body?.name||"").trim().replace(/\s+/g," ").slice(0,80);
-    const description=sanitizeHtml(String(req.body?.description||"").trim().slice(0,12000),communityDescriptionOptions);
+    const description=sanitizeHtml(String(req.body?.description||"").trim().slice(0,1600000),communityDescriptionOptions);
     const category=String(req.body?.category||"");
     const visibility=["public","private","secret"].includes(req.body?.visibility)?req.body.visibility:"public";
     const icon=String(req.body?.icon||"🌐").trim().slice(0,32)||"🌐";
