@@ -10,7 +10,8 @@ const SCRIPT_HASHES = [
   "'sha256-3qwDr8sCzfY7jP6lP5z//cwKdmRE4xnDRxxqWUYNlzU='",
   "'sha256-hBGHeIQztWAfiQwLsU1SP8C9LeoFSp2ylTwSlZscNSI='",
   "'sha256-U85bgZs3proQNJSofDrghF42KFr+42t4zr2yhVP0Jss='",
-  "'sha256-2Uxky4g8y1XGFF7opw7+RRSFOVkoAIRXS2omnAgc1Ic='"
+  "'sha256-2Uxky4g8y1XGFF7opw7+RRSFOVkoAIRXS2omnAgc1Ic='",
+  "'sha256-pbI2n3CgZznQMuY0FKEgvx0vD0rKlq80fwWyCKPMvKo='"
 ];
 
 function isBoardDocument(pathname) {

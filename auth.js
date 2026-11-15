@@ -1062,6 +1062,21 @@ function registerAuthRoutes(app, express, db) {
       return sendError(res,500,"Não foi possível carregar as mensagens enviadas.");
     }
   });
+
+  app.delete("/api/mail/sent/:id", requireAuth, async (req,res) => {
+    if(!req.user.dev)return sendError(res,403,"Somente contas DEV podem excluir mensagens enviadas.");
+    try {
+      const result=await db.query(
+        "DELETE FROM anitos_private_messages WHERE id=$1 AND sender_id=$2 RETURNING id",
+        [String(req.params.id||""),req.user.id]
+      );
+      if(!result.rows[0])return sendError(res,404,"Mensagem enviada não encontrada.");
+      return res.json({deleted:true});
+    } catch(err) {
+      console.error("[mail] Falha ao excluir mensagem enviada:",err.message);
+      return sendError(res,500,"Não foi possível excluir a mensagem enviada.");
+    }
+  });
   app.post("/api/mail/messages", requireAuth, async (req,res) => {
     if(!req.user.dev)return sendError(res,403,"Somente contas DEV podem enviar mensagens privadas.");
     if(!hasOnlyKeys(req.body,["recipientUsername","title","content","messageType"]))return sendError(res,400,"A mensagem contém campos inválidos.");

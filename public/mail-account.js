@@ -8,6 +8,16 @@
     if(text!==undefined)el.textContent=String(text);
     return el;
   }
+  function formatSentDate(value){
+    const date=new Date(value);
+    if(Number.isNaN(date.getTime()))return "data indisponível";
+    const now=new Date();
+    const dayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    const dateStart=new Date(date.getFullYear(),date.getMonth(),date.getDate());
+    const days=Math.max(0,Math.round((dayStart-dateStart)/86400000));
+    const relative=days===0?"hoje":days===1?"ontem":"há "+days+" dias";
+    return String(date.getDate()).padStart(2,"0")+"/"+String(date.getMonth()+1).padStart(2,"0")+" "+String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")+" ("+relative+")";
+  }
   let accountMessages=[];
   let accountPage=1;
   let sitePage=1;
@@ -92,12 +102,20 @@
         const item=node("article","mail-update");
         item.dataset.createdAt=message.created_at||"";
         const title=node("h3","mail-update-title",message.title);
-        const date=new Date(message.created_at).toLocaleString("pt-BR");
         const type=labels[message.message_type]||"CORREIO";
-        const meta=node("p","mail-update-meta",type+" · "+date+" · "+(message.read_at?"Lida pelo destinatário":"Ainda não lida"));
+        const meta=node("p","mail-update-meta",type+" · "+formatSentDate(message.created_at)+" · "+(message.read_at?"Lida pelo destinatário":"Ainda não lida"));
         const recipient=node("p","mail-update-meta","Destinatário: @"+message.recipient_username);
         const body=node("p","mail-update-body",message.content);
-        item.append(title,meta,recipient,body);
+        const actions=node("div","mail-update-actions");
+        const remove=node("button","","[apagar]");remove.type="button";
+        remove.addEventListener("click",async()=>{
+          if(!window.confirm("Apagar esta mensagem da pasta Enviados? A cópia do destinatário será preservada."))return;
+          remove.disabled=true;
+          try{await api("/api/mail/sent/"+encodeURIComponent(message.id),{method:"DELETE"});await loadSentMessages();}
+          catch(error){remove.disabled=false;window.alert(error.message||"Não foi possível apagar a mensagem.");}
+        });
+        actions.append(remove);
+        item.append(title,meta,recipient,body,actions);
         host.append(item);
       });
     }catch(error){
@@ -117,10 +135,18 @@
       if(window.currentUser?.dev||typeof currentUser!=="undefined"&&currentUser?.dev){
         const actions=node("div","mail-update-actions");
         const edit=node("button","","Editar");edit.type="button";edit.addEventListener("click",()=>{
-          byId("mailDevTabs").hidden=false;byId("mailDevSendPanel").hidden=false;byId("mailDevSentPanel").hidden=true;
-          byId("mailPrivateComposer").hidden=false;byId("mailDevComposer").hidden=false;byId("mailDevComposer").open=true;
-          byId("mailComposerHeading").textContent="Editar atualização";byId("mailUpdateSubmit").textContent="Salvar edição";byId("mailUpdateCancel").hidden=false;
-          byId("mailUpdateTitle").value=update.title;byId("mailUpdateContent").innerHTML=update.content||"";if(typeof editingMailUpdateId!=="undefined")editingMailUpdateId=update.id;
+          const sendTab=byId("mailDevTabs")?.querySelector('[data-mail-dev-tab="send"]');
+          if(!sendTab)return;
+          sendTab.click();
+          byId("mailComposerHeading").textContent="Editar atualização";
+          byId("mailUpdateSubmit").textContent="Salvar edição";
+          byId("mailUpdateCancel").hidden=false;
+          byId("mailUpdateCategory").value=update.category||"site";
+          byId("mailUpdateTitle").value=update.title||"";
+          byId("mailUpdateContent").innerHTML=update.content||"";
+          byId("mailUpdateFeedback").textContent="Editando comunicado.";
+          if(typeof editingMailUpdateId!=="undefined")editingMailUpdateId=update.id;
+          byId("mailDevComposer").scrollIntoView({behavior:"smooth",block:"start"});
         });
         const del=node("button","","Excluir");del.type="button";del.addEventListener("click",async()=>{if(!window.confirm("Excluir esta atualização do site para todos?"))return;del.disabled=true;try{await api("/api/mail/updates/"+encodeURIComponent(update.id),{method:"DELETE"});await loadSiteUpdates();}catch(error){del.disabled=false;window.alert(error.message);}});
         actions.append(edit,del);item.append(actions);
@@ -131,8 +157,6 @@
     try{const data=await api("/api/mail/updates",{cache:"no-store"});siteUpdates=Array.isArray(data.updates)?data.updates:[];sitePage=Math.min(sitePage,Math.max(1,Math.ceil(siteUpdates.length/pageSize)));renderSite();}
     catch(error){byId("mailSiteUpdates").replaceChildren(node("p","error",error.message||"Não foi possível carregar as atualizações do site."));}
   }
-  const publicUpdateSource=byId("mailUpdatesList");
-  if(publicUpdateSource&&typeof MutationObserver!=="undefined")new MutationObserver(()=>loadSiteUpdates()).observe(publicUpdateSource,{childList:true,subtree:true});
   function setupBulkSelection(){
     byId("mailSelectAll")?.addEventListener("click",()=>{accountMessages.forEach(message=>{if(message.message_type!=="report")selectedMessages.add(message.id);});renderAccount();});
     byId("mailSelectNone")?.addEventListener("click",()=>{selectedMessages.clear();renderAccount();});
@@ -187,7 +211,7 @@
       const button=event.target.closest("button");
       if(button&&button.textContent.trim()==="Editar")selectTab("send");
     });
-    selectTab("updates");
+    selectTab("mail");
   }
   async function revealDevComposer(){
     try{
@@ -218,6 +242,7 @@
       finally{button.disabled=false;}
     });
   }
+  window.reloadMailSiteUpdates=loadSiteUpdates;
   setupMainTabs();
   setupBulkSelection();
   loadSiteUpdates();
