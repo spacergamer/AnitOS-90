@@ -1957,7 +1957,7 @@ function registerAuthRoutes(app, express, db) {
     allowedTags:["p","div","br","strong","b","em","i","u","s","strike","ul","ol","li","blockquote","h1","h2","h3","span","img","audio","iframe"],
     allowedAttributes:{div:["class","style"],p:["style"],span:["style"],img:["src","alt","class"],audio:["src","controls","preload"],iframe:["src","title","width","height","allow","allowfullscreen","class"]},
     allowedClasses:{div:["post-media-align"],img:["anitope-emoji","post-media-item"],iframe:["post-media-item"]},
-    allowedStyles:{"*":{"text-align":[/^left$/i,/^right$/i,/^center$/i,/^justify$/i],"font-family":[/^[a-z0-9 ,\\x27"-]{1,80}$/i],"color":[/^#[0-9a-f]{3,8}$/i],"font-size":[/^\\d{1,3}(px|pt|em|rem|%)$/i]}},
+    allowedStyles:{"*":{"text-align":[/^left$/i,/^right$/i,/^center$/i,/^justify$/i],"font-family":[/^[a-z0-9 ,\x27"-]{1,80}$/i],"color":[/^#[0-9a-f]{3,8}$/i],"font-size":[/^\d{1,3}(px|pt|em|rem|%)$/i]}},
     allowedSchemes:["https","data"],allowedSchemesByTag:{img:["https","data"],audio:["data"],iframe:["https"]},
     allowedIframeHostnames:["www.youtube-nocookie.com"],
     transformTags:{
