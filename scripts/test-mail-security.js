@@ -18,6 +18,8 @@ assert.match(auth,/DELETE FROM anitos_private_messages WHERE id=\$1 AND sender_i
 assert.match(frontend,/selectTab\("mail"\)/);
 assert.doesNotMatch(frontend,/selectTab\("updates"\)|MutationObserver/);
 assert.match(frontend,/\/api\/mail\/sent\//);
+assert.match(frontend,/window\.reloadMailSiteUpdates=loadSiteUpdates/);
+assert.match(mail,/reloadMailSiteUpdates/);
 assert.doesNotMatch(mail,/loadModerationNotices\(\)|loadDevReports\(\)|loadMailUpdates\(\)/);
 assert.doesNotMatch(mail,/mail-moderation\.js/);
 assert.match(auth,/if\(!req\.user\.dev\)return sendError\(res,403,"Somente contas DEV podem enviar mensagens privadas\."/);
