@@ -1044,7 +1044,7 @@ function registerAuthRoutes(app, express, db) {
           LEFT JOIN anitos_users reviewer ON reviewer.id=r.reviewed_by
           WHERE $2::boolean=true
         ) inbox ORDER BY created_at DESC,sort_id DESC LIMIT 100`,[req.user.id,Boolean(req.user.dev)]);
-      return res.json({messages:result.rows.map(item=>({...item,content:sanitizeProfileBiography(item.content)}))});
+      return res.json({messages:result.rows.map(item=>({...item,can_delete:item.message_type!=="report"||item.sender_name===req.user.username,content:sanitizeProfileBiography(item.content)}))});
     } catch(err) {
       console.error("[mail] Falha ao listar mensagens privadas:",err.message);
       return sendError(res,500,"Não foi possível carregar suas mensagens.");
