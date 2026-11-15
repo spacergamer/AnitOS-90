@@ -46,7 +46,7 @@
       const meta=node("p","mail-update-meta",(message.message_type==="system"?"SISTEMA":message.message_type==="moderation"?"MODERAÇÃO":"CORREIO")+" · "+(Number.isNaN(date.getTime())?"":date.toLocaleString("pt-BR"))+" · "+(message.read_at?"Lida":"Não lida"));
       const sender=node("p","mail-update-meta","Remetente: "+(message.sender_name||"@anitope.network"));
       const heading=node("div","mail-message-heading");
-      const checkbox=node("input","mail-message-select");checkbox.type="checkbox";checkbox.value=message.id;checkbox.checked=selectedMessages.has(message.id);checkbox.setAttribute("aria-label","Selecionar "+message.title);checkbox.addEventListener("change",()=>{if(checkbox.checked)selectedMessages.add(message.id);else selectedMessages.delete(message.id);updateBulkControls();});
+      const checkbox=node("input","mail-message-select");checkbox.type="checkbox";checkbox.value=message.id;checkbox.checked=selectedMessages.has(message.id);checkbox.disabled=message.can_delete===false;checkbox.setAttribute("aria-label","Selecionar "+message.title);checkbox.addEventListener("change",()=>{if(checkbox.disabled)return;if(checkbox.checked)selectedMessages.add(message.id);else selectedMessages.delete(message.id);updateBulkControls();});
       heading.append(checkbox,node("h3","mail-update-title",message.title));item.append(heading,meta,sender);
       const body=node("div","mail-update-body");body.innerHTML=message.content||"";item.append(body);
       if(message.message_type==="report"){
@@ -159,7 +159,7 @@
     catch(error){byId("mailSiteUpdates").replaceChildren(node("p","error",error.message||"Não foi possível carregar as atualizações do site."));}
   }
   function setupBulkSelection(){
-    byId("mailSelectAll")?.addEventListener("click",()=>{accountMessages.forEach(message=>{if(message.message_type!=="report")selectedMessages.add(message.id);});renderAccount();});
+    byId("mailSelectAll")?.addEventListener("click",()=>{accountMessages.forEach(message=>{if(message.can_delete!==false)selectedMessages.add(message.id);});renderAccount();});
     byId("mailSelectNone")?.addEventListener("click",()=>{selectedMessages.clear();renderAccount();});
     byId("mailDeleteSelected")?.addEventListener("click",async()=>{
       const ids=[...selectedMessages];if(!ids.length)return;
