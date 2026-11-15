@@ -30,7 +30,7 @@ for (const path of htmlFiles) {
     .filter(script => script.trim());
   for (const script of scripts) {
     const hash = "'sha256-" + crypto.createHash("sha256").update(script, "utf8").digest("base64") + "'";
-    assert.ok(SCRIPT_HASHES.includes(hash), "CSP must authorize the exact inline script in " + path);
+    assert.ok(SCRIPT_HASHES.includes(hash), "CSP must authorize the exact inline script in " + path + ": " + hash);
   }
 }
 
@@ -44,7 +44,7 @@ assert.match(normalPolicy, /object-src 'none'/);
 assert.match(normalPolicy, /frame-ancestors 'none'/);
 assert.match(normalPolicy, /base-uri 'self'/);
 assert.match(normalPolicy, /frame-src https:\/\/www\.youtube-nocookie\.com/);
-assert.equal(SCRIPT_HASHES.length, 11);
+assert.equal(SCRIPT_HASHES.length, 12);
 
 async function main() {
   const app = express();
