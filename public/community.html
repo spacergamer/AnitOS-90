@@ -10,7 +10,7 @@
 :root{--win:#c0c0c0;--light:#fff;--dark:#808080;--black:#000;--blue:#000080;--teal:#008080}
 *{box-sizing:border-box}html{min-height:100%;background:var(--teal)}
 body{margin:0;min-height:100vh;overflow-x:hidden;background:linear-gradient(180deg,var(--teal),#000033);font:22px 'VT323',monospace;color:#111}
-body:before,body:after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.22) 50%);background-size:100% 4px;z-index:10005}body:before{animation:scan 8s linear infinite}@keyframes scan{to{background-position:0 100%}}
+body:before,body:after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.22) 50%);background-size:100% 4px;z-index:10020}body:before{animation:scan 8s linear infinite}@keyframes scan{to{background-position:0 100%}}
 a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}button,input,textarea,select{font:inherit}
 .site-window{position:sticky;top:0;z-index:5;width:100%;background:var(--win);border:3px outset var(--light);padding:4px;margin:0 0 14px;box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light)}
 .site-header{display:flex;align-items:center;gap:8px;padding:4px 8px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff}
