@@ -1953,7 +1953,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   const communityCategories=["High Fantasy","Dark Fantasy","Steampunk","Sci-Fi","Mecha","Apocalipse","Sobrevivência","Mitologia","Oriental","Cyberpunk","Cozy","One-Shot","Sandbox","Dungeon Crawler","Fórum e discussão","Artes e designs","Mesas online","Criação de mapas","Roleplay","Fã-clube","Amizade","Dicas e suporte"];
-  const communityDescriptionOptions={allowedTags:["p","div","br","strong","b","em","i","u","s","ul","ol","li","blockquote","h1","h2","h3","span"],allowedAttributes:{}};
+  const communityDescriptionOptions={allowedTags:["p","div","br","strong","b","em","i","u","s","strike","ul","ol","li","blockquote","h1","h2","h3","span","img"],allowedAttributes:{div:["style"],p:["style"],span:["style"],img:["src","alt","class"]},allowedClasses:{img:["anitope-emoji"]},allowedStyles:{"*":{"text-align":[/^left$/i,/^right$/i,/^center$/i,/^justify$/i],"font-family":[/^[a-z0-9 ,\x27"-]{1,80}$/i],"color":[/^#[0-9a-f]{3,8}$/i],"font-size":[/^\d{1,3}(px|pt|em|rem|%)$/i]}},allowedSchemes:["https","data"],allowedSchemesByTag:{img:["https","data"]},transformTags:{img:(tag,attrs)=>{const src=String(attrs.src||"");if(!/^\/img\/emojo\/[A-Za-z0-9_-]+\.png$/i.test(src))return {tagName:"span",attribs:{}};return {tagName:"img",attribs:{src,alt:String(attrs.alt||"").slice(0,80),class:"anitope-emoji"}};}}};
   app.get("/api/communities",requireAuth,async(req,res)=>{
     const view=req.query.view==="mine"?"mine":"public";
     const category=String(req.query.category||"").trim();
@@ -1982,7 +1982,7 @@ function registerAuthRoutes(app, express, db) {
     const description=sanitizeHtml(String(req.body?.description||"").trim().slice(0,12000),communityDescriptionOptions);
     const category=String(req.body?.category||"");
     const visibility=["public","private","secret"].includes(req.body?.visibility)?req.body.visibility:"public";
-    const icon=String(req.body?.icon||"🌐").trim().slice(0,12)||"🌐";
+    const icon=String(req.body?.icon||"🌐").trim().slice(0,32)||"🌐";
     const imageUrl=String(req.body?.imageUrl||"").trim();
     if(name.length<2)return sendError(res,400,"O nome precisa ter pelo menos 2 caracteres.");
     if(!communityCategories.includes(category))return sendError(res,400,"Escolha uma categoria válida.");
