@@ -32,9 +32,9 @@
     else slice.forEach(render);
     pager.replaceChildren();
     const add=(label,target,disabled)=>{const b=node("button","",label);b.type="button";b.disabled=disabled;b.addEventListener("click",()=>{if(host.id==="mailAccountMessages"){accountPage=target;renderAccount();}else{sitePage=target;renderSite();}});pager.append(b);};
-    add("primeira",1,page===1);add("< anterior",page-1,page===1);
+    add("<<",1,page===1);add("< anterior",page-1,page===1);
     pager.append(node("span","mail-page-status",page+" / "+pages));
-    add("próxima >",page+1,page===pages);add("última",pages,page===pages);
+    add("próxima >",page+1,page===pages);add(">>",pages,page===pages);
   }
   function renderAccount(){
     const host=byId("mailAccountMessages"),pager=byId("mailAccountPagination");
@@ -135,7 +135,7 @@
       if(window.currentUser?.dev||typeof currentUser!=="undefined"&&currentUser?.dev){
         const actions=node("div","mail-update-actions");
         const edit=node("button","","Editar");edit.type="button";edit.addEventListener("click",()=>{
-          const sendTab=byId("mailDevTabs")?.querySelector('[data-mail-dev-tab="send"]');
+          const sendTab=byId("mailMainTabs")?.querySelector('[data-mail-folder="send"]');
           if(!sendTab)return;
           sendTab.click();
           byId("mailComposerHeading").textContent="Editar atualização";
@@ -171,47 +171,38 @@
   }
   function setupMainTabs(){
     const tabs=byId("mailMainTabs");if(!tabs||tabs.dataset.bound==="true")return;tabs.dataset.bound="true";
-    tabs.addEventListener("click",event=>{
-      const button=event.target.closest("[data-mail-folder]");if(!button)return;
-      const folder=button.dataset.mailFolder;
-      tabs.querySelectorAll("[data-mail-folder]").forEach(tab=>{const active=tab===button;tab.classList.toggle("active",active);tab.setAttribute("aria-selected",String(active));});
-      byId("mailAccountPanel").hidden=folder!=="account";byId("mailSitePanel").hidden=folder!=="site";
-    });
-  }
-  function setupDevTabs(){
-    const tabs=byId("mailDevTabs");
-    if(!tabs||tabs.dataset.bound==="true")return;
-    tabs.dataset.bound="true";
-    const selectTab=name=>{
-      tabs.querySelectorAll("[data-mail-dev-tab]").forEach(button=>{
-        const active=button.dataset.mailDevTab===name;
+    const selectTab=folder=>{
+      const tab=tabs.querySelector('[data-mail-folder="'+folder+'"]');
+      if(!tab||tab.hidden)return;
+      tabs.querySelectorAll("[data-mail-folder]").forEach(button=>{
+        const active=button===tab;
         button.classList.toggle("active",active);
         button.setAttribute("aria-selected",String(active));
       });
-      document.querySelectorAll("[data-mail-dev-panel]").forEach(panel=>{
-        panel.hidden=panel.dataset.mailDevPanel!==name;
+      document.querySelectorAll("[data-mail-folder-panel]").forEach(panel=>{
+        panel.hidden=panel.dataset.mailFolderPanel!==folder;
       });
-      const sending=name==="send";
-      const mailbox=name==="mail";
-      if(byId("mailMainTabs"))byId("mailMainTabs").hidden=!mailbox;
-      if(byId("mailAccountPanel"))byId("mailAccountPanel").hidden=!mailbox;
-      if(byId("mailSitePanel"))byId("mailSitePanel").hidden=true;
-      if(mailbox){const accountTab=byId("mailMainTabs")?.querySelector('[data-mail-folder="account"]');accountTab?.click();}
+      const sending=folder==="send";
       ["mailPrivateComposer","mailDevComposer"].forEach(id=>{
         const composer=byId(id);
         if(composer)composer.open=sending;
       });
-      if(name==="sent")loadSentMessages();
+      if(folder==="sent")loadSentMessages();
     };
     tabs.addEventListener("click",event=>{
-      const button=event.target.closest("[data-mail-dev-tab]");
-      if(button)selectTab(button.dataset.mailDevTab);
+      const button=event.target.closest("[data-mail-folder]");
+      if(button)selectTab(button.dataset.mailFolder);
+    });
+    tabs.addEventListener("click",event=>{
+      const button=event.target.closest("[data-mail-folder='send']");
+      if(button)byId("mailDevComposer")?.scrollIntoView({behavior:"smooth",block:"start"});
     });
     byId("mailUpdatesList")?.addEventListener("click",event=>{
       const button=event.target.closest("button");
       if(button&&button.textContent.trim()==="Editar")selectTab("send");
     });
-    selectTab("mail");
+    selectTab("account");
+    window.selectMailFolder=selectTab;
   }
   async function revealDevComposer(){
     try{
@@ -219,8 +210,10 @@
       if(session.user?.dev){
         if(byId("mailPrivateComposer"))byId("mailPrivateComposer").hidden=false;
         if(byId("mailDevComposer"))byId("mailDevComposer").hidden=false;
-        if(byId("mailDevTabs"))byId("mailDevTabs").hidden=false;
-        setupDevTabs();
+        ["sent","send"].forEach(folder=>{
+          const tab=byId("mailMainTabs")?.querySelector('[data-mail-folder="'+folder+'"]');
+          if(tab)tab.hidden=false;
+        });
       }
     }catch{}
   }
