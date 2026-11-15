@@ -1129,7 +1129,7 @@ function registerAuthRoutes(app, express, db) {
         ? await db.query("DELETE FROM anitos_user_notices WHERE id=$1 AND user_id=$2 AND notice_type IN ('moderation_warning','moderation_penalty') RETURNING id",[messageId.slice(7),req.user.id])
         : messageId.startsWith("report:")
         ? req.user.dev
-          ? await db.query("DELETE FROM anitos_reports WHERE id=$1 RETURNING id",[messageId.slice(7),req.user.id])
+          ? await db.query("DELETE FROM anitos_reports WHERE id=$1 RETURNING id",[messageId.slice(7)])
           : {rows:[]}
         : await db.query("DELETE FROM anitos_private_messages WHERE id=$1 AND recipient_id=$2 RETURNING id",[messageId,req.user.id]);
       if(!result.rows[0])return sendError(res,404,"Correspondência não encontrada.");
