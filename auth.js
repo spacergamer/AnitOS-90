@@ -1044,7 +1044,7 @@ function registerAuthRoutes(app, express, db) {
           LEFT JOIN anitos_users reviewer ON reviewer.id=r.reviewed_by
           WHERE $2::boolean=true
         ) inbox ORDER BY created_at DESC,sort_id DESC LIMIT 100`,[req.user.id,Boolean(req.user.dev)]);
-      return res.json({messages:result.rows.map(item=>({...item,can_delete:item.message_type!=="report"||item.sender_name===req.user.username,content:sanitizeProfileBiography(item.content)}))});
+      return res.json({messages:result.rows.map(item=>({...item,can_delete:item.message_type!=="report"||Boolean(req.user.dev),content:sanitizeProfileBiography(item.content)}))});
     } catch(err) {
       console.error("[mail] Falha ao listar mensagens privadas:",err.message);
       return sendError(res,500,"Não foi possível carregar suas mensagens.");
@@ -1106,7 +1106,7 @@ function registerAuthRoutes(app, express, db) {
       const messageId=String(req.params.id||"");
       const result=messageId.startsWith("notice:")
         ? await db.query(`UPDATE anitos_user_notices SET mail_read_at=COALESCE(mail_read_at,now())
-            WHERE id=$1 AND user_id=$2 AND notice_type IN ('moderation_warning','moderation_penalty') RETURNING id,mail_read_at AS read_at`,[messageId.slice(7),req.user.id])
+            WHERE id=$1 AND user_id=$2 AND notice_type IN ('moderation_warning','moderation_penalty') RETURNING id,mail_read_at AS read_at`,[messageId.slice(7)])
         : messageId.startsWith("report:")
         ? req.user.dev
           ? await db.query(`UPDATE anitos_reports SET mail_read_at=COALESCE(mail_read_at,now())
@@ -1129,7 +1129,7 @@ function registerAuthRoutes(app, express, db) {
         ? await db.query("DELETE FROM anitos_user_notices WHERE id=$1 AND user_id=$2 AND notice_type IN ('moderation_warning','moderation_penalty') RETURNING id",[messageId.slice(7),req.user.id])
         : messageId.startsWith("report:")
         ? req.user.dev
-          ? await db.query("DELETE FROM anitos_reports WHERE id=$1 AND reporter_id=$2 RETURNING id",[messageId.slice(7),req.user.id])
+          ? await db.query("DELETE FROM anitos_reports WHERE id=$1 RETURNING id",[messageId.slice(7),req.user.id])
           : {rows:[]}
         : await db.query("DELETE FROM anitos_private_messages WHERE id=$1 AND recipient_id=$2 RETURNING id",[messageId,req.user.id]);
       if(!result.rows[0])return sendError(res,404,"Correspondência não encontrada.");
