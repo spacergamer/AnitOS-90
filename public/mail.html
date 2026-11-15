@@ -535,7 +535,6 @@ button:disabled{opacity:.6;cursor:wait}
             <div class="mail-updates-list" id="mailSiteUpdates"><p class="empty-state">Carregando atualizações...</p></div>
             <nav class="mail-pagination" id="mailSitePagination" aria-label="Paginação das atualizações do site"></nav>
           </section>
-          <div id="mailUpdatesList" hidden></div>
           <div id="mailPrivateMessages" hidden></div>
           <nav class="mail-dev-tabs" id="mailDevTabs" aria-label="Ferramentas DEV" hidden>
             <button type="button" class="mail-dev-tab active" data-mail-dev-tab="mail" aria-selected="true">Correio</button>
@@ -732,96 +731,6 @@ async function loadAuthenticatedUser(){
 
 
 let editingMailUpdateId=null;
-async function loadModerationNotices(){
- const panel=$("moderationNoticesPanel"),host=$("moderationNoticesList");
- if(!panel||!host)return;
- try{
-  const result=await api("/api/moderation/notices",{cache:"no-store"}),notices=Array.isArray(result.notices)?result.notices:[];
-  if(!notices.length)return;
-  panel.hidden=false;host.replaceChildren();
-  notices.forEach(notice=>{
-   const item=document.createElement("article");item.className="mail-update";
-   const title=document.createElement("h3");title.className="mail-update-title";title.textContent=notice.title;
-   const date=document.createElement("p");date.className="mail-update-meta";date.textContent=new Date(notice.created_at).toLocaleString("pt-BR");
-   item.append(title,date);
-   const metadata=notice.metadata&&typeof notice.metadata==="object"?notice.metadata:{};
-   if(notice.notice_type==="moderation_warning"){
-    const count=document.createElement("p");count.className="mail-update-meta";count.textContent="Avisos: "+Math.min(3,Number(metadata.warningCount)||1)+"/3";item.append(count);
-    const addSection=(label,value)=>{const section=document.createElement("div");section.className="mail-update-body";const heading=document.createElement("strong");heading.textContent=label;const body=document.createElement("p");body.textContent=value||"Não informado.";section.append(heading,body);item.append(section);};
-    addSection("Nota do moderador:",metadata.moderatorNote||notice.content);
-    addSection("Razão:",metadata.reportReason||"Não informada.");
-    addSection("Transcrição:",metadata.reportDetails||"Não fornecida.");
-    if(metadata.autoSuspended)addSection("Penalidade:","Suspensão automática de 14 dias.");
-   }else{
-    const body=document.createElement("p");body.textContent=notice.content;item.append(body);
-   }
-   host.append(item);
-  });
- }catch(error){console.warn("[mail] Não foi possível carregar avisos:",error.message);}
-}
-async function loadDevReports(){
- const panel=$("devReportsPanel"),host=$("devReportsList");
- if(!currentUser?.dev||!panel||!host)return;
- panel.hidden=false;host.replaceChildren();
- try{
-  const result=await api("/api/reports",{cache:"no-store"}),reports=Array.isArray(result.reports)?result.reports:[];
-  if(!reports.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Nenhuma denúncia recebida.";host.append(empty);return;}
-  reports.forEach(report=>{
-   const card=document.createElement("article");card.className="mail-update";
-   const heading=document.createElement("h3");heading.className="mail-update-title";heading.textContent="@"+report.target_username+" — "+report.reason;
-   const meta=document.createElement("p");meta.className="mail-update-meta";meta.textContent="Denunciante: @"+report.reporter_username+" · "+new Date(report.created_at).toLocaleString("pt-BR")+" · "+(report.status==="pending"?"Pendente":"Revisada");
-   const details=document.createElement("p");details.textContent=report.details||"Nenhuma descrição adicional.";
-   card.append(heading,meta,details);
-   if(report.status==="resolved"){
-    const resolution=document.createElement("p");resolution.textContent="Decisão: "+({ban:"Banimento",suspend:"Suspensão",warn:"Aviso",dismiss:"Arquivada"}[report.resolution]||report.resolution||"Revisada")+(report.reviewer_username?" · DEV: @"+report.reviewer_username:"")+(report.review_note?" · "+report.review_note:"");
-    card.append(resolution);
-   }else{
-    const note=document.createElement("textarea");note.maxLength=1000;note.placeholder="Observação da moderação (opcional)";note.setAttribute("aria-label","Observação da moderação");
-    const actions=document.createElement("div");actions.className="mail-update-actions";
-    const run=async(action,days=7)=>{
-     if(action==="ban"&&!confirm("Banir permanentemente @"+report.target_username+"?"))return;
-     const buttons=[...actions.querySelectorAll("button")];buttons.forEach(button=>button.disabled=true);
-     try{await api("/api/reports/"+encodeURIComponent(report.id)+"/review",{method:"POST",body:JSON.stringify({action,days,note:note.value})});await loadDevReports();}
-     catch(error){alert(error.message);buttons.forEach(button=>button.disabled=false);}
-    };
-    [["ban","Banir"],["suspend","Suspender"],["warn","Avisar"],["dismiss","Arquivar"]].forEach(([action,label])=>{
-     const button=document.createElement("button");button.type="button";button.textContent=label;
-     button.addEventListener("click",()=>{if(action!=="suspend")return run(action);const input=prompt("Duração da suspensão em dias:","7");if(input===null)return;const days=Number.parseInt(input,10);if(!Number.isInteger(days)||days<1||days>365){alert("Informe um prazo entre 1 e 365 dias.");return;}run(action,days);});
-     actions.append(button);
-    });
-    card.append(note,actions);
-   }
-   host.append(card);
-  });
- }catch(error){const message=document.createElement("p");message.className="empty-state";message.textContent="Não foi possível carregar a fila: "+error.message;host.append(message);}
-}
-
-async function loadMailUpdates(scrollToNewest=false){
- const host=$("mailUpdatesList");host.replaceChildren();
- try{
-  const result=await api("/api/mail/updates",{cache:"no-store"}),updates=Array.isArray(result.updates)?result.updates:[];
-  if(!updates.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Ainda não há comunicados.";host.append(empty);return;}
-  updates.forEach(update=>{
-   const item=document.createElement("article");item.className="mail-update";
-   const head=document.createElement("div");head.className="mail-update-head";
-   const title=document.createElement("h2");title.className="mail-update-title";title.textContent=update.title;
-   const meta=document.createElement("div");meta.className="mail-update-meta";
-   const category=document.createElement("span");category.className="mail-update-category";category.textContent=update.category==="account"?"Atualização da conta":"Atualização do site";
-   const author=document.createElement("span");author.textContent=update.author_name||"ANITOPE NETWORK";
-   const date=document.createElement("time"),created=new Date(update.created_at);date.dateTime=Number.isNaN(created.getTime())?"":created.toISOString();date.textContent=Number.isNaN(created.getTime())?"":created.toLocaleString("pt-BR");
-   meta.append(category,document.createTextNode("·"),author,document.createTextNode("·"),date);head.append(title,meta);
-   const body=document.createElement("div");body.className="mail-update-body";body.innerHTML=update.content||"";item.append(head,body);
-   if(currentUser?.dev){
-    const actions=document.createElement("div");actions.className="mail-update-actions";
-    const edit=document.createElement("button");edit.type="button";edit.textContent="Editar";edit.addEventListener("click",()=>{editingMailUpdateId=update.id;$("mailDevComposer").open=true;$("mailComposerHeading").textContent="Editar atualização";$("mailUpdateSubmit").textContent="Salvar edição";$("mailUpdateCancel").hidden=false;$("mailUpdateCategory").value=update.category;$("mailUpdateTitle").value=update.title;$("mailUpdateContent").innerHTML=update.content||"";$("mailUpdateFeedback").textContent="Editando comunicado.";$("mailDevComposer").scrollIntoView({behavior:"smooth",block:"start"});});
-    const del=document.createElement("button");del.type="button";del.textContent="Excluir";del.addEventListener("click",async()=>{if(!confirm("Excluir esta atualização do Correio?"))return;del.disabled=true;try{await api("/api/mail/updates/"+encodeURIComponent(update.id),{method:"DELETE"});if(editingMailUpdateId===update.id)resetMailEditor();await loadMailUpdates();}catch(error){$("mailUpdateFeedback").textContent=error.message;del.disabled=false;}});
-    actions.append(edit,del);item.append(actions);
-   }
-   host.append(item);
-  });
-  if(scrollToNewest&&host.firstElementChild){host.firstElementChild.scrollIntoView({behavior:"auto",block:"start"});}
- }catch(error){const message=document.createElement("p");message.className="empty-state";message.textContent=error.message||"Não foi possível carregar o Correio.";host.append(message);}
-}
 function resetMailEditor(){editingMailUpdateId=null;$("mailUpdateForm").reset();$("mailUpdateContent").innerHTML="";$("mailComposerHeading").textContent="Publicar atualização";$("mailUpdateSubmit").textContent="Publicar no Correio";$("mailUpdateCancel").hidden=true;}
 $("mailUpdateCancel").addEventListener("click",resetMailEditor);
 $("mailUpdateForm").addEventListener("submit",async event=>{event.preventDefault();const button=$("mailUpdateSubmit"),feedback=$("mailUpdateFeedback"),content=$("mailUpdateContent").innerHTML.trim(),plain=$("mailUpdateContent").innerText.trim();if(!plain){feedback.textContent="Escreva o texto do comunicado.";return;}if(Array.from(plain).length>12000){feedback.textContent="O comunicado deve ter no máximo 12.000 caracteres.";return;}button.disabled=true;feedback.textContent=editingMailUpdateId?"Salvando edição...":"Publicando...";try{const payload={category:$("mailUpdateCategory").value,title:$("mailUpdateTitle").value,content};if(editingMailUpdateId)await api("/api/mail/updates/"+encodeURIComponent(editingMailUpdateId),{method:"PATCH",body:JSON.stringify(payload)});else await api("/api/mail/updates",{method:"POST",body:JSON.stringify(payload)});resetMailEditor();feedback.textContent="Atualização salva.";await loadMailUpdates(true);}catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}});
@@ -1155,7 +1064,7 @@ function showDashboardView(view){
   $("navHomeTab")?.classList.toggle("active",home);$("navProfileTab")?.classList.toggle("active",profile||posts);$("navMailTab")?.classList.toggle("active",mail);
   if(mail)history.replaceState(null,"","/mailbox");else history.replaceState(null,"",profile&&location.pathname.startsWith("/profiles/")?location.pathname:"/home?view="+(posts?"posts":home?"home":"profile"));
   if(posts)loadPosts(true);
-  if(mail){$("mailDevComposer").hidden=!currentUser?.dev;loadMailUpdates();}
+  if(mail){$("mailDevComposer").hidden=!currentUser?.dev;}
 }
 $("profileHomeButton").addEventListener("click",()=>{if(profileViewUser){openPublicProfile(profileViewUser.username);return;}if(currentUser?.username){openPublicProfile(currentUser.username);return;}showDashboardView("about");});
 $("navHomeTab").addEventListener("click",event=>{event.preventDefault();window.location.assign("/home");});
@@ -1619,10 +1528,9 @@ $("profileForm").addEventListener("submit",async event=>{
   }
 })();
 renderDemoFriends();
-(async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;loadModerationNotices();loadDevReports();loadMonthlySummary();pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\/profiles\/([^/]+)\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");showDashboardView("mail");}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
+(async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;loadMonthlySummary();pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\/profiles\/([^/]+)\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");showDashboardView("mail");}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
 </script>
   <script src="/mail-account.js" defer></script>
-  <script src="/mail-moderation.js" defer></script>
   <script src="/moderation.js" defer></script>
 </body>
 </html>
