@@ -242,6 +242,7 @@
       finally{button.disabled=false;}
     });
   }
+  window.reloadMailSiteUpdates=loadSiteUpdates;
   setupMainTabs();
   setupBulkSelection();
   loadSiteUpdates();
