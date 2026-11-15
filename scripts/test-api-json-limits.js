@@ -39,7 +39,7 @@ async function main() {
       headers: {"content-type": "application/json"},
       body: JSON.stringify({name: "Comunidade", category: "Roleplay", imageUrl: "x".repeat(600 * 1024)})
     });
-    assert.equal(communityUpload.status, 401, "community creation accepts image payloads larger than the default API body limit before authentication");
+    assert.equal(communityUpload.status, 503, "community creation accepts image payloads larger than the default API body limit before database availability is checked");
 
 
     console.log("API JSON body limit tests passed.");
