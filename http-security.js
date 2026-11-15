@@ -1,7 +1,7 @@
 "use strict";
 
 const SCRIPT_HASHES = [
-  'sha256-7qFxpqgzBCmZmTDYQe5V3YAVOGGmeEo1sdGT2PRyNnA=',
+  "'sha256-7qFxpqgzBCmZmTDYQe5V3YAVOGGmeEo1sdGT2PRyNnA='",
   "'sha256-n+fX9LSR21g/yMlhvEHNR/9kDSLw4tagriqTxXA3TLM='",
   "'sha256-v+D6tetA96TsYkwPISts/ZGGWjx01W05woYqY3d2c9E='",
   "'sha256-Z2/xbL4w3Pm2ebU7dIVWCbJoVkvf/MVfhOZLHxRZ898='",
