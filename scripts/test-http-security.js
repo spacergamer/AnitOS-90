@@ -30,7 +30,7 @@ for (const path of htmlFiles) {
     .filter(script => script.trim());
   for (const script of scripts) {
     const hash = "'sha256-" + crypto.createHash("sha256").update(script, "utf8").digest("base64") + "'";
-    assert.ok(SCRIPT_HASHES.includes(hash), "CSP must authorize the exact inline script in " + path);
+    assert.ok(SCRIPT_HASHES.includes(hash), "CSP must authorize the exact inline script in " + path + ": " + hash);
   }
 }
 
