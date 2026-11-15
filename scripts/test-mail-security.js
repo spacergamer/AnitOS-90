@@ -51,6 +51,9 @@ assert.match(frontend,/Marcar como lida/);
 assert.match(frontend,/message.can_delete!==false/);
 assert.match(frontend,/checkbox.disabled=message.can_delete===false/);
 assert.match(mail,/\.mail-folder-heading\{[^}]*color:#000[^}]*font-weight:normal/);
-assert.match(auth,/can_delete:item.message_type!=="report"\|\|item.sender_name===req.user.username/);
+assert.match(auth,/can_delete:item.message_type!=="report"\|\|Boolean\(req\.user\.dev\)/);
+
+assert.match(auth,/DELETE FROM anitos_reports WHERE id=\$1 RETURNING id/);
+assert.match(auth,/\? req\.user\.dev[\s\S]*?DELETE FROM anitos_reports WHERE id=\$1 RETURNING id/);
 assert.doesNotMatch(frontend,/\/api\/auth\/password\/change|\/api\/mail\/account/);
 console.log("CORREIO inbox checks passed.");
