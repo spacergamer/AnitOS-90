@@ -108,7 +108,7 @@
         const recipient=node("p","mail-update-meta","Destinatário: @"+message.recipient_username);
         const body=node("p","mail-update-body",message.content);
         const actions=node("div","mail-update-actions");
-        const remove=node("button","","[apagar]");remove.type="button";
+        const remove=node("button","","Apagar");remove.type="button";
         remove.addEventListener("click",async()=>{
           if(!window.confirm("Apagar esta mensagem da pasta Enviados? A cópia do destinatário será preservada."))return;
           remove.disabled=true;

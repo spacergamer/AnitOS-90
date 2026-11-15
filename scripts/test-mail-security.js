@@ -18,6 +18,8 @@ assert.match(auth,/DELETE FROM anitos_private_messages WHERE id=\$1 AND sender_i
 assert.match(frontend,/selectTab\("account"\)/);
 assert.doesNotMatch(frontend,/selectTab\("updates"\)|MutationObserver|mailDevTabs|data-mail-dev-tab/);
 assert.match(frontend,/\/api\/mail\/sent\//);
+assert.match(frontend,/node\("button","","Apagar"\)/);
+assert.doesNotMatch(frontend,/node\("button","","\[apagar\]"\)/);
 assert.match(frontend,/window\.reloadMailSiteUpdates=loadSiteUpdates/);
 assert.match(mail,/reloadMailSiteUpdates/);
 assert.doesNotMatch(mail,/loadModerationNotices\(\)|loadDevReports\(\)|loadMailUpdates\(\)/);
