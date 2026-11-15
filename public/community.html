@@ -26,12 +26,18 @@ main{width:min(1600px,100%);margin:0 auto;padding:0 18px 22px;position:relative;
 .orkut-box{background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);padding:4px;margin:0;overflow:hidden}
 .orkut-box-title{background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;font-weight:bold;padding:4px 8px;font-size:22px;text-shadow:1px 1px #000}
 .orkut-box-content{padding:9px;background:#e5e5e5;border:2px inset #777;margin-top:4px}
-.profile-panel-content{background:#e5e5e5;border:2px inset var(--dark);margin-top:4px;padding:9px}.profile-panel-identity{text-align:left;padding:0 3px 8px}
-.profile-avatar{display:block;width:93.75%;max-width:262.5px;aspect-ratio:1;margin:0 auto 9px;object-fit:cover;background:#e6eaf0;border:3px solid #fff;box-shadow:1px 1px 2px #000}
-.profile-name-section{display:grid;gap:3px;padding:8px 5px 5px;border-top:2px groove #fff;text-align:left}.profile-display-name{font-size:27px;line-height:1.05;font-weight:bold;color:#000;overflow-wrap:anywhere}.profile-handle{font-size:19px;color:#444;margin-top:3px}
+.profile-panel{min-width:0;padding:4px}
+.profile-panel-content{background:#e5e5e5;border:2px inset var(--dark);margin-top:4px;padding:9px}
+.profile-panel-identity{text-align:left;padding:0 3px 8px}
+.profile-avatar{display:block;width:93.75%;max-width:262.5px;aspect-ratio:1/1;height:auto;margin:0 auto 9px;position:relative;object-fit:cover;background:#e6eaf0;border:3px solid #fff;box-shadow:1px 1px 2px #000}
+.profile-name-section{display:grid;gap:3px;padding:8px 5px 5px;border-top:2px groove #fff;text-align:left}
+.profile-display-name{font-size:27px;line-height:1.05;font-weight:bold;color:#000;overflow-wrap:anywhere}
+.profile-handle{font-size:19px;color:#444;margin-top:3px}
 .profile-extra{border-top:1px solid #aaa;padding:8px 3px 2px;text-align:left;font-size:19px;white-space:pre-wrap;overflow-wrap:anywhere}
-.profile-menu{display:grid;gap:10px;margin-top:7px;padding:0 9px 9px}.profile-menu-section{display:grid;gap:3px;padding-top:9px;border-top:2px groove #fff}.profile-menu-section:first-child{padding-top:0;border-top:0}
-.profile-menu-item{display:block;width:100%;padding:5px 9px;text-align:left;background:#e5e5e5;border:1px solid #999;color:var(--blue);font:20px VT323,monospace;cursor:pointer}.profile-menu-item:hover{background:#fff;text-decoration:underline}.profile-menu-item.active{font-weight:bold;background:#fff}
+.profile-menu{display:grid;gap:10px;margin-top:7px}.profile-menu-section{display:grid;gap:3px;padding-top:9px;border-top:2px groove #fff}.profile-menu-section:first-child{padding-top:0;border-top:0}
+.profile-menu-item{display:block;width:100%;padding:5px 9px;text-align:left;background:#e5e5e5;border:1px solid #999;color:var(--blue);font:20px VT323,monospace;cursor:pointer}
+.profile-menu-item:hover{background:#fff;color:#000080;text-decoration:underline}
+.profile-menu-item.active{font-weight:normal;border-left:1px solid #999;background:#e5e5e5;color:var(--blue);text-decoration:none}
 .community-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .album-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #999}
 .album-item{display:flex;align-items:flex-start;gap:14px;min-width:0;padding:13px;border:1px solid #aaa;background:#e5e5e5}.album-item:nth-child(4n+2),.album-item:nth-child(4n+3){background:#cecece}
@@ -41,8 +47,7 @@ main{width:min(1600px,100%);margin:0 auto;padding:0 18px 22px;position:relative;
 .section-heading{margin:0 0 11px;font-size:25px;font-weight:normal}.section-count{color:#555;font-size:21px}
 .empty-state{grid-column:1/-1;padding:24px 12px;text-align:center;color:#555;background:#dedede;border:1px dashed #999;margin:0}
 .search-row{display:flex;gap:6px}.search-row input,.create-form input,.create-form textarea,.create-form select{width:100%;min-width:0;padding:6px 8px;background:#fff;border:2px inset #808080;border-radius:0;color:#111;font:20px VT323,monospace}.search-row button{white-space:nowrap}
-.side-category-list{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}.category-button{padding:4px 9px;text-align:center;background:#e5e5e5;border:1px solid #aaa;color:var(--blue);font:20px VT323,monospace;cursor:pointer}.category-button:nth-child(even){background:#cecece}.category-button[aria-pressed=true]{border:2px inset #777;background:#fff;font-weight:bold}.category-button:hover,.category-button[aria-pressed=true]{background:#fff;text-decoration:underline}
-.create-copy{font-size:20px;line-height:1.25;margin:0 0 10px}.community-create-actions{margin-top:10px}.category-filter{margin-top:10px;padding-top:8px;border-top:2px groove #fff}.create-form{display:grid;gap:8px;margin-top:10px;padding:10px;border:2px inset #777;background:#dedede}.create-form label{display:grid;gap:3px}.create-form textarea{min-height:86px;resize:vertical}.create-form .form-actions{display:flex;gap:7px;flex-wrap:wrap}.status{margin:9px 0 0;color:#8b0000}.muted{color:#555}
+.create-copy{font-size:20px;line-height:1.25;margin:0 0 10px}.community-create-actions{margin-top:10px}.category-filter{margin-top:10px;padding-top:8px;border-top:2px groove #fff;line-height:1.35}.category-filter strong{margin-right:4px}.create-form{display:grid;gap:8px;margin-top:10px;padding:10px;border:2px inset #777;background:#dedede}.create-form label{display:grid;gap:3px}.create-form textarea{min-height:86px;resize:vertical}.create-form .form-actions{display:flex;gap:7px;flex-wrap:wrap}.status{margin:9px 0 0;color:#8b0000}.muted{color:#555}
 [hidden]{display:none!important}
 @media(max-width:900px){.album-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-grid{grid-template-columns:1fr}.profile-sidebar{grid-template-columns:minmax(0,280px)}.profile-sidebar .profile-panel{max-width:100%}}
 @media(max-width:650px){main{padding:0 10px 20px}.album-grid{grid-template-columns:1fr}.site-tab{min-width:0;flex:1 1 28%;padding:6px 5px}.site-nav{gap:3px;padding:5px}.site-tab{font-size:20px;flex:1 1 42%}.brand-logo{width:42px;height:42px;flex-basis:42px}.brand-title-logo{max-width:min(260px,65vw)}.brand-subtitle{font-size:16px}.album-photo{width:88px;height:88px;flex-basis:88px}}
@@ -136,8 +141,7 @@ main{width:min(1600px,100%);margin:0 auto;padding:0 18px 22px;position:relative;
         <div class="orkut-box-content">
           <form class="search-row" id="searchForm"><input id="communitySearch" type="search" maxlength="80" placeholder="Nome ou descrição da comunidade" aria-label="Nome ou descrição da comunidade"><button class="win-button" type="submit">Buscar</button></form>
           <div class="category-filter">
-            <strong>categorias:</strong>
-            <div class="side-category-list" id="categoryList" aria-label="Filtrar por categoria"></div>
+            <strong>categorias:</strong> <span id="categoryList">High Fantasy, Dark Fantasy, Steampunk, Sci-Fi, Mecha, Apocalipse, Sobrevivência, Mitologia, Oriental, Cyberpunk, Cozy, One-Shot, Sandbox, Dungeon Crawler</span>
           </div>
         </div>
       </section>
@@ -156,20 +160,9 @@ main{width:min(1600px,100%);margin:0 auto;padding:0 18px 22px;position:relative;
 <script>
 async function api(url,options={}){const method=String(options.method||"GET").toUpperCase();const r=await fetch(url,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.error||"Não foi possível concluir a operação.");e.status=r.status;throw e;}return d;}
 const categories=["High Fantasy","Dark Fantasy","Steampunk","Sci-Fi","Mecha","Apocalipse","Sobrevivência","Mitologia","Oriental","Cyberpunk","Cozy","One-Shot","Sandbox","Dungeon Crawler"];
-let selectedCategory="",searchText="";
+let searchText="";
 const fallbackImage="data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="116" height="116"><rect width="116" height="116" fill="#008080"/><rect x="12" y="12" width="92" height="92" fill="#c0c0c0" stroke="#fff" stroke-width="4"/><text x="58" y="70" text-anchor="middle" font-family="monospace" font-size="42" fill="#000080">C</text></svg>');
 function setStatus(id,message){const el=document.getElementById(id);el.hidden=!message;el.textContent=message||"";}
-function renderCategories(){
-  const list=document.getElementById("categoryList"),select=document.getElementById("communityCategory");
-  list.replaceChildren();select.replaceChildren();
-  const all=document.createElement("button");all.className="category-button";all.type="button";all.textContent="Todas";all.setAttribute("aria-pressed",String(!selectedCategory));
-  all.addEventListener("click",()=>{selectedCategory="";renderCategories();loadCommunities();});list.append(all);
-  categories.forEach(category=>{
-    const button=document.createElement("button");button.type="button";button.className="category-button";button.textContent=category;button.setAttribute("aria-pressed",String(selectedCategory===category));
-    button.addEventListener("click",()=>{selectedCategory=category;renderCategories();loadCommunities();});list.append(button);
-    const option=document.createElement("option");option.value=category;option.textContent=category;select.append(option);
-  });
-}
 async function loadCommunityDetail(id){
   document.getElementById("communityCollection").hidden=true;
   const panel=document.getElementById("communityDetail");panel.hidden=false;
@@ -199,9 +192,9 @@ async function loadCommunityDetail(id){
 }
 const communityId=location.pathname.startsWith("/community/")?location.pathname.split("/")[2]:"";
 if(communityId)loadCommunityDetail(decodeURIComponent(communityId));
-else{renderCategories();loadCommunities();}
+else{loadCommunities();}
 function renderCommunity(item,view){const card=document.createElement("article");card.className="album-item";const image=document.createElement("img");image.className="album-photo";image.src=item.image_url||fallbackImage;image.alt="Imagem de "+item.name;image.onerror=()=>{image.src=fallbackImage;};const copy=document.createElement("div");copy.className="album-copy";const name=document.createElement("a");name.className="album-name";name.href="/community/"+encodeURIComponent(item.id);name.textContent=item.name;const type=document.createElement("div");type.className="album-handle";type.textContent=(item.visibility==="private"?"Comunidade privada":"Comunidade pública")+" · "+item.category;const details=document.createElement("div");details.className="album-details";details.textContent=(Number(item.member_count)||0)+" membro(s)"+(item.description?"\n"+item.description:"");copy.append(name,type,details);const actions=document.createElement("div");actions.className="album-actions";if(item.is_member||item.is_owner){const open=document.createElement("a");open.className="win-button";open.href=name.href;open.textContent="Abrir comunidade";actions.append(open);}else if(item.request_status==="pending"){const pending=document.createElement("span");pending.className="album-handle";pending.textContent="Solicitação enviada";actions.append(pending);}else{const join=document.createElement("button");join.className="win-button";join.type="button";join.textContent=item.visibility==="private"?"Solicitar entrada":"Participar";join.addEventListener("click",async()=>{join.disabled=true;try{const result=await api("/api/communities/"+encodeURIComponent(item.id)+"/join",{method:"POST",body:"{}"});join.textContent=result.status==="member"?"Participando":"Solicitação enviada";await loadCommunities();}catch(e){setStatus("communityStatus",e.message);join.disabled=false;}});actions.append(join);}copy.append(actions);card.append(image,copy);return card;}
-async function loadCommunities(){setStatus("communityStatus","");const params=new URLSearchParams();if(selectedCategory)params.set("category",selectedCategory);if(searchText)params.set("q",searchText);try{const [mine,publicList]=await Promise.all([api("/api/communities?view=mine"),api("/api/communities?view=public&"+params.toString())]);const mineGrid=document.getElementById("mineGrid"),publicGrid=document.getElementById("publicGrid");mineGrid.replaceChildren();publicGrid.replaceChildren();document.getElementById("mineCount").textContent="("+mine.communities.length+")";document.getElementById("publicCount").textContent="("+publicList.communities.length+")";if(!mine.communities.length){const p=document.createElement("p");p.className="empty-state";p.textContent="Você ainda não participa de nenhuma comunidade.";mineGrid.append(p);}else mine.communities.forEach(item=>mineGrid.append(renderCommunity(item,"mine")));if(!publicList.communities.length){const p=document.createElement("p");p.className="empty-state";p.textContent=searchText||selectedCategory?"Nenhuma comunidade encontrada com esses filtros.":"Ainda não há comunidades públicas. Que tal criar a primeira?";publicGrid.append(p);}else publicList.communities.forEach(item=>publicGrid.append(renderCommunity(item,"public")));}catch(e){if(e.status===401){location.replace("/login.html");return;}setStatus("communityStatus",e.message);}}
+async function loadCommunities(){setStatus("communityStatus","");const params=new URLSearchParams();if(searchText)params.set("q",searchText);try{const [mine,publicList]=await Promise.all([api("/api/communities?view=mine"),api("/api/communities?view=public&"+params.toString())]);const mineGrid=document.getElementById("mineGrid"),publicGrid=document.getElementById("publicGrid");mineGrid.replaceChildren();publicGrid.replaceChildren();document.getElementById("mineCount").textContent="("+mine.communities.length+")";document.getElementById("publicCount").textContent="("+publicList.communities.length+")";if(!mine.communities.length){const p=document.createElement("p");p.className="empty-state";p.textContent="Você ainda não participa de nenhuma comunidade.";mineGrid.append(p);}else mine.communities.forEach(item=>mineGrid.append(renderCommunity(item,"mine")));if(!publicList.communities.length){const p=document.createElement("p");p.className="empty-state";p.textContent=searchText?"Nenhuma comunidade encontrada com essa busca.":"Ainda não há comunidades públicas. Que tal criar a primeira?";publicGrid.append(p);}else publicList.communities.forEach(item=>publicGrid.append(renderCommunity(item,"public")));}catch(e){if(e.status===401){location.replace("/login.html");return;}setStatus("communityStatus",e.message);}}
 document.getElementById("searchForm").addEventListener("submit",e=>{e.preventDefault();searchText=document.getElementById("communitySearch").value.trim();loadCommunities();});
 document.getElementById("communitySearch").addEventListener("input",()=>{searchText=document.getElementById("communitySearch").value.trim();});
 document.getElementById("showCreate").addEventListener("click",()=>{document.getElementById("createForm").hidden=false;document.getElementById("communityName").focus();});
