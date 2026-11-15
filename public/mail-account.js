@@ -81,6 +81,7 @@
         const del=node("button","","Apagar");del.type="button";del.addEventListener("click",async()=>{if(!window.confirm("Apagar esta correspondência da sua caixa?"))return;del.disabled=true;try{await api("/api/mail/messages/"+encodeURIComponent(message.id),{method:"DELETE"});await loadMessages();}catch(error){del.disabled=false;window.alert(error.message||"Não foi possível apagar.");}});actions.append(del);
       }
       if(actions.childNodes.length)item.append(actions);
+      host.append(item);
     });
     updateBulkControls();
   }

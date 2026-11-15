@@ -41,6 +41,8 @@ assert.match(mail,/data-mail-folder="sent"[^>]*hidden/);
 assert.match(mail,/data-mail-folder="send"[^>]*hidden/);
 assert.doesNotMatch(mail,/id="mailDevTabs"|data-mail-dev-tab/);
 assert.match(mail,/Meu correio \(<span id="mailAccountCount">/);
+assert.match(mail,/\.mail-folder-heading\{[^}]*font-weight:normal/);
+assert.match(frontend,/if\(actions\.childNodes\.length\)item\.append\(actions\);\s*host\.append\(item\);/);
 assert.doesNotMatch(mail,/button:disabled\{[^}]*cursor:wait/);
 assert.match(mail,/id="mailUpdateCategory"/);
 assert.doesNotMatch(mail,/mailPasswordForm|mailAccountStatus|mailSiteContact/);
