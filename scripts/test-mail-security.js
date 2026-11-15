@@ -12,6 +12,14 @@ const frontend=fs.readFileSync(path.join(root,"public","mail-account.js"),"utf8"
 assert.match(auth,/app\.get\("\/api\/mail\/messages",\s*requireAuth/);
 assert.match(auth,/WHERE m\.recipient_id=\$1[\s\S]*\[req\.user\.id\]/);
 assert.match(auth,/app\.post\("\/api\/mail\/messages",\s*requireAuth/);
+assert.match(auth,/app\.delete\("\/api\/mail\/sent\/:id",\s*requireAuth/);
+assert.match(auth,/Somente contas DEV podem excluir mensagens enviadas/);
+assert.match(auth,/DELETE FROM anitos_private_messages WHERE id=\$1 AND sender_id=\$2 RETURNING id/);
+assert.match(frontend,/selectTab\("mail"\)/);
+assert.doesNotMatch(frontend,/selectTab\("updates"\)|MutationObserver/);
+assert.match(frontend,/\/api\/mail\/sent\//);
+assert.doesNotMatch(mail,/loadModerationNotices\(\)|loadDevReports\(\)|loadMailUpdates\(\)/);
+assert.doesNotMatch(mail,/mail-moderation\.js/);
 assert.match(auth,/if\(!req\.user\.dev\)return sendError\(res,403,"Somente contas DEV podem enviar mensagens privadas\."/);
 assert.match(auth,/WHERE id=\$1 AND recipient_id=\$2 RETURNING id,read_at/);
 assert.match(auth,/messageType=\["mail","system","moderation"\]/);
