@@ -34,6 +34,13 @@ async function main() {
     const tooLarge = await send(JSON.stringify({value: "x".repeat(300 * 1024)}));
     assert.equal(tooLarge.status, 413, "payloads above the default route limit are rejected");
     assert.equal(typeof (await tooLarge.json()).error, "string");
+    const communityUpload = await fetch(base + "/api/communities", {
+      method: "POST",
+      headers: {"content-type": "application/json"},
+      body: JSON.stringify({name: "Comunidade", category: "Roleplay", imageUrl: "x".repeat(600 * 1024)})
+    });
+    assert.equal(communityUpload.status, 503, "community creation accepts image payloads larger than the default API body limit before database availability is checked");
+
 
     console.log("API JSON body limit tests passed.");
   } finally {

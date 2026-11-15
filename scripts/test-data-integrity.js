@@ -32,7 +32,7 @@ assert.throws(() => validateJsonTree(deep), /profundidade permitida/i);
 assert.throws(() => assertJsonDepth(Buffer.from('{"a":{"b":{"c":1}}}'), 2), error => error.type === "entity.too.deep" && error.status === 400);
 assert.doesNotThrow(() => assertJsonDepth(Buffer.from('{"text":"{ [ ] } \\" safe","list":[1,2]}'), 3));
 
-assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/communities"}), "450kb");
+assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/communities"}), "15mb");
 assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/auth/profile"}), "2mb");
 assert.equal(resolveApiBodyLimit({method: "PATCH", originalUrl: "/api/campaigns/camp-1"}), "2mb");
 assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/campaigns/camp-1/characters"}), "512kb");
@@ -93,7 +93,7 @@ assert.ok(moderationPopup.includes("Transcrição:"));
 assert.ok(moderationPopup.includes("setInterval(showPendingWarning, 12000)"));
 assert.ok(moderationPopup.includes("metadata.warningCount"));
 assert.ok(auth.includes("dev_moderation_alert"));
-assert.match(auth, /c\.visibility='public' OR c\.owner_id=\$1 OR EXISTS\(SELECT 1 FROM anitos_community_members access_member/);
+assert.match(auth, /c\.visibility IN \('public','secret'\) OR c\.owner_id=\$1 OR EXISTS\(SELECT 1 FROM anitos_community_members access_member/);
 assert.match(auth, /WHERE id=\$3 AND owner_id=\$4 RETURNING id,campaign_id,name,data/);
 assert.match(auth, /WHERE id=\$3 AND owner_id=\$4 RETURNING id,owner_id,title,join_code,data,updated_at/);
 assert.match(board, /function escapeHtml\(value\)/);

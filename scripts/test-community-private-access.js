@@ -22,13 +22,13 @@ async function main() {
         return {rows: []};
       }
       if (normalized.includes("FROM anitos_communities c WHERE c.id=$2")) {
-        assert.match(normalized, /c\.visibility='public' OR c\.owner_id=\$1 OR EXISTS/);
+        assert.match(normalized, /c\.visibility IN \('public','secret'\) OR c\.owner_id=\$1 OR EXISTS/);
         const userId = params[0];
         const communityId = params[1];
-        if (communityId === "public-1" || userId === users.member || userId === users.owner) {
+        if (communityId === "public-1" || communityId === "secret-1" || userId === users.member || userId === users.owner) {
           return {rows: [{
             id: communityId, name: "Comunidade", slug: "comunidade", description: "",
-            category: "Sci-Fi", visibility: communityId === "public-1" ? "public" : "private",
+            category: "Sci-Fi", visibility: communityId === "public-1" ? "public" : communityId === "secret-1" ? "secret" : "private",
             image_url: null, owner_id: users.owner, member_count: 2,
             is_member: userId === users.member, is_owner: userId === users.owner,
             request_status: null
@@ -59,6 +59,8 @@ async function main() {
     assert.equal(owner.status, 200, "owners can open their private communities");
     const publicCommunity = await get("public-1", tokens.guest);
     assert.equal(publicCommunity.status, 200, "public communities remain visible");
+    const secretInvite = await get("secret-1", tokens.guest);
+    assert.equal(secretInvite.status, 200, "secret communities can be opened through their unlisted invitation URL");
     console.log("Private community access tests passed.");
   } finally {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
