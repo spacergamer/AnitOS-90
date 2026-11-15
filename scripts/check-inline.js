@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 let checked = 0;
-for (const filename of ["AnitOS '89/lightfade.html", "public/account.html"]) {
+for (const filename of ["AnitOS '89/lightfade.html", "public/account.html", "public/community.html"]) {
   const html = fs.readFileSync(filename, "utf8");
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
   for (const match of scripts) {
