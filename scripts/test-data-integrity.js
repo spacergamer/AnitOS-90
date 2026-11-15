@@ -32,7 +32,7 @@ assert.throws(() => validateJsonTree(deep), /profundidade permitida/i);
 assert.throws(() => assertJsonDepth(Buffer.from('{"a":{"b":{"c":1}}}'), 2), error => error.type === "entity.too.deep" && error.status === 400);
 assert.doesNotThrow(() => assertJsonDepth(Buffer.from('{"text":"{ [ ] } \\" safe","list":[1,2]}'), 3));
 
-assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/communities"}), "450kb");
+assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/communities"}), "15mb");
 assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/auth/profile"}), "2mb");
 assert.equal(resolveApiBodyLimit({method: "PATCH", originalUrl: "/api/campaigns/camp-1"}), "2mb");
 assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/campaigns/camp-1/characters"}), "512kb");
