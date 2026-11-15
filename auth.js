@@ -514,7 +514,7 @@ function assertJsonDepth(buffer, maxDepth = 24) {
 function resolveApiBodyLimit(req) {
   const route = String(req.originalUrl || req.url || "").split("?")[0].replace(/^\/api(?=\/|$)/, "") || "/";
   const method = String(req.method || "GET").toUpperCase();
-  if (method === "POST" && route === "/communities") return "450kb";
+  if (method === "POST" && route === "/communities") return "15mb";
   if (method === "POST" && route === "/auth/profile") return "2mb";
   if (["POST", "PATCH"].includes(method) && route.startsWith("/posts")) return "1mb";
   if (method === "PATCH" && /^\/campaigns\/[^/]+$/.test(route)) return "2mb";
@@ -1952,7 +1952,8 @@ function registerAuthRoutes(app, express, db) {
     }
   });
 
-  const communityCategories=["High Fantasy","Dark Fantasy","Steampunk","Sci-Fi","Mecha","Apocalipse","Sobrevivência","Mitologia","Oriental","Cyberpunk","Cozy","One-Shot","Sandbox","Dungeon Crawler"];
+  const communityCategories=["High Fantasy","Dark Fantasy","Steampunk","Sci-Fi","Mecha","Apocalipse","Sobrevivência","Mitologia","Oriental","Cyberpunk","Cozy","One-Shot","Sandbox","Dungeon Crawler","Fórum e discussão","Artes e designs","Mesas online","Criação de mapas","Roleplay","Fã-clube","Amizade","Dicas e suporte"];
+  const communityDescriptionOptions={allowedTags:["p","div","br","strong","b","em","i","u","s","ul","ol","li","blockquote","h1","h2","h3","span"],allowedAttributes:{}};
   app.get("/api/communities",requireAuth,async(req,res)=>{
     const view=req.query.view==="mine"?"mine":"public";
     const category=String(req.query.category||"").trim();
@@ -1960,32 +1961,34 @@ function registerAuthRoutes(app, express, db) {
     if(category&&!communityCategories.includes(category))return sendError(res,400,"Categoria inválida.");
     try{
       const params=[req.user.id];
-      let where=view==="mine"?"(c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members mine WHERE mine.community_id=c.id AND mine.user_id=$1))":"c.visibility='public'";
+      let where=view==="mine"?"(c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members mine WHERE mine.community_id=c.id AND mine.user_id=$1))":"c.visibility IN ('public','private')";
       if(category){params.push(category);where+=" AND c.category=$"+params.length;}
       if(search){params.push("%"+search.replace(/[\\%_]/g,ch=>String.fromCharCode(92)+ch)+"%");where+=" AND (c.name ILIKE $"+params.length+" OR c.description ILIKE $"+params.length+")";}
       const result=await db.query(
-        `SELECT c.id,c.name,c.slug,c.description,c.category,c.visibility,c.image_url,c.owner_id,c.created_at,
+        `SELECT c.id,c.name,c.slug,c.description,c.category,c.visibility,c.image_url,c.icon,c.owner_id,c.created_at,
           (SELECT count(*)::int FROM anitos_community_members m WHERE m.community_id=c.id) AS member_count,
           EXISTS(SELECT 1 FROM anitos_community_members me WHERE me.community_id=c.id AND me.user_id=$1) AS is_member,
           (c.owner_id=$1) AS is_owner,
           (SELECT r.status FROM anitos_community_requests r WHERE r.community_id=c.id AND r.user_id=$1) AS request_status
          FROM anitos_communities c WHERE ${where}
          ORDER BY CASE WHEN c.owner_id=$1 THEN 0 ELSE 1 END,c.updated_at DESC LIMIT 300`,params);
-      res.json({communities:result.rows,categories:communityCategories,view});
+      res.json({communities:result.rows.map(row=>({...row,description:sanitizeHtml(row.description||"",communityDescriptionOptions)})),categories:communityCategories,view});
     }catch(err){console.error("[communities] Falha ao listar:",err.message);sendError(res,500,"Não foi possível carregar as comunidades.");}
   });
 
   app.post("/api/communities",requireAuth,async(req,res)=>{
-    if(!hasOnlyKeys(req.body,["name","description","category","visibility","imageUrl"])||typeof req.body.name!=="string"||typeof req.body.category!=="string"||(req.body.description!==undefined&&typeof req.body.description!=="string")||(req.body.visibility!==undefined&&!["public","private"].includes(req.body.visibility))||(req.body.imageUrl!==undefined&&typeof req.body.imageUrl!=="string"))return sendError(res,400,"Os dados da comunidade são inválidos.");
+    if(!hasOnlyKeys(req.body,["name","description","category","visibility","imageUrl","icon"])||typeof req.body.name!=="string"||typeof req.body.category!=="string"||(req.body.description!==undefined&&typeof req.body.description!=="string")||(req.body.visibility!==undefined&&!["public","private","secret"].includes(req.body.visibility))||(req.body.imageUrl!==undefined&&typeof req.body.imageUrl!=="string")||(req.body.icon!==undefined&&typeof req.body.icon!=="string"))return sendError(res,400,"Os dados da comunidade são inválidos.");
     const name=String(req.body?.name||"").trim().replace(/\s+/g," ").slice(0,80);
-    const description=String(req.body?.description||"").trim().slice(0,1000);
+    const description=sanitizeHtml(String(req.body?.description||"").trim().slice(0,12000),communityDescriptionOptions);
     const category=String(req.body?.category||"");
-    const visibility=req.body?.visibility==="private"?"private":"public";
+    const visibility=["public","private","secret"].includes(req.body?.visibility)?req.body.visibility:"public";
+    const icon=String(req.body?.icon||"🌐").trim().slice(0,12)||"🌐";
     const imageUrl=String(req.body?.imageUrl||"").trim();
     if(name.length<2)return sendError(res,400,"O nome precisa ter pelo menos 2 caracteres.");
     if(!communityCategories.includes(category))return sendError(res,400,"Escolha uma categoria válida.");
-    if(imageUrl&&imageUrl.length>400000)return sendError(res,400,"A imagem deve ter no máximo 300 KB.");
-    if(imageUrl&&!/^https:\/\//i.test(imageUrl)&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/i.test(imageUrl))return sendError(res,400,"Use uma imagem PNG, JPG ou WebP válida.");
+    if(imageUrl.length>14_000_000)return sendError(res,400,"A imagem excede o limite de 10 MB.");
+    if(imageUrl&&!/^https:\/\//i.test(imageUrl)&&!/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/i.test(imageUrl))return sendError(res,400,"Use uma imagem JPG, PNG, WEBP ou GIF válida.");
+    if(imageUrl.startsWith("data:")){const encoded=imageUrl.slice(imageUrl.indexOf(",")+1);if(Buffer.from(encoded,"base64").length>10*1024*1024)return sendError(res,400,"A imagem deve ter no máximo 10 MB.");}
     try{
       const id=crypto.randomUUID();
       const base=name.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48)||"comunidade";
@@ -1994,8 +1997,8 @@ function registerAuthRoutes(app, express, db) {
       try{
         await client.query("BEGIN");
         const created=await client.query(
-          "INSERT INTO anitos_communities(id,owner_id,name,slug,description,category,visibility,image_url) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,name,slug,description,category,visibility,image_url,owner_id,created_at",
-          [id,req.user.id,name,slug,description,category,visibility,imageUrl||null]);
+          "INSERT INTO anitos_communities(id,owner_id,name,slug,description,category,visibility,image_url,icon) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id,name,slug,description,category,visibility,image_url,icon,owner_id,created_at",
+          [id,req.user.id,name,slug,description,category,visibility,imageUrl||null,icon]);
         await client.query("INSERT INTO anitos_community_members(community_id,user_id,role) VALUES($1,$2,'owner')",[id,req.user.id]);
         await client.query("COMMIT");
         res.status(201).json({community:{...created.rows[0],member_count:1,is_member:true,is_owner:true}});
@@ -2006,15 +2009,15 @@ function registerAuthRoutes(app, express, db) {
   app.get("/api/communities/:id",requireAuth,async(req,res)=>{
     try{
       const result=await db.query(
-        `SELECT c.id,c.name,c.slug,c.description,c.category,c.visibility,c.image_url,c.owner_id,c.created_at,
+        `SELECT c.id,c.name,c.slug,c.description,c.category,c.visibility,c.image_url,c.icon,c.owner_id,c.created_at,
           (SELECT count(*)::int FROM anitos_community_members m WHERE m.community_id=c.id) AS member_count,
           EXISTS(SELECT 1 FROM anitos_community_members me WHERE me.community_id=c.id AND me.user_id=$1) AS is_member,
           (c.owner_id=$1) AS is_owner,
           (SELECT r.status FROM anitos_community_requests r WHERE r.community_id=c.id AND r.user_id=$1) AS request_status
-         FROM anitos_communities c WHERE c.id=$2 AND (c.visibility='public' OR c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members access_member WHERE access_member.community_id=c.id AND access_member.user_id=$1))`,
+         FROM anitos_communities c WHERE c.id=$2 AND (c.visibility IN ('public','secret') OR c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members access_member WHERE access_member.community_id=c.id AND access_member.user_id=$1))`,
         [req.user.id,req.params.id]);
       if(!result.rows[0])return sendError(res,404,"Comunidade não encontrada ou privada.");
-      res.json({community:result.rows[0]});
+      res.json({community:{...result.rows[0],description:sanitizeHtml(result.rows[0].description||"",communityDescriptionOptions)}});
     }catch(err){console.error("[communities] Falha ao abrir:",err.message);sendError(res,500,"Não foi possível abrir a comunidade.");}
   });
 
@@ -2026,7 +2029,7 @@ function registerAuthRoutes(app, express, db) {
       if(community.owner_id===req.user.id)return res.json({status:"member"});
       const existing=await db.query("SELECT role FROM anitos_community_members WHERE community_id=$1 AND user_id=$2",[community.id,req.user.id]);
       if(existing.rows[0])return res.json({status:"member"});
-      if(community.visibility==="public"){
+      if(community.visibility==="public"||community.visibility==="secret"){
         await db.query("INSERT INTO anitos_community_members(community_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[community.id,req.user.id]);
         await db.query("UPDATE anitos_communities SET updated_at=now() WHERE id=$1",[community.id]);
         return res.json({status:"member"});
