@@ -82,38 +82,68 @@ button{padding:6px 11px;background:var(--win);border-top:2px solid var(--light);
 .community-profile-actions{margin:10px 0 16px}
 @media(max-width:560px){.community-profile-title-row{gap:3px}.community-share-button{padding:3px 7px;font-size:18px}.community-profile-table td:first-child{width:36%}}
 
-/* Layout de perfil da comunidade: painel lateral + área de conteúdo. */
-.dashboard-grid.community-detail-layout{grid-template-columns:280px minmax(0,1fr);align-items:start}
-.community-detail-layout .profile-sidebar{display:grid;grid-template-columns:minmax(0,1fr);min-width:0}
+/* Perfil da comunidade: composição de três colunas baseada em profiles.html. */
+.dashboard-grid.community-detail-layout{grid-template-columns:260px minmax(0,1.7fr) minmax(230px,1fr);grid-template-areas:"profile center social";align-items:start}
+.community-detail-layout .profile-sidebar{grid-area:profile;display:grid;grid-template-columns:minmax(0,1fr);min-width:0}
 .community-detail-layout #userProfilePanel{display:none}
 .community-detail-layout #communityProfilePanel:not([hidden]){display:block;min-width:0}
-.community-detail-layout .community-sidebar{display:none}
-.community-detail-layout .dashboard-main{grid-column:2;min-width:0}
+.community-detail-layout .dashboard-main{grid-area:center;display:grid;gap:14px;align-content:start;min-width:0}
+.community-detail-layout .community-sidebar{grid-area:social;display:grid;gap:12px;align-content:start;min-width:0}
+.community-detail-layout #communityExploreSidebar{display:none}
+.community-detail-layout #communityDetailSidebar:not([hidden]){display:grid;gap:12px;min-width:0}
 .community-profile-main{display:grid;gap:14px;min-width:0}
-.community-view-panel{min-width:0}
+.community-profile-title-row{display:flex;align-items:stretch;gap:6px;margin-bottom:4px;background:var(--blue);padding:4px}
+.community-profile-title-row .orkut-box-title{flex:1;min-width:0;padding:4px 8px;background:transparent;overflow-wrap:anywhere;margin:0}
+.community-share-button{flex:0 0 auto;align-self:center;padding:4px 10px;background:#c0c0c0;border:2px outset #fff;color:#111;font:20px VT323,monospace;white-space:nowrap}
+.community-profile-table{width:100%;border-collapse:collapse;background:#e5e5e5;font:20px VT323,monospace;table-layout:fixed}
+.community-profile-table td{border-bottom:1px solid #aaa;padding:7px 8px;vertical-align:top;line-height:1.2}
+.community-profile-table tr:last-child td{border-bottom:0}
+.community-profile-table td:first-child{width:32%;font-weight:bold;color:var(--blue);background:#e5e5e5}
+.community-profile-table td:nth-child(2){overflow-wrap:anywhere}
+.community-profile-table #detailDescription{line-height:1.3;overflow-wrap:anywhere}
+.community-profile-table #detailDescription img.post-media-item{max-width:min(100%,560px);height:auto}
+.community-profile-table #detailDescription iframe{max-width:100%}
+.community-profile-meta{display:none}
+.community-profile-member-count{font-size:19px;color:#444;margin-top:3px}
 .community-side-actions{display:grid;gap:3px;margin-top:9px;padding-top:9px;border-top:2px groove #fff}
 .community-side-action{font:20px VT323,monospace}
-.community-profile-table{width:100%;margin-top:5px;border-collapse:collapse;font:19px VT323,monospace;table-layout:fixed}
-.community-profile-table td{padding:5px 4px;border-bottom:1px solid #aaa;vertical-align:top;overflow-wrap:anywhere}
-.community-profile-table tr:last-child td{border-bottom:0}
-.community-profile-table td:first-child{width:34%;font-weight:bold;color:var(--blue)}
-.community-profile-table #detailDescription{line-height:1.2}
-.community-profile-table #detailDescription img,.community-profile-table #detailDescription iframe{max-width:100%;height:auto}
-.community-profile-actions{display:grid;gap:4px;margin:9px 0 0}
+.community-profile-actions{display:grid;gap:4px;margin:0 0 4px}
 .community-profile-actions .win-button{width:100%;text-align:left}
 .community-view-nav{margin-top:8px}
-.community-view-panel .orkut-box-content{min-height:180px}
-.community-view-panel .empty-state{margin-top:10px}
+.community-mini-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;min-width:0}
+.community-mini-person{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:4px;min-width:0;text-align:center;font-size:17px;line-height:1.05;overflow-wrap:anywhere}
+.community-mini-person img{display:block;width:58px;height:58px;max-width:100%;object-fit:cover;background:#ddd;border:2px solid #fff;box-shadow:1px 1px 2px #555}
+.community-mini-person a{display:block;max-width:100%;overflow-wrap:anywhere}
+.community-mini-grid .empty-state{grid-column:1/-1;padding:12px 6px;font-size:18px}
+.community-member-grid{border:0;gap:8px 5px}
+.community-member-grid .album-item{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:4px;padding:4px;border:0;background:transparent;text-align:center}
+.community-member-grid .album-photo{width:58px;height:58px;max-width:100%;flex:0 1 auto}
+.community-member-grid .album-copy{align-items:center;gap:2px;padding:0}
+.community-member-grid .album-name{font-size:17px;line-height:1.05}
+.community-member-grid .album-handle{font-size:15px}
+.community-see-all{display:block;width:100%;margin-top:10px;padding:6px 0 0;border:0;border-top:1px solid #aaa;background:transparent;color:var(--blue);text-align:right;text-decoration:underline;font:19px VT323,monospace}
+.community-poll-preview{display:grid;gap:8px;padding:10px;background:#dedede;border:1px solid #aaa}
+.community-poll-preview p{margin:0}
+.community-poll-options{display:grid;gap:5px}
+.community-poll-options span{padding:5px 8px;background:#f4f4f4;border:1px solid #aaa}
+.community-poll-preview small{color:#555}
+.community-profile-main [id]{scroll-margin-top:100px}
+@media(max-width:1100px){.dashboard-grid.community-detail-layout{grid-template-columns:220px minmax(0,1.5fr) minmax(210px,1fr)}}
 @media(max-width:900px){
-  .dashboard-grid.community-detail-layout{grid-template-columns:minmax(0,1fr)}
-  .community-detail-layout .profile-sidebar{grid-template-columns:minmax(0,1fr);max-width:none}
-  .community-detail-layout .dashboard-main{grid-column:1}
+ .dashboard-grid.community-detail-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"profile" "center" "social"}
+ .community-detail-layout .profile-sidebar{grid-template-columns:minmax(0,1fr);max-width:280px}
+ .community-detail-layout .community-sidebar{grid-column:auto;grid-template-columns:minmax(0,1fr)}
+ .community-detail-layout #communityDetailSidebar:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .community-detail-layout #communityMembersPanel{grid-column:1/-1}
 }
 @media(max-width:560px){
-  .community-detail-layout .profile-avatar{max-width:180px}
-  .community-profile-table td:first-child{width:36%}
+ .community-detail-layout .profile-sidebar{max-width:none}
+ .community-detail-layout #communityDetailSidebar:not([hidden]){grid-template-columns:minmax(0,1fr)}
+ .community-profile-title-row{gap:3px}
+ .community-share-button{padding:3px 7px;font-size:18px}
+ .community-profile-table td:first-child{width:36%}
+ .community-mini-person img,.community-member-grid .album-photo{width:52px;height:52px}
 }
-
 </style>
 </head>
 <body>
@@ -169,77 +199,82 @@ button{padding:6px 11px;background:var(--win);border-top:2px solid var(--light);
           <div class="profile-panel-identity">
             <img class="profile-avatar" id="communityProfileImage" alt="Imagem da comunidade">
             <section class="profile-name-section" aria-label="Identificação da comunidade">
-              <div class="profile-display-name" id="detailTitle">Carregando...</div>
+              <div class="profile-display-name" id="communityProfileName">Carregando...</div>
               <div class="profile-handle" id="communityProfileHandle"></div>
+              <div class="community-profile-member-count" id="communityProfileMemberCount">(0 membros)</div>
             </section>
           </div>
-          <table class="profile-scrap-table community-profile-table" aria-label="Informações da comunidade">
-            <tbody>
-              <tr><td>descrição:</td><td id="detailDescription">Carregando...</td></tr>
-              <tr><td>idioma:</td><td><strong>Português (Brasil)</strong></td></tr>
-              <tr><td>categoria:</td><td id="detailCategory">—</td></tr>
-              <tr><td>dono:</td><td id="detailOwner">—</td></tr>
-              <tr><td>moderadores:</td><td id="detailModerators">—</td></tr>
-              <tr><td>acesso:</td><td id="detailVisibility">—</td></tr>
-              <tr><td>criada em:</td><td id="detailCreatedAt">—</td></tr>
-            </tbody>
-          </table>
-          <p class="section-heading community-profile-meta" id="detailMeta" hidden></p>
-          <div class="album-actions community-profile-actions" id="detailActions"></div>
           <div class="community-side-actions">
+            <div class="album-actions community-profile-actions" id="detailActions"></div>
             <button class="profile-menu-item community-side-action" id="inviteCommunityFriends" type="button">convidar amigos</button>
-            <button class="profile-menu-item community-side-action" id="shareCommunity" type="button">compartilhar</button>
-            <button class="profile-menu-item community-side-action" id="reportCommunityAbuse" type="button">denunciar abuso</button>
+            <button class="profile-menu-item community-side-action" id="reportCommunityAbuse" type="button">denunciar</button>
           </div>
           <p class="status" id="detailStatus" role="status" aria-live="polite" hidden></p>
         </div>
         <nav class="profile-menu community-view-nav" aria-label="Navegação da comunidade">
           <div class="profile-menu-section">
-            <button class="profile-menu-item active" type="button" data-community-view="forum" aria-controls="communityForumPanel" aria-current="page">fórum</button>
-            <button class="profile-menu-item" type="button" data-community-view="polls" aria-controls="communityPollsPanel">enquetes</button>
-            <button class="profile-menu-item" type="button" data-community-view="events" aria-controls="communityEventsPanel">eventos</button>
-            <button class="profile-menu-item" type="button" data-community-view="members" aria-controls="communityMembersPanel">membros</button>
+            <a class="profile-menu-item active" href="#communityForumPanel" data-community-anchor="forum">fórum</a>
+            <a class="profile-menu-item" href="#communityPollsPanel" data-community-anchor="polls">enquetes</a>
+            <a class="profile-menu-item" href="#communityEventsPanel" data-community-anchor="events">eventos</a>
+            <a class="profile-menu-item" href="#communityMembersPanel" data-community-anchor="members">membros</a>
           </div>
         </nav>
       </aside>
     </div>
     <div class="dashboard-main">
       <section class="community-profile-main" id="communityDetail" hidden>
-        
-        <section class="orkut-box community-view-panel" id="communityForumPanel" data-community-panel="forum">
-          <div class="orkut-box-title">Fórum</div>
+        <section class="orkut-box community-info-panel" id="communityInfoPanel">
+          <div class="community-profile-title-row">
+            <h1 class="orkut-box-title" id="detailTitle">Carregando comunidade...</h1>
+            <button class="community-share-button" id="shareCommunity" type="button">compartilhar</button>
+          </div>
           <div class="orkut-box-content">
-            <h1 class="section-heading">Fórum da comunidade</h1>
-            <p class="empty-state">O espaço do fórum será disponibilizado em uma próxima etapa.</p>
+            <table class="community-profile-table" aria-label="Informações da comunidade">
+              <tbody>
+                <tr><td>descrição:</td><td id="detailDescription">Carregando...</td></tr>
+                <tr><td>idioma:</td><td><strong>Português (Brasil)</strong></td></tr>
+                <tr><td>categoria:</td><td id="detailCategory">—</td></tr>
+                <tr><td>dono:</td><td id="detailOwner">—</td></tr>
+                <tr><td>moderadores:</td><td id="detailModerators">—</td></tr>
+                <tr><td>acesso:</td><td id="detailVisibility">—</td></tr>
+                <tr><td>criada em:</td><td id="detailCreatedAt">—</td></tr>
+              </tbody>
+            </table>
+            <p class="section-heading community-profile-meta" id="detailMeta" hidden></p>
           </div>
         </section>
-        <section class="orkut-box community-view-panel" id="communityPollsPanel" data-community-panel="polls" hidden>
+        <section class="orkut-box community-activity-panel" id="communityActivityPanel">
+          <div class="orkut-box-title">Desde a sua última visita</div>
+          <div class="orkut-box-content">
+            <h2 class="section-heading"><span id="newMemberCount">0</span> membros novos</h2>
+            <div class="community-mini-grid" id="newMemberGrid"><p class="empty-state">Carregando atividade da comunidade...</p></div>
+          </div>
+        </section>
+        <section class="orkut-box community-view-panel" id="communityForumPanel">
+          <div class="orkut-box-title">Fórum</div>
+          <div class="orkut-box-content"><h2 class="section-heading">Fórum da comunidade</h2><p class="empty-state">As publicações do fórum serão exibidas aqui.</p></div>
+        </section>
+        <section class="orkut-box community-view-panel" id="communityPollsPanel">
           <div class="orkut-box-title">Enquetes</div>
           <div class="orkut-box-content">
-            <h1 class="section-heading">Enquetes da comunidade</h1>
-            <p class="empty-state">O espaço de enquetes será disponibilizado em uma próxima etapa.</p>
+            <h2 class="section-heading">Enquetes da comunidade</h2>
+            <div class="community-poll-preview">
+              <strong>Pergunta</strong><p>As perguntas das enquetes serão exibidas aqui.</p>
+              <div class="community-poll-options"><span>Opção 1</span><span>Opção 2</span><span>Opção 3</span></div>
+              <small>Uma enquete poderá ter até 20 opções.</small>
+            </div>
           </div>
         </section>
-        <section class="orkut-box community-view-panel" id="communityEventsPanel" data-community-panel="events" hidden>
+        <section class="orkut-box community-view-panel" id="communityEventsPanel">
           <div class="orkut-box-title">Eventos</div>
-          <div class="orkut-box-content">
-            <h1 class="section-heading">Eventos da comunidade</h1>
-            <p class="empty-state">O espaço de eventos será disponibilizado em uma próxima etapa.</p>
-          </div>
+          <div class="orkut-box-content"><h2 class="section-heading">Eventos da comunidade</h2><p class="empty-state">Os eventos da comunidade serão exibidos aqui.</p></div>
         </section>
-        <section class="orkut-box community-view-panel" id="communityMembersPanel" data-community-panel="members" hidden>
-          <div class="orkut-box-title">Membros <span class="section-count" id="detailMemberCount">(0)</span></div>
-          <div class="orkut-box-content">
-            <h2 class="section-heading" id="detailMembersHeading">Membros <span class="section-count">(0)</span></h2>
-            <div class="album-grid" id="detailMembers"></div>
-            <section id="detailRequestsPanel" hidden>
-              <h2 class="section-heading">Solicitações de entrada</h2>
-              <div class="album-grid" id="detailRequests"></div>
-            </section>
-          </div>
+        <section class="orkut-box community-view-panel" id="communityTestimonialsPanel">
+          <div class="orkut-box-title">Depoimentos</div>
+          <div class="orkut-box-content"><h2 class="section-heading">Depoimentos da comunidade</h2><p class="empty-state">Os comentários e depoimentos da comunidade serão exibidos aqui.</p></div>
         </section>
       </section>
-      <div id="communityCollection">
+            <div id="communityCollection">
       <section class="orkut-box">
         <div class="orkut-box-title">Comunidades</div>
         <div class="orkut-box-content">
@@ -264,21 +299,24 @@ button{padding:6px 11px;background:var(--win);border-top:2px solid var(--light);
       </section>
       </div>
     </div>
-    <aside class="community-sidebar" aria-label="Explorar comunidades">
-      <section class="orkut-box">
-        <div class="orkut-box-title">Categorias</div>
-        <div class="orkut-box-content">
-          
-          <div class="category-filter" id="categoryList" aria-label="Filtrar comunidades por categoria"></div>
-        </div>
-      </section>
-      <section class="orkut-box">
-        <div class="orkut-box-title">Dica</div>
-        <div class="orkut-box-content">
-          <p class="community-tip">Não achou a sua turma? Crie uma comunidade e chame os amigos, toda comunidade começa com um membro só.</p>
-          <button class="win-button" id="showCreate" type="button">Criar comunidade</button>
-        </div>
-      </section>
+    <aside class="community-sidebar" aria-label="Painéis da comunidade">
+      <div id="communityExploreSidebar">
+        <section class="orkut-box"><div class="orkut-box-title">Categorias</div><div class="orkut-box-content"><div class="category-filter" id="categoryList" aria-label="Filtrar comunidades por categoria"></div></div></section>
+        <section class="orkut-box"><div class="orkut-box-title">Dica</div><div class="orkut-box-content"><p class="community-tip">Não achou a sua turma? Crie uma comunidade e chame os amigos, toda comunidade começa com um membro só.</p><button class="win-button" id="showCreate" type="button">Criar comunidade</button></div></section>
+      </div>
+      <div id="communityDetailSidebar" hidden>
+        <section class="orkut-box dashboard-widget community-members-widget" id="communityMembersPanel">
+          <div class="orkut-box-title">Membros <span class="section-count" id="detailMemberCount">(0)</span></div>
+          <div class="orkut-box-content">
+            <h2 class="section-heading" id="detailMembersHeading">Membros</h2>
+            <div class="album-grid community-mini-grid community-member-grid" id="detailMembers"></div>
+            <button class="community-see-all" id="showAllCommunityMembers" type="button" hidden>ver todos (0) &gt;&gt;</button>
+            <section id="detailRequestsPanel" hidden><h2 class="section-heading">Solicitações de entrada</h2><div class="album-grid" id="detailRequests"></div></section>
+          </div>
+        </section>
+        <section class="orkut-box dashboard-widget" id="communityOnlinePanel"><div class="orkut-box-title">Online Agora</div><div class="orkut-box-content"><div class="community-mini-grid" id="communityOnlineGrid"><p class="empty-state">A presença em tempo real ainda não está disponível.</p></div></div></section>
+        <section class="orkut-box dashboard-widget" id="relatedCommunitiesPanel"><div class="orkut-box-title">Comunidades Relacionadas</div><div class="orkut-box-content"><div class="community-mini-grid" id="communityRelatedGrid"><p class="empty-state">Carregando comunidades relacionadas...</p></div></div></section>
+      </div>
     </aside>
   </div>
 </main>
