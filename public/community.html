@@ -1098,6 +1098,7 @@ document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventLis
 document.getElementById("navLogout").addEventListener("click",async e=>{e.currentTarget.disabled=true;try{await api("/api/auth/logout",{method:"POST",body:"{}"});}catch{}location.replace("/login.html");});
 renderCategories();loadCommunities();
 </script>
+  <script src="/community-social.js" defer></script>
   <script src="/community-profile.js" defer></script>
   <script src="/community-profile-navigation.js" defer></script>
   <script src="/community-actions.js" defer></script>
