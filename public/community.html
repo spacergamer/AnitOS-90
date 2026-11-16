@@ -7,20 +7,20 @@
 <link rel="icon" href="/anitopeboard/img/as.ico">
 <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
 <style>
-:root{--win:#c0c0c0;--light:#fff;--dark:#808080;--black:#000;--blue:#000080;--teal:#008080}
+:root{--win:#c0c0c0;--light:#fff;--dark:#808080;--black:#000;--blue:#000080;--cyan:#05ffa1;--teal:#008080}
 *{box-sizing:border-box}html{min-height:100%;background:var(--teal)}
-body{margin:0;min-height:100vh;overflow-x:hidden;background:linear-gradient(180deg,var(--teal),#000033);font:22px 'VT323',monospace;color:#111}
-body:before,body:after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.22) 50%);background-size:100% 4px;z-index:10020}body:before{animation:scan 8s linear infinite}@keyframes scan{to{background-position:0 100%}}
+body{margin:0;min-height:100vh;overflow-x:hidden;background:linear-gradient(180deg,var(--teal),#000033);font-family:'VT323',monospace;font-size:22px;color:#111;padding:0}
+body::before,body::after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.25) 50%);background-size:100% 4px}body::before{z-index:10040;animation:scroll-lines 8s linear infinite}body::after{z-index:10039}@keyframes scroll-lines{0%{background-position:0 0}100%{background-position:0 100%}}
 a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}button,input,textarea,select{font:inherit}
-.site-window{position:sticky;top:0;z-index:5;width:100%;background:var(--win);border:3px outset var(--light);padding:4px;margin:0 0 14px;box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light)}
+.site-window{position:sticky;top:0;z-index:5;width:100%;background:var(--win);border-top:3px solid var(--light);border-left:3px solid var(--light);border-right:3px solid var(--black);border-bottom:3px solid var(--black);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);padding:4px;margin:0 0 14px}
 .site-header{display:flex;align-items:center;gap:8px;padding:4px 8px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff}
 .brand-home-link{display:flex;align-items:center;flex:0 0 auto}.brand-logo{display:block;width:38px;height:38px;object-fit:contain;background:#fff;border:1px solid #777;padding:1px}
 .brand-copy{min-width:0;display:flex;flex-direction:column}.brand-title-logo{display:block;height:29px;width:auto;max-width:260px;object-fit:contain;object-position:left center}.brand-subtitle{font-size:18px;line-height:1;color:#ddd}
 .site-nav{display:flex;align-items:flex-end;justify-content:space-between;gap:3px;flex-wrap:wrap;padding:7px 5px 0;background:var(--win);border-top:2px groove #fff}
 .site-nav-group{display:flex;align-items:flex-end;gap:3px;flex-wrap:wrap}.site-nav-right{margin-left:auto;margin-right:14px;justify-content:flex-end}
 .site-tab{flex:0 1 auto;min-width:78px;text-align:center;padding:5px 13px 4px;background:#c0c0c0;color:#111;border:2px outset #fff;border-bottom:0;font-size:21px;line-height:1;cursor:pointer;text-decoration:none}
-.site-tab:hover{background:#dedede;text-decoration:none}.site-tab.active{position:relative;top:1px;background:#e5e5e5;border-bottom:2px solid #e5e5e5;font-weight:bold}.site-tab.exit{color:#8b0000}
-main{width:min(1600px,100%);margin:0 auto;padding:0 18px 22px;position:relative;z-index:1}
+.site-tab:hover{background:#dedede;text-decoration:none}.site-tab:active{border-style:inset}.site-tab.active{position:relative;top:1px;background:#e5e5e5;border-style:outset;border-bottom:2px solid #e5e5e5;font-weight:bold}.site-tab.exit{color:#8b0000}
+main{width:min(1600px,100%);margin:0 auto;padding:0 18px 18px;position:relative;z-index:1}
 .dashboard-grid{display:grid;grid-template-columns:260px minmax(0,1fr) 250px;gap:14px;align-items:start}
 .profile-sidebar,.dashboard-main,.community-sidebar{min-width:0}.profile-sidebar,.community-sidebar{display:grid;gap:12px;align-content:start}.dashboard-main{display:block}
 #communityCollection{display:grid;gap:2ch}
@@ -68,22 +68,10 @@ button{padding:6px 11px;background:var(--win);border-top:2px solid var(--light);
 .post-modal-hint{font-size:18px;color:#444}
 .post-publish-button{margin-left:auto;min-width:110px}
 
-.community-profile-title-row{display:flex;align-items:stretch;gap:6px;margin-bottom:4px;background:var(--blue);padding:4px}
-.community-profile-title-row .orkut-box-title{flex:1;min-width:0;padding:4px 8px;background:transparent;overflow-wrap:anywhere}
-.community-share-button{flex:0 0 auto;align-self:center;padding:4px 10px;background:#c0c0c0;border:2px outset #fff;color:#111;font:20px VT323,monospace;white-space:nowrap}
-.community-profile-table{width:100%;margin-top:4px;border-collapse:collapse;background:#e5e5e5;font:20px 'VT323',monospace}
-.community-profile-table td{border-bottom:1px solid #aaa;padding:7px 8px;vertical-align:top;line-height:1.2}
-.community-profile-table tr:last-child td{border-bottom:0}
-.community-profile-table td:first-child{width:32%;font-weight:bold;color:var(--blue);background:#e5e5e5}
-.community-profile-table td:nth-child(2){overflow-wrap:anywhere}
-.community-profile-table #detailDescription{line-height:1.3;overflow-wrap:anywhere}
-.community-profile-table #detailDescription img.post-media-item{max-width:min(100%,560px);height:auto}
-.community-profile-table #detailDescription iframe{max-width:100%}
-.community-profile-actions{margin:10px 0 16px}
-@media(max-width:560px){.community-profile-title-row{gap:3px}.community-share-button{padding:3px 7px;font-size:18px}.community-profile-table td:first-child{width:36%}}
+
 
 /* Perfil da comunidade: composição de três colunas baseada em profiles.html. */
-.dashboard-grid.community-detail-layout{grid-template-columns:260px minmax(0,1.7fr) minmax(230px,1fr);grid-template-areas:"profile center social";align-items:start}
+.dashboard-grid.community-detail-layout{grid-template-columns:260px minmax(0,1.7fr) minmax(260px,1fr);grid-template-areas:"profile center social";align-items:start}
 .community-detail-layout .profile-sidebar{grid-area:profile;display:grid;grid-template-columns:minmax(0,1fr);min-width:0}
 .community-detail-layout #userProfilePanel{display:none}
 .community-detail-layout #communityProfilePanel:not([hidden]){display:block;min-width:0}
@@ -128,17 +116,21 @@ button{padding:6px 11px;background:var(--win);border-top:2px solid var(--light);
 .community-poll-options span{padding:5px 8px;background:#f4f4f4;border:1px solid #aaa}
 .community-poll-preview small{color:#555}
 .community-profile-main [id]{scroll-margin-top:100px}
-@media(max-width:1100px){.dashboard-grid.community-detail-layout{grid-template-columns:220px minmax(0,1.5fr) minmax(210px,1fr)}}
-@media(max-width:900px){
+@media(max-width:1100px){.dashboard-grid.community-detail-layout{grid-template-columns:220px minmax(0,1.5fr) minmax(220px,1fr)}}
+/* Os breakpoints da página de comunidade acompanham a aba Perfil. */
+@media(max-width:760px){
  .dashboard-grid.community-detail-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"profile" "center" "social"}
- .community-detail-layout .profile-sidebar{grid-template-columns:minmax(0,1fr);max-width:280px}
+ .community-detail-layout .profile-sidebar{grid-template-columns:minmax(0,1fr);max-width:none}
  .community-detail-layout .community-sidebar{grid-column:auto;grid-template-columns:minmax(0,1fr)}
- .community-detail-layout #communityDetailSidebar:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
- .community-detail-layout #communityMembersPanel{grid-column:1/-1}
+ .community-detail-layout #communityDetailSidebar:not([hidden]){grid-template-columns:minmax(0,1fr)}
+ .community-detail-layout #communityMembersPanel{grid-column:auto}
+ .community-detail-layout .site-tab{min-width:0;flex:1 1 30%;padding:6px 5px}
+}
+@media(max-width:460px){
+ .community-detail-layout .site-tab{font-size:20px;flex:1 1 42%}
+ .community-detail-layout .site-nav{gap:3px;padding:5px}
 }
 @media(max-width:560px){
- .community-detail-layout .profile-sidebar{max-width:none}
- .community-detail-layout #communityDetailSidebar:not([hidden]){grid-template-columns:minmax(0,1fr)}
  .community-profile-title-row{gap:3px}
  .community-share-button{padding:3px 7px;font-size:18px}
  .community-profile-table td:first-child{width:36%}
