@@ -1366,8 +1366,14 @@ function registerAuthRoutes(app, express, db) {
 
   app.get("/api/posts", requireAuth, async (req, res) => {
     try {
+      const communityId=String(req.query.community_id||"").trim();
+      const params=[req.user.id];
+      let postFilter=req.query.scope==="own"?"p.user_id=$1":"(p.visibility='public' OR p.user_id=$1)";
+      if(communityId){params.push(communityId);postFilter+=" AND p.community_id=$2";}
+      else postFilter+=" AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members cm WHERE cm.community_id=c.id AND cm.user_id=$1))";
       const result = await db.query(
-        `SELECT p.id,p.subject,p.content,p.created_at,p.visibility,p.edited_at,p.user_id,
+        `SELECT p.id,p.subject,p.content,p.created_at,p.visibility,p.edited_at,p.user_id,p.community_id,
+          c.name AS community_name,c.visibility AS community_visibility,
           coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,
           split_part(coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário'),' ',1) AS short_name,
           u.username,u.profile_photo_url,
@@ -1377,10 +1383,11 @@ function registerAuthRoutes(app, express, db) {
            (SELECT x.reaction FROM anitos_post_reactions x WHERE x.post_id=p.id AND x.user_id=$1) AS user_reaction,
           EXISTS(SELECT 1 FROM anitos_post_reactions x WHERE x.post_id=p.id AND x.user_id=$1) AS reacted
          FROM anitos_posts p JOIN anitos_users u ON u.id=p.user_id
-         WHERE ${req.query.scope === "own" ? "p.user_id=$1" : "(p.visibility='public' OR p.user_id=$1)"}
+         LEFT JOIN anitos_communities c ON c.id=p.community_id
+         WHERE ${postFilter}
            AND (u.moderation_status='active' OR (u.moderation_status='suspended' AND u.suspended_until IS NOT NULL AND u.suspended_until<=now()))
            AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$1 AND f.user_id_2=p.user_id) OR (f.user_id_2=$1 AND f.user_id_1=p.user_id)))
-         ORDER BY p.created_at DESC ${req.query.scope === "own" ? "" : "LIMIT 40"}`,[req.user.id]
+         ORDER BY p.created_at DESC ${req.query.scope === "own" ? "" : "LIMIT 40"}`,params
       );
       const ownPostCount=await db.query("SELECT count(*)::int AS count FROM anitos_posts WHERE user_id=$1",[req.user.id]);
       res.json({posts: result.rows.map(post=>({...post,content:sanitizeProfileBiography(post.content)})),own_post_count:ownPostCount.rows[0]?.count||0});
@@ -1391,7 +1398,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/posts", requireAuth, limitPostCreation(db), async (req, res) => {
-    if (!hasOnlyKeys(req.body, ["subject", "content", "visibility"]) || typeof req.body.content !== "string" || (req.body.subject !== undefined && (typeof req.body.subject !== "string" || req.body.subject.length > 50)) || (req.body.visibility !== undefined && !["public", "private"].includes(req.body.visibility))) return sendError(res, 400, "Os campos enviados para a publicação são inválidos.");
+    if (!hasOnlyKeys(req.body, ["subject", "content", "visibility", "communityId"]) || typeof req.body.content !== "string" || (req.body.subject !== undefined && (typeof req.body.subject !== "string" || req.body.subject.length > 50)) || (req.body.visibility !== undefined && !["public", "private"].includes(req.body.visibility)) || (req.body.communityId !== undefined && (typeof req.body.communityId !== "string" || req.body.communityId.length > 100))) return sendError(res, 400, "Os campos enviados para a publicação são inválidos.");
     const subject = typeof req.body?.subject === "string" ? req.body.subject.trim().slice(0,50) : "";
     const rawContent = typeof req.body?.content === "string" ? req.body.content.trim() : "";
     const content = sanitizeProfileBiography(rawContent).trim();
@@ -1399,11 +1406,16 @@ function registerAuthRoutes(app, express, db) {
     if (!visibleText && !/<(img|audio|iframe)\b/i.test(content)) return sendError(res, 400, "Escreva algo ou adicione uma mídia antes de postar.");
     if (Array.from(visibleText).length > 500) return sendError(res, 400, "A publicação deve ter no máximo 500 caracteres.");
     const visibility = req.body?.visibility === "private" ? "private" : "public";
+    const communityId=typeof req.body?.communityId==="string"?req.body.communityId.trim():"";
     try {
+      if(communityId){
+        const access=await db.query("SELECT c.id FROM anitos_communities c WHERE c.id=$1 AND (c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2))",[communityId,req.user.id]);
+        if(!access.rows[0])return sendError(res,403,"Você precisa participar da comunidade para publicar nela.");
+      }
       const id = crypto.randomUUID();
       const result = await db.query(
-        "INSERT INTO anitos_posts(id,user_id,subject,content,visibility) VALUES($1,$2,$3,$4,$5) RETURNING id,subject,content,created_at,visibility",
-        [id, req.user.id, subject, content, visibility]
+        "INSERT INTO anitos_posts(id,user_id,subject,content,visibility,community_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,subject,content,created_at,visibility,community_id",
+        [id, req.user.id, subject, content, visibility, communityId||null]
       );
       res.status(201).json({post: {...result.rows[0],user_id:req.user.id,display_name:req.user.displayName,short_name:req.user.shortName,username:req.user.username,profile_photo_url:req.user.profilePhoto}});
     } catch (err) {
@@ -2044,6 +2056,61 @@ function registerAuthRoutes(app, express, db) {
       if(!result.rows[0])return sendError(res,404,"Comunidade não encontrada ou privada.");
       res.json({community:{...result.rows[0],description:sanitizeHtml(result.rows[0].description||"",communityDescriptionOptions)}});
     }catch(err){console.error("[communities] Falha ao abrir:",err.message);sendError(res,500,"Não foi possível abrir a comunidade.");}
+  });
+
+  app.get("/api/communities/:id/friends",requireAuth,async(req,res)=>{
+    try{
+      const access=await db.query("SELECT id FROM anitos_communities c WHERE c.id=$1 AND (c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2))",[req.params.id,req.user.id]);
+      if(!access.rows[0])return sendError(res,403,"Somente participantes podem convidar amigos.");
+      const result=await db.query(`SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url
+        FROM friendships f JOIN anitos_users u ON u.id=CASE WHEN f.user_id_1=$1 THEN f.user_id_2 ELSE f.user_id_1 END
+        WHERE (f.user_id_1=$1 OR f.user_id_2=$1) AND f.status='accepted'
+          AND NOT EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=$2 AND m.user_id=u.id)
+        ORDER BY display_name LIMIT 300`,[req.user.id,req.params.id]);
+      res.json({friends:result.rows});
+    }catch(err){console.error("[communities] Falha ao listar amigos para convite:",err.message);sendError(res,500,"Não foi possível carregar seus amigos.");}
+  });
+
+  app.post("/api/communities/:id/invitations",requireAuth,async(req,res)=>{
+    if(!hasOnlyKeys(req.body,["friendIds"])||!Array.isArray(req.body.friendIds)||req.body.friendIds.length<1||req.body.friendIds.length>100||req.body.friendIds.some(id=>typeof id!=="string"||id.length>100))return sendError(res,400,"Selecione pelo menos um amigo válido.");
+    try{
+      const communityResult=await db.query("SELECT id,name,visibility FROM anitos_communities c WHERE c.id=$1 AND (c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2))",[req.params.id,req.user.id]);
+      const community=communityResult.rows[0];if(!community)return sendError(res,403,"Somente participantes podem convidar amigos.");
+      const friendIds=[...new Set(req.body.friendIds)].slice(0,100);
+      const friends=await db.query(`SELECT u.id,u.username FROM anitos_users u
+        JOIN friendships f ON f.status='accepted' AND ((f.user_id_1=$1 AND f.user_id_2=u.id) OR (f.user_id_2=$1 AND f.user_id_1=u.id))
+        WHERE u.id=ANY($2::text[]) AND NOT EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=$3 AND m.user_id=u.id)`,[req.user.id,friendIds,community.id]);
+      if(!friends.rows.length)return sendError(res,400,"Nenhum dos amigos selecionados está disponível para convite.");
+      const link="/community/"+encodeURIComponent(community.id);
+      const sender=req.user.displayName||req.user.username||"Um amigo";
+      for(const friend of friends.rows){
+        await db.query("INSERT INTO anitos_private_messages(id,recipient_id,sender_id,title,content,message_type) VALUES($1,$2,$3,$4,$5,'system')",
+          [crypto.randomUUID(),friend.id,req.user.id,"Convite para uma comunidade",sender+" convidou você para participar de \""+community.name+"\".\n\nAcesse: "+link]);
+      }
+      return res.status(201).json({sent:friends.rows.length});
+    }catch(err){console.error("[communities] Falha ao enviar convites:",err.message);sendError(res,500,"Não foi possível enviar os convites.");}
+  });
+
+  app.post("/api/communities/:id/reports",requireAuth,async(req,res)=>{
+    if(!hasOnlyKeys(req.body,["reason","details"]))return sendError(res,400,"A denúncia contém campos inválidos.");
+    const reason=typeof req.body?.reason==="string"?req.body.reason.trim().slice(0,80):"";
+    const details=typeof req.body?.details==="string"?req.body.details.trim().slice(0,1500):"";
+    const allowed=["Ofensivo ou discurso de ódio","Assédio ou ameaça","Spam ou propaganda","Conteúdo impróprio","Violência","Outro motivo"];
+    if(!allowed.includes(reason))return sendError(res,400,"Selecione um motivo válido.");
+    try{
+      const community=await db.query("SELECT id,name,owner_id FROM anitos_communities WHERE id=$1",[req.params.id]);
+      if(!community.rows[0])return sendError(res,404,"Comunidade não encontrada.");
+      if(community.rows[0].owner_id===req.user.id)return sendError(res,400,"Você não pode denunciar sua própria comunidade.");
+      const recent=await db.query("SELECT id FROM anitos_community_reports WHERE reporter_id=$1 AND community_id=$2 AND created_at>now()-interval '24 hours' LIMIT 1",[req.user.id,req.params.id]);
+      if(recent.rows[0])return sendError(res,409,"Você já denunciou esta comunidade nas últimas 24 horas.");
+      const reportId=crypto.randomUUID();
+      await db.query("INSERT INTO anitos_community_reports(id,reporter_id,community_id,reason,details) VALUES($1,$2,$3,$4,$5)",[reportId,req.user.id,req.params.id,reason,details]);
+      const devs=await db.query("SELECT id FROM anitos_users WHERE is_dev=true");
+      for(const dev of devs.rows)await db.query("INSERT INTO anitos_private_messages(id,recipient_id,sender_id,title,content,message_type) VALUES($1,$2,$3,$4,$5,'report')",
+        [crypto.randomUUID(),dev.id,req.user.id,"Denúncia de comunidade: "+community.rows[0].name,"Motivo: "+reason+"\n\nDetalhes: "+(details||"Não informados.")+"\n\nComunidade: "+community.rows[0].name+"\nID: "+req.params.id]);
+      auditSecurity(req,"moderation.community_report","success",{reportId,communityId:req.params.id});
+      return res.status(201).json({ok:true,message:"Denúncia enviada à equipe de moderação."});
+    }catch(err){console.error("[communities] Falha ao denunciar:",err.message);sendError(res,500,"Não foi possível enviar a denúncia.");}
   });
 
   app.post("/api/communities/:id/join",requireAuth,async(req,res)=>{
