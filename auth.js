@@ -1335,11 +1335,22 @@ function registerAuthRoutes(app, express, db) {
       return res.json({registered:true,publicKey:saved.rows[0].public_jwk,signingPublicKey:saved.rows[0].signing_jwk,fingerprint});
     }catch(err){console.error("[chat] Falha ao registrar chave:",err.message);return sendError(res,500,"Não foi possível registrar a chave E2EE.");}
   });
+  app.put("/api/chat/presence",requireAuth,async(req,res)=>{
+    const presence=String(req.body?.presence||"");
+    const allowed=new Set(["available","away","gaming","busy","dnd","invisible"]);
+    if(!hasOnlyKeys(req.body,["presence"])||!allowed.has(presence))return sendError(res,400,"Status de presença inválido.");
+    try{
+      const rateAllowed=await consumeRateLimit(db,"chat:presence:"+req.user.id,30,60_000);
+      if(!rateAllowed)return sendError(res,429,"Você alterou seu status muitas vezes. Aguarde um instante.");
+      await db.query("INSERT INTO anitos_chat_presence(user_id,last_seen,presence_status) VALUES($1,now(),$2) ON CONFLICT(user_id) DO UPDATE SET last_seen=now(),presence_status=EXCLUDED.presence_status",[req.user.id,presence]);
+      return res.json({presence});
+    }catch(err){console.error("[chat] Falha ao atualizar presença:",err.message);return sendError(res,500,"Não foi possível atualizar seu status.");}
+  });
   app.get("/api/chat/contacts",requireAuth,async(req,res)=>{
     try{
       await db.query("INSERT INTO anitos_chat_presence(user_id,last_seen) VALUES($1,now()) ON CONFLICT(user_id) DO UPDATE SET last_seen=now()",[req.user.id]);
       const result=await db.query(
-        "SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,k.public_jwk,k.signing_jwk,k.fingerprint,coalesce(p.last_seen>now()-interval '45 seconds',false) AS online "+
+        "SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,k.public_jwk,k.signing_jwk,k.fingerprint,(coalesce(p.last_seen>now()-interval '45 seconds',false) AND coalesce(p.presence_status,'available')<>'invisible') AS online,coalesce(p.presence_status,'available') AS presence "+
         "FROM friendships f JOIN anitos_users u ON u.id=CASE WHEN f.user_id_1=$1 THEN f.user_id_2 ELSE f.user_id_1 END "+
         "LEFT JOIN anitos_chat_keys k ON k.user_id=u.id LEFT JOIN anitos_chat_presence p ON p.user_id=u.id "+
         "WHERE (f.user_id_1=$1 OR f.user_id_2=$1) AND f.status='accepted' "+
