@@ -145,7 +145,7 @@ button{padding:6px 11px;background:var(--win);border-top:2px solid var(--light);
       <section class="orkut-box">
         <div class="orkut-box-title">buscar comunidades</div>
         <div class="orkut-box-content">
-          <form class="search-row" id="searchForm"><input id="communitySearch" type="search" maxlength="80" placeholder="Nome ou descrição da comunidade" aria-label="Nome ou descrição da comunidade"><button class="win-button" type="submit">Buscar</button></form>
+          <form class="search-row" id="searchForm"><input id="communitySearch" type="search" maxlength="80" placeholder="Nome, descrição ou palavras-chave" aria-label="Nome, descrição ou palavras-chave da comunidade"><button class="win-button" type="submit">Buscar</button></form>
         </div>
       </section>
       <section class="orkut-box">
@@ -263,7 +263,7 @@ async function loadCommunityDetail(id){
     const actions=document.getElementById("detailActions");actions.replaceChildren();
     if(community.is_owner||community.is_member){
       if(!community.is_owner){const leave=document.createElement("button");leave.className="win-button";leave.textContent="Sair da comunidade";leave.addEventListener("click",async()=>{leave.disabled=true;try{await api("/api/communities/"+encodeURIComponent(id)+"/membership",{method:"DELETE"});location.href="/community";}catch(e){setStatus("detailStatus",e.message);leave.disabled=false;}});actions.append(leave);}
-      else{const owner=document.createElement("span");owner.textContent="Você é o criador desta comunidade.";actions.append(owner);}
+      else{const owner=document.createElement("span");owner.textContent="Você é o criador desta comunidade.";actions.append(owner);const remove=document.createElement("button");remove.className="win-button";remove.textContent="Excluir comunidade";remove.addEventListener("click",async()=>{if(!window.confirm("Tem certeza de que deseja excluir esta comunidade? Esta ação é permanente e remove todos os membros e solicitações de entrada."))return;remove.disabled=true;try{await api("/api/communities/"+encodeURIComponent(id),{method:"DELETE"});location.replace("/community");}catch(error){setStatus("detailStatus",error.message);remove.disabled=false;}});actions.append(remove);}
     }else if(community.request_status==="pending"){const pending=document.createElement("span");pending.textContent="Sua solicitação está aguardando aprovação.";actions.append(pending);}
     else{const join=document.createElement("button");join.className="win-button";join.textContent=community.visibility==="private"?"Solicitar entrada":community.visibility==="secret"?"Entrar pelo convite":"Participar";join.addEventListener("click",async()=>{join.disabled=true;try{await api("/api/communities/"+encodeURIComponent(id)+"/join",{method:"POST",body:"{}"});await loadCommunityDetail(id);}catch(e){setStatus("detailStatus",e.message);join.disabled=false;}});actions.append(join);}
     const members=document.getElementById("detailMembers");members.replaceChildren();
