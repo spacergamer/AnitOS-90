@@ -127,7 +127,7 @@ app.get("/account",(_q,r)=>r.redirect(302,"/login.html"));
 app.get("/login.html",(_q,r)=>r.sendFile(path.join(__dirname,"public","login.html")));
 app.get("/home",(_q,r)=>{r.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");r.sendFile(path.join(__dirname,"public","home.html"));});
 app.get("/mailbox",(_q,r)=>r.sendFile(path.join(__dirname,"public","mail.html")));
-app.get("/chat",(_q,r)=>{r.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");r.sendFile(path.join(__dirname,"public","chat.html"));});
+app.get("/chat",(_q,r)=>{r.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");r.redirect(302,"/home?openChat=1");});
 app.get("/friends",(_q,r)=>r.sendFile(path.join(__dirname,"public","friends.html")));
 app.get("/community",(_q,r)=>r.sendFile(path.join(__dirname,"public","community.html")));
 app.get("/community/:id",(_q,r)=>r.sendFile(path.join(__dirname,"public","community.html")));
