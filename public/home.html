@@ -669,7 +669,42 @@ button:disabled{opacity:.6;cursor:wait}
   #anitopeChatWindow .secure{font-size:15px!important;white-space:normal!important;text-align:right!important}
   #anitopeChatWindow .hint{display:none!important}
   #anitopeChatWindow .statusbar span:last-child{display:none!important}
-}</style>
+}
+/* Ajustes finais do Anitope Live Messenger */
+body::before{z-index:10030!important}
+body::after{z-index:10029!important}
+.anitope-chat-window{
+  resize:both!important;overflow:hidden!important;
+  min-width:560px!important;min-height:380px!important;
+  max-width:calc(100vw - 16px)!important;max-height:calc(100vh - 16px)!important;
+}
+.anitope-chat-window.is-maximized{resize:none!important}
+#chatWindowTitlebar{cursor:move!important}
+#chatWindowTitlebar .win-controls button{
+  width:25px!important;height:23px!important;font:bold 19px 'VT323',monospace!important;
+}
+#chatWindowTitlebar .win-controls button:hover{filter:brightness(1.12)!important}
+#restoreChatWindow.restore-bar{
+  position:fixed!important;z-index:10020!important;right:16px!important;bottom:12px!important;
+  left:auto!important;top:auto!important;display:flex!important;align-items:center!important;
+  justify-content:space-between!important;gap:18px!important;min-width:230px!important;
+  padding:5px 7px 5px 10px!important;background:var(--win)!important;
+  color:#111!important;border:3px solid!important;
+  border-color:var(--light) var(--black) var(--black) var(--light)!important;
+  box-shadow:4px 4px 0 #0007!important;font:21px 'VT323',monospace!important;
+}
+#restoreChatWindow[hidden]{display:none!important}
+#restoreChatButton{
+  display:grid!important;place-items:center!important;width:28px!important;height:25px!important;
+  padding:0!important;background:var(--win)!important;color:#111!important;
+  border:2px outset #fff!important;font:bold 22px 'VT323',monospace!important;
+}
+@media(max-width:760px){
+  .anitope-chat-window{resize:none!important;min-width:0!important;min-height:0!important}
+  body::before{z-index:10030!important}
+  body::after{z-index:10029!important}
+}
+</style>
 </head>
 <body>
 <header class="site-window">
@@ -940,10 +975,10 @@ button:disabled{opacity:.6;cursor:wait}
 
 </main>
 
-<section id="anitopeChatWindow" class="anitope-chat-window" hidden aria-label="ANITOPE MSN">
+<section id="anitopeChatWindow" class="anitope-chat-window" hidden aria-label="Anitope Live Messenger">
 <main class="window">
-<div class="titlebar" id="chatWindowTitlebar"><img src="/img/as.png" alt=""><span>ANITOPE MSN — Bate-papo</span><span class="grow"></span><div class="win-controls"><button type="button" id="minimizeChatWindow" aria-label="Minimizar">_</button><button type="button" id="maximizeChatWindow" aria-label="Maximizar">□</button><button type="button" id="closeChatWindow" aria-label="Fechar">×</button></div></div>
-<div class="toolbar"><a href="/home">Arquivo</a><a href="/friends">Contatos</a><a href="#securityInfo">Privacidade</a><a href="/home">Ajuda</a></div>
+<div class="titlebar" id="chatWindowTitlebar"><img src="/img/as.png" alt=""><span>Anitope Live Messenger</span><span class="grow"></span><div class="win-controls"><button type="button" id="closeChatWindow" aria-label="Fechar">×</button><button type="button" id="maximizeChatWindow" aria-label="Tela cheia">+</button><button type="button" id="minimizeChatWindow" aria-label="Minimizar">−</button></div></div>
+<div class="toolbar"><a href="/home">Arquivo</a><a href="/friends">Contatos</a><a href="/home">Ajuda</a></div>
 <div id="notice" class="notice" role="status" hidden></div>
 <div class="chat-shell">
 <aside class="contacts msn-sidebar">
@@ -981,14 +1016,13 @@ button:disabled{opacity:.6;cursor:wait}
     </section>
   </div>
 </aside>
-<section class="conversation"><header class="conversation-head"><img id="activeAvatar" class="avatar" src="/img/as.png" alt=""><div class="conversation-title"><strong id="activeName">ANITOPE MSN</strong><small id="activeStatus">Selecione um contato para conversar.</small></div><div class="secure" id="secureStatus">● E2EE</div></header>
+<section class="conversation"><header class="conversation-head"><img id="activeAvatar" class="avatar" src="/img/as.png" alt=""><div class="conversation-title"><strong id="activeName">Anitope Live Messenger</strong><small id="activeStatus">Selecione um contato para conversar.</small></div></header>
 <div id="messages" class="messages" aria-live="polite"><div class="message-system">Suas conversas são privadas e criptografadas de ponta a ponta.</div></div>
 <form id="composer" class="composer"><textarea id="messageInput" maxlength="4000" placeholder="Digite sua mensagem..." disabled></textarea><div class="composer-foot"><span class="hint">Enter envia · Shift + Enter quebra a linha</span><button id="sendButton" type="submit" disabled>Enviar</button></div></form></section>
 </div>
-<div id="securityInfo" class="notice">Criptografia E2EE: o servidor armazena o conteúdo das mensagens cifrado, mas ainda vê quem conversa com quem e os horários. A chave privada permanece neste navegador. Compare as impressões digitais por outro canal confiável para confirmar a identidade do contato. A chave privada fica vinculada ao navegador onde foi criada. Limpar os dados do navegador ou trocar de dispositivo sem backup pode impedir a leitura do histórico. Esta versão ainda não oferece sigilo futuro perfeito (forward secrecy) e não passou por auditoria externa.<div id="ownFingerprint" class="fingerprint"></div><div id="peerFingerprint" class="fingerprint">Impressão digital do contato: —</div></div>
-<div class="statusbar"><span id="connectionStatus">Conectando ao ANITOPE NETWORK...</span><span>ANITOPE MSN / 1990–2026</span></div>
+<div class="statusbar"><span id="connectionStatus">Conectando ao ANITOPE NETWORK...</span></div>
 </main>
-<div id="restoreChatWindow" class="restore-bar" hidden><button type="button" id="restoreChatButton">ANITOPE MSN — Restaurar janela</button></div>
+<div id="restoreChatWindow" class="restore-bar" hidden><span>Amigos online (<span id="chatOnlineCount">0</span>)</span><button type="button" id="restoreChatButton" aria-label="Abrir Anitope Live Messenger" title="Abrir">+</button></div>
 </section>
 
 <div id="videoImmersiveBackdrop" class="video-immersive-backdrop" hidden aria-label="Vídeo em tela cheia">
@@ -1992,7 +2026,7 @@ loadOwnCampaigns();
   <script src="/moderation.js" defer></script>
 
 <script>
-(()=>{const shell=document.getElementById("anitopeChatWindow"),win=shell?.querySelector(".window"),bar=document.getElementById("chatWindowTitlebar"),open=document.getElementById("openChatButton"),min=document.getElementById("minimizeChatWindow"),max=document.getElementById("maximizeChatWindow"),close=document.getElementById("closeChatWindow"),restore=document.getElementById("restoreChatWindow"),restoreBtn=document.getElementById("restoreChatButton");if(!shell||!win||!bar)return;const desktop=()=>matchMedia("(min-width: 761px)").matches;let drag=null;function show(){shell.hidden=false;restore.hidden=true;shell.classList.remove("is-minimized");if(desktop()&&!shell.classList.contains("is-maximized")){shell.style.left="";shell.style.top="";shell.style.right="28px";shell.style.bottom="24px";} }function hide(){shell.hidden=true;shell.classList.remove("is-maximized","is-minimized");restore.hidden=true;}open?.addEventListener("click",show);min?.addEventListener("click",()=>{shell.hidden=true;shell.classList.add("is-minimized");restore.hidden=false;});restoreBtn?.addEventListener("click",show);max?.addEventListener("click",()=>{if(!desktop())return;shell.classList.toggle("is-maximized");if(!shell.classList.contains("is-maximized")){shell.style.left="";shell.style.top="";shell.style.right="28px";shell.style.bottom="24px";}});close?.addEventListener("click",hide);bar.addEventListener("pointerdown",e=>{if(!desktop()||e.target.closest("button")||shell.classList.contains("is-maximized"))return;const r=shell.getBoundingClientRect();shell.style.left=r.left+"px";shell.style.top=r.top+"px";shell.style.right="auto";shell.style.bottom="auto";drag={x:e.clientX-r.left,y:e.clientY-r.top};bar.setPointerCapture(e.pointerId);});bar.addEventListener("pointermove",e=>{if(!drag)return;shell.style.left=Math.max(0,Math.min(innerWidth-shell.offsetWidth,e.clientX-drag.x))+"px";shell.style.top=Math.max(0,Math.min(innerHeight-48,e.clientY-drag.y))+"px";});bar.addEventListener("pointerup",()=>drag=null);bar.addEventListener("pointercancel",()=>drag=null);addEventListener("resize",()=>{if(!desktop()){shell.classList.remove("is-maximized");shell.style.left="";shell.style.top="";shell.style.right="6px";shell.style.bottom="6px";}else if(!shell.hidden&&shell.style.left){shell.style.left=Math.max(0,Math.min(innerWidth-shell.offsetWidth,parseFloat(shell.style.left)))+"px";shell.style.top=Math.max(0,Math.min(innerHeight-48,parseFloat(shell.style.top)))+"px";}});if(new URLSearchParams(location.search).get("openChat")==="1"){show();history.replaceState(null,"",location.pathname+location.hash);}})();
+(()=>{const shell=document.getElementById("anitopeChatWindow"),bar=document.getElementById("chatWindowTitlebar"),open=document.getElementById("openChatButton"),min=document.getElementById("minimizeChatWindow"),max=document.getElementById("maximizeChatWindow"),close=document.getElementById("closeChatWindow"),restore=document.getElementById("restoreChatWindow"),restoreBtn=document.getElementById("restoreChatButton");if(!shell||!bar)return;const desktop=()=>matchMedia("(min-width: 761px)").matches;let drag=null;function show(){shell.hidden=false;restore.hidden=true;shell.classList.remove("is-minimized");}function hide(){shell.hidden=true;shell.classList.remove("is-maximized","is-minimized");restore.hidden=true;drag=null;}function minimize(){shell.hidden=true;shell.classList.add("is-minimized");restore.hidden=false;}function toggleMaximize(){if(!desktop())return;shell.classList.toggle("is-maximized");}open?.addEventListener("click",show);min?.addEventListener("click",minimize);restoreBtn?.addEventListener("click",show);max?.addEventListener("click",toggleMaximize);close?.addEventListener("click",hide);bar.addEventListener("pointerdown",e=>{if(!desktop()||e.target.closest("button")||shell.classList.contains("is-maximized")||shell.hidden)return;const r=shell.getBoundingClientRect();shell.style.left=r.left+"px";shell.style.top=r.top+"px";shell.style.right="auto";shell.style.bottom="auto";drag={x:e.clientX-r.left,y:e.clientY-r.top};bar.setPointerCapture(e.pointerId);});bar.addEventListener("pointermove",e=>{if(!drag)return;shell.style.left=Math.max(0,Math.min(innerWidth-shell.offsetWidth,e.clientX-drag.x))+"px";shell.style.top=Math.max(0,Math.min(innerHeight-48,e.clientY-drag.y))+"px";});bar.addEventListener("pointerup",()=>drag=null);bar.addEventListener("pointercancel",()=>drag=null);addEventListener("resize",()=>{if(!desktop()){shell.classList.remove("is-maximized");shell.style.left="";shell.style.top="";shell.style.right="6px";shell.style.bottom="6px";}});if(new URLSearchParams(location.search).get("openChat")==="1"){show();history.replaceState(null,"",location.pathname+location.hash);}})();
 </script>
 <script src="/chat.js" defer></script>
 </body>
