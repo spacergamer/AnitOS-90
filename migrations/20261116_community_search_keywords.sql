@@ -29,7 +29,7 @@ filtered AS (
 )
 UPDATE anitos_communities c
 SET search_keywords = COALESCE(
-  (SELECT array_agg(keyword ORDER BY keyword) FROM filtered f WHERE f.id=c.id),
+  (SELECT array_agg(keyword ORDER BY keyword) FROM (SELECT keyword FROM filtered f WHERE f.id=c.id ORDER BY keyword LIMIT 40) limited),
   '{}'::text[]
 );
 
