@@ -1365,7 +1365,7 @@ function registerAuthRoutes(app, express, db) {
   app.post("/api/chat/messages",requireAuth,async(req,res)=>{
     const username=typeof req.body?.recipientUsername==="string"?req.body.recipientUsername.trim().replace(/^@/,"").toLowerCase():"";
     const p=req.body?.payload;
-    const b64=value=>typeof value==="string"&&value.length>=16&&value.length<=12000&&/^[A-Za-z0-9_-]+$/.test(value);
+    const b64=value=>typeof value==="string"&&value.length>=16&&value.length<=30000&&/^[A-Za-z0-9_-]+$/.test(value);
     const validJwk=value=>isPlainObject(value)&&value.kty==="EC"&&value.crv==="P-256"&&typeof value.x==="string"&&typeof value.y==="string"&&value.d===undefined&&/^[A-Za-z0-9_-]{43}$/.test(value.x)&&/^[A-Za-z0-9_-]{43}$/.test(value.y);
     if(!hasOnlyKeys(req.body,["recipientUsername","payload"])||!isPlainObject(p)||!hasOnlyKeys(p,["version","ephemeralPublicKey","iv","ciphertext","senderWrapIv","senderWrappedKey","recipientWrapIv","recipientWrappedKey"])||p.version!==1||!validJwk(p.ephemeralPublicKey)||![p.iv,p.senderWrapIv,p.recipientWrapIv].every(v=>typeof v==="string"&&/^[A-Za-z0-9_-]{16}$/.test(v))||![p.ciphertext,p.senderWrappedKey,p.recipientWrappedKey].every(b64))return sendError(res,400,"O envelope criptografado é inválido.");
     try{
