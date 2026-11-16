@@ -144,6 +144,48 @@ button{padding:6px 11px;background:var(--win);border-top:2px solid var(--light);
  .community-profile-table td:first-child{width:36%}
  .community-mini-person img,.community-member-grid .album-photo{width:52px;height:52px}
 }
+
+
+/* Todos os controles do painel Comunidade à esquerda seguem os botões do Perfil. */
+.community-detail-layout .community-side-panel .community-side-actions button,
+.community-detail-layout .community-side-panel .community-view-nav .profile-menu-item{
+  display:block;
+  box-sizing:border-box;
+  width:100%;
+  min-height:0;
+  padding:5px 9px;
+  border:1px solid #999;
+  border-radius:0;
+  background:#e5e5e5;
+  color:var(--blue);
+  font:20px 'VT323',monospace;
+  font-weight:normal;
+  line-height:normal;
+  text-align:left;
+  text-decoration:none;
+  cursor:pointer;
+}
+.community-detail-layout .community-side-panel .community-side-actions button:hover,
+.community-detail-layout .community-side-panel .community-view-nav .profile-menu-item:hover{
+  background:#fff;
+  color:#000080;
+  text-decoration:underline;
+}
+.community-detail-layout .community-side-panel .community-side-actions button:active,
+.community-detail-layout .community-side-panel .community-view-nav .profile-menu-item:active{
+  border:1px solid #999;
+}
+.community-detail-layout .community-side-panel .community-view-nav .profile-menu-item.active{
+  border-left:1px solid #999;
+  background:#e5e5e5;
+  color:var(--blue);
+  font-weight:normal;
+  text-decoration:none;
+}
+.community-detail-layout .community-side-panel .community-side-actions{
+  gap:3px;
+}
+
 </style>
 <style id="profiles-visual-parity">
 :root{--win:#c0c0c0;--light:#fff;--dark:#808080;--black:#000;--blue:#000080;--cyan:#05ffa1;--teal:#008080}
