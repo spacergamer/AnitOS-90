@@ -149,7 +149,7 @@ function setupMessengerWindow(){
   show();history.replaceState(null,"",location.pathname+location.hash);
  }
 }
-async function start(){try{if(!crypto.subtle||!indexedDB)throw new Error("Este navegador não oferece os recursos necessários para criptografia segura.");const auth=await api("/api/auth/me");me=auth.user;if(!me?.username)throw new Error("Entre em sua conta para usar o ANITOPE MSN.");renderOwnMsnProfile();const mine=await api("/api/chat/keys/me");identity=await getIdentity(mine.publicKey?{publicKey:mine.publicKey,signingPublicKey:mine.signingPublicKey,fingerprint:mine.fingerprint}:null);await refreshContacts();setupMsnSidebar();pollTimer=setInterval(()=>{if(active)refreshMessages();},2500);contactTimer=setInterval(refreshContacts,10000);}catch(err){showNotice(err.message,true);$("connectionStatus").textContent="Não foi possível iniciar";}}
+async function start(){try{const auth=await api("/api/auth/me");me=auth.user;if(!me?.username)throw new Error("Entre em sua conta para usar o ANITOPE MSN.");renderOwnMsnProfile();await refreshContacts();setupMsnSidebar();contactTimer=setInterval(refreshContacts,10000);if(!crypto.subtle||!indexedDB)throw new Error("Este navegador não oferece os recursos necessários para criptografia segura.");const mine=await api("/api/chat/keys/me");identity=await getIdentity(mine.publicKey?{publicKey:mine.publicKey,signingPublicKey:mine.signingPublicKey,fingerprint:mine.fingerprint}:null);pollTimer=setInterval(()=>{if(active)refreshMessages();},2500);}catch(err){showNotice(err.message,true);$("connectionStatus").textContent="Mensagens não disponíveis";}}
 window.addEventListener("beforeunload",()=>{clearInterval(pollTimer);clearInterval(contactTimer);});
 start();
 })();
