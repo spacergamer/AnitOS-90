@@ -688,13 +688,14 @@ body::after{z-index:10029!important}
 #chatWindowTitlebar .win-controls button:hover{filter:brightness(1.12)!important}
 #restoreChatWindow.restore-bar{
   position:fixed!important;z-index:10040!important;right:16px!important;bottom:12px!important;
-  left:auto!important;top:auto!important;display:flex!important;align-items:center!important;
+  left:auto!important;top:auto!important;display:none!important;align-items:center!important;
   justify-content:space-between!important;gap:18px!important;min-width:230px!important;
   padding:5px 7px 5px 10px!important;background:var(--win)!important;
   color:#111!important;border:3px solid!important;
   border-color:var(--light) var(--black) var(--black) var(--light)!important;
   box-shadow:4px 4px 0 #0007!important;font:21px 'VT323',monospace!important;
 }
+#restoreChatWindow.restore-bar.is-visible{display:flex!important}
 #restoreChatWindow[hidden]{display:none!important}
 #restoreChatButton{
   display:grid!important;place-items:center!important;width:28px!important;height:25px!important;
@@ -1024,7 +1025,7 @@ body::after{z-index:10029!important}
 </div>
 <span id="connectionStatus" hidden aria-live="polite">Conectando ao ANITOPE NETWORK...</span>
 </main>
-<div id="restoreChatWindow" class="restore-bar" hidden><span>Amigos online (<span id="chatOnlineCount">0</span>)</span><button type="button" id="restoreChatButton" aria-label="Abrir Anitope Live Messenger" title="Abrir">+</button></div>
+<div id="restoreChatWindow" class="restore-bar" aria-hidden="true"><span>Amigos online (<span id="chatOnlineCount">0</span>)</span><button type="button" id="restoreChatButton" aria-label="Abrir Anitope Live Messenger" title="Abrir">+</button></div>
 </section>
 
 <div id="videoImmersiveBackdrop" class="video-immersive-backdrop" hidden aria-label="Vídeo em tela cheia">
