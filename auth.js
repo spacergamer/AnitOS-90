@@ -1314,6 +1314,76 @@ function registerAuthRoutes(app, express, db) {
     }catch(err){console.error("[social] Falha ao listar relações:",err.message);sendError(res,500,"Não foi possível carregar seus relacionamentos.");}
   });
 
+  // ANITOPE MSN: o servidor recebe e armazena somente envelopes cifrados.
+  app.get("/api/chat/keys/me",requireAuth,async(req,res)=>{
+    try{
+      const result=await db.query("SELECT public_jwk,fingerprint FROM anitos_chat_keys WHERE user_id=$1",[req.user.id]);
+      return res.json({publicKey:result.rows[0]?.public_jwk||null,fingerprint:result.rows[0]?.fingerprint||null});
+    }catch(err){console.error("[chat] Falha ao consultar chave:",err.message);return sendError(res,500,"Não foi possível consultar a chave E2EE.");}
+  });
+  app.put("/api/chat/keys",requireAuth,async(req,res)=>{
+    const key=req.body?.publicKey;
+    if(!hasOnlyKeys(req.body,["publicKey"])||!isPlainObject(key)||key.kty!=="EC"||key.crv!=="P-256"||typeof key.x!=="string"||typeof key.y!=="string"||key.d!==undefined||!/^[A-Za-z0-9_-]{43}$/.test(key.x)||!/^[A-Za-z0-9_-]{43}$/.test(key.y))return sendError(res,400,"A chave pública E2EE é inválida.");
+    try{
+      const fingerprint=crypto.createHash("sha256").update(Buffer.from(key.x+key.y,"base64url")).digest("hex");
+      await db.query("INSERT INTO anitos_chat_keys(user_id,public_jwk,fingerprint) VALUES($1,$2,$3) ON CONFLICT(user_id) DO NOTHING",[req.user.id,JSON.stringify({kty:"EC",crv:"P-256",x:key.x,y:key.y,ext:true,key_ops:[]}),fingerprint]);
+      const saved=await db.query("SELECT public_jwk,fingerprint FROM anitos_chat_keys WHERE user_id=$1",[req.user.id]);
+      if(saved.rows[0]?.fingerprint!==fingerprint)return sendError(res,409,"Esta conta já possui outra chave E2EE. A chave existente não foi substituída.");
+      return res.json({registered:true,publicKey:saved.rows[0].public_jwk,fingerprint});
+    }catch(err){console.error("[chat] Falha ao registrar chave:",err.message);return sendError(res,500,"Não foi possível registrar a chave E2EE.");}
+  });
+  app.get("/api/chat/contacts",requireAuth,async(req,res)=>{
+    try{
+      await db.query("INSERT INTO anitos_chat_presence(user_id,last_seen) VALUES($1,now()) ON CONFLICT(user_id) DO UPDATE SET last_seen=now()",[req.user.id]);
+      const result=await db.query(
+        "SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,k.public_jwk,k.fingerprint,coalesce(p.last_seen>now()-interval '45 seconds',false) AS online "+
+        "FROM friendships f JOIN anitos_users u ON u.id=CASE WHEN f.user_id_1=$1 THEN f.user_id_2 ELSE f.user_id_1 END "+
+        "LEFT JOIN anitos_chat_keys k ON k.user_id=u.id LEFT JOIN anitos_chat_presence p ON p.user_id=u.id "+
+        "WHERE (f.user_id_1=$1 OR f.user_id_2=$1) AND f.status='accepted' "+
+        "ORDER BY online DESC,display_name ASC LIMIT 300",[req.user.id]
+      );
+      return res.json({contacts:result.rows});
+    }catch(err){console.error("[chat] Falha ao listar contatos:",err.message);return sendError(res,500,"Não foi possível carregar os contatos.");}
+  });
+  app.get("/api/chat/messages/:username",requireAuth,async(req,res)=>{
+    try{
+      const target=await findSocialUser(req.params.username);
+      if(!target)return sendError(res,404,"Contato não encontrado.");
+      if(target.id===req.user.id)return sendError(res,400,"Conversa inválida.");
+      const relation=await getFriendship(req.user.id,target.id);
+      if(!relation||relation.status!=="accepted")return sendError(res,403,"O bate-papo está disponível somente entre amigos.");
+      const result=await db.query(
+        "SELECT id,sender_id,recipient_id,payload,created_at FROM ("+
+        "SELECT id,sender_id,recipient_id,payload,created_at FROM anitos_chat_messages "+
+        "WHERE (sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1) "+
+        "ORDER BY created_at DESC LIMIT 150) conversation ORDER BY created_at ASC",
+        [req.user.id,target.id]
+      );
+      return res.json({messages:result.rows});
+    }catch(err){console.error("[chat] Falha ao carregar conversa:",err.message);return sendError(res,500,"Não foi possível carregar as mensagens.");}
+  });
+  app.post("/api/chat/messages",requireAuth,async(req,res)=>{
+    const username=typeof req.body?.recipientUsername==="string"?req.body.recipientUsername.trim().replace(/^@/,"").toLowerCase():"";
+    const p=req.body?.payload;
+    const b64=value=>typeof value==="string"&&value.length>=16&&value.length<=12000&&/^[A-Za-z0-9_-]+$/.test(value);
+    const validJwk=value=>isPlainObject(value)&&value.kty==="EC"&&value.crv==="P-256"&&typeof value.x==="string"&&typeof value.y==="string"&&value.d===undefined&&/^[A-Za-z0-9_-]{43}$/.test(value.x)&&/^[A-Za-z0-9_-]{43}$/.test(value.y);
+    if(!hasOnlyKeys(req.body,["recipientUsername","payload"])||!isPlainObject(p)||!hasOnlyKeys(p,["version","ephemeralPublicKey","iv","ciphertext","senderWrapIv","senderWrappedKey","recipientWrapIv","recipientWrappedKey"])||p.version!==1||!validJwk(p.ephemeralPublicKey)||![p.iv,p.senderWrapIv,p.recipientWrapIv].every(v=>typeof v==="string"&&/^[A-Za-z0-9_-]{16}$/.test(v))||![p.ciphertext,p.senderWrappedKey,p.recipientWrappedKey].every(b64))return sendError(res,400,"O envelope criptografado é inválido.");
+    try{
+      const target=await findSocialUser(username);
+      if(!target)return sendError(res,404,"Destinatário não encontrado.");
+      if(target.id===req.user.id)return sendError(res,400,"Não é possível enviar uma mensagem para si mesmo.");
+      const relation=await getFriendship(req.user.id,target.id);
+      if(!relation||relation.status!=="accepted")return sendError(res,403,"Só é possível conversar com amigos.");
+      const keys=await db.query("SELECT user_id FROM anitos_chat_keys WHERE user_id=ANY($1::text[])",[[req.user.id,target.id]]);
+      if(keys.rows.length!==2)return sendError(res,409,"Ambos os participantes precisam ativar o ANITOPE MSN antes de conversar.");
+      const allowed=await consumeRateLimit(db,"chat:send:"+req.user.id,40,60_000);
+      if(!allowed)return sendError(res,429,"Você enviou mensagens demais. Aguarde um instante.");
+      const id=crypto.randomUUID();
+      const result=await db.query("INSERT INTO anitos_chat_messages(id,sender_id,recipient_id,payload) VALUES($1,$2,$3,$4) RETURNING id,sender_id,recipient_id,payload,created_at",[id,req.user.id,target.id,JSON.stringify(p)]);
+      return res.status(201).json({message:result.rows[0]});
+    }catch(err){console.error("[chat] Falha ao enviar mensagem:",err.message);return sendError(res,500,"Não foi possível enviar a mensagem.");}
+  });
+
   app.post("/api/blocks/:username",requireAuth,async(req,res)=>{
     try{
       const target=await findSocialUser(req.params.username);
