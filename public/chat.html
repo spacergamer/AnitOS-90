@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ANITOPE MSN — Bate-papo</title>
+<link rel="icon" href="/img/as.ico" sizes="any"><link rel="apple-touch-icon" href="/img/as.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{--win:#c0c0c0;--light:#fff;--dark:#808080;--black:#000;--blue:#000080;--teal:#008080;--font:'VT323',"MS Sans Serif",Tahoma,sans-serif}
+*{box-sizing:border-box}html{min-height:100%;background:var(--teal)}
+body{margin:0;min-height:100vh;background:linear-gradient(180deg,#008080 0%,#004d55 48%,#000033 100%);color:#000;font:21px/1.12 var(--font);-webkit-font-smoothing:none}
+body:before,body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:20}
+body:before{background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.17) 50%);background-size:100% 4px}
+.site{position:relative;z-index:1;width:min(1120px,100%);margin:auto;padding:18px}
+.site-head{display:flex;align-items:center;gap:12px;background:var(--win);padding:6px;border:2px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px #dfdfdf}
+.logo{width:54px;height:54px;object-fit:contain}.brand{min-width:0;flex:1}.brand img{display:block;max-width:min(280px,100%);max-height:34px;object-fit:contain;object-position:left center}.brand small{display:block;margin-top:3px;font-size:17px}
+.top-links{display:flex;gap:5px;flex-wrap:wrap}.top-links a{color:#000;text-decoration:none;padding:4px 8px;background:var(--win);border:2px solid;border-color:var(--light) var(--black) var(--black) var(--light)}
+.window{margin-top:14px;background:var(--win);padding:3px;border:2px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px #dfdfdf}
+.titlebar{display:flex;align-items:center;gap:8px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;padding:5px 8px;font-weight:bold;text-shadow:1px 1px #000}
+.titlebar img{width:22px;height:22px;object-fit:contain}.titlebar .grow{flex:1}.win-controls{display:flex;gap:3px}.win-controls span{width:21px;height:20px;display:grid;place-items:center;background:var(--win);color:#000;border:2px solid;border-color:var(--light) var(--black) var(--black) var(--light);font: bold 16px Arial}
+.toolbar{display:flex;gap:14px;padding:7px 8px;border-bottom:1px solid #999;background:#eee;font-size:18px}.toolbar a{color:#000;text-decoration:none}.toolbar a:hover{text-decoration:underline}
+.chat-shell{display:grid;grid-template-columns:270px minmax(0,1fr);gap:8px;padding:9px;min-height:590px}
+.contacts,.conversation{min-width:0;background:#fff;border:2px inset #808080}
+.section-title{padding:5px 7px;background:#e8e8e8;border-bottom:1px solid #aaa;font-weight:bold}
+.contact-tools{padding:7px}.contact-tools input{width:100%;padding:5px 7px;font:19px var(--font);border:2px inset #888}
+.contact-list{max-height:490px;overflow:auto;padding:4px}
+.contact{width:100%;display:flex;gap:9px;align-items:center;text-align:left;padding:6px;background:#fff;border:1px solid transparent;font:19px var(--font);cursor:pointer}
+.contact:hover{background:#e8f2ff;border-color:#9ab4d4}.contact.active{background:#d9e8fb;border:1px solid #6688b2}
+.avatar{width:38px;height:38px;flex:0 0 38px;object-fit:cover;background:#ddd;border:1px solid #888}
+.contact-info{min-width:0;flex:1}.contact-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.contact-status{display:block;color:#666;font-size:16px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#999;margin-right:4px}.dot.online{background:#22a447}
+.conversation{display:flex;flex-direction:column}.conversation-head{display:flex;align-items:center;gap:10px;padding:8px;border-bottom:1px solid #aaa;background:#f5f5f5;min-height:60px}.conversation-head .avatar{width:42px;height:42px}.conversation-title{min-width:0;flex:1}.conversation-title strong{display:block;font-size:23px}.conversation-title small{display:block;font-size:16px;color:#555}.secure{font-size:16px;color:#176b27;white-space:nowrap}
+.messages{flex:1;min-height:320px;max-height:450px;overflow:auto;padding:10px;background:#fff}
+.message{margin:0 0 12px;overflow-wrap:anywhere}.message-meta{font-size:16px;color:#555;margin-bottom:2px}.message-meta strong{color:#000080}.message-body{white-space:pre-wrap;font-size:21px}.message.own .message-meta strong{color:#087b3a}.message-system{color:#555;font-size:18px;text-align:center;padding:18px}
+.composer{padding:8px;border-top:1px solid #aaa;background:#eee}.composer textarea{display:block;width:100%;height:74px;resize:vertical;padding:6px;border:2px inset #888;background:#fff;color:#000;font:21px var(--font)}
+.composer-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:7px;flex-wrap:wrap}.hint{font-size:16px;color:#555}
+button,.btn{cursor:pointer;padding:5px 13px;font:20px var(--font);background:var(--win);color:#000;border:0;border-top:2px solid var(--light);border-left:2px solid var(--light);border-right:2px solid var(--black);border-bottom:2px solid var(--black);box-shadow:inset -1px -1px var(--dark),inset 1px 1px #dfdfdf}
+button:active{border-color:var(--black) var(--light) var(--light) var(--black);box-shadow:inset 1px 1px var(--dark)}button:disabled{color:#777;cursor:default}
+.statusbar{display:flex;justify-content:space-between;gap:10px;padding:5px 8px;border-top:1px solid #fff;background:#eee;font-size:16px;color:#444}
+.notice{margin:9px;padding:8px;background:#fff8d8;border:1px solid #c8a84c;font-size:18px}.notice.error{background:#ffe3e3;border-color:#c66}.notice[hidden]{display:none}
+.empty{padding:28px 12px;text-align:center;color:#555}.fingerprint{font-size:15px;overflow-wrap:anywhere;color:#555}
+@media(max-width:720px){.site{padding:8px}.site-head{flex-wrap:wrap}.top-links{width:100%}.chat-shell{grid-template-columns:1fr;min-height:0}.contacts{max-height:230px}.contact-list{max-height:165px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.conversation{min-height:520px}.messages{max-height:none}.secure{white-space:normal;text-align:right}}
+</style>
+</head>
+<body>
+<div class="site">
+<header class="site-head"><img class="logo" src="/img/as.png" alt="Anitope Science"><div class="brand"><img src="/img/ANET_LOGO.png" alt="Anitope Network"><small>A Ciência Salvando Vidas desde 1972.</small></div><nav class="top-links"><a href="/home">Início</a><a href="/profiles">Perfil</a><a href="/friends">Amigos</a><a href="/mailbox">Correio</a></nav></header>
+<main class="window">
+<div class="titlebar"><img src="/img/as.png" alt=""><span>ANITOPE MSN — Bate-papo</span><span class="grow"></span><div class="win-controls" aria-hidden="true"><span>_</span><span>□</span><span>×</span></div></div>
+<div class="toolbar"><a href="/home">Arquivo</a><a href="/friends">Contatos</a><a href="#securityInfo">Privacidade</a><a href="/home">Ajuda</a></div>
+<div id="notice" class="notice" role="status" hidden></div>
+<div class="chat-shell">
+<aside class="contacts"><div class="section-title">Meus contatos</div><div class="contact-tools"><input id="contactSearch" type="search" placeholder="Localizar contato..." aria-label="Localizar contato"></div><div id="contactList" class="contact-list"><div class="empty">Carregando contatos...</div></div></aside>
+<section class="conversation"><header class="conversation-head"><img id="activeAvatar" class="avatar" src="/img/as.png" alt=""><div class="conversation-title"><strong id="activeName">ANITOPE MSN</strong><small id="activeStatus">Selecione um contato para conversar.</small></div><div class="secure" id="secureStatus">● E2EE</div></header>
+<div id="messages" class="messages" aria-live="polite"><div class="message-system">Suas conversas são privadas e criptografadas de ponta a ponta.</div></div>
+<form id="composer" class="composer"><textarea id="messageInput" maxlength="4000" placeholder="Digite sua mensagem..." disabled></textarea><div class="composer-foot"><span class="hint">Enter envia · Shift + Enter quebra a linha</span><button id="sendButton" type="submit" disabled>Enviar</button></div></form></section>
+</div>
+<div id="securityInfo" class="notice">Criptografia E2EE: o servidor guarda apenas mensagens cifradas. A chave privada permanece neste navegador. A versão inicial usa uma chave por conta e navegador; limpar os dados do navegador ou trocar de dispositivo sem backup pode impedir a leitura do histórico.</div>
+<div class="statusbar"><span id="connectionStatus">Conectando ao ANITOPE NETWORK...</span><span>ANITOPE MSN / 1990–2026</span></div>
+</main>
+</div>
+<script src="/chat.js" defer></script>
+</body></html>
