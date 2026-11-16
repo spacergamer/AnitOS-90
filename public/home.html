@@ -335,6 +335,74 @@ button:disabled{opacity:.6;cursor:wait}
 #chatWindowTitlebar .grow{flex:1}
 #chatWindowTitlebar .win-controls{display:flex;gap:3px}
 #chatWindowTitlebar .win-controls button{width:23px;height:22px;padding:0;display:grid;place-items:center;font:bold 17px Arial}
+
+/* ANITOPE MSN — painel de contatos no estilo Messenger */
+#anitopeChatWindow .chat-shell{grid-template-columns:clamp(270px,29%,340px) minmax(0,1fr);gap:8px;padding:8px}
+#anitopeChatWindow .msn-sidebar{background:#e8eef5;overflow:hidden}
+#anitopeChatWindow .msn-profile{padding:8px;background:linear-gradient(180deg,#f7fbff,#dce8f4);border-bottom:1px solid #9aafc4}
+#anitopeChatWindow .msn-profile-banner{height:78px;overflow:hidden;background:linear-gradient(110deg,#008080,#000080);border:1px solid #8295a8}
+#anitopeChatWindow .msn-profile-banner img{display:block;width:100%;height:100%;object-fit:cover}
+#anitopeChatWindow .msn-profile-identity{display:flex;align-items:center;gap:10px;margin-top:-24px;padding:0 7px;position:relative}
+#anitopeChatWindow .msn-profile-avatar{width:70px;height:70px;flex:0 0 70px;object-fit:cover;background:#ddd;border:3px solid #fff;box-shadow:0 1px 4px #0007}
+#anitopeChatWindow .msn-profile-copy{display:grid;gap:2px;min-width:0;flex:1;padding-top:24px}
+#anitopeChatWindow .msn-profile-copy>strong{font-size:23px;line-height:1.05;overflow-wrap:anywhere}
+#anitopeChatWindow .msn-profile-copy>span{font-size:16px;color:#526170;overflow-wrap:anywhere}
+#anitopeChatWindow .msn-presence-label{margin:2px 0 0;font-size:15px;color:#526170;font-weight:normal}
+#anitopeChatWindow #chatPresence{width:100%;min-width:0;padding:2px 5px;background:#fff;border:1px solid #9ba9b7;font:17px 'VT323',monospace}
+#anitopeChatWindow .msn-contact-actions{display:flex;align-items:center;gap:5px;padding:8px;background:#dce5ee;border-bottom:1px solid #aab8c6}
+#anitopeChatWindow .msn-contact-actions input{min-width:0;flex:1;height:34px;padding:5px 10px;border:1px solid #9ba9b7;border-radius:16px;background:#fff;font:18px 'VT323',monospace}
+#anitopeChatWindow .msn-contact-actions button{width:34px;height:34px;flex:0 0 34px;padding:0;border-radius:50%;background:linear-gradient(#fff,#dce8f4);border:1px solid #8b9eaf;font:bold 25px/28px Arial;color:#174c78}
+#anitopeChatWindow .msn-sidebar-sections{flex:1;min-height:0;overflow:auto;background:#f4f7fa}
+#anitopeChatWindow .msn-list-section{border-bottom:1px solid #c2ccd6}
+#anitopeChatWindow .msn-section-toggle{display:flex;align-items:center;gap:5px;width:100%;padding:7px 9px;border:0;background:linear-gradient(#f9fbfd,#dce5ed);text-align:left;font-weight:bold;color:#263c52}
+#anitopeChatWindow .msn-section-toggle:hover{background:#e9f2fa}
+#anitopeChatWindow .msn-section-toggle[aria-expanded="false"] .msn-chevron{transform:rotate(-90deg)}
+#anitopeChatWindow .msn-chevron{display:inline-block;width:12px;color:#466783;transition:transform .12s}
+#anitopeChatWindow .msn-section-content[hidden]{display:none}
+#anitopeChatWindow .msn-section-content{padding:4px 6px 7px}
+#anitopeChatWindow .msn-global-room{display:flex;align-items:center;gap:9px;padding:7px 6px;color:#1c3854;text-decoration:none}
+#anitopeChatWindow .msn-global-room:hover{background:#e4eef8;text-decoration:none}
+#anitopeChatWindow .msn-group-icon{display:grid;place-items:center;width:34px;height:34px;background:#d4e2ef;border:1px solid #9eb2c6;color:#24547c;font-size:23px}
+#anitopeChatWindow .msn-global-room strong,#anitopeChatWindow .msn-global-room small{display:block}
+#anitopeChatWindow .msn-global-room small{font-size:15px;color:#627487}
+#anitopeChatWindow .msn-discover-link{display:block;padding:4px 6px 2px;color:#24618f;font-size:17px;text-decoration:underline}
+#anitopeChatWindow .msn-empty{margin:0;padding:12px 8px;color:#667687;font-size:17px;line-height:1.2;text-align:center}
+#anitopeChatWindow .msn-sidebar .contact-list{padding:2px;overflow:visible}
+#anitopeChatWindow .msn-sidebar .contact{gap:8px;padding:6px;border-bottom:1px solid #e0e6ec;background:transparent}
+#anitopeChatWindow .msn-sidebar .contact:hover,#anitopeChatWindow .msn-sidebar .contact.active{background:#dceafa;border-color:#b2cbe3}
+#anitopeChatWindow .msn-sidebar .contact[draggable="true"]{cursor:grab}
+#anitopeChatWindow .msn-sidebar .contact .avatar{width:39px;height:39px;flex-basis:39px;border-radius:3px;border:1px solid #aab8c6}
+#anitopeChatWindow .msn-sidebar .contact-name{font-size:19px;color:#263c52}
+#anitopeChatWindow .msn-sidebar .contact-status{font-size:15px;color:#687887}
+#anitopeChatWindow .msn-sidebar .dot{width:8px;height:8px}
+#anitopeChatWindow .msn-sidebar .dot.online{background:#36a653}
+#anitopeChatWindow .msn-favorites-drop{min-height:58px;border:1px dashed transparent}
+#anitopeChatWindow .msn-favorites-drop.drag-over{background:#e1edf8;border:1px dashed #5784ad}
+#anitopeChatWindow .msn-favorites-drop .msn-empty{padding:10px 6px}
+#anitopeChatWindow .msn-contacts-section .msn-section-content{padding-bottom:10px}
+@media(max-width:760px){
+ #anitopeChatWindow .chat-shell{grid-template-columns:1fr;grid-template-rows:minmax(0,42%) minmax(0,1fr)}
+ #anitopeChatWindow .msn-sidebar{max-height:none}
+ #anitopeChatWindow .msn-profile-banner{height:48px}
+ #anitopeChatWindow .msn-profile-identity{margin-top:-19px}
+ #anitopeChatWindow .msn-profile-avatar{width:54px;height:54px;flex-basis:54px}
+ #anitopeChatWindow .msn-profile-copy{padding-top:20px;grid-template-columns:1fr auto;align-items:center}
+ #anitopeChatWindow .msn-profile-copy>strong{font-size:20px}
+ #anitopeChatWindow .msn-presence-label{display:none}
+ #anitopeChatWindow #chatPresence{grid-column:2;grid-row:1/3;max-width:125px}
+ #anitopeChatWindow .msn-sidebar-sections{display:grid;grid-template-columns:1fr 1fr;overflow:auto}
+ #anitopeChatWindow .msn-contacts-section{grid-column:1/-1}
+ #anitopeChatWindow .msn-list-section{min-width:0}
+ #anitopeChatWindow .msn-sidebar .contact-list{max-height:120px;overflow:auto}
+ #anitopeChatWindow .msn-global-room small{display:none}
+}
+@media(max-width:460px){
+ #anitopeChatWindow .msn-sidebar-sections{grid-template-columns:1fr}
+ #anitopeChatWindow .msn-contacts-section{grid-column:auto}
+ #anitopeChatWindow .msn-profile-copy{grid-template-columns:1fr}
+ #anitopeChatWindow #chatPresence{grid-column:1;grid-row:auto;max-width:none}
+ #anitopeChatWindow .msn-sidebar .contact-list{max-height:90px}
+}
 #anitopeChatWindow .toolbar{display:flex;gap:14px;padding:7px 8px;border-bottom:1px solid #999;background:#eee;font-size:18px}
 #anitopeChatWindow .toolbar a{color:#111;text-decoration:none}
 #anitopeChatWindow .notice{margin:7px;padding:7px;background:#fff8d8;border:1px solid #c8a84c;font-size:17px}
@@ -658,7 +726,41 @@ button:disabled{opacity:.6;cursor:wait}
 <div class="toolbar"><a href="/home">Arquivo</a><a href="/friends">Contatos</a><a href="#securityInfo">Privacidade</a><a href="/home">Ajuda</a></div>
 <div id="notice" class="notice" role="status" hidden></div>
 <div class="chat-shell">
-<aside class="contacts"><div class="section-title">Meus contatos</div><div class="contact-tools"><input id="contactSearch" type="search" placeholder="Localizar contato..." aria-label="Localizar contato"></div><div id="contactList" class="contact-list"><div class="empty">Carregando contatos...</div></div></aside>
+<aside class="contacts msn-sidebar">
+  <section class="msn-profile">
+    <div class="msn-profile-banner"><img id="chatProfileBanner" alt=""></div>
+    <div class="msn-profile-identity">
+      <img id="chatProfileAvatar" class="msn-profile-avatar" src="/img/as.png" alt="">
+      <div class="msn-profile-copy"><strong id="chatProfileName">Carregando perfil...</strong><span id="chatProfileHandle"></span>
+        <label class="msn-presence-label" for="chatPresence">Status</label>
+        <select id="chatPresence" aria-label="Status de presença">
+          <option value="available">Disponível</option><option value="away">Ausente</option><option value="gaming">Jogando</option><option value="busy">Indisponível</option><option value="dnd">Não perturbe</option><option value="invisible">Invisível</option>
+        </select>
+      </div>
+    </div>
+  </section>
+  <div class="msn-contact-actions">
+    <input id="contactSearch" type="search" placeholder="Pesquisar contatos..." aria-label="Pesquisar contatos...">
+    <button type="button" id="createChatGroup" title="Criar grupo" aria-label="Criar grupo">+</button>
+  </div>
+  <div class="msn-sidebar-sections">
+    <section class="msn-list-section">
+      <button class="msn-section-toggle" type="button" data-section="groups" aria-expanded="true"><span class="msn-chevron">⌄</span> Grupos <span id="chatGroupCount">(1)</span></button>
+      <div class="msn-section-content" id="chatGroupsSection">
+        <a class="msn-global-room" href="/community"><span class="msn-group-icon">▣</span><span><strong>Sala Global</strong><small>Comunidades do ANITOPE NETWORK</small></span></a>
+        <a class="msn-discover-link" href="/community">Procurar comunidades...</a>
+      </div>
+    </section>
+    <section class="msn-list-section">
+      <button class="msn-section-toggle" type="button" data-section="favorites" aria-expanded="true"><span class="msn-chevron">⌄</span> Favoritos <span id="chatFavoriteCount">(0)</span></button>
+      <div class="msn-section-content" id="chatFavoritesSection"><div id="chatFavorites" class="contact-list msn-favorites-drop"><p class="msn-empty">Arraste aqui seus contatos favoritos, ou adicione-os da sua lista de contatos.</p></div></div>
+    </section>
+    <section class="msn-list-section msn-contacts-section">
+      <button class="msn-section-toggle" type="button" data-section="contacts" aria-expanded="true"><span class="msn-chevron">⌄</span> Seus Contatos <span id="chatContactCount">(0)</span></button>
+      <div class="msn-section-content" id="chatContactsSection"><div id="contactList" class="contact-list"><div class="empty">Carregando contatos...</div></div></div>
+    </section>
+  </div>
+</aside>
 <section class="conversation"><header class="conversation-head"><img id="activeAvatar" class="avatar" src="/img/as.png" alt=""><div class="conversation-title"><strong id="activeName">ANITOPE MSN</strong><small id="activeStatus">Selecione um contato para conversar.</small></div><div class="secure" id="secureStatus">● E2EE</div></header>
 <div id="messages" class="messages" aria-live="polite"><div class="message-system">Suas conversas são privadas e criptografadas de ponta a ponta.</div></div>
 <form id="composer" class="composer"><textarea id="messageInput" maxlength="4000" placeholder="Digite sua mensagem..." disabled></textarea><div class="composer-foot"><span class="hint">Enter envia · Shift + Enter quebra a linha</span><button id="sendButton" type="submit" disabled>Enviar</button></div></form></section>
