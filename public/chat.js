@@ -1,0 +1,71 @@
+(()=>{"use strict";
+const $=id=>document.getElementById(id);
+const enc=new TextEncoder(),dec=new TextDecoder();
+let me=null,contacts=[],active=null,identity=null,conversationRows=[],pollTimer=null,contactTimer=null;
+const b64u={
+ encode(buffer){return btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");},
+ decode(value){const s=String(value).replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));}
+};
+function showNotice(message,error=false){const n=$("notice");n.textContent=message;n.classList.toggle("error",error);n.hidden=false;}
+function hideNotice(){$("notice").hidden=true;}
+async function api(url,options={}){const response=await fetch(url,{credentials:"same-origin",cache:"no-store",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Falha na comunicação com o servidor.");return data;}
+function openKeyStore(){return new Promise((resolve,reject)=>{const request=indexedDB.open("anitope-msn-e2ee",1);request.onupgradeneeded=()=>request.result.createObjectStore("identity");request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});}
+async function keyStore(mode,operation){const db=await openKeyStore();return new Promise((resolve,reject)=>{const tx=db.transaction("identity",mode),store=tx.objectStore("identity"),req=operation(store);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();tx.onerror=()=>reject(tx.error);});}
+async function fingerprint(jwk){const raw=b64u.decode(jwk.x+jwk.y);const hash=await crypto.subtle.digest("SHA-256",raw);return [...new Uint8Array(hash)].map(v=>v.toString(16).padStart(2,"0")).join("");}
+async function getIdentity(serverKey){
+ let saved=await keyStore("readonly",s=>s.get("identity"));
+ if(saved){const fp=await fingerprint(saved.publicKey);if(serverKey&&fp!==serverKey.fingerprint)throw new Error("A chave deste navegador não corresponde à chave pública da conta. Não gerei outra chave para evitar perder acesso às conversas.");if(!serverKey){await api("/api/chat/keys",{method:"PUT",body:JSON.stringify({publicKey:saved.publicKey})});}return saved;}
+ if(serverKey)throw new Error("Esta conta já possui uma chave E2EE criada em outro navegador. A recuperação/importação de chave será necessária; não substitua a chave antiga.");
+ const pair=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
+ const publicKey=await crypto.subtle.exportKey("jwk",pair.publicKey);
+ const privateJwk=await crypto.subtle.exportKey("jwk",pair.privateKey);
+ const privateKey=await crypto.subtle.importKey("jwk",privateJwk,{name:"ECDH",namedCurve:"P-256"},false,["deriveBits"]);
+ const savedIdentity={publicKey,privateKey};
+ await keyStore("readwrite",s=>s.put(savedIdentity,"identity"));
+ await api("/api/chat/keys",{method:"PUT",body:JSON.stringify({publicKey})});
+ return savedIdentity;
+}
+async function deriveWrapKey(privateKey,publicJwk,conversationId){
+ const publicKey=await crypto.subtle.importKey("jwk",publicJwk,{name:"ECDH",namedCurve:"P-256"},false,[]);
+ const bits=await crypto.subtle.deriveBits({name:"ECDH",public:publicKey},privateKey,256);
+ const material=await crypto.subtle.importKey("raw",bits,"HKDF",false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:enc.encode(conversationId),info:enc.encode("ANITOPE MSN E2EE v1")},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+function pairContext(a,b){return [a.toLowerCase(),b.toLowerCase()].sort().join(":");}
+async function encryptMessage(text,contact){
+ const contentKey=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt","decrypt"]);
+ const rawKey=await crypto.subtle.exportKey("raw",contentKey),iv=crypto.getRandomValues(new Uint8Array(12));
+ const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},contentKey,enc.encode(text));
+ const ephemeral=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
+ const ephemeralPublicKey=await crypto.subtle.exportKey("jwk",ephemeral.publicKey);
+ const senderWrap=await deriveWrapKey(ephemeral.privateKey,identity.publicKey,pairContext(me.username,contact.username));
+ const recipientWrap=await deriveWrapKey(ephemeral.privateKey,contact.publicKey,pairContext(me.username,contact.username));
+ const senderWrapIv=crypto.getRandomValues(new Uint8Array(12)),recipientWrapIv=crypto.getRandomValues(new Uint8Array(12));
+ const [senderWrappedKey,recipientWrappedKey]=await Promise.all([
+  crypto.subtle.encrypt({name:"AES-GCM",iv:senderWrapIv},senderWrap,rawKey),
+  crypto.subtle.encrypt({name:"AES-GCM",iv:recipientWrapIv},recipientWrap,rawKey)
+ ]);
+ return {version:1,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(cipher),senderWrapIv:b64u.encode(senderWrapIv),senderWrappedKey:b64u.encode(senderWrappedKey),recipientWrapIv:b64u.encode(recipientWrapIv),recipientWrappedKey:b64u.encode(recipientWrappedKey)};
+}
+async function decryptMessage(row){
+ const p=row.payload,own=row.sender_id===me.id;
+ const wrapIv=b64u.decode(own?p.senderWrapIv:p.recipientWrapIv),wrapped=b64u.decode(own?p.senderWrappedKey:p.recipientWrappedKey);
+ const wrapKey=await deriveWrapKey(identity.privateKey,p.ephemeralPublicKey,pairContext(me.username,active.username));
+ const raw=await crypto.subtle.decrypt({name:"AES-GCM",iv:wrapIv},wrapKey,wrapped);
+ const contentKey=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);
+ const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(p.iv)},contentKey,b64u.decode(p.ciphertext));
+ return dec.decode(clear);
+}
+function avatar(url){return url||"/img/as.png";}
+function renderContacts(){const host=$("contactList"),query=$("contactSearch").value.trim().toLocaleLowerCase("pt-BR");host.replaceChildren();const shown=contacts.filter(c=>(c.display_name+" "+c.username).toLocaleLowerCase("pt-BR").includes(query));if(!shown.length){const e=document.createElement("div");e.className="empty";e.textContent=query?"Nenhum contato encontrado.":"Você ainda não tem amigos adicionados.";host.append(e);return;}shown.forEach(c=>{const button=document.createElement("button");button.type="button";button.className="contact"+(active?.id===c.id?" active":"");const img=document.createElement("img");img.className="avatar";img.src=avatar(c.profile_photo_url);img.alt="";const info=document.createElement("span");info.className="contact-info";const name=document.createElement("span");name.className="contact-name";name.textContent=c.display_name||c.username;const status=document.createElement("span");status.className="contact-status";const dot=document.createElement("i");dot.className="dot"+(c.online?" online":"");status.append(dot,document.createTextNode(c.online?"Disponível":"Offline"));info.append(name,status);button.append(img,info);button.addEventListener("click",()=>openConversation(c));host.append(button);});}
+function renderMessages(rows){const host=$("messages");host.replaceChildren();if(!rows.length){const e=document.createElement("div");e.className="message-system";e.textContent="Esta conversa está vazia. Envie um olá!";host.append(e);return;}rows.forEach(row=>{const item=document.createElement("article");item.className="message"+(row.sender_id===me.id?" own":"");const meta=document.createElement("div");meta.className="message-meta";const who=document.createElement("strong");who.textContent=row.sender_id===me.id?"Você":active.display_name;const time=document.createElement("span");time.textContent=" · "+new Date(row.created_at).toLocaleString("pt-BR",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"});meta.append(who,time);const body=document.createElement("div");body.className="message-body";body.textContent=row.clearText||"Mensagem criptografada indisponível.";item.append(meta,body);host.append(item);});host.scrollTop=host.scrollHeight;}
+async function refreshMessages(){if(!active)return;try{const data=await api("/api/chat/messages/"+encodeURIComponent(active.username));const rows=data.messages||[];const known=new Map(conversationRows.map(r=>[r.id,r]));for(const row of rows){if(!known.has(row.id)){try{row.clearText=await decryptMessage(row);}catch{row.clearText="[Não foi possível descriptografar esta mensagem]";}known.set(row.id,row);}}conversationRows=rows.map(r=>known.get(r.id));renderMessages(conversationRows);}catch(err){showNotice(err.message,true);}}
+async function openConversation(contact){if(!contact.public_jwk){showNotice("Este contato ainda não ativou o ANITOPE MSN neste navegador. Peça que entre no Bate-papo para registrar a chave E2EE.",true);return;}active=contact;conversationRows=[];renderContacts();$("activeName").textContent=contact.display_name||contact.username;$("activeStatus").textContent="@"+contact.username+ (contact.online?" · Disponível":" · Offline");$("activeAvatar").src=avatar(contact.profile_photo_url);$("messageInput").disabled=false;$("sendButton").disabled=false;$("secureStatus").textContent="● Criptografado";hideNotice();await refreshMessages();}
+async function refreshContacts(){try{const data=await api("/api/chat/contacts");contacts=data.contacts||[];if(active){const newer=contacts.find(c=>c.id===active.id);if(newer)active={...active,...newer};}renderContacts();$("connectionStatus").textContent="Conectado ao ANITOPE NETWORK · "+contacts.length+" contato(s)";}catch(err){$("connectionStatus").textContent="Desconectado";showNotice(err.message,true);}}
+$("contactSearch").addEventListener("input",renderContacts);
+$("composer").addEventListener("submit",async event=>{event.preventDefault();if(!active)return;const field=$("messageInput"),text=field.value.trim();if(!text)return;const button=$("sendButton");button.disabled=true;try{const payload=await encryptMessage(text,active);await api("/api/chat/messages",{method:"POST",body:JSON.stringify({recipientUsername:active.username,payload})});field.value="";await refreshMessages();}catch(err){showNotice(err.message,true);}finally{button.disabled=false;field.focus();}});
+$("messageInput").addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("composer").requestSubmit();}});
+async function start(){try{if(!crypto.subtle||!indexedDB)throw new Error("Este navegador não oferece os recursos necessários para criptografia segura.");const auth=await api("/api/auth/me");me=auth.user;if(!me?.username)throw new Error("Entre em sua conta para usar o ANITOPE MSN.");const mine=await api("/api/chat/keys/me");identity=await getIdentity(mine.publicKey?{publicKey:mine.publicKey,fingerprint:mine.fingerprint}:null);const fp=await fingerprint(identity.publicKey);$("secureStatus").title="Sua impressão digital: "+fp;$("secureStatus").textContent="● E2EE ativo";await refreshContacts();pollTimer=setInterval(()=>{if(active)refreshMessages();},2500);contactTimer=setInterval(refreshContacts,10000);}catch(err){showNotice(err.message,true);$("connectionStatus").textContent="Não foi possível iniciar";}}
+window.addEventListener("beforeunload",()=>{clearInterval(pollTimer);clearInterval(contactTimer);});
+start();
+})();
