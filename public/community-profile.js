@@ -43,6 +43,14 @@
     try {
       const result = await api("/api/communities/" + encodeURIComponent(communityId));
       const community = result.community || {};
+      const image = $("communityProfileImage");
+      if (image) {
+        image.src = community.image_url || "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="116" height="116"><rect width="116" height="116" fill="#008080"/><rect x="12" y="12" width="92" height="92" fill="#c0c0c0" stroke="#fff" stroke-width="4"/><text x="58" y="70" text-anchor="middle" font-family="monospace" font-size="42" fill="#000080">C</text></svg>');
+        image.alt = "Imagem de " + (community.name || "comunidade");
+        image.onerror = () => { image.removeAttribute("src"); };
+      }
+      const handle = $("communityProfileHandle");
+      if (handle) handle.textContent = (community.category || "Comunidade") + " · " + ({public:"Pública",private:"Privada",secret:"Secreta"}[community.visibility] || "Acesso");
       $("detailCategory").textContent = community.category || "—";
       $("detailVisibility").textContent = ({
         public: "Pública",
