@@ -328,7 +328,7 @@ button:disabled{opacity:.6;cursor:wait}
 
 /* ANITOPE MSN — janela integrada ao Anitope Blog */
 .anitope-chat-window[hidden],#restoreChatWindow[hidden]{display:none!important}
-.anitope-chat-window{position:fixed;z-index:10020;right:28px;bottom:24px;width:min(1180px,calc(100vw - 56px));height:min(760px,calc(100vh - 110px));min-width:560px;background:var(--win);padding:4px;border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:10px 10px 0 rgba(0,0,0,.42)}
+.anitope-chat-window{position:fixed;z-index:10020;right:28px;bottom:24px;width:min(1180px,calc(100vw - 56px));height:min(760px,calc(100vh - 110px));min-width:560px;background:var(--win);padding:4px;border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:10px 10px 0 rgba(0,0,0,.42)}\n/* Janela redimensionável do Messenger */\n.anitope-chat-window{min-width:560px;min-height:380px;max-width:calc(100vw - 12px);max-height:calc(100vh - 12px);resize:both;overflow:hidden}\n#anitopeChatWindow .msn-presence-current{display:inline-flex;align-items:center;gap:5px;width:max-content;max-width:100%;padding:1px 7px;border:1px solid #aab8c6;border-radius:10px;background:#fff;font-size:15px;color:#287a3b}\n#anitopeChatWindow .msn-presence-current[data-presence="away"]{color:#9a7413}\n#anitopeChatWindow .msn-presence-current[data-presence="gaming"]{color:#315f9b}\n#anitopeChatWindow .msn-presence-current[data-presence="busy"],#anitopeChatWindow .msn-presence-current[data-presence="dnd"]{color:#b02b2b}\n#anitopeChatWindow .msn-presence-current[data-presence="invisible"]{color:#737373}\n#restoreChatWindow{left:auto;right:12px;bottom:12px;display:flex;align-items:center;gap:12px;min-width:210px;justify-content:space-between}\n#restoreChatWindow[hidden]{display:none!important}
 .anitope-chat-window>.window{display:flex;flex-direction:column;width:100%;height:100%;min-height:0;margin:0;padding:3px;background:var(--win);border:0;box-shadow:none}
 #chatWindowTitlebar{display:flex;align-items:center;gap:8px;min-height:34px;padding:5px 8px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;font-weight:bold;text-shadow:1px 1px #000;cursor:move;touch-action:none;user-select:none}
 #chatWindowTitlebar img{width:22px;height:22px;object-fit:contain}
@@ -977,7 +977,7 @@ body::after{z-index:10029!important}
 
 <section id="anitopeChatWindow" class="anitope-chat-window" hidden aria-label="Anitope Live Messenger">
 <main class="window">
-<div class="titlebar" id="chatWindowTitlebar"><img src="/img/as.png" alt=""><span>Anitope Live Messenger</span><span class="grow"></span><div class="win-controls"><button type="button" id="closeChatWindow" aria-label="Fechar">×</button><button type="button" id="maximizeChatWindow" aria-label="Tela cheia">+</button><button type="button" id="minimizeChatWindow" aria-label="Minimizar">−</button></div></div>
+<div class="titlebar" id="chatWindowTitlebar"><img src="/img/as.png" alt=""><span>Anitope Live Messenger</span><span class="grow"></span><div class="win-controls"><button type="button" id="minimizeChatWindow" aria-label="Minimizar">-</button><button type="button" id="maximizeChatWindow" aria-label="Tela cheia">+</button><button type="button" id="closeChatWindow" aria-label="Fechar">x</button></div></div>
 <div class="toolbar"><a href="/home">Arquivo</a><a href="/friends">Contatos</a><a href="/home">Ajuda</a></div>
 <div id="notice" class="notice" role="status" hidden></div>
 <div class="chat-shell">
@@ -986,7 +986,7 @@ body::after{z-index:10029!important}
     <div class="msn-profile-banner"><img id="chatProfileBanner" alt=""></div>
     <div class="msn-profile-identity">
       <img id="chatProfileAvatar" class="msn-profile-avatar" src="/img/as.png" alt="">
-      <div class="msn-profile-copy"><strong id="chatProfileName">Carregando perfil...</strong><span id="chatProfileHandle"></span>
+      <div class="msn-profile-copy"><strong id="chatProfileName">Carregando perfil...</strong><span id="chatProfileHandle"></span><span id="chatPresenceDisplay" class="msn-presence-current" data-presence="available">● Disponível</span>
         <label class="msn-presence-label" for="chatPresence">Status</label>
         <select id="chatPresence" aria-label="Status de presença">
           <option value="available">Disponível</option><option value="away">Ausente</option><option value="gaming">Jogando</option><option value="busy">Indisponível</option><option value="dnd">Não perturbe</option><option value="invisible">Invisível</option>
@@ -1018,7 +1018,7 @@ body::after{z-index:10029!important}
 </aside>
 <section class="conversation"><header class="conversation-head"><img id="activeAvatar" class="avatar" src="/img/as.png" alt=""><div class="conversation-title"><strong id="activeName">Anitope Live Messenger</strong><small id="activeStatus">Selecione um contato para conversar.</small></div></header>
 <div id="messages" class="messages" aria-live="polite"><div class="message-system">Suas conversas são privadas e criptografadas de ponta a ponta.</div></div>
-<form id="composer" class="composer"><textarea id="messageInput" maxlength="4000" placeholder="Digite sua mensagem..." disabled></textarea><div class="composer-foot"><span class="hint">Enter envia · Shift + Enter quebra a linha</span><button id="sendButton" type="submit" disabled>Enviar</button></div></form></section>
+<form id="composer" class="composer"><textarea id="messageInput" maxlength="4000" placeholder="Digite sua mensagem..." disabled></textarea><div class="composer-foot"><button id="sendButton" type="submit" disabled>Enviar</button></div></form></section>
 </div>
 <div class="statusbar"><span id="connectionStatus">Conectando ao ANITOPE NETWORK...</span></div>
 </main>
