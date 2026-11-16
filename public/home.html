@@ -676,7 +676,7 @@ button:disabled{opacity:.6;cursor:wait}
 body::before{z-index:10030!important}
 body::after{z-index:10029!important}
 .anitope-chat-window{
-  resize:both!important;overflow:hidden!important;
+  position:fixed!important;resize:both!important;overflow:auto!important;
   min-width:560px!important;min-height:380px!important;
   max-width:calc(100vw - 16px)!important;max-height:calc(100vh - 16px)!important;
 }
@@ -687,7 +687,7 @@ body::after{z-index:10029!important}
 }
 #chatWindowTitlebar .win-controls button:hover{filter:brightness(1.12)!important}
 #restoreChatWindow.restore-bar{
-  position:fixed!important;z-index:10020!important;right:16px!important;bottom:12px!important;
+  position:fixed!important;z-index:10040!important;right:16px!important;bottom:12px!important;
   left:auto!important;top:auto!important;display:flex!important;align-items:center!important;
   justify-content:space-between!important;gap:18px!important;min-width:230px!important;
   padding:5px 7px 5px 10px!important;background:var(--win)!important;
@@ -1022,7 +1022,7 @@ body::after{z-index:10029!important}
 <div id="messages" class="messages" aria-live="polite"><div class="message-system">Suas conversas são privadas e criptografadas de ponta a ponta.</div></div>
 <form id="composer" class="composer"><textarea id="messageInput" maxlength="4000" placeholder="Digite sua mensagem..." disabled></textarea><div class="composer-foot"><button id="sendButton" type="submit" disabled>Enviar</button></div></form></section>
 </div>
-<div class="statusbar"><span id="connectionStatus">Conectando ao ANITOPE NETWORK...</span></div>
+<span id="connectionStatus" class="sr-only" aria-live="polite">Conectando ao ANITOPE NETWORK...</span>
 </main>
 <div id="restoreChatWindow" class="restore-bar" hidden><span>Amigos online (<span id="chatOnlineCount">0</span>)</span><button type="button" id="restoreChatButton" aria-label="Abrir Anitope Live Messenger" title="Abrir">+</button></div>
 </section>
@@ -2028,7 +2028,7 @@ loadOwnCampaigns();
   <script src="/moderation.js" defer></script>
 
 <script>
-(()=>{const shell=document.getElementById("anitopeChatWindow"),bar=document.getElementById("chatWindowTitlebar"),open=document.getElementById("openChatButton"),min=document.getElementById("minimizeChatWindow"),max=document.getElementById("maximizeChatWindow"),close=document.getElementById("closeChatWindow"),restore=document.getElementById("restoreChatWindow"),restoreBtn=document.getElementById("restoreChatButton");if(!shell||!bar)return;const desktop=()=>matchMedia("(min-width: 761px)").matches;let drag=null;function show(){shell.hidden=false;restore.hidden=true;shell.classList.remove("is-minimized");}function hide(){shell.hidden=true;shell.classList.remove("is-maximized","is-minimized");restore.hidden=true;drag=null;}function minimize(){shell.hidden=true;shell.classList.add("is-minimized");restore.hidden=false;}function toggleMaximize(){if(!desktop())return;shell.classList.toggle("is-maximized");}open?.addEventListener("click",show);min?.addEventListener("click",minimize);restoreBtn?.addEventListener("click",show);max?.addEventListener("click",toggleMaximize);close?.addEventListener("click",hide);bar.addEventListener("pointerdown",e=>{if(!desktop()||e.target.closest("button")||shell.classList.contains("is-maximized")||shell.hidden)return;const r=shell.getBoundingClientRect();shell.style.left=r.left+"px";shell.style.top=r.top+"px";shell.style.right="auto";shell.style.bottom="auto";drag={x:e.clientX-r.left,y:e.clientY-r.top};bar.setPointerCapture(e.pointerId);});bar.addEventListener("pointermove",e=>{if(!drag)return;shell.style.left=Math.max(0,Math.min(innerWidth-shell.offsetWidth,e.clientX-drag.x))+"px";shell.style.top=Math.max(0,Math.min(innerHeight-48,e.clientY-drag.y))+"px";});bar.addEventListener("pointerup",()=>drag=null);bar.addEventListener("pointercancel",()=>drag=null);addEventListener("resize",()=>{if(!desktop()){shell.classList.remove("is-maximized");shell.style.left="";shell.style.top="";shell.style.right="6px";shell.style.bottom="6px";}});if(new URLSearchParams(location.search).get("openChat")==="1"){show();history.replaceState(null,"",location.pathname+location.hash);}})();
+(()=>{const shell=document.getElementById("anitopeChatWindow"),bar=document.getElementById("chatWindowTitlebar"),open=document.getElementById("openChatButton"),min=document.getElementById("minimizeChatWindow"),max=document.getElementById("maximizeChatWindow"),close=document.getElementById("closeChatWindow"),restore=document.getElementById("restoreChatWindow"),restoreBtn=document.getElementById("restoreChatButton");if(!shell||!bar)return;const desktop=()=>matchMedia("(min-width: 761px)").matches;let drag=null;function show(){shell.hidden=false;restore.hidden=true;shell.classList.remove("is-minimized");}function hide(){shell.hidden=true;shell.classList.remove("is-maximized","is-minimized");restore.hidden=true;drag=null;}function minimize(){shell.hidden=true;shell.classList.add("is-minimized");restore.hidden=false;restore.style.position="fixed";restore.style.right="16px";restore.style.bottom="12px";restore.style.left="auto";restore.style.top="auto";}function toggleMaximize(){if(!desktop())return;shell.classList.toggle("is-maximized");}open?.addEventListener("click",show);min?.addEventListener("click",minimize);restoreBtn?.addEventListener("click",show);max?.addEventListener("click",toggleMaximize);close?.addEventListener("click",hide);bar.addEventListener("pointerdown",e=>{if(!desktop()||e.target.closest("button")||shell.classList.contains("is-maximized")||shell.hidden)return;const r=shell.getBoundingClientRect();shell.style.left=r.left+"px";shell.style.top=r.top+"px";shell.style.right="auto";shell.style.bottom="auto";drag={x:e.clientX-r.left,y:e.clientY-r.top};bar.setPointerCapture(e.pointerId);});bar.addEventListener("pointermove",e=>{if(!drag)return;shell.style.left=Math.max(0,Math.min(innerWidth-shell.offsetWidth,e.clientX-drag.x))+"px";shell.style.top=Math.max(0,Math.min(innerHeight-48,e.clientY-drag.y))+"px";});bar.addEventListener("pointerup",()=>drag=null);bar.addEventListener("pointercancel",()=>drag=null);addEventListener("resize",()=>{if(!desktop()){shell.classList.remove("is-maximized");shell.style.left="";shell.style.top="";shell.style.right="6px";shell.style.bottom="6px";}});if(new URLSearchParams(location.search).get("openChat")==="1"){show();history.replaceState(null,"",location.pathname+location.hash);}})();
 </script>
 <script src="/chat.js" defer></script>
 </body>
