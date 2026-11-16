@@ -41,6 +41,19 @@
 
   tabs.forEach(tab => tab.addEventListener("click", () => showView(tab.dataset.communityView)));
 
+  const actions = document.getElementById("detailActions");
+  if (actions) {
+    const normalizeLeaveAction = () => {
+      actions.querySelectorAll("button").forEach(button => {
+        if (button.textContent.trim() === "Sair da comunidade") {
+          button.textContent = "deixar comunidade";
+        }
+      });
+    };
+    new MutationObserver(normalizeLeaveAction).observe(actions, {childList:true,subtree:true,characterData:true});
+    normalizeLeaveAction();
+  }
+
   function showActionNotice(message) {
     const status = document.getElementById("detailStatus");
     if (!status) return;
