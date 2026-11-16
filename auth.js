@@ -2146,7 +2146,7 @@ function generateCommunitySearchKeywords(name, description) {
     "mais","menos","muito","muita","muitos","muitas","já","não","sim","também","ainda","cada","todo","toda",
     "todos","todas","este","esta","esse","essa","isso","isto","aqui","ali","lá","meu","minha","meus","minhas",
     "the","and","for","with","from","this","that","you","your","are","was"
-  ]);
+  ].map(word => word.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase()));
   const plainDescription = String(description || "")
     .replace(/<[^>]*>/g, " ")
     .replace(/&(?:nbsp|#160);/gi, " ")
