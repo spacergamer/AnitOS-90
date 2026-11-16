@@ -2110,7 +2110,7 @@ function registerAuthRoutes(app, express, db) {
       const reportId=crypto.randomUUID();
       await db.query("INSERT INTO anitos_community_reports(id,reporter_id,community_id,reason,details) VALUES($1,$2,$3,$4,$5)",[reportId,req.user.id,req.params.id,reason,details]);
       const devs=await db.query("SELECT id FROM anitos_users WHERE is_dev=true");
-      for(const dev of devs.rows)await db.query("INSERT INTO anitos_private_messages(id,recipient_id,sender_id,title,content,message_type) VALUES($1,$2,$3,$4,$5,'report')",
+      for(const dev of devs.rows)await db.query("INSERT INTO anitos_private_messages(id,recipient_id,sender_id,title,content,message_type) VALUES($1,$2,$3,$4,$5,'system')",
         [crypto.randomUUID(),dev.id,req.user.id,"Denúncia de comunidade: "+community.rows[0].name,"Motivo: "+reason+"\n\nDetalhes: "+(details||"Não informados.")+"\n\nComunidade: "+community.rows[0].name+"\nID: "+req.params.id]);
       auditSecurity(req,"moderation.community_report","success",{reportId,communityId:req.params.id});
       return res.status(201).json({ok:true,message:"Denúncia enviada à equipe de moderação."});
