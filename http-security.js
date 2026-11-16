@@ -22,7 +22,7 @@ const SCRIPT_HASHES = [
   "'sha256-Ypy2ka0TP/XwwDSEUvjBsjBiCnbXBEaaIh+t+tp6QXs='",
   "'sha256-ZV8ClY1hHV0D4ae5kqiKQQ1/NXK+ecE8EXUuFXMeZ3Y='",
   "'sha256-d/MN0vBVDmy2ncadzlNmqCv/qJw5sA5tVvhmn6KNgIs='",
-  "'sha256-M9r4dGd9FO4iJx0yxThDQYvYTCFW3YeZlqHYOFKfqJc='"
+  "'sha256-M9r4dGd9FO4iJx0yxThDQYvYTCFW3YeZlqHYOFKfqJc='",
   "'sha256-0SIQiMMYXLEp/SEqiWAPAPwG32wM2FpnBd8xskeV2no='"
 ];
 
