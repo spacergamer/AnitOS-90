@@ -29,4 +29,13 @@ const firstDomBinding = chat.indexOf('$("contactSearch").addEventListener');
 assert.ok(setupCall !== -1 && setupCall < firstDomBinding,
   "messenger window controls must be bound before other page initialization can fail");
 
-console.log("Messenger window drag regression tests passed.");
+const startIndex = chat.indexOf("async function start(){");
+const sidebarIndex = chat.indexOf("setupMsnSidebar();", startIndex);
+const identityIndex = chat.indexOf("getIdentity(", startIndex);
+const heartbeatIndex = chat.indexOf("contactTimer=setInterval(refreshContacts,10000)", startIndex);
+assert.ok(startIndex !== -1 && sidebarIndex > startIndex && sidebarIndex < identityIndex,
+  "presence controls must initialize before E2EE key setup");
+assert.ok(heartbeatIndex > startIndex && heartbeatIndex < identityIndex,
+  "presence heartbeat must run independently from E2EE key setup");
+
+console.log("Messenger window and presence initialization regression tests passed.");
