@@ -2030,6 +2030,11 @@ function registerAuthRoutes(app, express, db) {
     try{
       const result=await db.query(
         `SELECT c.id,c.name,c.slug,c.description,c.category,c.visibility,c.image_url,c.icon,c.owner_id,c.created_at,
+          (SELECT coalesce(nullif(trim(owner_user.display_name),''),owner_user.employee_name,owner_user.username) FROM anitos_users owner_user WHERE owner_user.id=c.owner_id) AS owner_display_name,
+          (SELECT owner_user.username FROM anitos_users owner_user WHERE owner_user.id=c.owner_id) AS owner_username,
+          COALESCE((SELECT json_agg(json_build_object('username',moderator.username,'display_name',coalesce(nullif(trim(moderator.display_name),''),moderator.employee_name,moderator.username)) ORDER BY moderator_member.joined_at)
+            FROM anitos_community_members moderator_member JOIN anitos_users moderator ON moderator.id=moderator_member.user_id
+            WHERE moderator_member.community_id=c.id AND moderator_member.role='moderator'),'[]'::json) AS moderators,
           (SELECT count(*)::int FROM anitos_community_members m WHERE m.community_id=c.id) AS member_count,
           EXISTS(SELECT 1 FROM anitos_community_members me WHERE me.community_id=c.id AND me.user_id=$1) AS is_member,
           (c.owner_id=$1) AS is_owner,
