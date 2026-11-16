@@ -364,7 +364,7 @@ button:disabled{opacity:.6;cursor:wait}
 #anitopeChatWindow .msn-section-content{padding:4px 6px 7px}
 #anitopeChatWindow .msn-global-room{display:flex;align-items:center;gap:9px;padding:7px 6px;color:#1c3854;text-decoration:none}
 #anitopeChatWindow .msn-global-room:hover{background:#e4eef8;text-decoration:none}
-#anitopeChatWindow .msn-group-icon{display:grid;place-items:center;width:34px;height:34px;background:#d4e2ef;border:1px solid #9eb2c6;color:#24547c;font-size:23px}
+#anitopeChatWindow .msn-group-icon{display:block;width:34px;height:34px;flex:0 0 34px;object-fit:cover;background:#fff;border:1px solid #9eb2c6}
 #anitopeChatWindow .msn-global-room strong,#anitopeChatWindow .msn-global-room small{display:block}
 #anitopeChatWindow .msn-global-room small{font-size:15px;color:#627487}
 #anitopeChatWindow .msn-discover-link{display:block;padding:4px 6px 2px;color:#24618f;font-size:17px;text-decoration:underline}
@@ -1030,7 +1030,7 @@ body::after{z-index:10029!important}
     <section class="msn-list-section">
       <button class="msn-section-toggle" type="button" data-section="groups" aria-expanded="true"><span class="msn-chevron">⌄</span> Grupos <span id="chatGroupCount">(1)</span></button>
       <div class="msn-section-content" id="chatGroupsSection">
-        <a class="msn-global-room" href="/community"><span class="msn-group-icon">▣</span><span><strong>Sala Global</strong><small>Comunidades do ANITOPE NETWORK</small></span></a>
+        <a class="msn-global-room" href="/community"><img class="msn-group-icon" src="/img/as.png" alt="" width="34" height="34"><span><strong>Sala Global</strong><small>Comunidades do ANITOPE NETWORK</small></span></a>
         <a class="msn-discover-link" href="/community">Procurar comunidades...</a>
       </div>
     </section>
