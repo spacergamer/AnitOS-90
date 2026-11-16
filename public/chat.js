@@ -96,7 +96,59 @@ $("composer").addEventListener("submit",async event=>{event.preventDefault();if(
 $("messageInput").addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("composer").requestSubmit();}});
 function setupMsnSidebar(){const status=$("chatPresence"),display=$("chatPresenceDisplay"),labels={available:"Disponível",away:"Ausente",gaming:"Jogando",busy:"Indisponível",dnd:"Não perturbe",invisible:"Invisível"};function renderPresence(){const value=labels[status.value]?status.value:"available";status.value=value;status.title=labels[value];if(display){display.dataset.presence=value;display.textContent="● "+labels[value];}}status.value=labels[me.presence]?me.presence:"available";status.dataset.savedPresence=status.value;renderPresence();status.addEventListener("change",async()=>{const previous=status.dataset.savedPresence||"available";renderPresence();status.disabled=true;try{const result=await api("/api/chat/presence",{method:"PUT",body:JSON.stringify({presence:status.value})});me.presence=result.presence;status.dataset.savedPresence=result.presence;await refreshContacts();}catch(error){status.value=previous;renderPresence();showNotice(error.message,true);}finally{status.disabled=false;}});document.querySelectorAll("#anitopeChatWindow .msn-section-toggle").forEach(button=>button.addEventListener("click",()=>{const section=$(button.dataset.section==="groups"?"chatGroupsSection":button.dataset.section==="favorites"?"chatFavoritesSection":"chatContactsSection");const expanded=button.getAttribute("aria-expanded")==="true";button.setAttribute("aria-expanded",String(!expanded));section.hidden=expanded;}));const drop=$("chatFavorites");drop.addEventListener("dragover",event=>{event.preventDefault();drop.classList.add("drag-over");});drop.addEventListener("dragleave",event=>{if(!drop.contains(event.relatedTarget))drop.classList.remove("drag-over");});drop.addEventListener("drop",event=>{event.preventDefault();drop.classList.remove("drag-over");const username=event.dataTransfer.getData("text/plain");if(!contacts.some(c=>c.username===username))return;saveFavorites([...getFavorites(),username]);renderContacts();});$("createChatGroup").addEventListener("click",()=>showNotice("A criação de grupos ainda não está disponível. Por enquanto, você pode conversar individualmente com seus contatos.",true));}
 function renderOwnMsnProfile(){const user=me||{};$("chatProfileName").textContent=user.displayName||user.username||"Usuário";$("chatProfileHandle").textContent=user.username?"@"+user.username:"";$("chatProfileAvatar").src=user.profilePhoto||"/img/as.png";const banner=$("chatProfileBanner");if(user.profileBanner){banner.src=user.profileBanner;banner.alt="Banner do perfil";}else{banner.removeAttribute("src");banner.alt="";}}
+function setupMessengerWindow(){
+ const shell=$("anitopeChatWindow"),bar=$("chatWindowTitlebar");
+ const open=$("openChatButton"),min=$("minimizeChatWindow"),max=$("maximizeChatWindow");
+ const close=$("closeChatWindow"),restore=$("restoreChatWindow"),restoreBtn=$("restoreChatButton");
+ if(!shell||!bar)return;
+ const desktop=()=>window.matchMedia("(min-width: 761px)").matches;
+ let drag=null;
+ function show(){shell.hidden=false;restore.hidden=true;shell.classList.remove("is-minimized");}
+ function hide(){shell.hidden=true;shell.classList.remove("is-maximized","is-minimized");restore.hidden=true;drag=null;}
+ function minimize(){shell.hidden=true;shell.classList.add("is-minimized");restore.hidden=false;drag=null;}
+ function toggleMaximize(){
+  if(!desktop())return;
+  const maximize=!shell.classList.contains("is-maximized");
+  shell.classList.toggle("is-maximized",maximize);
+  shell.style.left="";shell.style.top="";shell.style.right="";shell.style.bottom="";
+ }
+ open?.addEventListener("click",show);
+ min?.addEventListener("click",minimize);
+ restoreBtn?.addEventListener("click",show);
+ max?.addEventListener("click",toggleMaximize);
+ close?.addEventListener("click",hide);
+ bar.addEventListener("pointerdown",event=>{
+  if(!desktop()||event.button!==0||event.target.closest("button")||shell.classList.contains("is-maximized")||shell.hidden)return;
+  const rect=shell.getBoundingClientRect();
+  drag={pointerId:event.pointerId,offsetX:event.clientX-rect.left,offsetY:event.clientY-rect.top};
+  shell.style.left=rect.left+"px";shell.style.top=rect.top+"px";
+  shell.style.right="auto";shell.style.bottom="auto";
+  bar.setPointerCapture(event.pointerId);
+  event.preventDefault();
+ });
+ bar.addEventListener("pointermove",event=>{
+  if(!drag||event.pointerId!==drag.pointerId)return;
+  const maxLeft=Math.max(0,window.innerWidth-shell.offsetWidth);
+  const maxTop=Math.max(0,window.innerHeight-48);
+  shell.style.left=Math.max(0,Math.min(maxLeft,event.clientX-drag.offsetX))+"px";
+  shell.style.top=Math.max(0,Math.min(maxTop,event.clientY-drag.offsetY))+"px";
+  event.preventDefault();
+ });
+ const stopDrag=event=>{if(drag&&event.pointerId===drag.pointerId)drag=null;};
+ bar.addEventListener("pointerup",stopDrag);
+ bar.addEventListener("pointercancel",stopDrag);
+ window.addEventListener("resize",()=>{
+  if(!desktop()){
+   shell.classList.remove("is-maximized");
+   shell.style.left="";shell.style.top="";shell.style.right="6px";shell.style.bottom="6px";
+  }
+ });
+ if(new URLSearchParams(location.search).get("openChat")==="1"){
+  show();history.replaceState(null,"",location.pathname+location.hash);
+ }
+}
 async function start(){try{if(!crypto.subtle||!indexedDB)throw new Error("Este navegador não oferece os recursos necessários para criptografia segura.");const auth=await api("/api/auth/me");me=auth.user;if(!me?.username)throw new Error("Entre em sua conta para usar o ANITOPE MSN.");renderOwnMsnProfile();const mine=await api("/api/chat/keys/me");identity=await getIdentity(mine.publicKey?{publicKey:mine.publicKey,signingPublicKey:mine.signingPublicKey,fingerprint:mine.fingerprint}:null);await refreshContacts();setupMsnSidebar();pollTimer=setInterval(()=>{if(active)refreshMessages();},2500);contactTimer=setInterval(refreshContacts,10000);}catch(err){showNotice(err.message,true);$("connectionStatus").textContent="Não foi possível iniciar";}}
 window.addEventListener("beforeunload",()=>{clearInterval(pollTimer);clearInterval(contactTimer);});
+setupMessengerWindow();
 start();
 })();
