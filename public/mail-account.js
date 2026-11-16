@@ -86,6 +86,19 @@
     updateBulkControls();
   }
   function updateBulkControls(){const button=byId("mailDeleteSelected");if(button)button.disabled=selectedMessages.size===0;}
+  async function loadSummaryUnreadCount(){
+    const counter=byId("summaryMailUnreadCount");
+    if(!counter)return;
+    try{
+      const data=await api("/api/mail/messages",{cache:"no-store"});
+      const messages=Array.isArray(data.messages)?data.messages:[];
+      counter.textContent=String(messages.filter(message=>!message.read_at).length);
+    }catch{
+      counter.textContent="—";
+    }
+  }
+  window.addEventListener("focus",loadSummaryUnreadCount);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadSummaryUnreadCount();});
   async function loadMessages(){
     const host=byId("mailPrivateMessages");if(!host)return;
     try{const data=await api("/api/mail/messages",{cache:"no-store"});accountMessages=Array.isArray(data.messages)?data.messages:[];accountPage=1;selectedMessages.clear();renderAccount();}
@@ -242,4 +255,5 @@
   loadSiteUpdates();
   revealDevComposer();
   loadMessages();
+  loadSummaryUnreadCount();
 })();
