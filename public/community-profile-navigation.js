@@ -7,8 +7,6 @@
  grid.classList.add("community-detail-layout");user.hidden=true;community.hidden=false;main.hidden=false;collection.hidden=true;sidebar.hidden=false;if(explore)explore.hidden=true;
  const status=document.getElementById("detailStatus");
  const notice=message=>{if(status){status.hidden=false;status.textContent=message;}};
- document.getElementById("inviteCommunityFriends")?.addEventListener("click",()=>notice("O convite de amigos será disponibilizado em uma próxima etapa."));
- document.getElementById("reportCommunityAbuse")?.addEventListener("click",()=>notice("A denúncia de comunidades será disponibilizada em uma próxima etapa."));
  const actions=document.getElementById("detailActions");
  if(actions){const normalize=()=>actions.querySelectorAll("button").forEach(button=>{if(button.textContent.trim()==="Sair da comunidade")button.textContent="deixar comunidade";});new MutationObserver(normalize).observe(actions,{childList:true,subtree:true,characterData:true});normalize();}
  const members=document.getElementById("detailMembers"),showAll=document.getElementById("showAllCommunityMembers"),count=document.getElementById("detailMemberCount");
