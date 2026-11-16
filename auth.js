@@ -1021,6 +1021,7 @@ function registerAuthRoutes(app, express, db) {
   app.get("/api/mail/messages", requireAuth, async (req,res) => {
     try {
       const result=await db.query(`SELECT id,title,content,message_type,created_at,read_at,sender_name,
+          COUNT(*) FILTER (WHERE read_at IS NULL) OVER() AS unread_count,
           report_id,report_reason,report_details,report_status,report_resolution,report_review_note,report_target_username,report_reviewer_username
         FROM (
           SELECT m.id,m.id AS sort_id,m.title,m.content,m.message_type,m.created_at,m.read_at,COALESCE(u.username,'@anitope.network') AS sender_name,
@@ -1044,7 +1045,7 @@ function registerAuthRoutes(app, express, db) {
           LEFT JOIN anitos_users reviewer ON reviewer.id=r.reviewed_by
           WHERE $2::boolean=true
         ) inbox ORDER BY created_at DESC,sort_id DESC LIMIT 100`,[req.user.id,Boolean(req.user.dev)]);
-      return res.json({messages:result.rows.map(item=>({...item,can_delete:item.message_type!=="report"||Boolean(req.user.dev),content:sanitizeProfileBiography(item.content)}))});
+      return res.json({unreadCount:Number(result.rows[0]?.unread_count||0),messages:result.rows.map(item=>({...item,can_delete:item.message_type!=="report"||Boolean(req.user.dev),content:sanitizeProfileBiography(item.content)}))});
     } catch(err) {
       console.error("[mail] Falha ao listar mensagens privadas:",err.message);
       return sendError(res,500,"Não foi possível carregar suas mensagens.");
