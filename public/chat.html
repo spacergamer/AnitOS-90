@@ -40,13 +40,67 @@ button:active{border-color:var(--black) var(--light) var(--light) var(--black);b
 .notice{margin:9px;padding:8px;background:#fff8d8;border:1px solid #c8a84c;font-size:18px}.notice.error{background:#ffe3e3;border-color:#c66}.notice[hidden]{display:none}
 .empty{padding:28px 12px;text-align:center;color:#555}.fingerprint{font-size:15px;overflow-wrap:anywhere;color:#555}
 @media(max-width:720px){.site{padding:8px}.site-head{flex-wrap:wrap}.top-links{width:100%}.chat-shell{grid-template-columns:1fr;min-height:0}.contacts{max-height:230px}.contact-list{max-height:165px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.conversation{min-height:520px}.messages{max-height:none}.secure{white-space:normal;text-align:right}}
+
+/* ANITOPE NETWORK — layout ampliado e janela desktop */
+body{padding:0}
+.site{width:min(1600px,100%);max-width:none;margin:0 auto;padding:0 18px 18px}
+.site-head{display:block;position:sticky;top:0;z-index:5;margin:0 0 14px;padding:4px;background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light)}
+.site-brand{display:flex;align-items:center;gap:8px;padding:4px 8px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff}
+.site-brand a{display:flex;align-items:center;color:inherit;text-decoration:none}
+.site-brand .logo{width:38px;height:38px;flex:0 0 38px;background:#fff;border:1px solid #777;padding:1px}
+.site-brand .brand{display:flex;flex-direction:column;gap:2px}
+.site-brand .brand img{height:29px;max-width:260px}
+.site-brand .brand small{margin:0;color:#ddd;font-size:18px}
+.top-links{display:flex;align-items:flex-end;gap:3px;flex-wrap:wrap;padding:7px 5px 0;background:var(--win);border-top:2px groove #fff}
+.top-links a{min-width:78px;text-align:center;padding:5px 13px 4px;background:#c0c0c0;color:#111;border:2px outset #fff;border-bottom:0;font-size:21px;line-height:1}
+.top-links a.active{position:relative;top:1px;background:#e5e5e5;border-bottom:2px solid #e5e5e5;font-weight:bold}
+.window{position:relative;margin:0 auto 14px;width:100%;min-height:calc(100vh - 190px);padding:4px}
+.titlebar{min-height:34px;cursor:move;touch-action:none;user-select:none}
+.titlebar:active{cursor:grabbing}
+.win-controls button{width:23px;height:22px;padding:0;display:grid;place-items:center;font:bold 18px/1 Arial}
+.chat-shell{grid-template-columns:clamp(260px,27%,370px) minmax(0,1fr);min-height:calc(100vh - 300px);height:calc(100vh - 300px);max-height:900px;padding:8px;gap:6px}
+.contacts,.conversation{border:0;background:#f0f2f5}
+.contacts{display:flex;flex-direction:column;min-height:0}
+.section-title{padding:10px 12px;font-size:22px;background:#e5e5e5}
+.contact-tools{padding:8px 10px;background:#e5e5e5}
+.contact-tools input{height:36px;border:1px solid #bbb;border-radius:18px;padding:5px 14px;background:#fff;font-size:19px}
+.contact-list{max-height:none;flex:1;padding:3px;background:#fff}
+.contact{min-height:66px;padding:8px 10px;border-bottom:1px solid #eee;gap:11px}
+.contact.active{background:#e7f1f8;border:1px solid #c5dce9}
+.avatar{width:46px;height:46px;flex-basis:46px;border:0;border-radius:50%;object-fit:cover}
+.conversation{min-height:0;background:#efeae2}
+.conversation-head{min-height:66px;padding:8px 14px;background:#e5e5e5;border-bottom:1px solid #ccc}
+.conversation-head .avatar{width:46px;height:46px}
+.conversation-title strong{font-size:25px}
+.messages{max-height:none;min-height:0;flex:1;padding:18px clamp(12px,3vw,42px);background-color:#efeae2;background-image:radial-gradient(rgba(80,70,55,.06) .7px,transparent .7px);background-size:16px 16px}
+.message{display:flex;flex-direction:column;align-items:flex-start;max-width:min(78%,680px);width:max-content;margin:0 0 9px;padding:7px 11px 5px;background:#fff;border:1px solid #e1ddd6;border-radius:8px;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+.message.own{margin-left:auto;background:#d9fdd3;border-color:#c8ebc2;align-items:flex-end}
+.message-meta{font-size:15px;margin-bottom:3px}
+.message-body{font:21px/1.22 var(--font);white-space:pre-wrap}
+.message-system{margin:10px auto;width:fit-content;max-width:90%;padding:7px 12px;border-radius:8px;background:#fff8d8;color:#655b40}
+.composer{padding:10px 12px;background:#e5e5e5;border-top:1px solid #ccc}
+.composer textarea{height:48px;min-height:48px;max-height:130px;resize:vertical;padding:10px 14px;border:1px solid #bbb;border-radius:18px;font-size:21px}
+.composer-foot{margin-top:6px}
+.composer-foot button{min-width:86px;background:#075e54;color:#fff;border:2px solid #064c44;box-shadow:none}
+.statusbar{padding:6px 10px;background:var(--win);border-top:1px solid #fff}
+.site-footer{margin:14px 0 20px;padding:9px 12px;background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);display:flex;align-items:center;gap:7px 13px;flex-wrap:wrap;font-size:19px}
+.site-footer a{color:var(--blue)}
+.window.is-maximized{position:fixed;z-index:10010;inset:10px;width:auto;height:auto;min-height:0;margin:0;display:flex;flex-direction:column;box-shadow:8px 8px 0 rgba(0,0,0,.45)}
+.window.is-maximized .chat-shell{height:auto;max-height:none;min-height:0;flex:1}
+.window.is-minimized{display:none}
+.restore-bar{display:none;margin:8px 0;padding:7px;background:var(--win);border:2px outset #fff}
+.restore-bar.visible{display:block}
+@media(min-width:761px){.window.is-floating{position:fixed;z-index:10010;width:min(1500px,calc(100vw - 36px));height:min(900px,calc(100vh - 100px));min-height:0;margin:0;box-shadow:8px 8px 0 rgba(0,0,0,.4)}.window.is-floating .chat-shell{height:calc(100% - 90px);min-height:360px;max-height:none}}
+@media(max-width:760px){.site{padding:0 7px 12px}.site-head{position:relative}.site-brand .brand img{max-width:210px}.top-links a{flex:1 1 30%;min-width:0;padding:6px 5px}.window{min-height:0}.chat-shell{height:auto;max-height:none;grid-template-columns:1fr;min-height:0}.contacts{max-height:230px}.contact-list{max-height:165px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.conversation{min-height:540px}.messages{min-height:300px}.message{max-width:90%}.site-footer{margin:12px 0;font-size:18px}}
+@media(max-width:460px){.site-brand .logo{width:42px;height:42px;flex-basis:42px}.site-brand .brand img{height:25px;max-width:62vw}.site-brand .brand small{font-size:16px}.contact-list{grid-template-columns:1fr}.contacts{max-height:260px}.contact-list{max-height:195px}.secure{font-size:14px}}
+
 </style>
 </head>
 <body>
 <div class="site">
-<header class="site-head"><img class="logo" src="/img/as.png" alt="Anitope Science"><div class="brand"><img src="/img/ANET_LOGO.png" alt="Anitope Network"><small>A Ciência Salvando Vidas desde 1972.</small></div><nav class="top-links"><a href="/home">Início</a><a href="/profiles">Perfil</a><a href="/friends">Amigos</a><a href="/mailbox">Correio</a></nav></header>
+<header class="site-head"><div class="site-brand"><a href="/home" aria-label="Início"><img class="logo" src="/anitopeboard/img/as.png" alt="Anitope Science"></a><div class="brand"><a href="/home"><img src="/img/ANET_LOGO.png" alt="Anitope Network"></a><small>A Ciência Salvando Vidas desde 1972.</small></div></div><nav class="top-links" aria-label="Navegação principal"><a href="/home">Inicio</a><a href="/profiles">Perfil</a><a href="/mailbox">Correio</a><a href="/friends">Amigos</a><a href="/community">Comunidades</a><a class="active" href="/chat">Bate-papo</a></nav></header>
 <main class="window">
-<div class="titlebar"><img src="/img/as.png" alt=""><span>ANITOPE MSN — Bate-papo</span><span class="grow"></span><div class="win-controls" aria-hidden="true"><span>_</span><span>□</span><span>×</span></div></div>
+<div class="titlebar" id="chatWindowTitlebar"><img src="/img/as.png" alt=""><span>ANITOPE MSN — Bate-papo</span><span class="grow"></span><div class="win-controls"><button type="button" id="minimizeChatWindow" aria-label="Minimizar">_</button><button type="button" id="maximizeChatWindow" aria-label="Maximizar">□</button><button type="button" id="closeChatWindow" aria-label="Fechar">×</button></div></div>
 <div class="toolbar"><a href="/home">Arquivo</a><a href="/friends">Contatos</a><a href="#securityInfo">Privacidade</a><a href="/home">Ajuda</a></div>
 <div id="notice" class="notice" role="status" hidden></div>
 <div class="chat-shell">
@@ -58,6 +112,11 @@ button:active{border-color:var(--black) var(--light) var(--light) var(--black);b
 <div id="securityInfo" class="notice">Criptografia E2EE: o servidor armazena o conteúdo das mensagens cifrado, mas ainda vê quem conversa com quem e os horários. A chave privada permanece neste navegador. Compare as impressões digitais por outro canal confiável para confirmar a identidade do contato. A chave privada fica vinculada ao navegador onde foi criada. Limpar os dados do navegador ou trocar de dispositivo sem backup pode impedir a leitura do histórico. Esta versão ainda não oferece sigilo futuro perfeito (forward secrecy) e não passou por auditoria externa.<div id="ownFingerprint" class="fingerprint"></div><div id="peerFingerprint" class="fingerprint">Impressão digital do contato: —</div></div>
 <div class="statusbar"><span id="connectionStatus">Conectando ao ANITOPE NETWORK...</span><span>ANITOPE MSN / 1990–2026</span></div>
 </main>
+<div id="restoreChatWindow" class="restore-bar"><button type="button" id="restoreChatButton">ANITOPE MSN — Restaurar janela</button></div>
+<footer class="site-footer" aria-label="Links institucionais"><strong>Anitope Network</strong><span>|</span><a href="/about.html">sobre o AnitOS</a><span>|</span><a href="/updates.html">atualizações</a><span>|</span><a href="/terms.html">termos</a><span>|</span><a href="/privacy.html">privacidade</a><span>|</span><a href="/help.html">ajuda</a><span>|</span><a href="/support.html">suporte</a></footer>
 </div>
+<script>
+(()=>{const win=document.querySelector(".window"),bar=document.getElementById("chatWindowTitlebar"),min=document.getElementById("minimizeChatWindow"),max=document.getElementById("maximizeChatWindow"),close=document.getElementById("closeChatWindow"),restore=document.getElementById("restoreChatWindow"),restoreBtn=document.getElementById("restoreChatButton");if(!win||!bar)return;const desktop=()=>matchMedia("(min-width: 761px)").matches;let drag=null;const center=()=>{if(!desktop())return;const r=win.getBoundingClientRect();win.classList.add("is-floating");win.style.left=Math.max(12,(innerWidth-r.width)/2)+"px";win.style.top=Math.max(64,(innerHeight-r.height)/2)+"px";};if(desktop())center();bar.addEventListener("pointerdown",e=>{if(!desktop()||e.target.closest("button"))return;if(win.classList.contains("is-maximized"))return;const r=win.getBoundingClientRect();win.classList.add("is-floating");win.style.left=r.left+"px";win.style.top=r.top+"px";drag={x:e.clientX-r.left,y:e.clientY-r.top};bar.setPointerCapture(e.pointerId);});bar.addEventListener("pointermove",e=>{if(!drag)return;const x=Math.max(0,Math.min(innerWidth-win.offsetWidth,e.clientX-drag.x));const y=Math.max(0,Math.min(innerHeight-44,e.clientY-drag.y));win.style.left=x+"px";win.style.top=y+"px";});bar.addEventListener("pointerup",()=>drag=null);bar.addEventListener("pointercancel",()=>drag=null);min?.addEventListener("click",()=>{win.classList.remove("is-maximized");win.classList.add("is-minimized");restore.classList.add("visible");});restoreBtn?.addEventListener("click",()=>{win.classList.remove("is-minimized");restore.classList.remove("visible");if(desktop()&&!win.classList.contains("is-floating"))center();});max?.addEventListener("click",()=>{if(!desktop())return;win.classList.toggle("is-maximized");if(!win.classList.contains("is-maximized")&&!win.classList.contains("is-floating"))center();});close?.addEventListener("click",()=>{location.href="/home";});addEventListener("resize",()=>{if(!desktop()){win.classList.remove("is-floating","is-maximized");win.style.left="";win.style.top="";}else if(!win.classList.contains("is-floating")&&!win.classList.contains("is-maximized"))center();});})();
+</script>
 <script src="/chat.js" defer></script>
 </body></html>
