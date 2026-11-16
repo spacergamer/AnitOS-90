@@ -1975,7 +1975,15 @@ function registerAuthRoutes(app, express, db) {
       const params=[req.user.id];
       let where=view==="mine"?"(c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members mine WHERE mine.community_id=c.id AND mine.user_id=$1))":"c.visibility IN ('public','private')";
       if(category){params.push(category);where+=" AND c.category=$"+params.length;}
-      if(search){params.push("%"+search.replace(/[\\%_]/g,ch=>String.fromCharCode(92)+ch)+"%");where+=" AND (c.name ILIKE $"+params.length+" OR c.description ILIKE $"+params.length+")";}
+      if(search){
+        const pattern="%"+search.replace(/[\\%_]/g,ch=>String.fromCharCode(92)+ch)+"%";
+        params.push(pattern);
+        const likeParam="$"+params.length;
+        const keywordTerms=generateCommunitySearchKeywords(search,"");
+        let keywordClause="";
+        if(keywordTerms.length){params.push(keywordTerms);keywordClause+=" OR c.search_keywords && $"+params.length+"::text[]";}
+        where+=" AND (c.name ILIKE "+likeParam+" OR c.description ILIKE "+likeParam+keywordClause+")";
+      }
       const result=await db.query(
         `SELECT c.id,c.name,c.slug,c.description,c.category,c.visibility,c.image_url,c.icon,c.owner_id,c.created_at,
           (SELECT count(*)::int FROM anitos_community_members m WHERE m.community_id=c.id) AS member_count,
@@ -2009,8 +2017,8 @@ function registerAuthRoutes(app, express, db) {
       try{
         await client.query("BEGIN");
         const created=await client.query(
-          "INSERT INTO anitos_communities(id,owner_id,name,slug,description,category,visibility,image_url,icon) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id,name,slug,description,category,visibility,image_url,icon,owner_id,created_at",
-          [id,req.user.id,name,slug,description,category,visibility,imageUrl||null,icon]);
+          "INSERT INTO anitos_communities(id,owner_id,name,slug,description,category,visibility,image_url,icon,search_keywords) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,name,slug,description,category,visibility,image_url,icon,owner_id,created_at",
+          [id,req.user.id,name,slug,description,category,visibility,imageUrl||null,icon,generateCommunitySearchKeywords(name,description)]);
         await client.query("INSERT INTO anitos_community_members(community_id,user_id,role) VALUES($1,$2,'owner')",[id,req.user.id]);
         await client.query("COMMIT");
         res.status(201).json({community:{...created.rows[0],member_count:1,is_member:true,is_owner:true}});
@@ -2049,6 +2057,24 @@ function registerAuthRoutes(app, express, db) {
       await db.query("INSERT INTO anitos_community_requests(community_id,user_id,status) VALUES($1,$2,'pending') ON CONFLICT(community_id,user_id) DO UPDATE SET status='pending',updated_at=now() WHERE anitos_community_requests.status<>'pending'",[community.id,req.user.id]);
       res.status(202).json({status:"pending"});
     }catch(err){console.error("[communities] Falha ao entrar:",err.message);sendError(res,500,"Não foi possível solicitar entrada.");}
+  });
+
+  app.delete("/api/communities/:id",requireAuth,async(req,res)=>{
+    const client=await db.connect();
+    try{
+      await client.query("BEGIN");
+      const found=await client.query("SELECT id,owner_id FROM anitos_communities WHERE id=$1 FOR UPDATE",[req.params.id]);
+      const community=found.rows[0];
+      if(!community){await client.query("ROLLBACK");return sendError(res,404,"Comunidade não encontrada.");}
+      if(community.owner_id!==req.user.id){await client.query("ROLLBACK");return sendError(res,403,"Somente o criador pode excluir esta comunidade.");}
+      await client.query("DELETE FROM anitos_communities WHERE id=$1",[req.params.id]);
+      await client.query("COMMIT");
+      res.json({deleted:true});
+    }catch(err){
+      try{await client.query("ROLLBACK");}catch{}
+      console.error("[communities] Falha ao excluir:",err.message);
+      sendError(res,500,"Não foi possível excluir a comunidade.");
+    }finally{client.release();}
   });
 
   app.delete("/api/communities/:id/membership",requireAuth,async(req,res)=>{
@@ -2112,6 +2138,35 @@ function registerAuthRoutes(app, express, db) {
 
 }
 
+function generateCommunitySearchKeywords(name, description) {
+  const stopWords = new Set([
+    "a","as","o","os","um","uma","uns","umas","de","do","da","dos","das","em","no","na","nos","nas",
+    "por","para","com","sem","sobre","entre","que","quem","qual","quais","como","onde","quando","porque",
+    "e","ou","mas","se","ao","aos","à","às","é","ser","ter","tem","são","foi","sua","suas","seu","seus",
+    "mais","menos","muito","muita","muitos","muitas","já","não","sim","também","ainda","cada","todo","toda",
+    "todos","todas","este","esta","esse","essa","isso","isto","aqui","ali","lá","meu","minha","meus","minhas",
+    "the","and","for","with","from","this","that","you","your","are","was"
+  ].map(word => word.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()));
+  const plainDescription = String(description || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&(?:nbsp|#160);/gi, " ")
+    .replace(/&(?:amp|quot|apos|lt|gt);|&#\d+;|&#x[\da-f]+;/gi, " ");
+  const normalize = value => String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const scores = new Map();
+  const collect = (value, weight) => {
+    for (const word of normalize(value).match(/[\p{L}\p{N}]{3,}/gu) || []) {
+      if (/^\d+$/.test(word) || stopWords.has(word)) continue;
+      scores.set(word, (scores.get(word) || 0) + weight);
+    }
+  };
+  collect(name, 4);
+  collect(plainDescription, 1);
+  return [...scores.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 40)
+    .map(([word]) => word);
+}
+
 function normalizeBoardCharacters(snapshot) {
   if (!Array.isArray(snapshot) || snapshot.length > 200) throw new TypeError("Snapshot must contain at most 200 characters.");
   validateJsonTree(snapshot, {maxDepth: 20, maxNodes: 12000, maxArrayLength: 1000, maxObjectKeys: 500, maxStringLength: 20000});
@@ -2125,4 +2180,4 @@ function normalizeBoardCharacters(snapshot) {
   });
 }
 
-module.exports = {initializeAuthSchema, registerAuthRoutes, normalizeBoardCharacters, assertJsonDepth, validateJsonTree, validateCampaignData, resolveApiBodyLimit, hasOnlyKeys, consumeRateLimit, limitAuthAttempts, limitPostCreation};
+module.exports = {initializeAuthSchema, registerAuthRoutes, generateCommunitySearchKeywords, normalizeBoardCharacters, assertJsonDepth, validateJsonTree, validateCampaignData, resolveApiBodyLimit, hasOnlyKeys, consumeRateLimit, limitAuthAttempts, limitPostCreation};

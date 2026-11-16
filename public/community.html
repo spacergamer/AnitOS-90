@@ -145,7 +145,7 @@ button{padding:6px 11px;background:var(--win);border-top:2px solid var(--light);
       <section class="orkut-box">
         <div class="orkut-box-title">buscar comunidades</div>
         <div class="orkut-box-content">
-          <form class="search-row" id="searchForm"><input id="communitySearch" type="search" maxlength="80" placeholder="Nome ou descrição da comunidade" aria-label="Nome ou descrição da comunidade"><button class="win-button" type="submit">Buscar</button></form>
+          <form class="search-row" id="searchForm"><input id="communitySearch" type="search" maxlength="80" placeholder="Nome, descrição ou palavras-chave" aria-label="Nome, descrição ou palavras-chave da comunidade"><button class="win-button" type="submit">Buscar</button></form>
         </div>
       </section>
       <section class="orkut-box">
@@ -411,6 +411,7 @@ document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventLis
 document.getElementById("navLogout").addEventListener("click",async e=>{e.currentTarget.disabled=true;try{await api("/api/auth/logout",{method:"POST",body:"{}"});}catch{}location.replace("/login.html");});
 renderCategories();loadCommunities();
 </script>
+  <script src="/community-actions.js" defer></script>
   <script src="/moderation.js" defer></script>
 </body>
 </html>
