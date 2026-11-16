@@ -33,7 +33,7 @@
  .community-social-modal textarea{width:100%;min-height:75px;padding:6px;font:19px 'VT323',monospace}
  .community-social-feedback{min-height:22px;margin:8px 0;color:#800}
  .community-social-actions{display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap}
- .community-social-modal[hidden],.community-social-modal-backdrop[hidden],.community-post-composer[hidden]{display:none!important}
+ .community-social-modal[hidden],.community-social-modal-backdrop[hidden],.community-post-composer[hidden]{display:none!important}\n #inviteCommunityFriends[hidden],#reportCommunityAbuse[hidden]{display:none!important}
  `;
  document.head.append(style);
  async function api(url,options={}){const response=await fetch(url,{credentials:"same-origin",cache:"no-store",...options,headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok){const error=new Error(data.error||"Não foi possível concluir a operação.");error.status=response.status;throw error;}return data;}
