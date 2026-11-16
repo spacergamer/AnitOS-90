@@ -125,7 +125,7 @@ app.use("/anitopeboard",express.static(boardDir));
 app.get("/health",(_q,r)=>r.json({ok:true}));
 app.get("/account",(_q,r)=>r.redirect(302,"/login.html"));
 app.get("/login.html",(_q,r)=>r.sendFile(path.join(__dirname,"public","login.html")));
-app.get("/home",(_q,r)=>r.sendFile(path.join(__dirname,"public","home.html")));
+app.get("/home",(_q,r)=>{r.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");r.sendFile(path.join(__dirname,"public","home.html"));});
 app.get("/mailbox",(_q,r)=>r.sendFile(path.join(__dirname,"public","mail.html")));
 app.get("/friends",(_q,r)=>r.sendFile(path.join(__dirname,"public","friends.html")));
 app.get("/community",(_q,r)=>r.sendFile(path.join(__dirname,"public","community.html")));
