@@ -899,8 +899,21 @@ function renderCategories(){const list=document.getElementById("categoryList");l
 async function loadCommunityDetail(id){
   document.getElementById("communityCollection").hidden=true;
   const panel=document.getElementById("communityDetail");panel.hidden=false;
+  const dashboard=document.querySelector(".dashboard-grid");
+  dashboard?.classList.add("community-detail-layout");
+  document.getElementById("userProfilePanel").hidden=true;
+  document.getElementById("communityProfilePanel").hidden=false;
+  document.getElementById("communityExploreSidebar").hidden=true;
+  document.getElementById("communityDetailSidebar").hidden=false;
   try{
     const result=await api("/api/communities/"+encodeURIComponent(id),{cache:"no-store"}),community=result.community;
+    const communityImage=document.getElementById("communityProfileImage");
+    communityImage.src=community.image_url||fallbackImage;
+    communityImage.alt="Imagem de "+community.name;
+    communityImage.onerror=()=>{communityImage.src=fallbackImage;};
+    document.getElementById("communityProfileName").textContent=community.name;
+    document.getElementById("communityProfileHandle").textContent=community.category||"Comunidade";
+    document.getElementById("communityProfileMemberCount").textContent="("+community.member_count+" membros)";
     document.title=community.name+" | Anitope Network";
     document.getElementById("detailTitle").replaceChildren();appendCommunityIcon(document.getElementById("detailTitle"),community.icon||"🌐");document.getElementById("detailTitle").append(document.createTextNode(" "+community.name));
     document.getElementById("detailMeta").textContent=(community.visibility==="secret"?"Secreta":community.visibility==="private"?"Privada":"Pública")+" · "+community.category+" · "+community.member_count+" membro(s)";
