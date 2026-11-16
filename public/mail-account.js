@@ -92,7 +92,7 @@
     try{
       const data=await api("/api/mail/messages",{cache:"no-store"});
       const messages=Array.isArray(data.messages)?data.messages:[];
-      counter.textContent=String(messages.filter(message=>!message.read_at).length);
+      counter.textContent=String(Number.isFinite(Number(data.unreadCount))?Number(data.unreadCount):messages.filter(message=>!message.read_at).length);
     }catch{
       counter.textContent="—";
     }
