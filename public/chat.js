@@ -103,9 +103,9 @@ function setupMessengerWindow(){
  if(!shell||!bar)return;
  const desktop=()=>window.matchMedia("(min-width: 761px)").matches;
  let drag=null;
- function show(){shell.hidden=false;restore.hidden=true;shell.classList.remove("is-minimized");}
- function hide(){shell.hidden=true;shell.classList.remove("is-maximized","is-minimized");restore.hidden=true;drag=null;}
- function minimize(){shell.hidden=true;shell.classList.add("is-minimized");restore.hidden=false;drag=null;}
+ function show(){shell.hidden=false;restore.classList.remove("is-visible");restore.setAttribute("aria-hidden","true");shell.classList.remove("is-minimized");}
+ function hide(){shell.hidden=true;shell.classList.remove("is-maximized","is-minimized");restore.classList.remove("is-visible");restore.setAttribute("aria-hidden","true");drag=null;}
+ function minimize(){shell.hidden=true;shell.classList.add("is-minimized");restore.classList.add("is-visible");restore.setAttribute("aria-hidden","false");drag=null;}
  function toggleMaximize(){
   if(!desktop())return;
   const maximize=!shell.classList.contains("is-maximized");
