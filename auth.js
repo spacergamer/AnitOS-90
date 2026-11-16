@@ -1317,26 +1317,29 @@ function registerAuthRoutes(app, express, db) {
   // ANITOPE MSN: o servidor recebe e armazena somente envelopes cifrados.
   app.get("/api/chat/keys/me",requireAuth,async(req,res)=>{
     try{
-      const result=await db.query("SELECT public_jwk,fingerprint FROM anitos_chat_keys WHERE user_id=$1",[req.user.id]);
-      return res.json({publicKey:result.rows[0]?.public_jwk||null,fingerprint:result.rows[0]?.fingerprint||null});
+      const result=await db.query("SELECT public_jwk,signing_jwk,fingerprint FROM anitos_chat_keys WHERE user_id=$1",[req.user.id]);
+      return res.json({publicKey:result.rows[0]?.public_jwk||null,signingPublicKey:result.rows[0]?.signing_jwk||null,fingerprint:result.rows[0]?.fingerprint||null});
     }catch(err){console.error("[chat] Falha ao consultar chave:",err.message);return sendError(res,500,"Não foi possível consultar a chave E2EE.");}
   });
   app.put("/api/chat/keys",requireAuth,async(req,res)=>{
-    const key=req.body?.publicKey;
-    if(!hasOnlyKeys(req.body,["publicKey"])||!isPlainObject(key)||key.kty!=="EC"||key.crv!=="P-256"||typeof key.x!=="string"||typeof key.y!=="string"||key.d!==undefined||!/^[A-Za-z0-9_-]{43}$/.test(key.x)||!/^[A-Za-z0-9_-]{43}$/.test(key.y))return sendError(res,400,"A chave pública E2EE é inválida.");
+    const key=req.body?.publicKey,signingKey=req.body?.signingPublicKey;
+    const validPublicJwk=value=>isPlainObject(value)&&value.kty==="EC"&&value.crv==="P-256"&&typeof value.x==="string"&&typeof value.y==="string"&&value.d===undefined&&/^[A-Za-z0-9_-]{43}$/.test(value.x)&&/^[A-Za-z0-9_-]{43}$/.test(value.y);
+    if(!hasOnlyKeys(req.body,["publicKey","signingPublicKey"])||!validPublicJwk(key)||!validPublicJwk(signingKey))return sendError(res,400,"As chaves públicas E2EE são inválidas.");
     try{
-      const fingerprint=crypto.createHash("sha256").update(Buffer.concat([Buffer.from(key.x,"base64url"),Buffer.from(key.y,"base64url")])).digest("hex");
-      await db.query("INSERT INTO anitos_chat_keys(user_id,public_jwk,fingerprint) VALUES($1,$2,$3) ON CONFLICT(user_id) DO NOTHING",[req.user.id,JSON.stringify({kty:"EC",crv:"P-256",x:key.x,y:key.y,ext:true,key_ops:[]}),fingerprint]);
-      const saved=await db.query("SELECT public_jwk,fingerprint FROM anitos_chat_keys WHERE user_id=$1",[req.user.id]);
-      if(saved.rows[0]?.fingerprint!==fingerprint)return sendError(res,409,"Esta conta já possui outra chave E2EE. A chave existente não foi substituída.");
-      return res.json({registered:true,publicKey:saved.rows[0].public_jwk,fingerprint});
+      const publicJwk={kty:"EC",crv:"P-256",x:key.x,y:key.y,ext:true,key_ops:[]};
+      const signingJwk={kty:"EC",crv:"P-256",x:signingKey.x,y:signingKey.y,ext:true,key_ops:[]};
+      const fingerprint=crypto.createHash("sha256").update(Buffer.concat([Buffer.from(key.x,"base64url"),Buffer.from(key.y,"base64url"),Buffer.from(signingKey.x,"base64url"),Buffer.from(signingKey.y,"base64url")])).digest("hex");
+      await db.query("INSERT INTO anitos_chat_keys(user_id,public_jwk,signing_jwk,fingerprint) VALUES($1,$2,$3,$4) ON CONFLICT(user_id) DO UPDATE SET signing_jwk=COALESCE(anitos_chat_keys.signing_jwk,EXCLUDED.signing_jwk),fingerprint=EXCLUDED.fingerprint WHERE anitos_chat_keys.public_jwk=EXCLUDED.public_jwk AND (anitos_chat_keys.signing_jwk IS NULL OR anitos_chat_keys.signing_jwk=EXCLUDED.signing_jwk)",[req.user.id,JSON.stringify(publicJwk),JSON.stringify(signingJwk),fingerprint]);
+      const saved=await db.query("SELECT public_jwk,signing_jwk,fingerprint FROM anitos_chat_keys WHERE user_id=$1",[req.user.id]);
+      if(saved.rows[0]?.fingerprint!==fingerprint)return sendError(res,409,"Esta conta já possui outras chaves E2EE. As chaves existentes não foram substituídas.");
+      return res.json({registered:true,publicKey:saved.rows[0].public_jwk,signingPublicKey:saved.rows[0].signing_jwk,fingerprint});
     }catch(err){console.error("[chat] Falha ao registrar chave:",err.message);return sendError(res,500,"Não foi possível registrar a chave E2EE.");}
   });
   app.get("/api/chat/contacts",requireAuth,async(req,res)=>{
     try{
       await db.query("INSERT INTO anitos_chat_presence(user_id,last_seen) VALUES($1,now()) ON CONFLICT(user_id) DO UPDATE SET last_seen=now()",[req.user.id]);
       const result=await db.query(
-        "SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,k.public_jwk,k.fingerprint,coalesce(p.last_seen>now()-interval '45 seconds',false) AS online "+
+        "SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,k.public_jwk,k.signing_jwk,k.fingerprint,coalesce(p.last_seen>now()-interval '45 seconds',false) AS online "+
         "FROM friendships f JOIN anitos_users u ON u.id=CASE WHEN f.user_id_1=$1 THEN f.user_id_2 ELSE f.user_id_1 END "+
         "LEFT JOIN anitos_chat_keys k ON k.user_id=u.id LEFT JOIN anitos_chat_presence p ON p.user_id=u.id "+
         "WHERE (f.user_id_1=$1 OR f.user_id_2=$1) AND f.status='accepted' "+
@@ -1367,7 +1370,7 @@ function registerAuthRoutes(app, express, db) {
     const p=req.body?.payload;
     const b64=value=>typeof value==="string"&&value.length>=16&&value.length<=30000&&/^[A-Za-z0-9_-]+$/.test(value);
     const validJwk=value=>isPlainObject(value)&&value.kty==="EC"&&value.crv==="P-256"&&typeof value.x==="string"&&typeof value.y==="string"&&value.d===undefined&&/^[A-Za-z0-9_-]{43}$/.test(value.x)&&/^[A-Za-z0-9_-]{43}$/.test(value.y);
-    if(!hasOnlyKeys(req.body,["recipientUsername","payload"])||!isPlainObject(p)||!hasOnlyKeys(p,["version","ephemeralPublicKey","iv","ciphertext","senderWrapIv","senderWrappedKey","recipientWrapIv","recipientWrappedKey"])||p.version!==1||!validJwk(p.ephemeralPublicKey)||![p.iv,p.senderWrapIv,p.recipientWrapIv].every(v=>typeof v==="string"&&/^[A-Za-z0-9_-]{16}$/.test(v))||![p.ciphertext,p.senderWrappedKey,p.recipientWrappedKey].every(b64))return sendError(res,400,"O envelope criptografado é inválido.");
+    if(!hasOnlyKeys(req.body,["recipientUsername","payload"])||!isPlainObject(p)||!hasOnlyKeys(p,["version","ephemeralPublicKey","iv","ciphertext","senderWrapIv","senderWrappedKey","recipientWrapIv","recipientWrappedKey","senderSignature"])||p.version!==1||!validJwk(p.ephemeralPublicKey)||![p.iv,p.senderWrapIv,p.recipientWrapIv].every(v=>typeof v==="string"&&/^[A-Za-z0-9_-]{16}$/.test(v))||![p.ciphertext,p.senderWrappedKey,p.recipientWrappedKey,p.senderSignature].every(b64))return sendError(res,400,"O envelope criptografado é inválido.");
     try{
       const target=await findSocialUser(username);
       if(!target)return sendError(res,404,"Destinatário não encontrado.");
