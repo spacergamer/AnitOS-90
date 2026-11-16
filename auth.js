@@ -1325,7 +1325,7 @@ function registerAuthRoutes(app, express, db) {
     const key=req.body?.publicKey;
     if(!hasOnlyKeys(req.body,["publicKey"])||!isPlainObject(key)||key.kty!=="EC"||key.crv!=="P-256"||typeof key.x!=="string"||typeof key.y!=="string"||key.d!==undefined||!/^[A-Za-z0-9_-]{43}$/.test(key.x)||!/^[A-Za-z0-9_-]{43}$/.test(key.y))return sendError(res,400,"A chave pública E2EE é inválida.");
     try{
-      const fingerprint=crypto.createHash("sha256").update(Buffer.from(key.x+key.y,"base64url")).digest("hex");
+      const fingerprint=crypto.createHash("sha256").update(Buffer.concat([Buffer.from(key.x,"base64url"),Buffer.from(key.y,"base64url")])).digest("hex");
       await db.query("INSERT INTO anitos_chat_keys(user_id,public_jwk,fingerprint) VALUES($1,$2,$3) ON CONFLICT(user_id) DO NOTHING",[req.user.id,JSON.stringify({kty:"EC",crv:"P-256",x:key.x,y:key.y,ext:true,key_ops:[]}),fingerprint]);
       const saved=await db.query("SELECT public_jwk,fingerprint FROM anitos_chat_keys WHERE user_id=$1",[req.user.id]);
       if(saved.rows[0]?.fingerprint!==fingerprint)return sendError(res,409,"Esta conta já possui outra chave E2EE. A chave existente não foi substituída.");
