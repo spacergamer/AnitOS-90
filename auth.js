@@ -2131,6 +2131,7 @@ function registerAuthRoutes(app, express, db) {
       if(community.visibility==="public"||community.visibility==="secret"||invitation.rows[0]){
         await db.query("INSERT INTO anitos_community_members(community_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[community.id,req.user.id]);
         if(invitation.rows[0])await db.query("UPDATE anitos_community_invitations SET status='accepted',updated_at=now() WHERE community_id=$1 AND user_id=$2",[community.id,req.user.id]);
+        if(invitation.rows[0])await db.query("DELETE FROM anitos_community_requests WHERE community_id=$1 AND user_id=$2",[community.id,req.user.id]);
         await db.query("UPDATE anitos_communities SET updated_at=now() WHERE id=$1",[community.id]);
         return res.json({status:"member",invitationAccepted:!!invitation.rows[0]});
       }
