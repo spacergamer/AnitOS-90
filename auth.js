@@ -1368,7 +1368,7 @@ function registerAuthRoutes(app, express, db) {
     try {
       const communityId=String(req.query.community_id||"").trim();
       if(communityId){
-        const access=await db.query("SELECT c.id FROM anitos_communities c WHERE c.id=$1 AND (c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2))",[communityId,req.user.id]);
+        const access=await db.query("SELECT c.id FROM anitos_communities c WHERE c.id=$1 AND (c.visibility IN ('public','secret') OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2))",[communityId,req.user.id]);
         if(!access.rows[0])return sendError(res,404,"Comunidade não encontrada ou privada.");
       }
       const params=[req.user.id];
