@@ -7,6 +7,11 @@ const profile = fs.readFileSync(path.join(__dirname,"../public/community-profile
 for (const id of ["communityProfilePanel","communityProfileImage","communityProfileName","communityProfileMemberCount","detailActions","inviteCommunityFriends","reportCommunityAbuse","shareCommunity","communityInfoPanel","detailTitle","detailDescription","detailCategory","detailOwner","detailModerators","detailVisibility","detailCreatedAt","communityActivityPanel","newMemberCount","newMemberGrid","communityForumPanel","communityPollsPanel","communityEventsPanel","communityTestimonialsPanel","communityDetailSidebar","communityMembersPanel","detailMemberCount","detailMembers","showAllCommunityMembers","communityOnlinePanel","communityRelatedGrid"]) assert.match(html,new RegExp('id="'+id+'"'),"missing community profile element: "+id);
 for (const item of ["forum","polls","events","members"]) assert.match(html,new RegExp('data-community-anchor="'+item+'"'),"missing navigation anchor: "+item);
 assert.match(html,/grid-template-areas:"profile center social"/);
+assert.match(html,/\.dashboard-grid\.community-detail-layout\{grid-template-columns:260px minmax\(0,1\.7fr\) minmax\(260px,1fr\)/,"community profile must reuse the desktop column proportions from profiles.html");
+assert.match(html,/@media\(max-width:1100px\)\{\.dashboard-grid\.community-detail-layout\{grid-template-columns:220px minmax\(0,1\.5fr\) minmax\(220px,1fr\)/,"community profile tablet columns must match profiles.html");
+assert.match(html,/@media\(max-width:760px\)\{\s*\.dashboard-grid\.community-detail-layout\{grid-template-columns:minmax\(0,1fr\)/,"community profile must collapse at the same 760px breakpoint as profiles.html");
+assert.doesNotMatch(html,/@media\(max-width:900px\)\{\s*\.dashboard-grid\.community-detail-layout/,"community profile must not use the old 900px collapse breakpoint");
+
 assert.match(html,/communityProfilePanel:not\(\[hidden\]\)/);
 assert.match(html,/communityDetailSidebar:not\(\[hidden\]\)/);
 assert.match(navigation,/showAllCommunityMembers/);
