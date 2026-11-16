@@ -263,7 +263,7 @@ async function loadCommunityDetail(id){
     const actions=document.getElementById("detailActions");actions.replaceChildren();
     if(community.is_owner||community.is_member){
       if(!community.is_owner){const leave=document.createElement("button");leave.className="win-button";leave.textContent="Sair da comunidade";leave.addEventListener("click",async()=>{leave.disabled=true;try{await api("/api/communities/"+encodeURIComponent(id)+"/membership",{method:"DELETE"});location.href="/community";}catch(e){setStatus("detailStatus",e.message);leave.disabled=false;}});actions.append(leave);}
-      else{const owner=document.createElement("span");owner.textContent="Você é o criador desta comunidade.";actions.append(owner);const remove=document.createElement("button");remove.className="win-button";remove.textContent="Excluir comunidade";remove.addEventListener("click",async()=>{if(!window.confirm("Tem certeza de que deseja excluir esta comunidade? Esta ação é permanente e remove todos os membros e solicitações de entrada."))return;remove.disabled=true;try{await api("/api/communities/"+encodeURIComponent(id),{method:"DELETE"});location.replace("/community");}catch(error){setStatus("detailStatus",error.message);remove.disabled=false;}});actions.append(remove);}
+      else{const owner=document.createElement("span");owner.textContent="Você é o criador desta comunidade.";actions.append(owner);}
     }else if(community.request_status==="pending"){const pending=document.createElement("span");pending.textContent="Sua solicitação está aguardando aprovação.";actions.append(pending);}
     else{const join=document.createElement("button");join.className="win-button";join.textContent=community.visibility==="private"?"Solicitar entrada":community.visibility==="secret"?"Entrar pelo convite":"Participar";join.addEventListener("click",async()=>{join.disabled=true;try{await api("/api/communities/"+encodeURIComponent(id)+"/join",{method:"POST",body:"{}"});await loadCommunityDetail(id);}catch(e){setStatus("detailStatus",e.message);join.disabled=false;}});actions.append(join);}
     const members=document.getElementById("detailMembers");members.replaceChildren();
@@ -411,6 +411,7 @@ document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventLis
 document.getElementById("navLogout").addEventListener("click",async e=>{e.currentTarget.disabled=true;try{await api("/api/auth/logout",{method:"POST",body:"{}"});}catch{}location.replace("/login.html");});
 renderCategories();loadCommunities();
 </script>
+  <script src="/community-actions.js" defer></script>
   <script src="/moderation.js" defer></script>
 </body>
 </html>
