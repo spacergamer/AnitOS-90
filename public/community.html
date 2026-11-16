@@ -474,6 +474,43 @@ button:disabled{opacity:.6;cursor:wait}
 .report-modal-actions button{min-width:92px}
 .report-modal-feedback{min-height:20px;margin:9px 0 0;font-size:19px}
 @media(max-width:420px){.report-modal-content{padding:9px}.report-modal-actions button{flex:1}}
+
+/* Paridade visual com profiles.html também na página interna da comunidade */
+.community-detail-layout{gap:14px;align-items:start}
+.community-detail-layout .profile-sidebar,
+.community-detail-layout .dashboard-main,
+.community-detail-layout .community-sidebar{min-width:0}
+.community-detail-layout .community-profile-main{display:grid;gap:12px;align-content:start;min-width:0}
+.community-detail-layout .community-side-panel{margin:0}
+.community-detail-layout .community-side-panel .profile-panel-content{background:#e5e5e5;border:2px inset var(--dark);margin-top:4px;padding:9px}
+.community-detail-layout .community-side-panel .profile-panel-identity{display:flex;align-items:flex-end;gap:10px;padding:0 7px 8px;margin:0}
+.community-detail-layout .community-side-panel .profile-avatar{width:88px;height:88px;max-width:88px;flex:0 0 88px;aspect-ratio:1;object-fit:cover;margin:0;border:3px solid #fff;box-shadow:1px 1px 2px #000}
+.community-detail-layout .community-side-panel .profile-name-section{min-width:0;display:grid;gap:3px;padding:0 0 5px;border:0}
+.community-detail-layout .community-side-panel .profile-display-name{font-size:27px;line-height:1.05;overflow-wrap:anywhere}
+.community-detail-layout .community-side-panel .profile-handle,
+.community-detail-layout .community-profile-member-count{font-size:19px;color:#444;margin-top:3px;overflow-wrap:anywhere}
+.community-detail-layout .community-side-actions{display:grid;gap:6px;padding:0 3px 3px}
+.community-detail-layout .community-view-nav{margin-top:8px}
+.community-detail-layout .community-view-nav .profile-menu-item{font:20px VT323,monospace}
+.community-detail-layout .community-profile-title-row{display:flex;align-items:stretch;gap:6px;margin:0 0 4px;background:var(--blue);padding:4px}
+.community-detail-layout .community-profile-title-row .orkut-box-title{flex:1;min-width:0;margin:0;padding:4px 8px;background:transparent;overflow-wrap:anywhere}
+.community-detail-layout .community-share-button{padding:6px 11px;background:var(--win);border:2px outset var(--light);border-radius:0;color:#111;font:20px VT323,monospace;cursor:pointer}
+.community-detail-layout .community-share-button:hover{background:#dedede}
+.community-detail-layout .community-profile-table{width:100%;border-collapse:collapse;background:#e5e5e5;font:20px VT323,monospace;table-layout:fixed}
+.community-detail-layout .community-profile-table td{border-bottom:1px solid #aaa;padding:7px 8px;vertical-align:top;line-height:1.2}
+.community-detail-layout .community-profile-table tr:last-child td{border-bottom:0}
+.community-detail-layout .community-profile-table td:first-child{width:32%;font-weight:bold;color:var(--blue);background:#e5e5e5}
+.community-detail-layout .community-profile-table td:nth-child(2){overflow-wrap:anywhere}
+.community-detail-layout .community-view-panel .orkut-box-content,
+.community-detail-layout .community-activity-panel .orkut-box-content{padding:9px;background:#e5e5e5;border:2px inset #777;margin-top:4px}
+.community-detail-layout .section-heading{font-size:25px;color:var(--blue);margin:0 0 5px}
+.community-detail-layout .empty-state{color:#444;font-size:19px}
+@media(max-width:700px){
+ .community-detail-layout .community-side-panel .profile-panel-identity{align-items:center}
+ .community-detail-layout .community-side-panel .profile-avatar{width:76px;height:76px;flex-basis:76px}
+ .community-detail-layout .community-profile-table td:first-child{width:36%}
+}
+
 </style>
 
 </head>
