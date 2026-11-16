@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const match = location.pathname.match(/^\\/community\\/([^/]+)\\/?$/);
+  const match = location.pathname.match(/^\/community\/([^/]+)\/?$/);
   if (!match) return;
 
   const grid = document.querySelector(".dashboard-grid");
