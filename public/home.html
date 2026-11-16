@@ -676,7 +676,7 @@ button:disabled{opacity:.6;cursor:wait}
 body::before{z-index:10030!important}
 body::after{z-index:10029!important}
 .anitope-chat-window{
-  resize:both!important;overflow:hidden!important;
+  position:fixed!important;resize:both!important;overflow:hidden!important;
   min-width:560px!important;min-height:380px!important;
   max-width:calc(100vw - 16px)!important;max-height:calc(100vh - 16px)!important;
 }
@@ -687,7 +687,7 @@ body::after{z-index:10029!important}
 }
 #chatWindowTitlebar .win-controls button:hover{filter:brightness(1.12)!important}
 #restoreChatWindow.restore-bar{
-  position:fixed!important;z-index:10020!important;right:16px!important;bottom:12px!important;
+  position:fixed!important;z-index:10040!important;right:16px!important;bottom:12px!important;
   left:auto!important;top:auto!important;display:flex!important;align-items:center!important;
   justify-content:space-between!important;gap:18px!important;min-width:230px!important;
   padding:5px 7px 5px 10px!important;background:var(--win)!important;
@@ -1022,7 +1022,7 @@ body::after{z-index:10029!important}
 <div id="messages" class="messages" aria-live="polite"><div class="message-system">Suas conversas são privadas e criptografadas de ponta a ponta.</div></div>
 <form id="composer" class="composer"><textarea id="messageInput" maxlength="4000" placeholder="Digite sua mensagem..." disabled></textarea><div class="composer-foot"><button id="sendButton" type="submit" disabled>Enviar</button></div></form></section>
 </div>
-<div class="statusbar"><span id="connectionStatus">Conectando ao ANITOPE NETWORK...</span></div>
+<span id="connectionStatus" hidden aria-live="polite">Conectando ao ANITOPE NETWORK...</span>
 </main>
 <div id="restoreChatWindow" class="restore-bar" hidden><span>Amigos online (<span id="chatOnlineCount">0</span>)</span><button type="button" id="restoreChatButton" aria-label="Abrir Anitope Live Messenger" title="Abrir">+</button></div>
 </section>
