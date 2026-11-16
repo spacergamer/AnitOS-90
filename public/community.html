@@ -566,6 +566,84 @@ button:disabled{opacity:.6;cursor:wait}
   align-self:center;
   white-space:nowrap;
 }
+
+/* O painel Comunidade replica a composição estrutural do painel Perfil. */
+.community-detail-layout .community-side-panel .profile-panel-content{
+  display:grid;
+  grid-template-columns:1fr;
+  background:#e5e5e5;
+  border:2px inset var(--dark);
+  margin-top:4px;
+  padding:9px;
+}
+.community-detail-layout .community-side-panel .profile-panel-identity{
+  display:block;
+  text-align:left;
+  padding:0 3px 8px;
+  margin:0;
+}
+.community-detail-layout .community-side-panel .profile-avatar{
+  display:block;
+  width:88px;
+  height:88px;
+  max-width:88px;
+  margin:0;
+  flex:none;
+  aspect-ratio:1;
+  object-fit:cover;
+  background:#e6eaf0;
+  border:3px solid #fff;
+  border-radius:0;
+  box-shadow:1px 1px 2px #000;
+}
+.community-detail-layout .community-side-panel .profile-name-section{
+  display:grid;
+  gap:3px;
+  padding:8px 5px 5px;
+  margin:0;
+  border-top:2px groove #fff;
+  text-align:left;
+}
+.community-detail-layout .community-side-panel .profile-display-name{
+  font-size:27px;
+  line-height:1.05;
+  font-weight:bold;
+  color:#000;
+  overflow-wrap:anywhere;
+}
+.community-detail-layout .community-side-panel .profile-handle,
+.community-detail-layout .community-side-panel .community-profile-member-count{
+  font-size:19px;
+  color:#444;
+  margin-top:3px;
+  overflow-wrap:anywhere;
+}
+.community-detail-layout .community-side-actions{
+  display:grid;
+  gap:3px;
+  margin-top:0;
+  padding:9px 3px 0;
+  border-top:2px groove #fff;
+}
+.community-detail-layout .community-view-nav{
+  display:grid;
+  gap:10px;
+  margin-top:7px;
+}
+.community-detail-layout .community-view-nav .profile-menu-section{
+  display:grid;
+  gap:3px;
+  padding-top:9px;
+  border-top:2px groove #fff;
+}
+.community-detail-layout .community-view-nav .profile-menu-section:first-child{
+  padding-top:0;
+  border-top:0;
+}
+@media(max-width:700px){
+  .community-detail-layout .community-side-panel .profile-panel-identity{display:block}
+  .community-detail-layout .community-side-panel .profile-avatar{width:88px;height:88px;max-width:88px}
+}
 </style>
 
 </head>
