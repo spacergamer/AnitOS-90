@@ -81,6 +81,39 @@ button{padding:6px 11px;background:var(--win);border-top:2px solid var(--light);
 .community-profile-table #detailDescription iframe{max-width:100%}
 .community-profile-actions{margin:10px 0 16px}
 @media(max-width:560px){.community-profile-title-row{gap:3px}.community-share-button{padding:3px 7px;font-size:18px}.community-profile-table td:first-child{width:36%}}
+
+/* Layout de perfil da comunidade: painel lateral + área de conteúdo. */
+.dashboard-grid.community-detail-layout{grid-template-columns:280px minmax(0,1fr);align-items:start}
+.community-detail-layout .profile-sidebar{display:grid;grid-template-columns:minmax(0,1fr);min-width:0}
+.community-detail-layout #userProfilePanel{display:none}
+.community-detail-layout #communityProfilePanel:not([hidden]){display:block;min-width:0}
+.community-detail-layout .community-sidebar{display:none}
+.community-detail-layout .dashboard-main{grid-column:2;min-width:0}
+.community-profile-main{display:grid;gap:14px;min-width:0}
+.community-view-panel{min-width:0}
+.community-side-actions{display:grid;gap:3px;margin-top:9px;padding-top:9px;border-top:2px groove #fff}
+.community-side-action{font:20px VT323,monospace}
+.community-profile-table{width:100%;margin-top:5px;border-collapse:collapse;font:19px VT323,monospace;table-layout:fixed}
+.community-profile-table td{padding:5px 4px;border-bottom:1px solid #aaa;vertical-align:top;overflow-wrap:anywhere}
+.community-profile-table tr:last-child td{border-bottom:0}
+.community-profile-table td:first-child{width:34%;font-weight:bold;color:var(--blue)}
+.community-profile-table #detailDescription{line-height:1.2}
+.community-profile-table #detailDescription img,.community-profile-table #detailDescription iframe{max-width:100%;height:auto}
+.community-profile-actions{display:grid;gap:4px;margin:9px 0 0}
+.community-profile-actions .win-button{width:100%;text-align:left}
+.community-view-nav{margin-top:8px}
+.community-view-panel .orkut-box-content{min-height:180px}
+.community-view-panel .empty-state{margin-top:10px}
+@media(max-width:900px){
+  .dashboard-grid.community-detail-layout{grid-template-columns:minmax(0,1fr)}
+  .community-detail-layout .profile-sidebar{grid-template-columns:minmax(0,1fr);max-width:none}
+  .community-detail-layout .dashboard-main{grid-column:1}
+}
+@media(max-width:560px){
+  .community-detail-layout .profile-avatar{max-width:180px}
+  .community-profile-table td:first-child{width:36%}
+}
+
 </style>
 </head>
 <body>
@@ -99,7 +132,7 @@ button{padding:6px 11px;background:var(--win);border-top:2px solid var(--light);
 <main>
   <div class="dashboard-grid">
     <div class="profile-sidebar">
-      <aside class="profile-panel orkut-box">
+      <aside class="profile-panel orkut-box" id="userProfilePanel">
         <div class="orkut-box-title">Perfil</div>
         <div class="profile-panel-content">
           <div class="profile-panel-identity">
@@ -130,15 +163,16 @@ button{padding:6px 11px;background:var(--win);border-top:2px solid var(--light);
           </div>
         </nav>
       </aside>
-    </div>
-    <div class="dashboard-main">
-      <section class="orkut-box community-profile" id="communityDetail" hidden>
-        <div class="community-profile-title-row">
-          <div class="orkut-box-title" id="detailTitle">Comunidade</div>
-          <button class="community-share-button" id="shareCommunity" type="button">compartilhar</button>
-        </div>
-        <div class="orkut-box-content">
-          <p class="section-heading" id="detailMeta" hidden></p>
+      <aside class="profile-panel orkut-box community-side-panel" id="communityProfilePanel" hidden>
+        <div class="orkut-box-title">Comunidade</div>
+        <div class="profile-panel-content">
+          <div class="profile-panel-identity">
+            <img class="profile-avatar" id="communityProfileImage" alt="Imagem da comunidade">
+            <section class="profile-name-section" aria-label="Identificação da comunidade">
+              <div class="profile-display-name" id="detailTitle">Carregando...</div>
+              <div class="profile-handle" id="communityProfileHandle"></div>
+            </section>
+          </div>
           <table class="profile-scrap-table community-profile-table" aria-label="Informações da comunidade">
             <tbody>
               <tr><td>descrição:</td><td id="detailDescription">Carregando...</td></tr>
@@ -150,15 +184,60 @@ button{padding:6px 11px;background:var(--win);border-top:2px solid var(--light);
               <tr><td>criada em:</td><td id="detailCreatedAt">—</td></tr>
             </tbody>
           </table>
+          <p class="section-heading community-profile-meta" id="detailMeta" hidden></p>
           <div class="album-actions community-profile-actions" id="detailActions"></div>
+          <div class="community-side-actions">
+            <button class="profile-menu-item community-side-action" id="inviteCommunityFriends" type="button">convidar amigos</button>
+            <button class="profile-menu-item community-side-action" id="shareCommunity" type="button">compartilhar</button>
+            <button class="profile-menu-item community-side-action" id="reportCommunityAbuse" type="button">denunciar abuso</button>
+          </div>
           <p class="status" id="detailStatus" role="status" aria-live="polite" hidden></p>
-          <h2 class="section-heading">Membros <span class="section-count" id="detailMemberCount">(0)</span></h2>
-          <div class="album-grid" id="detailMembers"></div>
-          <section id="detailRequestsPanel" hidden>
-            <h2 class="section-heading">Solicitações de entrada</h2>
-            <div class="album-grid" id="detailRequests"></div>
-          </section>
         </div>
+        <nav class="profile-menu community-view-nav" aria-label="Navegação da comunidade">
+          <div class="profile-menu-section">
+            <button class="profile-menu-item active" type="button" data-community-view="forum" aria-controls="communityForumPanel" aria-current="page">fórum</button>
+            <button class="profile-menu-item" type="button" data-community-view="polls" aria-controls="communityPollsPanel">enquetes</button>
+            <button class="profile-menu-item" type="button" data-community-view="events" aria-controls="communityEventsPanel">eventos</button>
+            <button class="profile-menu-item" type="button" data-community-view="members" aria-controls="communityMembersPanel">membros</button>
+          </div>
+        </nav>
+      </aside>
+    </div>
+    <div class="dashboard-main">
+      <section class="community-profile-main" id="communityDetail" hidden>
+        
+        <section class="orkut-box community-view-panel" id="communityForumPanel" data-community-panel="forum">
+          <div class="orkut-box-title">Fórum</div>
+          <div class="orkut-box-content">
+            <h1 class="section-heading">Fórum da comunidade</h1>
+            <p class="empty-state">O espaço do fórum será disponibilizado em uma próxima etapa.</p>
+          </div>
+        </section>
+        <section class="orkut-box community-view-panel" id="communityPollsPanel" data-community-panel="polls" hidden>
+          <div class="orkut-box-title">Enquetes</div>
+          <div class="orkut-box-content">
+            <h1 class="section-heading">Enquetes da comunidade</h1>
+            <p class="empty-state">O espaço de enquetes será disponibilizado em uma próxima etapa.</p>
+          </div>
+        </section>
+        <section class="orkut-box community-view-panel" id="communityEventsPanel" data-community-panel="events" hidden>
+          <div class="orkut-box-title">Eventos</div>
+          <div class="orkut-box-content">
+            <h1 class="section-heading">Eventos da comunidade</h1>
+            <p class="empty-state">O espaço de eventos será disponibilizado em uma próxima etapa.</p>
+          </div>
+        </section>
+        <section class="orkut-box community-view-panel" id="communityMembersPanel" data-community-panel="members" hidden>
+          <div class="orkut-box-title">Membros <span class="section-count" id="detailMemberCount">(0)</span></div>
+          <div class="orkut-box-content">
+            <h2 class="section-heading" id="detailMembersHeading">Membros <span class="section-count">(0)</span></h2>
+            <div class="album-grid" id="detailMembers"></div>
+            <section id="detailRequestsPanel" hidden>
+              <h2 class="section-heading">Solicitações de entrada</h2>
+              <div class="album-grid" id="detailRequests"></div>
+            </section>
+          </div>
+        </section>
       </section>
       <div id="communityCollection">
       <section class="orkut-box">
@@ -439,6 +518,7 @@ document.getElementById("navLogout").addEventListener("click",async e=>{e.curren
 renderCategories();loadCommunities();
 </script>
   <script src="/community-profile.js" defer></script>
+  <script src="/community-profile-navigation.js" defer></script>
   <script src="/community-actions.js" defer></script>
   <script src="/moderation.js" defer></script>
 </body>
