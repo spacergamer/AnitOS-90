@@ -1327,7 +1327,7 @@ function registerAuthRoutes(app, express, db) {
     if(!hasOnlyKeys(req.body,["publicKey","signingPublicKey"])||!validPublicJwk(key)||!validPublicJwk(signingKey))return sendError(res,400,"As chaves públicas E2EE são inválidas.");
     try{
       const publicJwk={kty:"EC",crv:"P-256",x:key.x,y:key.y,ext:true,key_ops:[]};
-      const signingJwk={kty:"EC",crv:"P-256",x:signingKey.x,y:signingKey.y,ext:true,key_ops:[]};
+      const signingJwk={kty:"EC",crv:"P-256",x:signingKey.x,y:signingKey.y,ext:true,key_ops:["verify"]};
       const fingerprint=crypto.createHash("sha256").update(Buffer.concat([Buffer.from(key.x,"base64url"),Buffer.from(key.y,"base64url"),Buffer.from(signingKey.x,"base64url"),Buffer.from(signingKey.y,"base64url")])).digest("hex");
       await db.query("INSERT INTO anitos_chat_keys(user_id,public_jwk,signing_jwk,fingerprint) VALUES($1,$2,$3,$4) ON CONFLICT(user_id) DO UPDATE SET signing_jwk=COALESCE(anitos_chat_keys.signing_jwk,EXCLUDED.signing_jwk),fingerprint=EXCLUDED.fingerprint WHERE anitos_chat_keys.public_jwk=EXCLUDED.public_jwk AND (anitos_chat_keys.signing_jwk IS NULL OR anitos_chat_keys.signing_jwk=EXCLUDED.signing_jwk)",[req.user.id,JSON.stringify(publicJwk),JSON.stringify(signingJwk),fingerprint]);
       const saved=await db.query("SELECT public_jwk,signing_jwk,fingerprint FROM anitos_chat_keys WHERE user_id=$1",[req.user.id]);
