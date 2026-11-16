@@ -67,6 +67,18 @@ button{padding:6px 11px;background:var(--win);border-top:2px solid var(--light);
 .post-modal-footer{display:flex;align-items:center;justify-content:flex-start;gap:10px;flex-wrap:wrap}
 .post-modal-hint{font-size:18px;color:#444}
 .post-publish-button{margin-left:auto;min-width:110px}
+
+.community-profile-title-row{display:flex;align-items:stretch;gap:6px;margin-bottom:4px;background:var(--blue);padding:4px}
+.community-profile-title-row .orkut-box-title{flex:1;min-width:0;padding:4px 8px;background:transparent;overflow-wrap:anywhere}
+.community-share-button{flex:0 0 auto;align-self:center;padding:4px 10px;background:#c0c0c0;border:2px outset #fff;color:#111;font:20px VT323,monospace;white-space:nowrap}
+.community-profile-table{margin-top:4px;background:#e5e5e5}
+.community-profile-table td:first-child{width:32%;font-weight:bold;color:var(--blue);background:#e5e5e5}
+.community-profile-table td:nth-child(2){overflow-wrap:anywhere}
+.community-profile-table #detailDescription{line-height:1.3;overflow-wrap:anywhere}
+.community-profile-table #detailDescription img.post-media-item{max-width:min(100%,560px);height:auto}
+.community-profile-table #detailDescription iframe{max-width:100%}
+.community-profile-actions{margin:10px 0 16px}
+@media(max-width:560px){.community-profile-title-row{gap:3px}.community-share-button{padding:3px 7px;font-size:18px}.community-profile-table td:first-child{width:36%}}
 </style>
 </head>
 <body>
@@ -118,12 +130,25 @@ button{padding:6px 11px;background:var(--win);border-top:2px solid var(--light);
       </aside>
     </div>
     <div class="dashboard-main">
-      <section class="orkut-box" id="communityDetail" hidden>
-        <div class="orkut-box-title" id="detailTitle">Comunidade</div>
+      <section class="orkut-box community-profile" id="communityDetail" hidden>
+        <div class="community-profile-title-row">
+          <div class="orkut-box-title" id="detailTitle">Comunidade</div>
+          <button class="community-share-button" id="shareCommunity" type="button">compartilhar</button>
+        </div>
         <div class="orkut-box-content">
-          <p class="section-heading" id="detailMeta"></p>
-          <p id="detailDescription" class="create-copy"></p>
-          <div class="album-actions" id="detailActions"></div>
+          <p class="section-heading" id="detailMeta" hidden></p>
+          <table class="profile-scrap-table community-profile-table" aria-label="Informações da comunidade">
+            <tbody>
+              <tr><td>descrição:</td><td id="detailDescription">Carregando...</td></tr>
+              <tr><td>idioma:</td><td><strong>Português (Brasil)</strong></td></tr>
+              <tr><td>categoria:</td><td id="detailCategory">—</td></tr>
+              <tr><td>dono:</td><td id="detailOwner">—</td></tr>
+              <tr><td>moderadores:</td><td id="detailModerators">—</td></tr>
+              <tr><td>acesso:</td><td id="detailVisibility">—</td></tr>
+              <tr><td>criada em:</td><td id="detailCreatedAt">—</td></tr>
+            </tbody>
+          </table>
+          <div class="album-actions community-profile-actions" id="detailActions"></div>
           <p class="status" id="detailStatus" role="status" aria-live="polite" hidden></p>
           <h2 class="section-heading">Membros <span class="section-count" id="detailMemberCount">(0)</span></h2>
           <div class="album-grid" id="detailMembers"></div>
@@ -411,6 +436,7 @@ document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventLis
 document.getElementById("navLogout").addEventListener("click",async e=>{e.currentTarget.disabled=true;try{await api("/api/auth/logout",{method:"POST",body:"{}"});}catch{}location.replace("/login.html");});
 renderCategories();loadCommunities();
 </script>
+  <script src="/community-profile.js" defer></script>
   <script src="/community-actions.js" defer></script>
   <script src="/moderation.js" defer></script>
 </body>
