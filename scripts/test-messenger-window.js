@@ -15,5 +15,13 @@ assert.match(chat, /bar\.addEventListener\("pointermove"/);
 assert.match(chat, /shell\.style\.left=rect\.left\+"px"/);
 assert.match(chat, /shell\.style\.top=rect\.top\+"px"/);
 assert.match(chat, /setupMessengerWindow\(\);/);
+assert.match(chat, /function minimize\(\)\{[^}]*restore\.classList\.add\("is-visible"\)/s,
+  "minimizing must explicitly show the restore bar");
+assert.match(chat, /function show\(\)\{[^}]*restore\.classList\.remove\("is-visible"\)/s,
+  "restoring must hide the restore bar");
+assert.match(home, /#restoreChatWindow\.restore-bar\.is-visible\{display:flex!important\}/,
+  "restore bar visibility must have an explicit CSS state");
+assert.match(home, /id="restoreChatWindow" class="restore-bar" aria-hidden="true"/,
+  "restore bar must start hidden without relying on the HTML hidden attribute");
 
 console.log("Messenger window drag regression tests passed.");
