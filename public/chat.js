@@ -48,7 +48,7 @@ async function deriveWrapKey(privateKey,publicJwk,conversationId){
  return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:enc.encode(conversationId),info:enc.encode("ANITOPE MSN E2EE v1")},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
 }
 function pairContext(a,b){return [a.toLowerCase(),b.toLowerCase()].sort().join(":");}
-function signedPayload(p){return JSON.stringify({version:p.version,ephemeralPublicKey:p.ephemeralPublicKey,iv:p.iv,ciphertext:p.ciphertext,senderWrapIv:p.senderWrapIv,senderWrappedKey:p.senderWrappedKey,recipientWrapIv:p.recipientWrapIv,recipientWrappedKey:p.recipientWrappedKey});}
+function signedPayload(p){return JSON.stringify({version:p.version,ephemeralPublicKey:{kty:p.ephemeralPublicKey.kty,crv:p.ephemeralPublicKey.crv,x:p.ephemeralPublicKey.x,y:p.ephemeralPublicKey.y},iv:p.iv,ciphertext:p.ciphertext,senderWrapIv:p.senderWrapIv,senderWrappedKey:p.senderWrappedKey,recipientWrapIv:p.recipientWrapIv,recipientWrappedKey:p.recipientWrappedKey});}
 async function encryptMessage(text,contact){
  const contentKey=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt","decrypt"]);
  const rawKey=await crypto.subtle.exportKey("raw",contentKey),iv=crypto.getRandomValues(new Uint8Array(12));
