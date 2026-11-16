@@ -374,6 +374,30 @@ button:disabled{opacity:.6;cursor:wait}
 #anitopeChatWindow .msn-sidebar .contact:hover,#anitopeChatWindow .msn-sidebar .contact.active{background:#dceafa;border-color:#b2cbe3}
 #anitopeChatWindow .msn-sidebar .contact[draggable="true"]{cursor:grab}
 #anitopeChatWindow .msn-sidebar .contact .avatar{width:39px;height:39px;flex-basis:39px;border-radius:3px;border:1px solid #aab8c6}
+#anitopeChatWindow .contact-avatar-wrap,#anitopeChatWindow .msn-avatar-wrap,#anitopeChatWindow .conversation-avatar-wrap{position:relative;display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center}
+#anitopeChatWindow .contact-avatar-wrap{width:39px;height:39px}
+#anitopeChatWindow .contact-avatar-wrap .avatar{width:39px;height:39px;flex:0 0 39px;object-fit:cover}
+#anitopeChatWindow .msn-avatar-wrap{width:70px;height:70px;flex-basis:70px}
+#anitopeChatWindow .msn-avatar-wrap .msn-profile-avatar{width:70px;height:70px;flex:0 0 70px}
+#anitopeChatWindow .conversation-avatar-wrap{width:42px;height:42px}
+#anitopeChatWindow .conversation-avatar-wrap .avatar{width:42px;height:42px;object-fit:cover}
+#anitopeChatWindow .presence-avatar{border-color:var(--presence-color,#fff)!important}
+#anitopeChatWindow .presence-indicator{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;border:2px solid #f1f4f7;border-radius:50%;background:var(--presence-color,#fff);box-shadow:0 0 0 1px #536170;z-index:2}
+#anitopeChatWindow [data-presence="available"]{--presence-color:#27a844}
+#anitopeChatWindow [data-presence="away"]{--presence-color:#e6b422}
+#anitopeChatWindow [data-presence="gaming"]{--presence-color:#2584df}
+#anitopeChatWindow [data-presence="dnd"]{--presence-color:#d93636}
+#anitopeChatWindow [data-presence="offline"]{--presence-color:#fff}
+#anitopeChatWindow .msn-presence-current[data-presence="offline"]{color:#687887}
+#anitopeChatWindow .msn-presence-current[data-presence="available"]{color:#27a844}
+#anitopeChatWindow .msn-presence-current[data-presence="away"]{color:#b18400}
+#anitopeChatWindow .msn-presence-current[data-presence="gaming"]{color:#176fbd}
+#anitopeChatWindow .msn-presence-current[data-presence="dnd"]{color:#c52d2d}
+#anitopeChatWindow .msn-sidebar .dot.presence-available{background:#27a844}
+#anitopeChatWindow .msn-sidebar .dot.presence-away{background:#e6b422}
+#anitopeChatWindow .msn-sidebar .dot.presence-gaming{background:#2584df}
+#anitopeChatWindow .msn-sidebar .dot.presence-dnd{background:#d93636}
+#anitopeChatWindow .msn-sidebar .dot.presence-offline{background:#fff;border:1px solid #9ba9b7}
 #anitopeChatWindow .msn-sidebar .contact-name{font-size:19px;color:#263c52}
 #anitopeChatWindow .msn-sidebar .contact-status{font-size:15px;color:#687887}
 #anitopeChatWindow .msn-sidebar .dot{width:8px;height:8px}
@@ -388,6 +412,7 @@ button:disabled{opacity:.6;cursor:wait}
  #anitopeChatWindow .msn-profile-banner{height:48px}
  #anitopeChatWindow .msn-profile-identity{margin-top:-19px}
  #anitopeChatWindow .msn-profile-avatar{width:54px;height:54px;flex-basis:54px}
+ #anitopeChatWindow .msn-avatar-wrap{width:54px;height:54px;flex-basis:54px}
  #anitopeChatWindow .msn-profile-copy{padding-top:20px;grid-template-columns:1fr auto;align-items:center}
  #anitopeChatWindow .msn-profile-copy>strong{font-size:20px}
  #anitopeChatWindow .msn-presence-label{display:none}
@@ -988,7 +1013,7 @@ body::after{z-index:10029!important}
   <section class="msn-profile">
     <div class="msn-profile-banner"><img id="chatProfileBanner" alt=""></div>
     <div class="msn-profile-identity">
-      <img id="chatProfileAvatar" class="msn-profile-avatar" src="/img/as.png" alt="">
+      <span id="chatProfileAvatarWrap" class="msn-avatar-wrap" data-presence="available"><img id="chatProfileAvatar" class="msn-profile-avatar presence-avatar" src="/img/as.png" alt=""><i class="presence-indicator"></i></span>
       <div class="msn-profile-copy"><strong id="chatProfileName">Carregando perfil...</strong><span id="chatProfileHandle"></span><span id="chatPresenceDisplay" class="msn-presence-current" data-presence="available">● Disponível</span>
         <label class="msn-presence-label" for="chatPresence">Status</label>
         <select id="chatPresence" aria-label="Status de presença">
@@ -1019,7 +1044,7 @@ body::after{z-index:10029!important}
     </section>
   </div>
 </aside>
-<section class="conversation"><header class="conversation-head"><img id="activeAvatar" class="avatar" src="/img/as.png" alt=""><div class="conversation-title"><strong id="activeName">Anitope Live Messenger</strong><small id="activeStatus">Selecione um contato para conversar.</small></div></header>
+<section class="conversation"><header class="conversation-head"><span id="activeAvatarWrap" class="conversation-avatar-wrap" data-presence="offline"><img id="activeAvatar" class="avatar presence-avatar" src="/img/as.png" alt=""><i class="presence-indicator"></i></span><div class="conversation-title"><strong id="activeName">Anitope Live Messenger</strong><small id="activeStatus">Selecione um contato para conversar.</small></div></header>
 <div id="messages" class="messages" aria-live="polite"><div class="message-system">Suas conversas são privadas e criptografadas de ponta a ponta.</div></div>
 <form id="composer" class="composer"><textarea id="messageInput" maxlength="4000" placeholder="Digite sua mensagem..." disabled></textarea><div class="composer-foot"><button id="sendButton" type="submit" disabled>Enviar</button></div></form></section>
 </div>
