@@ -1349,6 +1349,7 @@ function registerAuthRoutes(app, express, db) {
   app.get("/api/chat/contacts",requireAuth,async(req,res)=>{
     try{
       await db.query("INSERT INTO anitos_chat_presence(user_id,last_seen) VALUES($1,now()) ON CONFLICT(user_id) DO UPDATE SET last_seen=now()",[req.user.id]);
+      const ownPresence=await db.query("SELECT presence_status FROM anitos_chat_presence WHERE user_id=$1",[req.user.id]);
       const result=await db.query(
         "SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,k.public_jwk,k.signing_jwk,k.fingerprint,(coalesce(p.last_seen>now()-interval '45 seconds',false) AND coalesce(p.presence_status,'available')<>'invisible') AS online,coalesce(p.presence_status,'available') AS presence "+
         "FROM friendships f JOIN anitos_users u ON u.id=CASE WHEN f.user_id_1=$1 THEN f.user_id_2 ELSE f.user_id_1 END "+
@@ -1356,7 +1357,7 @@ function registerAuthRoutes(app, express, db) {
         "WHERE (f.user_id_1=$1 OR f.user_id_2=$1) AND f.status='accepted' "+
         "ORDER BY online DESC,display_name ASC LIMIT 300",[req.user.id]
       );
-      return res.json({contacts:result.rows});
+      return res.json({contacts:result.rows,presence:ownPresence.rows[0]?.presence_status||"available"});
     }catch(err){console.error("[chat] Falha ao listar contatos:",err.message);return sendError(res,500,"Não foi possível carregar os contatos.");}
   });
   app.get("/api/chat/messages/:username",requireAuth,async(req,res)=>{
