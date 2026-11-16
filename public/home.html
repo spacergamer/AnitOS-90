@@ -770,7 +770,9 @@ function renderPosts(posts,ownOnly=false){
     const time=document.createElement("div");time.className="post-card-time";
     const date=new Date(post.created_at);const stamp=Number.isNaN(date.getTime())?"":[String(date.getDate()).padStart(2,"0"),String(date.getMonth()+1).padStart(2,"0"),date.getFullYear()].join("-")+" "+[String(date.getHours()).padStart(2,"0"),String(date.getMinutes()).padStart(2,"0")].join(":");
     time.textContent=stamp+" · "+(post.visibility==="private"?"Privado":"Público")+(post.edited_at?" - (editado)":"");
-    identity.append(author,time);head.append(avatar,identity);
+    identity.append(author,time);
+    if(post.community_id&&post.community_name){const community=document.createElement("a");community.className="post-card-community";community.href="/community/"+encodeURIComponent(post.community_id);community.textContent="em "+post.community_name;identity.append(community);}
+    head.append(avatar,identity);
     const content=document.createElement("div");content.className="post-card-content";content.innerHTML=post.content||"";
     const reactionBar=document.createElement("div");reactionBar.className="post-reaction-bar";
      (post.reaction_summary||[]).forEach(item=>{const entry=document.createElement("span");entry.className="post-reaction-item";const image=makeAnitopeEmoji(item.reaction);image.alt=item.reaction;const count=document.createElement("span");count.textContent=String(item.count);entry.append(image,count);reactionBar.append(entry);});
