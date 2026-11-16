@@ -29,7 +29,8 @@ async function main() {
           return {rows: [{
             id: communityId, name: "Comunidade", slug: "comunidade", description: "",
             category: "Sci-Fi", visibility: communityId === "public-1" ? "public" : communityId === "secret-1" ? "secret" : "private",
-            image_url: null, owner_id: users.owner, member_count: 2,
+            image_url: null, owner_id: users.owner, owner_display_name: "owner", owner_username: "owner",
+            moderators: [{username: "moderator", display_name: "Moderator"}], member_count: 2,
             is_member: userId === users.member, is_owner: userId === users.owner,
             request_status: null
           }]};
@@ -79,6 +80,12 @@ async function main() {
     assert.equal(hidden.status, 404, "private community details must be hidden from non-members");
     const member = await get("private-1", tokens.member);
     assert.equal(member.status, 200, "members can open private communities");
+    const profilePayload = await member.json();
+    assert.equal(profilePayload.community.owner_display_name, "owner");
+    assert.equal(profilePayload.community.owner_username, "owner");
+    assert.deepEqual(profilePayload.community.moderators, [{username: "moderator", display_name: "Moderator"}]);
+    assert.equal(profilePayload.community.category, "Sci-Fi");
+    assert.equal(profilePayload.community.created_at instanceof Object, true);
     const owner = await get("private-1", tokens.owner);
     assert.equal(owner.status, 200, "owners can open their private communities");
     const publicCommunity = await get("public-1", tokens.guest);
