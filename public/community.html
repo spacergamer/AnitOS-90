@@ -951,7 +951,7 @@ async function loadCommunityDetail(id){
     if(community.is_owner||community.is_member){
       if(!community.is_owner){const leave=document.createElement("button");leave.className="win-button";leave.textContent="Sair da comunidade";leave.addEventListener("click",async()=>{leave.disabled=true;try{await api("/api/communities/"+encodeURIComponent(id)+"/membership",{method:"DELETE"});location.href="/community";}catch(e){setStatus("detailStatus",e.message);leave.disabled=false;}});actions.append(leave);}
       else{const owner=document.createElement("span");owner.textContent="Você é o criador desta comunidade.";actions.append(owner);}
-    }else if(community.request_status==="pending"){const pending=document.createElement("span");pending.textContent="Sua solicitação está aguardando aprovação.";actions.append(pending);}
+    }else if(community.request_status==="pending"&&!community.is_invited){const pending=document.createElement("span");pending.textContent="Sua solicitação está aguardando aprovação.";actions.append(pending);}
     else{const join=document.createElement("button");join.className="win-button";join.textContent=community.is_invited?"Aceitar convite":community.visibility==="private"?"Solicitar entrada":community.visibility==="secret"?"Entrar pelo convite":"Participar";join.addEventListener("click",async()=>{join.disabled=true;try{await api("/api/communities/"+encodeURIComponent(id)+"/join",{method:"POST",body:"{}"});await loadCommunityDetail(id);}catch(e){setStatus("detailStatus",e.message);join.disabled=false;}});actions.append(join);}
     const members=document.getElementById("detailMembers");members.replaceChildren();
     const membersHeading=members.previousElementSibling;
