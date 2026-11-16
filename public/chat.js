@@ -48,7 +48,7 @@ async function deriveWrapKey(privateKey,publicJwk,conversationId){
  return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:enc.encode(conversationId),info:enc.encode("ANITOPE MSN E2EE v1")},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
 }
 function pairContext(a,b){return [a.toLowerCase(),b.toLowerCase()].sort().join(":");}
-function signedPayload(p){return JSON.stringify({version:p.version,ephemeralPublicKey:{kty:p.ephemeralPublicKey.kty,crv:p.ephemeralPublicKey.crv,x:p.ephemeralPublicKey.x,y:p.ephemeralPublicKey.y},iv:p.iv,ciphertext:p.ciphertext,senderWrapIv:p.senderWrapIv,senderWrappedKey:p.senderWrappedKey,recipientWrapIv:p.recipientWrapIv,recipientWrappedKey:p.recipientWrappedKey});}
+function signedPayload(p,senderId,recipientId){return JSON.stringify({senderId,recipientId,version:p.version,ephemeralPublicKey:{kty:p.ephemeralPublicKey.kty,crv:p.ephemeralPublicKey.crv,x:p.ephemeralPublicKey.x,y:p.ephemeralPublicKey.y},iv:p.iv,ciphertext:p.ciphertext,senderWrapIv:p.senderWrapIv,senderWrappedKey:p.senderWrappedKey,recipientWrapIv:p.recipientWrapIv,recipientWrappedKey:p.recipientWrappedKey});}
 async function encryptMessage(text,contact){
  const contentKey=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt","decrypt"]);
  const rawKey=await crypto.subtle.exportKey("raw",contentKey),iv=crypto.getRandomValues(new Uint8Array(12));
@@ -64,7 +64,7 @@ async function encryptMessage(text,contact){
   crypto.subtle.encrypt({name:"AES-GCM",iv:recipientWrapIv},recipientWrap,rawKey)
  ]);
  const payload={version:1,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(cipher),senderWrapIv:b64u.encode(senderWrapIv),senderWrappedKey:b64u.encode(senderWrappedKey),recipientWrapIv:b64u.encode(recipientWrapIv),recipientWrappedKey:b64u.encode(recipientWrappedKey)};
- payload.senderSignature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(signedPayload(payload))));
+ payload.senderSignature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(signedPayload(payload,me.id,contact.id))));
  return payload;
 }
 async function decryptMessage(row){
@@ -72,7 +72,7 @@ async function decryptMessage(row){
  const senderSigningKey=own?identity.signingPublicKey:active.signingPublicKey;
  if(!senderSigningKey||!p.senderSignature)throw new Error("Assinatura digital ausente.");
  const verifyKey=await crypto.subtle.importKey("jwk",senderSigningKey,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
- const valid=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},verifyKey,b64u.decode(p.senderSignature),enc.encode(signedPayload(p)));
+ const valid=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},verifyKey,b64u.decode(p.senderSignature),enc.encode(signedPayload(p,row.sender_id,row.recipient_id)));
  if(!valid)throw new Error("Assinatura inválida: a mensagem pode ter sido alterada ou forjada.");
  const wrapIv=b64u.decode(own?p.senderWrapIv:p.recipientWrapIv),wrapped=b64u.decode(own?p.senderWrappedKey:p.recipientWrappedKey);
  const wrapKey=await deriveWrapKey(identity.privateKey,p.ephemeralPublicKey,pairContext(me.username,active.username));
