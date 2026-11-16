@@ -24,4 +24,9 @@ assert.match(home, /#restoreChatWindow\.restore-bar\.is-visible\{display:flex!im
 assert.match(home, /id="restoreChatWindow" class="restore-bar" aria-hidden="true"/,
   "restore bar must start hidden without relying on the HTML hidden attribute");
 
+const setupCall = chat.indexOf("setupMessengerWindow();");
+const firstDomBinding = chat.indexOf('$("contactSearch").addEventListener');
+assert.ok(setupCall !== -1 && setupCall < firstDomBinding,
+  "messenger window controls must be bound before other page initialization can fail");
+
 console.log("Messenger window drag regression tests passed.");
