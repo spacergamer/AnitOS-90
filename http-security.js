@@ -21,7 +21,7 @@ const SCRIPT_HASHES = [
   "'sha256-TrVCuy6bTIrPxcmXD8reIi3mPteeKMjZr/rO/5S1vtA='",
   "'sha256-Ypy2ka0TP/XwwDSEUvjBsjBiCnbXBEaaIh+t+tp6QXs='",
   "'sha256-ZV8ClY1hHV0D4ae5kqiKQQ1/NXK+ecE8EXUuFXMeZ3Y='",
-  "'sha256-d/MN0vBVDmy2ncadzlNmqCv/qJw5sA5tVvhmn6KNgIs='
+  "'sha256-d/MN0vBVDmy2ncadzlNmqCv/qJw5sA5tVvhmn6KNgIs='"
 ];
 
 function isBoardDocument(pathname) {
