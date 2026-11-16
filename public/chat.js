@@ -6,6 +6,8 @@ const b64u={
  encode(buffer){return btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");},
  decode(value){const s=String(value).replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));}
 };
+// Registra os controles da janela antes de qualquer inicialização que possa falhar.
+setupMessengerWindow();
 function showNotice(message,error=false){const n=$("notice");n.textContent=message;n.classList.toggle("error",error);n.hidden=false;}
 function hideNotice(){$("notice").hidden=true;}
 async function api(url,options={}){const response=await fetch(url,{credentials:"same-origin",cache:"no-store",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Falha na comunicação com o servidor.");return data;}
@@ -149,6 +151,5 @@ function setupMessengerWindow(){
 }
 async function start(){try{if(!crypto.subtle||!indexedDB)throw new Error("Este navegador não oferece os recursos necessários para criptografia segura.");const auth=await api("/api/auth/me");me=auth.user;if(!me?.username)throw new Error("Entre em sua conta para usar o ANITOPE MSN.");renderOwnMsnProfile();const mine=await api("/api/chat/keys/me");identity=await getIdentity(mine.publicKey?{publicKey:mine.publicKey,signingPublicKey:mine.signingPublicKey,fingerprint:mine.fingerprint}:null);await refreshContacts();setupMsnSidebar();pollTimer=setInterval(()=>{if(active)refreshMessages();},2500);contactTimer=setInterval(refreshContacts,10000);}catch(err){showNotice(err.message,true);$("connectionStatus").textContent="Não foi possível iniciar";}}
 window.addEventListener("beforeunload",()=>{clearInterval(pollTimer);clearInterval(contactTimer);});
-setupMessengerWindow();
 start();
 })();
