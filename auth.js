@@ -1368,7 +1368,7 @@ function registerAuthRoutes(app, express, db) {
     try {
       const communityId=String(req.query.community_id||"").trim();
       if(communityId){
-        const access=await db.query("SELECT c.id FROM anitos_communities c WHERE c.id=$1 AND (c.visibility IN ('public','secret') OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2))",[communityId,req.user.id]);
+        const access=await db.query("SELECT c.id FROM anitos_communities c WHERE c.id=$1 AND (c.visibility IN ('public','secret') OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2) OR EXISTS(SELECT 1 FROM anitos_community_invitations i WHERE i.community_id=c.id AND i.user_id=$2 AND i.status='pending'))",[communityId,req.user.id]);
         if(!access.rows[0])return sendError(res,404,"Comunidade não encontrada ou privada.");
       }
       const params=[req.user.id];
@@ -2054,8 +2054,9 @@ function registerAuthRoutes(app, express, db) {
           (SELECT count(*)::int FROM anitos_community_members m WHERE m.community_id=c.id) AS member_count,
           EXISTS(SELECT 1 FROM anitos_community_members me WHERE me.community_id=c.id AND me.user_id=$1) AS is_member,
           (c.owner_id=$1) AS is_owner,
-          (SELECT r.status FROM anitos_community_requests r WHERE r.community_id=c.id AND r.user_id=$1) AS request_status
-         FROM anitos_communities c WHERE c.id=$2 AND (c.visibility IN ('public','secret') OR c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members access_member WHERE access_member.community_id=c.id AND access_member.user_id=$1))`,
+          (SELECT r.status FROM anitos_community_requests r WHERE r.community_id=c.id AND r.user_id=$1) AS request_status,
+          EXISTS(SELECT 1 FROM anitos_community_invitations i WHERE i.community_id=c.id AND i.user_id=$1 AND i.status='pending') AS is_invited
+         FROM anitos_communities c WHERE c.id=$2 AND (c.visibility IN ('public','secret') OR c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members access_member WHERE access_member.community_id=c.id AND access_member.user_id=$1) OR EXISTS(SELECT 1 FROM anitos_community_invitations i WHERE i.community_id=c.id AND i.user_id=$1 AND i.status='pending'))`,
         [req.user.id,req.params.id]);
       if(!result.rows[0])return sendError(res,404,"Comunidade não encontrada ou privada.");
       res.json({community:{...result.rows[0],description:sanitizeHtml(result.rows[0].description||"",communityDescriptionOptions)}});
@@ -2088,6 +2089,7 @@ function registerAuthRoutes(app, express, db) {
       const link="/community/"+encodeURIComponent(community.id);
       const sender=req.user.displayName||req.user.username||"Um amigo";
       for(const friend of friends.rows){
+        await db.query("INSERT INTO anitos_community_invitations(community_id,user_id,invited_by,status,created_at,updated_at) VALUES($1,$2,$3,'pending',now(),now()) ON CONFLICT(community_id,user_id) DO UPDATE SET invited_by=EXCLUDED.invited_by,status='pending',created_at=now(),updated_at=now()",[community.id,friend.id,req.user.id]);
         await db.query("INSERT INTO anitos_private_messages(id,recipient_id,sender_id,title,content,message_type) VALUES($1,$2,$3,$4,$5,'system')",
           [crypto.randomUUID(),friend.id,req.user.id,"Convite para uma comunidade",sender+" convidou você para participar de \""+community.name+"\".\n\nAcesse: "+link]);
       }
@@ -2125,10 +2127,12 @@ function registerAuthRoutes(app, express, db) {
       if(community.owner_id===req.user.id)return res.json({status:"member"});
       const existing=await db.query("SELECT role FROM anitos_community_members WHERE community_id=$1 AND user_id=$2",[community.id,req.user.id]);
       if(existing.rows[0])return res.json({status:"member"});
-      if(community.visibility==="public"||community.visibility==="secret"){
+      const invitation=await db.query("SELECT community_id FROM anitos_community_invitations WHERE community_id=$1 AND user_id=$2 AND status='pending'",[community.id,req.user.id]);
+      if(community.visibility==="public"||community.visibility==="secret"||invitation.rows[0]){
         await db.query("INSERT INTO anitos_community_members(community_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[community.id,req.user.id]);
+        if(invitation.rows[0])await db.query("UPDATE anitos_community_invitations SET status='accepted',updated_at=now() WHERE community_id=$1 AND user_id=$2",[community.id,req.user.id]);
         await db.query("UPDATE anitos_communities SET updated_at=now() WHERE id=$1",[community.id]);
-        return res.json({status:"member"});
+        return res.json({status:"member",invitationAccepted:!!invitation.rows[0]});
       }
       await db.query("INSERT INTO anitos_community_requests(community_id,user_id,status) VALUES($1,$2,'pending') ON CONFLICT(community_id,user_id) DO UPDATE SET status='pending',updated_at=now() WHERE anitos_community_requests.status<>'pending'",[community.id,req.user.id]);
       res.status(202).json({status:"pending"});
