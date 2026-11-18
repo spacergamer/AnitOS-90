@@ -1399,6 +1399,36 @@ function registerAuthRoutes(app, express, db) {
     }catch(err){console.error("[chat] Falha ao enviar mensagem:",err.message);return sendError(res,500,"Não foi possível enviar a mensagem.");}
   });
 
+  // ANITOPE MSN: sala global universal. Todos os usuários ativos participam automaticamente; mensagens são texto claro no servidor.
+  app.get("/api/chat/global",requireAuth,async(req,res)=>{
+    try{
+      await db.query("INSERT INTO anitos_chat_presence(user_id,last_seen) VALUES($1,now()) ON CONFLICT(user_id) DO UPDATE SET last_seen=now()",[req.user.id]);
+      const members=await db.query(
+        "SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,"+
+        "(coalesce(p.last_seen>now()-interval '45 seconds',false) AND coalesce(p.presence_status,'available')<>'invisible') AS online,coalesce(p.presence_status,'available') AS presence "+
+        "FROM anitos_users u LEFT JOIN anitos_chat_presence p ON p.user_id=u.id "+
+        "WHERE u.moderation_status='active' ORDER BY online DESC,display_name ASC LIMIT 500"
+      );
+      const messages=await db.query(
+        "SELECT id,sender_id,content,style,created_at FROM (SELECT id,sender_id,content,style,created_at FROM anitos_chat_global_messages ORDER BY created_at DESC LIMIT 200) recent ORDER BY created_at ASC"
+      );
+      return res.json({room:{id:"global",name:"Sala Global",topic:"Uma sala para toda a comunidade ANITOPE NETWORK."},members:members.rows,messages:messages.rows});
+    }catch(err){console.error("[chat] Falha ao carregar Sala Global:",err.message);return sendError(res,500,"Não foi possível carregar a Sala Global.");}
+  });
+  app.post("/api/chat/global/messages",requireAuth,async(req,res)=>{
+    const content=typeof req.body?.content==="string"?req.body.content.trim():"";
+    const style=isPlainObject(req.body?.style)?req.body.style:{};
+    const allowedStyle={nameColor:/^#[0-9a-f]{6}$/i.test(style.nameColor||"")?style.nameColor:"#000080",messageColor:/^#[0-9a-f]{6}$/i.test(style.messageColor||"")?style.messageColor:"#111111",bold:style.bold===true,italic:style.italic===true};
+    if(!hasOnlyKeys(req.body,["content","style"])||content.length<1||content.length>4000||!isPlainObject(req.body.style)||!hasOnlyKeys(style,["nameColor","messageColor","bold","italic"])||Object.values(style).some(v=>typeof v!=="string"&&typeof v!=="boolean"))return sendError(res,400,"Mensagem inválida.");
+    try{
+      const allowed=await consumeRateLimit(db,"chat:global:send:"+req.user.id,30,60_000);
+      if(!allowed)return sendError(res,429,"Você enviou mensagens demais. Aguarde um instante.");
+      const id=crypto.randomUUID();
+      const result=await db.query("INSERT INTO anitos_chat_global_messages(id,sender_id,content,style) VALUES($1,$2,$3,$4) RETURNING id,sender_id,content,style,created_at",[id,req.user.id,content,JSON.stringify(allowedStyle)]);
+      return res.status(201).json({message:result.rows[0]});
+    }catch(err){console.error("[chat] Falha ao enviar mensagem à Sala Global:",err.message);return sendError(res,500,"Não foi possível enviar a mensagem.");}
+  });
+
   // ANITOPE MSN: grupos privados. O conteúdo das mensagens continua fora do servidor até o protocolo E2EE de grupo.
   app.get("/api/chat/groups",requireAuth,async(req,res)=>{
     try{
