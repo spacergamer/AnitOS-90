@@ -455,13 +455,14 @@ button:disabled{opacity:.6;cursor:wait}
 #anitopeChatWindow .conversation-title strong{display:block;font-size:23px}
 #anitopeChatWindow .conversation-title small{display:block;font-size:16px;color:#555}
 #anitopeChatWindow .secure{font-size:16px;color:#176b27;white-space:nowrap}
-#anitopeChatWindow .messages{flex:1;min-height:0;overflow:auto;padding:14px clamp(10px,2vw,30px);background:#efeae2;background-image:radial-gradient(rgba(80,70,55,.06) .7px,transparent .7px);background-size:16px 16px}
-#anitopeChatWindow .message{display:flex;flex-direction:column;align-items:flex-start;max-width:min(78%,620px);width:max-content;margin:0 0 9px;padding:7px 11px 5px;background:#fff;border:1px solid #e1ddd6;border-radius:8px;box-shadow:0 1px 1px #00000012;overflow-wrap:anywhere}
-#anitopeChatWindow .message.own{margin-left:auto;background:#d9fdd3;border-color:#c8ebc2;align-items:flex-end}
-#anitopeChatWindow .message-meta{font-size:15px;color:#555;margin-bottom:3px}
-#anitopeChatWindow .message-meta strong{color:#075e54}
-#anitopeChatWindow .message-body{white-space:pre-wrap;font-size:21px}
-#anitopeChatWindow .message-system{margin:10px auto;width:fit-content;max-width:90%;padding:7px 12px;border-radius:8px;background:#fff8d8;color:#655b40;font-size:17px;text-align:center}
+#anitopeChatWindow .messages{flex:1;min-height:0;overflow:auto;padding:12px 16px;background:#fff;color:#111}
+#anitopeChatWindow .message{display:block;width:auto;max-width:none;margin:0;padding:5px 0 9px;background:transparent;border:0;border-radius:0;box-shadow:none;overflow-wrap:anywhere}
+#anitopeChatWindow .message.own{margin-left:0;background:transparent;border:0;align-items:initial}
+#anitopeChatWindow .message-meta{font-size:16px;color:#777;margin:0 0 2px;line-height:1.2}
+#anitopeChatWindow .message-meta strong{color:#0000a8;font-weight:bold}
+#anitopeChatWindow .message.own .message-meta strong{color:#0000a8}
+#anitopeChatWindow .message-body{white-space:pre-wrap;font-size:20px;line-height:1.25;color:#111;padding-left:0}
+#anitopeChatWindow .message-system{margin:8px 0 12px;padding:4px 0;background:transparent;border:0;border-radius:0;color:#777;font-size:16px;text-align:left}
 #anitopeChatWindow .composer{padding:8px 10px;border-top:1px solid #ccc;background:#e5e5e5}
 #anitopeChatWindow .composer textarea{display:block;width:100%;height:52px;min-height:48px;max-height:110px;resize:vertical;padding:8px 13px;border:1px solid #bbb;border-radius:18px;background:#fff;font:21px 'VT323',monospace}
 #anitopeChatWindow .composer-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;flex-wrap:wrap}
