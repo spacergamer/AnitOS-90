@@ -150,17 +150,20 @@ async function openGlobalRoom(){
 }
 function renderGlobalRoster(){
  const host=$("groupRoster");host.replaceChildren();
+ if(!globalMembers.length){
+  const empty=document.createElement("div");empty.className="message-system";empty.textContent="Ninguém está online na Sala Global no momento.";host.append(empty);
+ }
  globalMembers.forEach(member=>{
   const person=document.createElement("div");person.className="group-roster-person";
-  const wrap=document.createElement("span");wrap.className="group-roster-avatar-wrap";wrap.dataset.presence=member.online?(member.presence||"available"):"offline";
+  const wrap=document.createElement("span");wrap.className="group-roster-avatar-wrap";wrap.dataset.presence=member.presence||"available";
   const photo=document.createElement("img");photo.src=avatarUrl(member.profile_photo_url);photo.alt="";photo.className="group-roster-avatar";
   const dot=document.createElement("i");dot.className="presence-indicator";wrap.append(photo,dot);
   const copy=document.createElement("span");copy.className="group-roster-copy";
   const name=document.createElement("strong");name.textContent=member.display_name||member.username;
-  const status=document.createElement("small");status.textContent=member.online?({available:"Disponível",away:"Ausente",gaming:"Jogando",busy:"Indisponível",dnd:"Não perturbe",invisible:"Invisível"}[member.presence]||"Disponível"):"Offline";
+  const status=document.createElement("small");status.textContent=({available:"Disponível",away:"Ausente",gaming:"Jogando",busy:"Indisponível",dnd:"Não perturbe",invisible:"Invisível"}[member.presence]||"Disponível");
   copy.append(name,status);person.append(wrap,copy);host.append(person);
  });
- $("activeStatus").textContent=globalMembers.length+" participantes";
+ $("activeStatus").textContent=globalMembers.length+" online";
 }
 function renderGlobalMessages(rows){
  const host=$("messages");host.replaceChildren();
@@ -182,7 +185,7 @@ function renderGlobalMessages(rows){
 async function refreshGlobalRoom(){
  if(!activeGlobal)return;
  const data=await api("/api/chat/global");
- globalMembers=data.members||[];
+ globalMembers=(data.members||[]).filter(member=>member.online);
  renderGlobalRoster();renderGlobalMessages(data.messages||[]);
 }
 async function sendGlobalMessage(content){
