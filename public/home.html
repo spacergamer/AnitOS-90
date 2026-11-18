@@ -356,6 +356,7 @@ button:disabled{opacity:.6;cursor:wait}
 #anitopeChatWindow .msn-contact-actions button{width:34px;height:34px;flex:0 0 34px;padding:0;border-radius:50%;background:linear-gradient(#fff,#dce8f4);border:1px solid #8b9eaf;font:bold 25px/28px Arial;color:#174c78}
 #anitopeChatWindow .msn-sidebar-sections{flex:1;min-height:0;overflow:auto;background:#f4f7fa}
 #anitopeChatWindow .msn-list-section{border-bottom:1px solid #c2ccd6}
+#anitopeChatWindow .msn-global-pinned-section{position:sticky;top:0;z-index:3;background:#f4f7fa;border-bottom:2px solid #8fa9c1;box-shadow:0 2px 4px rgba(25,55,80,.12)}
 #anitopeChatWindow .msn-section-toggle{display:flex;align-items:center;gap:5px;width:100%;padding:7px 9px;border:0;background:linear-gradient(#f9fbfd,#dce5ed);text-align:left;font-weight:bold;color:#263c52}
 #anitopeChatWindow .msn-section-toggle:hover{background:#e9f2fa}
 #anitopeChatWindow .msn-section-toggle[aria-expanded="false"] .msn-chevron{transform:rotate(-90deg)}
@@ -1059,10 +1060,12 @@ body::after{z-index:10029!important}
     <button type="button" id="createChatGroup" title="Criar grupo" aria-label="Criar grupo">+</button>
   </div>
   <div class="msn-sidebar-sections">
+    <section class="msn-list-section msn-global-pinned-section" aria-label="Sala Global fixada">
+      <button class="msn-global-room msn-group-button" id="openGlobalRoom" type="button"><img class="msn-group-icon" src="/img/as.png" alt="" width="34" height="34"><span><strong>Sala Global</strong><small>Todos os usuários · Chat universal</small></span></button>
+    </section>
     <section class="msn-list-section">
       <button class="msn-section-toggle" type="button" data-section="groups" aria-expanded="true"><span class="msn-chevron">⌄</span> Grupos <span id="chatGroupCount">(1)</span></button>
       <div class="msn-section-content" id="chatGroupsSection">
-        <button class="msn-global-room msn-group-button" id="openGlobalRoom" type="button"><img class="msn-group-icon" src="/img/as.png" alt="" width="34" height="34"><span><strong>Sala Global</strong><small>Todos os usuários · Chat universal</small></span></button>
         <div id="chatGroupList" class="contact-list" aria-label="Seus grupos"><p class="msn-empty">Carregando grupos...</p></div>
         <a class="msn-discover-link" href="/community">Procurar comunidades...</a>
       </div>
