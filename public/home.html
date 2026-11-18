@@ -364,6 +364,11 @@ button:disabled{opacity:.6;cursor:wait}
 #anitopeChatWindow .msn-section-content{padding:4px 6px 7px}
 #anitopeChatWindow .msn-global-room{display:flex;align-items:center;gap:9px;padding:7px 6px;color:#1c3854;text-decoration:none}
 #anitopeChatWindow .msn-global-room:hover{background:#e4eef8;text-decoration:none}
+#anitopeChatWindow .msn-group-button{width:100%;border:0;background:transparent;text-align:left;cursor:pointer;font:inherit}
+#anitopeChatWindow .msn-group-button.active,#anitopeChatWindow .msn-group-button:hover{background:#dceafa}
+#anitopeChatWindow .group-member-row{display:flex;align-items:center;gap:9px;padding:5px 0}
+#anitopeChatWindow .group-member-avatar{width:34px;height:34px;object-fit:cover;border:1px solid #9eb2c6;background:#fff}
+
 #anitopeChatWindow .msn-group-icon{display:block;width:34px;height:34px;flex:0 0 34px;object-fit:cover;background:#fff;border:1px solid #9eb2c6}
 #anitopeChatWindow .msn-global-room strong,#anitopeChatWindow .msn-global-room small{display:block}
 #anitopeChatWindow .msn-global-room small{font-size:15px;color:#627487}
@@ -640,6 +645,29 @@ button:disabled{opacity:.6;cursor:wait}
 #anitopeChatWindow .conversation{overflow:hidden!important;gap:0!important}
 #anitopeChatWindow .conversation>#composer{display:block!important;flex:0 0 auto!important;margin:0!important;border-bottom:0!important}
 #anitopeChatWindow .conversation>#composer .composer-foot{margin-bottom:0!important}
+#anitopeChatWindow .group-roster{display:flex;gap:8px;align-items:center;overflow-x:auto;padding:6px 10px;background:#e8eef5;border-bottom:1px solid #aab8c6}
+#anitopeChatWindow .group-roster[hidden],#anitopeChatWindow .room-topic[hidden],#anitopeChatWindow .group-message-tools[hidden]{display:none!important}
+#anitopeChatWindow .group-roster-person{display:flex;align-items:center;gap:5px;flex:0 0 auto;min-width:0;padding:3px 6px;background:#f8fbff;border:1px solid #b7c5d3}
+#anitopeChatWindow .group-roster-avatar-wrap{position:relative;display:inline-flex}
+#anitopeChatWindow .group-roster-avatar{width:30px;height:30px;object-fit:cover;border:1px solid #fff;box-shadow:0 0 0 1px #8b9eaf}
+#anitopeChatWindow .group-roster-copy{display:grid;line-height:1.05}
+#anitopeChatWindow .group-roster-copy strong{font: bold 16px 'VT323',monospace;color:#183c60}
+#anitopeChatWindow .group-roster-copy small{font:14px 'VT323',monospace;color:#586777}
+#anitopeChatWindow .room-topic{padding:5px 10px;background:#fff8d8;border-bottom:1px solid #d5c477;color:#554b22;font:17px 'VT323',monospace}
+#anitopeChatWindow .messages .message{display:block!important;align-items:initial!important;width:auto!important;max-width:none!important;margin:0!important;padding:6px 2px 8px!important;background:transparent!important;border:0!important;border-bottom:1px solid #e2e2e2!important;border-radius:0!important;box-shadow:none!important;text-align:left!important}
+#anitopeChatWindow .messages .message.own{margin:0!important;background:transparent!important;border:0!important;border-bottom:1px solid #e2e2e2!important;align-items:initial!important}
+#anitopeChatWindow .messages .message-meta{justify-content:flex-start!important;margin-bottom:2px!important}
+#anitopeChatWindow .messages .message-body{display:block!important;text-align:left!important}
+#anitopeChatWindow .message-meta{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
+#anitopeChatWindow .message-date,#anitopeChatWindow .message-time{font:15px 'VT323',monospace;color:#6d6d6d}
+#anitopeChatWindow .group-message-tools{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:6px;padding:4px 5px;background:#d8d8d8;border:1px solid #a0a0a0}
+#anitopeChatWindow .group-message-tools button{min-width:27px;height:25px;padding:1px 6px;background:#eee;border:2px outset #fff;color:#172b42;font: bold 16px 'VT323',monospace}
+#anitopeChatWindow .group-message-tools button[aria-pressed="true"]{border-style:inset;background:#cbdcf0}
+#anitopeChatWindow .group-message-tools label{display:flex;align-items:center;gap:3px;font:15px 'VT323',monospace;color:#333}
+#anitopeChatWindow .group-message-tools input[type="color"]{width:25px;height:22px;padding:1px;border:1px solid #777;background:#fff}
+#anitopeChatWindow .group-message-tools .tool-divider{height:20px;border-left:1px solid #888;border-right:1px solid #fff;margin:0 3px}
+#anitopeChatWindow .composer textarea{border-radius:0!important}
+
 #anitopeChatWindow .composer textarea{
   display:block!important;width:100%!important;height:58px!important;min-height:52px!important;max-height:120px!important;
   padding:7px 9px!important;border:2px inset #808080!important;border-radius:0!important;
@@ -1035,6 +1063,7 @@ body::after{z-index:10029!important}
       <button class="msn-section-toggle" type="button" data-section="groups" aria-expanded="true"><span class="msn-chevron">⌄</span> Grupos <span id="chatGroupCount">(1)</span></button>
       <div class="msn-section-content" id="chatGroupsSection">
         <a class="msn-global-room" href="/community"><img class="msn-group-icon" src="/img/as.png" alt="" width="34" height="34"><span><strong>Sala Global</strong><small>Comunidades do ANITOPE NETWORK</small></span></a>
+        <div id="chatGroupList" class="contact-list" aria-label="Seus grupos"><p class="msn-empty">Carregando grupos...</p></div>
         <a class="msn-discover-link" href="/community">Procurar comunidades...</a>
       </div>
     </section>
@@ -1049,8 +1078,8 @@ body::after{z-index:10029!important}
   </div>
 </aside>
 <section class="conversation"><header class="conversation-head"><span id="activeAvatarWrap" class="conversation-avatar-wrap" data-presence="offline"><img id="activeAvatar" class="avatar presence-avatar" src="/img/as.png" alt=""><i class="presence-indicator"></i></span><div class="conversation-title"><strong id="activeName">Anitope Live Messenger</strong><small id="activeStatus">Selecione um contato para conversar.</small></div></header>
-<div id="messages" class="messages" aria-live="polite"><div class="message-system">Suas conversas são privadas e criptografadas de ponta a ponta.</div></div>
-<form id="composer" class="composer"><textarea id="messageInput" maxlength="4000" placeholder="Digite sua mensagem..." disabled></textarea><div class="composer-foot"><button id="sendButton" type="submit" disabled>Enviar</button></div></form></section>
+<div id="groupRoster" class="group-roster" hidden aria-label="Participantes da sala"></div><div id="roomTopic" class="room-topic" hidden></div><div id="messages" class="messages" aria-live="polite"><div class="message-system">Suas conversas são privadas e criptografadas de ponta a ponta.</div></div>
+<form id="composer" class="composer"><div id="groupMessageTools" class="group-message-tools" hidden aria-label="Ferramentas de mensagem"><button type="button" data-emoji="😀" title="Inserir sorriso">☺</button><button type="button" data-emoji="😉" title="Inserir piscadela">;)</button><button type="button" data-emoji="😂" title="Inserir risada">:D</button><button type="button" data-emoji="❤️" title="Inserir coração">♥</button><span class="tool-divider"></span><button type="button" id="formatBold" title="Negrito" aria-pressed="false"><b>B</b></button><button type="button" id="formatItalic" title="Itálico" aria-pressed="false"><i>I</i></button><label title="Cor do nome">Nome <input id="senderNameColor" type="color" value="#000080" aria-label="Cor do nome"></label><label title="Cor da mensagem">Texto <input id="messageTextColor" type="color" value="#111111" aria-label="Cor da mensagem"></label></div><textarea id="messageInput" maxlength="4000" placeholder="Digite sua mensagem..." disabled></textarea><div class="composer-foot"><button id="sendButton" type="submit" disabled>Enviar</button></div></form></section>
 </div>
 <span id="connectionStatus" hidden aria-live="polite">Conectando ao ANITOPE NETWORK...</span>
 </main>
