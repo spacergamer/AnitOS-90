@@ -116,7 +116,7 @@ async function openGroup(group){
   renderGroupRoster();
   $("groupRoster").hidden=false;
   $("activeAvatar").src="/img/as.png";$("activeAvatarWrap").dataset.presence="offline";
-  const groupReady=!!identity&&activeGroupMembers.length>=2&&activeGroupMembers.every(m=>m.public_jwk&&m.signing_jwk);$("messageInput").disabled=!groupReady;$("sendButton").disabled=!groupReady;
+  
   $("groupMessageTools").hidden=false;
   const host=$("messages");host.replaceChildren();
   const tools=document.createElement("div");tools.className="message-system group-management-tools";
