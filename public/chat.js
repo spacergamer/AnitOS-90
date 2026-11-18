@@ -1,7 +1,7 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
 const enc=new TextEncoder(),dec=new TextDecoder();
-let me=null,contacts=[],groups=[],activeGroup=null,activeGroupMembers=[],active=null,identity=null,conversationRows=[],pollTimer=null,contactTimer=null,groupTimer=null;
+let me=null,contacts=[],groups=[],activeGroup=null,activeGroupMembers=[],activeGlobal=false,globalMembers=[],active=null,identity=null,conversationRows=[],pollTimer=null,contactTimer=null,groupTimer=null;
 const b64u={
  encode(buffer){return btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");},
  decode(value){const s=String(value).replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));}
@@ -101,6 +101,7 @@ function renderGroups(){
 }
 async function refreshGroups(){try{const data=await api("/api/chat/groups");groups=data.groups||[];renderGroups();}catch(error){showNotice(error.message,true);}}
 async function openGroup(group){
+ activeGlobal=false;
  try{
   const data=await api("/api/chat/groups/"+encodeURIComponent(group.id));
   active=null;activeGroup=data.group;activeGroupMembers=data.members||[];conversationRows=[];renderContacts();renderGroups();
@@ -129,6 +130,65 @@ async function openGroup(group){
    const notice=document.createElement("div");notice.className="message-system";notice.textContent=groupReady?"Mensagens criptografadas de ponta a ponta.":"A sala precisa que todos os participantes registrem suas chaves E2EE.";host.append(notice);if(groupReady)await refreshGroupMessages();
   hideNotice();
  }catch(error){showNotice(error.message,true);}
+}
+async function openGlobalRoom(){
+ try{
+  active=null;activeGroup=null;activeGroupMembers=[];activeGlobal=true;conversationRows=[];
+  renderContacts();renderGroups();
+  $("activeName").textContent="Sala Global";
+  $("activeStatus").textContent="Carregando participantes...";
+  $("activeAvatar").src="/img/as.png";$("activeAvatarWrap").dataset.presence="offline";
+  $("messageInput").disabled=false;$("sendButton").disabled=false;
+  $("groupMessageTools").hidden=false;
+  $("roomTopic").textContent="Uma sala para toda a comunidade ANITOPE NETWORK.";
+  $("roomTopic").hidden=false;
+  $("groupRoster").hidden=false;
+  $("messages").replaceChildren();
+  await refreshGlobalRoom();
+  hideNotice();
+ }catch(error){showNotice(error.message,true);}
+}
+function renderGlobalRoster(){
+ const host=$("groupRoster");host.replaceChildren();
+ globalMembers.forEach(member=>{
+  const person=document.createElement("div");person.className="group-roster-person";
+  const wrap=document.createElement("span");wrap.className="group-roster-avatar-wrap";wrap.dataset.presence=member.online?(member.presence||"available"):"offline";
+  const photo=document.createElement("img");photo.src=avatarUrl(member.profile_photo_url);photo.alt="";photo.className="group-roster-avatar";
+  const dot=document.createElement("i");dot.className="presence-indicator";wrap.append(photo,dot);
+  const copy=document.createElement("span");copy.className="group-roster-copy";
+  const name=document.createElement("strong");name.textContent=member.display_name||member.username;
+  const status=document.createElement("small");status.textContent=member.online?({available:"Disponível",away:"Ausente",gaming:"Jogando",busy:"Indisponível",dnd:"Não perturbe",invisible:"Invisível"}[member.presence]||"Disponível"):"Offline";
+  copy.append(name,status);person.append(wrap,copy);host.append(person);
+ });
+ $("activeStatus").textContent=globalMembers.length+" participantes";
+}
+function renderGlobalMessages(rows){
+ const host=$("messages");host.replaceChildren();
+ if(!rows.length){const empty=document.createElement("div");empty.className="message-system";empty.textContent="A Sala Global está vazia. Diga olá para a comunidade!";host.append(empty);return;}
+ rows.forEach(row=>{
+  const item=document.createElement("article");item.className="message"+(row.sender_id===me.id?" own":"");
+  const meta=document.createElement("div");meta.className="message-meta";
+  const who=document.createElement("strong");const sender=globalMembers.find(m=>m.id===row.sender_id);who.textContent=row.sender_id===me.id?"Você":(sender?.display_name||sender?.username||"Usuário");
+  const style=row.style||{};if(/^#[0-9a-f]{6}$/i.test(style.nameColor||""))who.style.color=style.nameColor;
+  const stamp=new Date(row.created_at);const date=document.createElement("span");date.className="message-date";date.textContent=stamp.toLocaleDateString("pt-BR");
+  const time=document.createElement("span");time.className="message-time";time.textContent=stamp.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+  meta.append(who,date,time);const body=document.createElement("div");body.className="message-body";body.textContent=row.content;
+  if(/^#[0-9a-f]{6}$/i.test(style.messageColor||""))body.style.color=style.messageColor;
+  if(style.bold===true)body.style.fontWeight="bold";if(style.italic===true)body.style.fontStyle="italic";
+  item.append(meta,body);host.append(item);
+ });
+ host.scrollTop=host.scrollHeight;
+}
+async function refreshGlobalRoom(){
+ if(!activeGlobal)return;
+ const data=await api("/api/chat/global");
+ globalMembers=data.members||[];
+ renderGlobalRoster();renderGlobalMessages(data.messages||[]);
+}
+async function sendGlobalMessage(content){
+ const style=getGroupMessageStyle();
+ await api("/api/chat/global/messages",{method:"POST",body:JSON.stringify({content,style})});
+ await refreshGlobalRoom();
 }
 function avatarUrl(url){return url||"/img/as.png";}
 async function createGroup(){
@@ -168,10 +228,10 @@ function setupGroupComposerTools(){
 function renderGroupMessages(rows){const host=$("messages");host.replaceChildren();if(!rows.length){const empty=document.createElement("div");empty.className="message-system";empty.textContent="Esta sala ainda não tem mensagens. Envie a primeira!";host.append(empty);return;}rows.forEach(row=>{const item=document.createElement("article");item.className="message"+(row.sender_id===me.id?" own":"");const meta=document.createElement("div");meta.className="message-meta";const who=document.createElement("strong");const sender=activeGroupMembers.find(m=>m.id===row.sender_id);const styled=readStyledGroupMessage(row.clearText||"Mensagem criptografada indisponível.");who.textContent=row.sender_id===me.id?"Você":(sender?.display_name||sender?.username||"Participante");if(/^#[0-9a-f]{6}$/i.test(styled.style.nameColor||""))who.style.color=styled.style.nameColor;const stamp=new Date(row.created_at);const date=document.createElement("span");date.className="message-date";date.textContent=stamp.toLocaleDateString("pt-BR");const time=document.createElement("span");time.className="message-time";time.textContent=stamp.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});meta.append(who,date,time);const body=document.createElement("div");body.className="message-body";body.textContent=styled.text;if(/^#[0-9a-f]{6}$/i.test(styled.style.messageColor||""))body.style.color=styled.style.messageColor;if(styled.style.bold===true)body.style.fontWeight="bold";if(styled.style.italic===true)body.style.fontStyle="italic";item.append(meta,body);host.append(item);});host.scrollTop=host.scrollHeight;}
 async function refreshGroupMessages(){if(!activeGroup)return;try{const data=await api("/api/chat/groups/"+encodeURIComponent(activeGroup.id)+"/messages");const rows=data.messages||[];const known=new Map(conversationRows.map(r=>[r.id,r]));for(const row of rows){if(!known.has(row.id)){try{row.clearText=await decryptGroupMessage(row);}catch{row.clearText="[Não foi possível verificar ou descriptografar esta mensagem]";}known.set(row.id,row);}}conversationRows=rows.map(r=>known.get(r.id));renderGroupMessages(conversationRows);}catch(error){showNotice(error.message,true);}}
 async function refreshMessages(){if(!active)return;try{const data=await api("/api/chat/messages/"+encodeURIComponent(active.username));const rows=data.messages||[];const known=new Map(conversationRows.map(r=>[r.id,r]));for(const row of rows){if(!known.has(row.id)){try{row.clearText=await decryptMessage(row);}catch{row.clearText="[Não foi possível descriptografar esta mensagem]";}known.set(row.id,row);}}conversationRows=rows.map(r=>known.get(r.id));renderMessages(conversationRows);}catch(err){showNotice(err.message,true);}}
-async function openConversation(contact){activeGroup=null;activeGroupMembers=[];conversationRows=[];$("groupRoster").hidden=true;$("roomTopic").hidden=true;$("groupMessageTools").hidden=true;$("messageInput").disabled=false;$("sendButton").disabled=false;renderGroups();if(!contact.publicKey||!contact.signingPublicKey){showNotice("Este contato ainda não ativou o ANITOPE MSN neste navegador. Peça que entre no Bate-papo para registrar a chave E2EE.",true);return;}active=contact;conversationRows=[];renderContacts();$("activeName").textContent=contact.display_name||contact.username;const presenceLabels={available:"Disponível",away:"Ausente",gaming:"Jogando",busy:"Indisponível",dnd:"Não perturbe",invisible:"Invisível"};$("activeStatus").textContent="@"+contact.username+" · "+(contact.online?(presenceLabels[contact.presence]||"Disponível"):"Offline");$("activeAvatar").src=avatar(contact.profile_photo_url);const activeState=!contact.online||contact.presence==="busy"||contact.presence==="invisible"?"offline":(contact.presence||"available");$("activeAvatarWrap").dataset.presence=activeState;$("messageInput").disabled=false;$("sendButton").disabled=false;hideNotice();await refreshMessages();}
+async function openConversation(contact){activeGlobal=false;activeGroup=null;activeGroupMembers=[];conversationRows=[];$("groupRoster").hidden=true;$("roomTopic").hidden=true;$("groupMessageTools").hidden=true;$("messageInput").disabled=false;$("sendButton").disabled=false;renderGroups();if(!contact.publicKey||!contact.signingPublicKey){showNotice("Este contato ainda não ativou o ANITOPE MSN neste navegador. Peça que entre no Bate-papo para registrar a chave E2EE.",true);return;}active=contact;conversationRows=[];renderContacts();$("activeName").textContent=contact.display_name||contact.username;const presenceLabels={available:"Disponível",away:"Ausente",gaming:"Jogando",busy:"Indisponível",dnd:"Não perturbe",invisible:"Invisível"};$("activeStatus").textContent="@"+contact.username+" · "+(contact.online?(presenceLabels[contact.presence]||"Disponível"):"Offline");$("activeAvatar").src=avatar(contact.profile_photo_url);const activeState=!contact.online||contact.presence==="busy"||contact.presence==="invisible"?"offline":(contact.presence||"available");$("activeAvatarWrap").dataset.presence=activeState;$("messageInput").disabled=false;$("sendButton").disabled=false;hideNotice();await refreshMessages();}
 async function refreshContacts(){try{const data=await api("/api/chat/contacts");me.presence=data.presence||me.presence||"available";contacts=(data.contacts||[]).map(c=>({...c,publicKey:c.public_jwk,signingPublicKey:c.signing_jwk}));if(active){const newer=contacts.find(c=>c.id===active.id);if(newer){active={...active,...newer};const labels={available:"Disponível",away:"Ausente",gaming:"Jogando",busy:"Indisponível",dnd:"Não perturbe",invisible:"Invisível"};$("activeStatus").textContent="@"+active.username+" · "+(active.online&&active.presence!=="busy"&&active.presence!=="invisible"?(labels[active.presence]||"Disponível"):"Offline");const activeState=!active.online||active.presence==="busy"||active.presence==="invisible"?"offline":(active.presence||"available");$("activeAvatarWrap").dataset.presence=activeState;}}if(activeGroup){activeGroupMembers=activeGroupMembers.map(member=>{const contact=contacts.find(item=>item.username.toLowerCase()===member.username.toLowerCase());return {...member,online:member.id===me.id||!!contact?.online,presence:member.id===me.id?(me.presence||"available"):(contact?.presence||"offline")};});renderGroupRoster();}renderContacts();$("connectionStatus").textContent="Conectado ao ANITOPE NETWORK";const onlineCount=contacts.filter(c=>c.online).length;const onlineLabel=$("chatOnlineCount");if(onlineLabel)onlineLabel.textContent=String(onlineCount);}catch(err){$("connectionStatus").textContent="Desconectado";showNotice(err.message,true);}}
-$("contactSearch").addEventListener("input",renderContacts);
-$("composer").addEventListener("submit",async event=>{event.preventDefault();if(!active&&!activeGroup)return;const field=$("messageInput"),text=field.value.trim();if(!text)return;const button=$("sendButton");button.disabled=true;try{if(activeGroup){const payload=await encryptGroupMessage(text);await api("/api/chat/groups/"+encodeURIComponent(activeGroup.id)+"/messages",{method:"POST",body:JSON.stringify({payload})});field.value="";await refreshGroupMessages();}else{const payload=await encryptMessage(text,active);await api("/api/chat/messages",{method:"POST",body:JSON.stringify({recipientUsername:active.username,payload})});field.value="";await refreshMessages();}}catch(err){showNotice(err.message,true);}finally{button.disabled=!(active||activeGroup);field.focus();}});
+$("contactSearch").addEventListener("input",renderContacts);\n$("openGlobalRoom").addEventListener("click",openGlobalRoom);
+$("composer").addEventListener("submit",async event=>{event.preventDefault();if(!active&&!activeGroup&&!activeGlobal)return;const field=$("messageInput"),text=field.value.trim();if(!text)return;const button=$("sendButton");button.disabled=true;try{if(activeGlobal){await sendGlobalMessage(text);field.value="";}else if(activeGroup){const payload=await encryptGroupMessage(text);await api("/api/chat/groups/"+encodeURIComponent(activeGroup.id)+"/messages",{method:"POST",body:JSON.stringify({payload})});field.value="";await refreshGroupMessages();}else{const payload=await encryptMessage(text,active);await api("/api/chat/messages",{method:"POST",body:JSON.stringify({recipientUsername:active.username,payload})});field.value="";await refreshMessages();}}catch(err){showNotice(err.message,true);}finally{button.disabled=!(active||activeGroup||activeGlobal);field.focus();}});
 $("messageInput").addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("composer").requestSubmit();}});
 function setupMsnSidebar(){const status=$("chatPresence"),display=$("chatPresenceDisplay"),labels={available:"Disponível",away:"Ausente",gaming:"Jogando",busy:"Indisponível",dnd:"Não perturbe",invisible:"Invisível"};function renderPresence(){const value=labels[status.value]?status.value:"available";status.value=value;status.title=labels[value];const state=value==="busy"||value==="invisible"?"offline":value;const avatarWrap=$("chatProfileAvatarWrap");if(avatarWrap)avatarWrap.dataset.presence=state;if(display){display.dataset.presence=state;display.textContent="● "+(state==="offline"?"Offline":labels[value]);}}status.value=labels[me.presence]?me.presence:"available";status.dataset.savedPresence=status.value;renderPresence();status.addEventListener("change",async()=>{const previous=status.dataset.savedPresence||"available";renderPresence();status.disabled=true;try{const result=await api("/api/chat/presence",{method:"PUT",body:JSON.stringify({presence:status.value})});me.presence=result.presence;status.dataset.savedPresence=result.presence;await refreshContacts();}catch(error){status.value=previous;renderPresence();showNotice(error.message,true);}finally{status.disabled=false;}});document.querySelectorAll("#anitopeChatWindow .msn-section-toggle").forEach(button=>button.addEventListener("click",()=>{const section=$(button.dataset.section==="groups"?"chatGroupsSection":button.dataset.section==="favorites"?"chatFavoritesSection":"chatContactsSection");const expanded=button.getAttribute("aria-expanded")==="true";button.setAttribute("aria-expanded",String(!expanded));section.hidden=expanded;}));const drop=$("chatFavorites");drop.addEventListener("dragover",event=>{event.preventDefault();drop.classList.add("drag-over");});drop.addEventListener("dragleave",event=>{if(!drop.contains(event.relatedTarget))drop.classList.remove("drag-over");});drop.addEventListener("drop",event=>{event.preventDefault();drop.classList.remove("drag-over");const username=event.dataTransfer.getData("text/plain");if(!contacts.some(c=>c.username===username))return;saveFavorites([...getFavorites(),username]);renderContacts();});$("createChatGroup").addEventListener("click",createGroup);}
 function renderOwnMsnProfile(){const user=me||{};$("chatProfileName").textContent=user.displayName||user.username||"Usuário";$("chatProfileHandle").textContent=user.username?"@"+user.username:"";$("chatProfileAvatar").src=user.profilePhoto||"/img/as.png";const banner=$("chatProfileBanner");if(user.profileBanner){banner.src=user.profileBanner;banner.alt="Banner do perfil";}else{banner.removeAttribute("src");banner.alt="";}}
@@ -226,7 +286,7 @@ function setupMessengerWindow(){
   show();history.replaceState(null,"",location.pathname+location.hash);
  }
 }
-async function start(){try{const auth=await api("/api/auth/me");me=auth.user;if(!me?.username)throw new Error("Entre em sua conta para usar o ANITOPE MSN.");renderOwnMsnProfile();await refreshContacts();setupMsnSidebar();setupGroupComposerTools();contactTimer=setInterval(refreshContacts,10000);await refreshGroups();groupTimer=setInterval(refreshGroups,15000);if(!crypto.subtle||!indexedDB)throw new Error("Este navegador não oferece os recursos necessários para criptografia segura.");const mine=await api("/api/chat/keys/me");identity=await getIdentity(mine.publicKey?{publicKey:mine.publicKey,signingPublicKey:mine.signingPublicKey,fingerprint:mine.fingerprint}:null);if(activeGroup)await openGroup(activeGroup);pollTimer=setInterval(()=>{if(active)refreshMessages();else if(activeGroup)refreshGroupMessages();},2500);}catch(err){showNotice(err.message,true);$("connectionStatus").textContent="Mensagens não disponíveis";}}
+async function start(){try{const auth=await api("/api/auth/me");me=auth.user;if(!me?.username)throw new Error("Entre em sua conta para usar o ANITOPE MSN.");renderOwnMsnProfile();await refreshContacts();setupMsnSidebar();setupGroupComposerTools();contactTimer=setInterval(refreshContacts,10000);await refreshGroups();groupTimer=setInterval(refreshGroups,15000);if(!crypto.subtle||!indexedDB)throw new Error("Este navegador não oferece os recursos necessários para criptografia segura.");const mine=await api("/api/chat/keys/me");identity=await getIdentity(mine.publicKey?{publicKey:mine.publicKey,signingPublicKey:mine.signingPublicKey,fingerprint:mine.fingerprint}:null);if(activeGroup)await openGroup(activeGroup);pollTimer=setInterval(()=>{if(active)refreshMessages();else if(activeGroup)refreshGroupMessages();else if(activeGlobal)refreshGlobalRoom();},2500);}catch(err){showNotice(err.message,true);$("connectionStatus").textContent="Mensagens não disponíveis";}}
 window.addEventListener("beforeunload",()=>{clearInterval(pollTimer);clearInterval(contactTimer);clearInterval(groupTimer);});
 start();
 })();
