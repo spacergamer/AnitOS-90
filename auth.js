@@ -1399,6 +1399,66 @@ function registerAuthRoutes(app, express, db) {
     }catch(err){console.error("[chat] Falha ao enviar mensagem:",err.message);return sendError(res,500,"Não foi possível enviar a mensagem.");}
   });
 
+  // ANITOPE MSN: grupos privados. O conteúdo das mensagens continua fora do servidor até o protocolo E2EE de grupo.
+  app.get("/api/chat/groups",requireAuth,async(req,res)=>{
+    try{
+      const result=await db.query(
+        "SELECT g.id,g.name,g.topic,g.owner_id,g.created_at,g.updated_at,COUNT(m.user_id)::int AS member_count "+
+        "FROM anitos_chat_groups g JOIN anitos_chat_group_members mine ON mine.group_id=g.id AND mine.user_id=$1 "+
+        "JOIN anitos_chat_group_members m ON m.group_id=g.id "+
+        "GROUP BY g.id ORDER BY g.updated_at DESC LIMIT 100",[req.user.id]
+      );
+      return res.json({groups:result.rows});
+    }catch(err){console.error("[chat] Falha ao listar grupos:",err.message);return sendError(res,500,"Não foi possível carregar os grupos.");}
+  });
+  app.post("/api/chat/groups",requireAuth,async(req,res)=>{
+    const name=typeof req.body?.name==="string"?req.body.name.trim():"";
+    const topic=typeof req.body?.topic==="string"?req.body.topic.trim():"";
+    const usernames=Array.isArray(req.body?.members)?req.body.members:[];
+    if(!hasOnlyKeys(req.body,["name","topic","members"])||name.length<1||name.length>60||topic.length>240||usernames.length>49||!usernames.every(x=>typeof x==="string"&&x.trim().length>0&&x.trim().length<=32))return sendError(res,400,"Dados do grupo inválidos.");
+    try{
+      const normalized=[...new Set(usernames.map(x=>x.trim().replace(/^@/,"").toLowerCase()))].filter(x=>x!==String(req.user.username).toLowerCase());
+      const participants=[];
+      for(const username of normalized){
+        const user=await findSocialUser(username);
+        if(!user)return sendError(res,404,"O contato @"+username+" não foi encontrado.");
+        const friendship=await getFriendship(req.user.id,user.id);
+        if(!friendship||friendship.status!=="accepted")return sendError(res,403,"Só é possível adicionar amigos ao grupo.");
+        participants.push(user);
+      }
+      const ids=[req.user.id,...participants.map(user=>user.id)];
+      const keys=await db.query("SELECT user_id FROM anitos_chat_keys WHERE user_id=ANY($1::text[])",[ids]);
+      if(keys.rows.length!==ids.length)return sendError(res,409,"Todos os participantes precisam ativar o ANITOPE MSN antes de entrar no grupo.");
+      const allowed=await consumeRateLimit(db,"chat:group:create:"+req.user.id,5,60_000);
+      if(!allowed)return sendError(res,429,"Você criou grupos demais. Aguarde um instante.");
+      const client=await db.connect(),id=crypto.randomUUID();
+      try{
+        await client.query("BEGIN");
+        await client.query("INSERT INTO anitos_chat_groups(id,name,topic,owner_id) VALUES($1,$2,$3,$4)",[id,name,topic,req.user.id]);
+        for(const userId of ids)await client.query("INSERT INTO anitos_chat_group_members(group_id,user_id,role) VALUES($1,$2,$3)",[id,userId,userId===req.user.id?"owner":"member"]);
+        await client.query("COMMIT");
+      }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+      return res.status(201).json({group:{id,name,topic,owner_id:req.user.id,member_count:ids.length}});
+    }catch(err){console.error("[chat] Falha ao criar grupo:",err.message);return sendError(res,500,"Não foi possível criar o grupo.");}
+  });
+  app.get("/api/chat/groups/:id",requireAuth,async(req,res)=>{
+    try{
+      const group=await db.query(
+        "SELECT g.id,g.name,g.topic,g.owner_id,g.created_at,g.updated_at FROM anitos_chat_groups g "+
+        "JOIN anitos_chat_group_members mine ON mine.group_id=g.id AND mine.user_id=$2 WHERE g.id=$1",
+        [req.params.id,req.user.id]
+      );
+      if(!group.rows.length)return sendError(res,404,"Grupo não encontrado.");
+      const members=await db.query(
+        "SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,k.public_jwk,k.signing_jwk,k.fingerprint,"+
+        "(coalesce(p.last_seen>now()-interval '45 seconds',false) AND coalesce(p.presence_status,'available')<>'invisible') AS online,coalesce(p.presence_status,'available') AS presence,m.role "+
+        "FROM anitos_chat_group_members m JOIN anitos_users u ON u.id=m.user_id "+
+        "LEFT JOIN anitos_chat_keys k ON k.user_id=u.id LEFT JOIN anitos_chat_presence p ON p.user_id=u.id "+
+        "WHERE m.group_id=$1 ORDER BY (m.role='owner') DESC,display_name ASC",[req.params.id]
+      );
+      return res.json({group:group.rows[0],members:members.rows});
+    }catch(err){console.error("[chat] Falha ao abrir grupo:",err.message);return sendError(res,500,"Não foi possível abrir o grupo.");}
+  });
   app.post("/api/blocks/:username",requireAuth,async(req,res)=>{
     try{
       const target=await findSocialUser(req.params.username);
