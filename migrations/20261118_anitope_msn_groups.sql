@@ -17,3 +17,14 @@ CREATE TABLE IF NOT EXISTS anitos_chat_group_members (
 
 CREATE INDEX IF NOT EXISTS anitos_chat_group_members_user_idx
   ON anitos_chat_group_members(user_id,joined_at DESC);
+
+CREATE TABLE IF NOT EXISTS anitos_chat_group_messages (
+  id text PRIMARY KEY,
+  group_id text NOT NULL REFERENCES anitos_chat_groups(id) ON DELETE CASCADE,
+  sender_id text NOT NULL REFERENCES anitos_users(id) ON DELETE CASCADE,
+  payload jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS anitos_chat_group_messages_history_idx
+  ON anitos_chat_group_messages(group_id,created_at DESC);
