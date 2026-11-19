@@ -22,7 +22,7 @@ function ensureMsnDialogStyles(){
  .msn-dialog-description{margin:0 0 12px;line-height:1.15}
  .msn-dialog-field{display:block;margin:0 0 10px;font-weight:bold}
  .msn-dialog-field span{display:block;margin-bottom:3px}
- .msn-dialog-field input,.msn-dialog-field textarea{box-sizing:border-box;width:100%;padding:5px 7px;border:2px inset #808080;border-radius:0;background:#000;color:#05ffa1;font:22px 'VT323',monospace;outline:none}
+ .msn-dialog-field input,.msn-dialog-field textarea{box-sizing:border-box;width:100%;padding:5px 7px;border:2px inset #808080;border-radius:0;background:#fff;color:#111;font:22px 'VT323',monospace;outline:none}
  .msn-dialog-field input:focus,.msn-dialog-field textarea:focus{outline:1px solid #008080}
  .msn-dialog-field textarea{min-height:58px;resize:vertical}
  .msn-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
@@ -260,39 +260,20 @@ async function sendGlobalMessage(content){
 }
 function avatarUrl(url){return url||"/img/as.png";}
 async function createGroup(){
- ensureMsnDialogStyles();
- return new Promise(resolve=>{
-  const overlay=document.createElement("div");overlay.className="msn-dialog-overlay";
-  const dialog=document.createElement("section");dialog.className="msn-dialog msn-dialog-create";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-label","Criar grupo");
-  const titlebar=document.createElement("div");titlebar.className="msn-dialog-titlebar";const title=document.createElement("span");title.textContent="Criar grupo";
-  const close=document.createElement("button");close.type="button";close.className="msn-dialog-close";close.textContent="×";close.setAttribute("aria-label","Fechar");titlebar.append(title,close);
-  const form=document.createElement("form");form.className="msn-dialog-content";form.noValidate=true;
-  const makeField=(labelText,name,multiline=false,maxLength=240)=>{const label=document.createElement("label");label.className="msn-dialog-field";const caption=document.createElement("span");caption.textContent=labelText;const input=document.createElement(multiline?"textarea":"input");if(!multiline)input.type="text";input.name=name;input.maxLength=maxLength;input.required=name==="name";label.append(caption,input);form.append(label);return input;};
-  const nameInput=makeField("Nome do grupo","name",false,60);
-  const topicInput=makeField("Descrição do grupo","topic",true,240);
-  const participantHead=document.createElement("div");participantHead.className="msn-dialog-participants-head";const participantLabel=document.createElement("span");participantLabel.textContent="Participantes";const addContact=document.createElement("button");addContact.type="button";addContact.className="msn-dialog-button msn-dialog-add-contact";addContact.textContent="+";addContact.title="Adicionar contato";addContact.setAttribute("aria-label","Adicionar contato");participantHead.append(participantLabel,addContact);form.append(participantHead);
-  const dropzone=document.createElement("div");dropzone.className="msn-dialog-dropzone";dropzone.setAttribute("aria-label","Arraste contatos para esta área");
-  const selectedHost=document.createElement("div");selectedHost.className="msn-dialog-selected";const hint=document.createElement("p");hint.className="msn-dialog-drop-hint";hint.textContent="Arraste um de seus contatos para cá ou use o botão +.";dropzone.append(selectedHost,hint);form.append(dropzone);
-  const picker=document.createElement("section");picker.className="msn-dialog-contact-picker";picker.hidden=true;
-  const search=document.createElement("input");search.type="search";search.className="msn-dialog-contact-search";search.placeholder="Pesquisar contatos...";search.setAttribute("aria-label","Pesquisar contatos");
-  const contactList=document.createElement("div");contactList.className="msn-dialog-contact-list";picker.append(search,contactList);form.append(picker);
-  const actions=document.createElement("div");actions.className="msn-dialog-actions";const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancelar";const done=document.createElement("button");done.type="submit";done.className="msn-dialog-primary";done.textContent="Pronto";actions.append(cancel,done);form.append(actions);
-  dialog.append(titlebar,form);overlay.append(dialog);document.body.append(overlay);
-  const chosen=new Map();
-  const drawSelected=()=>{selectedHost.replaceChildren();hint.hidden=chosen.size>0;chosen.forEach(contact=>{const chip=document.createElement("span");chip.className="msn-dialog-chip";const label=document.createElement("span");label.textContent=contact.display_name||contact.username;const remove=document.createElement("button");remove.type="button";remove.textContent="×";remove.setAttribute("aria-label","Remover "+contact.username);remove.addEventListener("click",()=>{chosen.delete(contact.username.toLowerCase());drawSelected();drawPicker();});chip.append(label,remove);selectedHost.append(chip);});};
-  const add=(username)=>{const contact=contacts.find(item=>item.username.toLowerCase()===String(username).toLowerCase());if(!contact||chosen.has(contact.username.toLowerCase()))return;chosen.set(contact.username.toLowerCase(),contact);drawSelected();drawPicker();};
-  const drawPicker=()=>{contactList.replaceChildren();const query=search.value.trim().toLocaleLowerCase("pt-BR");const available=contacts.filter(contact=>!chosen.has(contact.username.toLowerCase())&&(contact.display_name+" "+contact.username).toLocaleLowerCase("pt-BR").includes(query));if(!available.length){const empty=document.createElement("p");empty.className="msn-dialog-empty";empty.textContent=contacts.length?"Nenhum contato disponível com esse filtro.":"Você ainda não possui contatos.";contactList.append(empty);return;}available.forEach(contact=>{const item=document.createElement("button");item.type="button";item.className="msn-dialog-contact";item.draggable=true;const photo=document.createElement("img");photo.src=avatar(contact.profile_photo_url);photo.alt="";const copy=document.createElement("span");const display=document.createElement("span");display.textContent=contact.display_name||contact.username;const username=document.createElement("small");username.textContent="@"+contact.username;copy.append(display,username);item.append(photo,copy);item.addEventListener("click",()=>add(contact.username));item.addEventListener("dragstart",event=>{event.dataTransfer.setData("text/plain",contact.username);event.dataTransfer.effectAllowed="copy";});contactList.append(item);});};
-  addContact.addEventListener("click",()=>{picker.hidden=!picker.hidden;addContact.setAttribute("aria-expanded",String(!picker.hidden));if(!picker.hidden){drawPicker();search.focus();}});
-  search.addEventListener("input",drawPicker);
-  dropzone.addEventListener("dragover",event=>{event.preventDefault();dropzone.classList.add("is-over");event.dataTransfer.dropEffect="copy";});
-  dropzone.addEventListener("dragleave",event=>{if(!dropzone.contains(event.relatedTarget))dropzone.classList.remove("is-over");});
-  dropzone.addEventListener("drop",event=>{event.preventDefault();dropzone.classList.remove("is-over");add(event.dataTransfer.getData("text/plain"));});
-  let settled=false;const finish=value=>{if(settled)return;settled=true;document.removeEventListener("keydown",onKey);overlay.remove();resolve(value);};
-  const onKey=event=>{if(event.key==="Escape"){event.preventDefault();finish(null);}else if(event.key==="Tab"){const items=[...dialog.querySelectorAll("button,input,textarea")].filter(item=>!item.disabled&&!item.hidden);if(!items.length)return;const first=items[0],last=items[items.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}};
-  close.addEventListener("click",()=>finish(null));cancel.addEventListener("click",()=>finish(null));overlay.addEventListener("mousedown",event=>{if(event.target===overlay)finish(null);});
-  form.addEventListener("submit",async event=>{event.preventDefault();const name=nameInput.value.trim();if(!name){nameInput.focus();return;}done.disabled=true;try{const data=await api("/api/chat/groups",{method:"POST",body:JSON.stringify({name,topic:topicInput.value.trim(),members:[...chosen.values()].map(contact=>contact.username)})});finish(data);await refreshGroups();await openGroup(data.group);showNotice("Grupo criado. A conversa será habilitada após a etapa de criptografia de grupo.");}catch(error){showNotice(error.message,true);done.disabled=false;}});
-  document.addEventListener("keydown",onKey);nameInput.focus();
+ const result=await msnDialog("Criar grupo",{
+  fields:[
+   {name:"name",label:"Nome do grupo",required:true,maxLength:60},
+   {name:"topic",label:"Descrição do grupo",multiline:true,maxLength:240}
+  ],
+  confirmLabel:"Criar"
  });
+ if(!result)return;
+ try{
+  const data=await api("/api/chat/groups",{method:"POST",body:JSON.stringify({name:result.name,topic:result.topic})});
+  await refreshGroups();
+  await openGroup(data.group);
+  showNotice("Grupo criado.");
+ }catch(error){showNotice(error.message,true);}
 }
 
 function renderMessages(rows){const host=$("messages");host.replaceChildren();if(!rows.length){const e=document.createElement("div");e.className="message-system";e.textContent="Esta conversa está vazia. Envie um olá!";host.append(e);return;}rows.forEach(row=>{const item=document.createElement("article");item.className="message"+(row.sender_id===me.id?" own":"");const meta=document.createElement("div");meta.className="message-meta";const who=document.createElement("strong");who.textContent=row.sender_id===me.id?"Você":active.display_name;const time=document.createElement("span");time.textContent=" · "+new Date(row.created_at).toLocaleString("pt-BR",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"});meta.append(who,time);const body=document.createElement("div");body.className="message-body";body.textContent=row.clearText||"Mensagem criptografada indisponível.";item.append(meta,body);host.append(item);});host.scrollTop=host.scrollHeight;}
