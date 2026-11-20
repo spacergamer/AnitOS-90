@@ -227,7 +227,7 @@ function ensureGroupHeaderMenu(){
  trigger.addEventListener("click",()=>{menu.hidden=!menu.hidden;trigger.setAttribute("aria-expanded",String(!menu.hidden));});
  wrap._outsideHandler=event=>{if(!wrap.contains(event.target)){menu.hidden=true;trigger.setAttribute("aria-expanded","false");}};
  document.addEventListener("click",wrap._outsideHandler);
- wrap.append(trigger,menu);const header=name.closest(".conversation-head");if(header)header.append(wrap);else name.parentElement.append(wrap);
+ wrap.append(trigger,menu);wrap.style.marginLeft="auto";wrap.style.flex="0 0 auto";const header=name.closest(".conversation-head");if(header)header.append(wrap);else name.parentElement.append(wrap);
 }
 async function editActiveGroup(){
  const values=await msnDialog("Editar grupo",{fields:[{name:"name",label:"Nome do grupo",value:activeGroup.name,required:true,maxLength:60},{name:"topic",label:"Descrição do grupo",value:activeGroup.topic||"",multiline:true,maxLength:240}],confirmLabel:"Salvar"});
