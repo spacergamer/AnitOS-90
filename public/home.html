@@ -842,6 +842,53 @@ body::after{z-index:10029!important}
   .profile-menu-item{font-size:12px!important}
   .summary-counters{gap:6px!important}
 }
+
+/* ANITOPE POCKET — hierarquia real do painel */
+@media(max-width:760px){
+  #dashboardGrid{
+    display:flex!important;
+    flex-direction:column!important;
+    gap:11px!important;
+  }
+  #dashboardGrid>.profile-sidebar,
+  #dashboardGrid>.dashboard-main,
+  #dashboardGrid>.social-side-stack,
+  #dashboardGrid .requests-stack{
+    display:contents!important;
+  }
+  #dashboardGrid .profile-panel{order:1!important}
+  #dashboardGrid #summaryPanel{order:2!important}
+  #dashboardGrid #postComposerOpen{order:3!important}
+  #dashboardGrid #postFeedback{order:4!important}
+  #dashboardGrid #homePostFeed{order:5!important}
+  #dashboardGrid #requestsPanel{order:6!important}
+  #dashboardGrid .profile-banner-panel{order:7!important}
+  #dashboardGrid #friendsPanel{order:8!important}
+  #dashboardGrid #campaignsPanel{order:9!important}
+  #dashboardGrid .profile-panel,
+  #dashboardGrid #summaryPanel,
+  #dashboardGrid #requestsPanel,
+  #dashboardGrid .profile-banner-panel,
+  #dashboardGrid #friendsPanel,
+  #dashboardGrid #campaignsPanel{
+    width:100%!important;
+    margin:0!important;
+  }
+  #dashboardGrid .profile-panel{padding:0!important}
+  #dashboardGrid .profile-panel-content{border:0!important}
+  #dashboardGrid .profile-menu{border-radius:0 0 12px 12px!important}
+  #dashboardGrid .profile-menu-section:not(:first-child){display:flex!important}
+  #dashboardGrid .profile-menu-item{flex:1 1 25%!important}
+  #dashboardGrid .dashboard-widget .orkut-box-content{height:auto!important}
+  #dashboardGrid .post-card{border-radius:12px!important}
+  #dashboardGrid .post-card-titlebar{border-radius:7px 7px 0 0!important}
+  #dashboardGrid .post-card-body{border-radius:7px!important}
+  #dashboardGrid .post-card-content{font:15px/1.5 Arial,sans-serif!important;color:#263332!important}
+  #dashboardGrid .post-card-author{font:700 15px Arial,sans-serif!important}
+  #dashboardGrid .post-card-time{font:12px Arial,sans-serif!important;color:#7b8987!important}
+  #dashboardGrid .post-card-actions button,
+  #dashboardGrid .post-replies-toggle{font:13px Arial,sans-serif!important}
+}
 </style>
 </head>
 <body>
