@@ -218,14 +218,14 @@ function ensureGroupHeaderMenu(){
  const canManage=role==="owner"||role==="moderator";
  const wrap=document.createElement("span");wrap.id="groupHeaderMenu";wrap.className="msn-group-menu-wrap";
  const trigger=document.createElement("button");trigger.type="button";trigger.className="msn-dialog-button msn-group-menu-trigger";trigger.textContent="⋯";trigger.title="Opções do grupo";trigger.setAttribute("aria-label","Opções do grupo");trigger.setAttribute("aria-expanded","false");
- const menu=document.createElement("div");menu.className="msn-group-menu";menu.hidden=true;
- const add=(label,handler,allowed=true)=>{if(!allowed)return;const item=document.createElement("button");item.type="button";item.textContent=label;item.addEventListener("click",()=>{menu.hidden=true;trigger.setAttribute("aria-expanded","false");handler();});menu.append(item);};
+ const menu=document.createElement("div");menu.className="msn-group-menu";menu.hidden=true;menu.style.display="none";
+ const add=(label,handler,allowed=true)=>{if(!allowed)return;const item=document.createElement("button");item.type="button";item.textContent=label;item.addEventListener("click",()=>{menu.hidden=true;menu.style.display="none";trigger.setAttribute("aria-expanded","false");handler();});menu.append(item);};
  add("Editar grupo",editActiveGroup,role==="owner");
  add("Convidar membros",openGroupInvitePicker,canManage);
  add("Gerenciar membros",openGroupManager,canManage);
  add("Sair",leaveActiveGroup,true);
- trigger.addEventListener("click",()=>{menu.hidden=!menu.hidden;trigger.setAttribute("aria-expanded",String(!menu.hidden));});
- wrap._outsideHandler=event=>{if(!wrap.contains(event.target)){menu.hidden=true;trigger.setAttribute("aria-expanded","false");}};
+ trigger.addEventListener("click",()=>{menu.hidden=!menu.hidden;menu.style.display=menu.hidden?"none":"block";trigger.setAttribute("aria-expanded",String(!menu.hidden));});
+ wrap._outsideHandler=event=>{if(!wrap.contains(event.target)){menu.hidden=true;menu.style.display="none";trigger.setAttribute("aria-expanded","false");}};
  document.addEventListener("click",wrap._outsideHandler);
  wrap.append(trigger,menu);const header=name.closest(".conversation-head");if(header){header.style.position="relative";wrap.style.position="absolute";wrap.style.right="12px";wrap.style.top="50%";wrap.style.transform="translateY(-50%)";wrap.style.marginLeft="0";wrap.style.zIndex="5";name.parentElement.style.paddingRight="42px";header.append(wrap);}else{name.parentElement.append(wrap);}
 }
