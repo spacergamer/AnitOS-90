@@ -212,7 +212,7 @@ function openGroupMemberPicker(){
 }
 function ensureGroupHeaderMenu(){
  const name=$("activeName");if(!name)return;
- document.getElementById("groupHeaderMenu")?.remove();
+ const previous=document.getElementById("groupHeaderMenu");if(previous){if(previous._outsideHandler)document.removeEventListener("click",previous._outsideHandler);previous.remove();}
  if(!activeGroup)return;
  const role=activeGroupMembers.find(member=>member.id===me.id)?.role||"member";
  const canManage=role==="owner"||role==="moderator";
@@ -225,7 +225,8 @@ function ensureGroupHeaderMenu(){
  add("Gerenciar membros",openGroupManager,canManage);
  add("Sair",leaveActiveGroup,true);
  trigger.addEventListener("click",()=>{menu.hidden=!menu.hidden;trigger.setAttribute("aria-expanded",String(!menu.hidden));});
- document.addEventListener("click",event=>{if(!wrap.contains(event.target)){menu.hidden=true;trigger.setAttribute("aria-expanded","false");}});
+ wrap._outsideHandler=event=>{if(!wrap.contains(event.target)){menu.hidden=true;trigger.setAttribute("aria-expanded","false");}};
+ document.addEventListener("click",wrap._outsideHandler);
  wrap.append(trigger,menu);name.insertAdjacentElement("afterend",wrap);
 }
 async function editActiveGroup(){
@@ -300,9 +301,6 @@ async function openGroup(group){
   
   $("groupMessageTools").hidden=false;
   const host=$("messages");host.replaceChildren();
-  const tools=document.createElement("div");tools.className="message-system group-management-tools";
-   // As ações de grupo ficam no menu de três pontos da barra superior.
-   host.append(tools);
    const notice=document.createElement("div");notice.className="message-system";notice.textContent=groupReady?"Mensagens criptografadas de ponta a ponta.":"A sala precisa que todos os participantes registrem suas chaves E2EE.";host.append(notice);if(groupReady)await refreshGroupMessages();
   hideNotice();
  }catch(error){showNotice(error.message,true);}
