@@ -1590,14 +1590,20 @@ function registerAuthRoutes(app, express, db) {
         const existing=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[group.id,target.id]);
         if(existing.rows.length)continue;
         const inviteId=entry.inviteId,messageId=crypto.randomUUID();
-        const envelopeText=JSON.stringify({anitopeInvite:1,inviteId,groupId:group.id,groupName:group.name,inviterName:req.user.displayName||req.user.username,inviterUsername:req.user.username,text:"Seu amigo "+(req.user.displayName||req.user.username)+" te convidou para participar do grupo "+group.name+"."});
-        // O cliente envia o envelope já criptografado; o servidor não recebe o texto claro.
+          // O cliente envia o envelope já criptografado; o servidor não recebe o texto claro.
         await db.query("INSERT INTO anitos_chat_group_invitations(id,group_id,inviter_id,invitee_id,status) VALUES($1,$2,$3,$4,'pending') ON CONFLICT(id) DO NOTHING",[inviteId,group.id,req.user.id,target.id]);
         await db.query("INSERT INTO anitos_chat_messages(id,sender_id,recipient_id,payload) VALUES($1,$2,$3,$4)",[messageId,req.user.id,target.id,JSON.stringify(entry.payload)]);
         sent.push(target.username);
       }
       return res.status(201).json({sent});
     }catch(err){console.error("[chat] Falha ao convidar membros:",err.message);return sendError(res,500,"Não foi possível enviar os convites.");}
+  });
+  app.get("/api/chat/group-invitations/:id",requireAuth,async(req,res)=>{
+    try{
+      const result=await db.query("SELECT id,status,group_id FROM anitos_chat_group_invitations WHERE id=$1 AND invitee_id=$2",[req.params.id,req.user.id]);
+      if(!result.rows[0])return sendError(res,404,"Convite não encontrado.");
+      return res.json({invitation:result.rows[0]});
+    }catch(err){console.error("[chat] Falha ao consultar convite:",err.message);return sendError(res,500,"Não foi possível consultar o convite.");}
   });
   app.post("/api/chat/group-invitations/:id/:action",requireAuth,async(req,res)=>{
     const action=String(req.params.action||"");
