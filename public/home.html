@@ -765,6 +765,61 @@ body::after{z-index:10029!important}
   body::before{z-index:10030!important}
   body::after{z-index:10029!important}
 }
+
+/* ANITOPE POCKET — interface mobile independente */
+.mobile-header-actions,.mobile-app-nav{display:none}
+@media(max-width:760px){
+  body{background:#dce6e4;color:#171717;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  body::before{opacity:.28}
+  body::after{opacity:.18}
+  .site-window{position:sticky;top:0;margin:0 0 9px;padding:4px;border-left:0;border-right:0;border-top:0;box-shadow:0 2px 5px #0003}
+  .site-header{min-height:58px;gap:9px;padding:5px 9px;background:linear-gradient(100deg,#006b68,#008080)}
+  .brand-logo{width:39px;height:39px;flex-basis:39px}
+  .brand-title-logo{height:27px;max-width:48vw}
+  .brand-subtitle{display:none}
+  .mobile-header-actions{display:flex;align-items:center;gap:13px;margin-left:auto}
+  .mobile-header-actions a,.mobile-header-actions button{display:grid;place-items:center;min-width:34px;width:34px;height:36px;padding:0;border:0;background:transparent;color:#fff;text-decoration:none;font:27px/1 Arial,sans-serif}
+  .mobile-header-actions a:active,.mobile-header-actions button:active{background:#ffffff30}
+  .site-nav{display:none!important}
+  #navMessage{margin:7px 5px 0}
+  main{width:100%;padding:0 9px calc(88px + env(safe-area-inset-bottom))}
+  .dashboard-grid{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"profile" "center" "social";gap:10px}
+  .profile-sidebar{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+  .profile-sidebar .orkut-box,.dashboard-main>.orkut-box,.social-side-stack>.orkut-box{margin:0}
+  .orkut-box{padding:4px;border-width:2px;box-shadow:0 2px 5px #0002}
+  .orkut-box-title{padding:6px 9px;font-size:23px}
+  .orkut-box-content{padding:10px;background:#f4f5f3}
+  .profile-panel-content{display:block}
+  .profile-panel-identity{align-items:center;gap:11px;padding:7px}
+  .profile-avatar{width:76px;height:76px;max-width:76px;flex:0 0 76px}
+  .profile-display-name{font-size:25px}
+  .profile-extra{margin:5px 7px 9px}
+  .profile-menu{display:grid;grid-template-columns:1fr;gap:0;border-top:1px solid #aaa}
+  .profile-menu-section{display:flex;flex-wrap:wrap;gap:0;border:0;border-bottom:1px solid #bbb}
+  .profile-menu-item{flex:1 1 33%;min-width:0;padding:9px 5px;text-align:center;border:0;border-right:1px solid #ccc;background:#e7e9e7;font-size:19px}
+  .profile-menu-item:last-child{border-right:0}
+  .dashboard-main{gap:10px}
+  .summary-panel .orkut-box-content{padding:11px}
+  .summary-greeting{font-size:27px}
+  .summary-counters{gap:7px}
+  .post-composer{padding:8px;gap:8px}
+  .post-composer-avatar{width:43px;height:43px;flex-basis:43px}
+  .post-composer-prompt{padding:8px;font-size:19px}
+  .requests-stack,.social-side-stack{gap:10px}
+  .friend-list-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .site-footer{margin:12px 0 4px}
+  .mobile-app-nav{position:fixed;z-index:10020;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:5px 3px calc(5px + env(safe-area-inset-bottom));background:#c0c0c0;border-top:2px solid #fff;box-shadow:0 -2px 8px #0003}
+  .mobile-app-nav a{display:flex;min-width:0;min-height:53px;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:3px 1px;color:#006b68;text-decoration:none;font-size:17px;line-height:1}
+  .mobile-app-nav a span:first-child{font:24px/1 Arial,sans-serif}
+  .mobile-app-nav a[aria-current="page"]{background:#d5e7e3;outline:1px solid #008080}
+}
+@media(max-width:420px){
+  .brand-title-logo{max-width:43vw}
+  .mobile-header-actions{gap:7px}
+  .profile-menu-item{font-size:18px}
+  .friend-list-grid{grid-template-columns:1fr}
+}
+
 </style>
 </head>
 <body>
@@ -772,6 +827,7 @@ body::after{z-index:10029!important}
   <div class="site-header">
     <a class="brand-home-link" href="/home" aria-label="Ir para Início"><img class="brand-logo" src="/anitopeboard/img/as.png" alt="Anitope Science"></a>
     <div class="brand-copy"><a class="brand-home-link brand-title-home-link" href="/home" aria-label="Ir para Início"><img class="brand-title-logo" src="/img/ANET_LOGO.png" alt="Anitope Network"></a><div class="brand-subtitle">A Ciência Salvando Vidas desde 1972.</div></div>
+    <div class="mobile-header-actions" aria-label="Atalhos"><a href="/chat" aria-label="Bate-papo" title="Bate-papo">▢</a><a href="/mailbox" aria-label="Correio" title="Correio">✉</a><a href="/friends" aria-label="Amigos" title="Amigos">♧</a></div>
   </div>
   <nav class="site-nav" aria-label="Navegação principal">
     <div class="site-nav-group site-nav-left">
@@ -2091,5 +2147,14 @@ loadOwnCampaigns();
 
 
 <script src="/chat.js" defer></script>
+
+<nav class="mobile-app-nav" aria-label="Navegação mobile">
+  <a href="/home" aria-current="page"><span>⌂</span><span>início</span></a>
+  <a href="/mailbox"><span>✉</span><span>recados</span></a>
+  <a href="/community"><span>▦</span><span>comunidades</span></a>
+  <a href="/friends"><span>♧</span><span>amigos</span></a>
+  <a href="/profiles"><span>☻</span><span>perfil</span></a>
+</nav>
+
 </body>
 </html>
