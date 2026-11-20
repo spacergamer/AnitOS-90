@@ -1558,15 +1558,33 @@ function registerAuthRoutes(app, express, db) {
     }catch(err){console.error("[chat] Falha ao atualizar cargo:",err.message);return sendError(res,500,"Não foi possível atualizar o cargo.");}
   });
   app.delete("/api/chat/groups/:id/membership",requireAuth,async(req,res)=>{
+    const client=await db.connect();
     try{
-      const group=await db.query("SELECT owner_id FROM anitos_chat_groups WHERE id=$1",[req.params.id]);
-      if(!group.rows[0])return sendError(res,404,"Grupo não encontrado.");
-      if(group.rows[0].owner_id===req.user.id)return sendError(res,409,"O criador não pode sair sem transferir a propriedade do grupo.");
-      const result=await db.query("DELETE FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2 RETURNING user_id",[req.params.id,req.user.id]);
-      if(!result.rows.length)return sendError(res,404,"Grupo não encontrado.");
-      await db.query("UPDATE anitos_chat_groups SET updated_at=now() WHERE id=$1",[req.params.id]);
-      return res.json({left:true});
-    }catch(err){console.error("[chat] Falha ao sair do grupo:",err.message);return sendError(res,500,"Não foi possível sair do grupo.");}
+      await client.query("BEGIN");
+      const group=await client.query("SELECT owner_id FROM anitos_chat_groups WHERE id=$1 FOR UPDATE",[req.params.id]);
+      if(!group.rows[0]){await client.query("ROLLBACK");return sendError(res,404,"Grupo não encontrado.");}
+      const membership=await client.query("SELECT role FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2 FOR UPDATE",[req.params.id,req.user.id]);
+      if(!membership.rows[0]){await client.query("ROLLBACK");return sendError(res,404,"Você não participa deste grupo.");}
+      let transferredTo=null,deleted=false;
+      if(group.rows[0].owner_id===req.user.id){
+        const successor=await client.query("SELECT user_id FROM anitos_chat_group_members WHERE group_id=$1 AND user_id<>$2 ORDER BY CASE role WHEN 'moderator' THEN 0 ELSE 1 END,joined_at ASC LIMIT 1 FOR UPDATE",[req.params.id,req.user.id]);
+        if(!successor.rows[0]){
+          await client.query("DELETE FROM anitos_chat_groups WHERE id=$1",[req.params.id]);
+          deleted=true;
+        }else{
+          transferredTo=successor.rows[0].user_id;
+          await client.query("UPDATE anitos_chat_groups SET owner_id=$1,updated_at=now() WHERE id=$2",[transferredTo,req.params.id]);
+          await client.query("UPDATE anitos_chat_group_members SET role=CASE WHEN user_id=$1 THEN 'owner' WHEN user_id=$2 THEN 'member' ELSE role END WHERE group_id=$3 AND user_id IN ($1,$2)",[transferredTo,req.user.id,req.params.id]);
+          await client.query("DELETE FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+        }
+      }else{
+        await client.query("DELETE FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+        await client.query("UPDATE anitos_chat_groups SET updated_at=now() WHERE id=$1",[req.params.id]);
+      }
+      await client.query("COMMIT");
+      return res.json({left:true,transferredTo,deleted});
+    }catch(err){try{await client.query("ROLLBACK")}catch{}console.error("[chat] Falha ao sair do grupo:",err.message);return sendError(res,500,"Não foi possível sair do grupo.");}
+    finally{client.release();}
   });
   app.post("/api/chat/groups/:id/invitations",requireAuth,async(req,res)=>{
     const entries=req.body?.invitations;
