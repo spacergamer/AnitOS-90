@@ -235,9 +235,9 @@ async function editActiveGroup(){
  try{await api("/api/chat/groups/"+encodeURIComponent(activeGroup.id),{method:"PUT",body:JSON.stringify(values)});await refreshGroups();await openGroup(activeGroup);showNotice("Grupo atualizado.");}catch(error){showNotice(error.message,true);}
 }
 async function leaveActiveGroup(){
- if(activeGroup.owner_id===me.id){showNotice("O criador não pode sair antes de transferir a propriedade do grupo.",true);return;}
- const confirm=await msnDialog("Sair do grupo",{description:"Você deixará de receber as próximas mensagens deste grupo.",confirmLabel:"Sair",danger:true});if(!confirm)return;
- try{await api("/api/chat/groups/"+encodeURIComponent(activeGroup.id)+"/membership",{method:"DELETE"});const id=activeGroup.id;activeGroup=null;activeGroupMembers=[];conversationRows=[];document.getElementById("groupHeaderMenu")?.remove();await refreshGroups();if(groups.length)await openGroup(groups[0]);else{ $("activeName").textContent="Selecione uma conversa";$("activeStatus").textContent="";$("messages").replaceChildren();}showNotice("Você saiu do grupo.");}catch(error){showNotice(error.message,true);}
+ const isOwner=activeGroup.owner_id===me.id;
+ const confirm=await msnDialog("Sair do grupo",{description:isOwner?"A propriedade será transferida para um moderador ou, se não houver, para o membro mais antigo. Se você for o único membro, o grupo será excluído.":"Você deixará de receber as próximas mensagens deste grupo.",confirmLabel:"Sair",danger:true});if(!confirm)return;
+ try{await api("/api/chat/groups/"+encodeURIComponent(activeGroup.id)+"/membership",{method:"DELETE"});const id=activeGroup.id;activeGroup=null;activeGroupMembers=[];conversationRows=[];document.getElementById("groupHeaderMenu")?.remove();await refreshGroups();if(groups.length)await openGroup(groups[0]);else{ $("activeName").textContent="Selecione uma conversa";$("activeStatus").textContent="";$("messages").replaceChildren();}showNotice(isOwner?"Você saiu do grupo e a propriedade foi transferida ou o grupo foi encerrado.":"Você saiu do grupo.");}catch(error){showNotice(error.message,true);}
 }
 async function openGroupInvitePicker(){
  if(!activeGroup)return;
