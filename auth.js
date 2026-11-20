@@ -1493,9 +1493,9 @@ function registerAuthRoutes(app, express, db) {
     const username=typeof req.body?.username==="string"?req.body.username.trim().replace(/^@/,"").toLowerCase():"";
     if(!hasOnlyKeys(req.body,["username"])||!username||username.length>32)return sendError(res,400,"Informe um usuário válido.");
     try{
-      const group=await db.query("SELECT owner_id FROM anitos_chat_groups WHERE id=$1",[req.params.id]);
+      const group=await db.query("SELECT g.owner_id,m.role FROM anitos_chat_groups g JOIN anitos_chat_group_members m ON m.group_id=g.id AND m.user_id=$2 WHERE g.id=$1",[req.params.id,req.user.id]);
       if(!group.rows.length)return sendError(res,404,"Grupo não encontrado.");
-      if(group.rows[0].owner_id!==req.user.id)return sendError(res,403,"Somente o criador pode adicionar participantes.");
+      if(!["owner","moderator"].includes(group.rows[0].role))return sendError(res,403,"Somente o criador ou um moderador pode adicionar participantes.");
       const target=await findSocialUser(username);
       if(!target)return sendError(res,404,"Usuário não encontrado.");
       const friendship=await getFriendship(req.user.id,target.id);
@@ -1513,10 +1513,13 @@ function registerAuthRoutes(app, express, db) {
       const client=await db.connect();
       try{
         await client.query("BEGIN");
-        const group=await client.query("SELECT owner_id FROM anitos_chat_groups WHERE id=$1 FOR UPDATE",[req.params.id]);
+        const group=await client.query("SELECT g.owner_id,m.role AS actor_role FROM anitos_chat_groups g JOIN anitos_chat_group_members m ON m.group_id=g.id AND m.user_id=$2 WHERE g.id=$1 FOR UPDATE OF g",[req.params.id,req.user.id]);
         if(!group.rows.length){await client.query("ROLLBACK");return sendError(res,404,"Grupo não encontrado.");}
-        if(group.rows[0].owner_id!==req.user.id){await client.query("ROLLBACK");return sendError(res,403,"Somente o criador pode remover participantes.");}
-        if(req.params.userId===req.user.id){await client.query("ROLLBACK");return sendError(res,400,"O criador não pode remover a própria conta. Transfira a propriedade antes.");}
+        if(!["owner","moderator"].includes(group.rows[0].actor_role)){await client.query("ROLLBACK");return sendError(res,403,"Somente o criador ou um moderador pode remover participantes.");}
+        if(req.params.userId===group.rows[0].owner_id){await client.query("ROLLBACK");return sendError(res,403,"A propriedade do grupo não pode ser removida.");}
+        const target=await client.query("SELECT role FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2 FOR UPDATE",[req.params.id,req.params.userId]);
+        if(!target.rows.length){await client.query("ROLLBACK");return sendError(res,404,"Participante não encontrado.");}
+        if(group.rows[0].actor_role!=="owner"&&target.rows[0].role!=="member"){await client.query("ROLLBACK");return sendError(res,403,"Moderadores só podem remover participantes comuns.");}
         const removed=await client.query("DELETE FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2 RETURNING user_id",[req.params.id,req.params.userId]);
         if(!removed.rows.length){await client.query("ROLLBACK");return sendError(res,404,"Participante não encontrado.");}
         await client.query("UPDATE anitos_chat_groups SET updated_at=now() WHERE id=$1",[req.params.id]);
@@ -1534,6 +1537,111 @@ function registerAuthRoutes(app, express, db) {
       if(!result.rows.length)return sendError(res,404,"Grupo não encontrado ou você não é o criador.");
       return res.json({group:result.rows[0]});
     }catch(err){console.error("[chat] Falha ao atualizar grupo:",err.message);return sendError(res,500,"Não foi possível atualizar o grupo.");}
+  });
+  app.put("/api/chat/groups/:id/members/:userId/role",requireAuth,async(req,res)=>{
+    const role=String(req.body?.role||"");
+    if(!hasOnlyKeys(req.body,["role"])||!["member","moderator"].includes(role))return sendError(res,400,"Cargo inválido.");
+    try{
+      const client=await db.connect();
+      try{
+        await client.query("BEGIN");
+        const group=await client.query("SELECT owner_id FROM anitos_chat_groups WHERE id=$1 FOR UPDATE",[req.params.id]);
+        if(!group.rows[0]){await client.query("ROLLBACK");return sendError(res,404,"Grupo não encontrado.");}
+        if(group.rows[0].owner_id!==req.user.id){await client.query("ROLLBACK");return sendError(res,403,"Somente o criador pode promover ou rebaixar moderadores.");}
+        if(req.params.userId===req.user.id){await client.query("ROLLBACK");return sendError(res,400,"O criador já possui controle total do grupo.");}
+        const updated=await client.query("UPDATE anitos_chat_group_members SET role=$1 WHERE group_id=$2 AND user_id=$3 AND role<>'owner' RETURNING user_id,role",[role,req.params.id,req.params.userId]);
+        if(!updated.rows.length){await client.query("ROLLBACK");return sendError(res,404,"Participante não encontrado.");}
+        await client.query("UPDATE anitos_chat_groups SET updated_at=now() WHERE id=$1",[req.params.id]);
+        await client.query("COMMIT");
+        return res.json({member:updated.rows[0]});
+      }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+    }catch(err){console.error("[chat] Falha ao atualizar cargo:",err.message);return sendError(res,500,"Não foi possível atualizar o cargo.");}
+  });
+  app.delete("/api/chat/groups/:id/membership",requireAuth,async(req,res)=>{
+    const client=await db.connect();
+    try{
+      await client.query("BEGIN");
+      const group=await client.query("SELECT owner_id FROM anitos_chat_groups WHERE id=$1 FOR UPDATE",[req.params.id]);
+      if(!group.rows[0]){await client.query("ROLLBACK");return sendError(res,404,"Grupo não encontrado.");}
+      const membership=await client.query("SELECT role FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2 FOR UPDATE",[req.params.id,req.user.id]);
+      if(!membership.rows[0]){await client.query("ROLLBACK");return sendError(res,404,"Você não participa deste grupo.");}
+      let transferredTo=null,deleted=false;
+      if(group.rows[0].owner_id===req.user.id){
+        const successor=await client.query("SELECT user_id FROM anitos_chat_group_members WHERE group_id=$1 AND user_id<>$2 ORDER BY CASE role WHEN 'moderator' THEN 0 ELSE 1 END,joined_at ASC LIMIT 1 FOR UPDATE",[req.params.id,req.user.id]);
+        if(!successor.rows[0]){
+          await client.query("DELETE FROM anitos_chat_groups WHERE id=$1",[req.params.id]);
+          deleted=true;
+        }else{
+          transferredTo=successor.rows[0].user_id;
+          await client.query("UPDATE anitos_chat_groups SET owner_id=$1,updated_at=now() WHERE id=$2",[transferredTo,req.params.id]);
+          await client.query("UPDATE anitos_chat_group_members SET role=CASE WHEN user_id=$1 THEN 'owner' WHEN user_id=$2 THEN 'member' ELSE role END WHERE group_id=$3 AND user_id IN ($1,$2)",[transferredTo,req.user.id,req.params.id]);
+          await client.query("DELETE FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+        }
+      }else{
+        await client.query("DELETE FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+        await client.query("UPDATE anitos_chat_groups SET updated_at=now() WHERE id=$1",[req.params.id]);
+      }
+      await client.query("COMMIT");
+      return res.json({left:true,transferredTo,deleted});
+    }catch(err){try{await client.query("ROLLBACK")}catch{}console.error("[chat] Falha ao sair do grupo:",err.message);return sendError(res,500,"Não foi possível sair do grupo.");}
+    finally{client.release();}
+  });
+  app.post("/api/chat/groups/:id/invitations",requireAuth,async(req,res)=>{
+    const entries=req.body?.invitations;
+    const b64=value=>typeof value==="string"&&value.length>=16&&value.length<=30000&&/^[A-Za-z0-9_-]+$/.test(value);
+    const validJwk=value=>isPlainObject(value)&&value.kty==="EC"&&value.crv==="P-256"&&typeof value.x==="string"&&typeof value.y==="string"&&value.d===undefined&&/^[A-Za-z0-9_-]{43}$/.test(value.x)&&/^[A-Za-z0-9_-]{43}$/.test(value.y);
+    const validPayload=p=>isPlainObject(p)&&hasOnlyKeys(p,["version","ephemeralPublicKey","iv","ciphertext","senderWrapIv","senderWrappedKey","recipientWrapIv","recipientWrappedKey","senderSignature"])&&p.version===1&&validJwk(p.ephemeralPublicKey)&&[p.iv,p.senderWrapIv,p.recipientWrapIv].every(v=>typeof v==="string"&&/^[A-Za-z0-9_-]{16}$/.test(v))&&[p.ciphertext,p.senderWrappedKey,p.recipientWrappedKey,p.senderSignature].every(b64);
+    if(!hasOnlyKeys(req.body,["invitations"])||!Array.isArray(entries)||entries.length<1||entries.length>5||!entries.every(e=>isPlainObject(e)&&hasOnlyKeys(e,["username","inviteId","payload"])&&typeof e.username==="string"&&e.username.trim().length<=32&&typeof e.inviteId==="string"&&/^[a-f0-9-]{36}$/i.test(e.inviteId)&&validPayload(e.payload)))return sendError(res,400,"Selecione até cinco contatos e envelopes criptografados válidos.");
+    try{
+      const groupResult=await db.query("SELECT g.id,g.name,g.owner_id,m.role FROM anitos_chat_groups g JOIN anitos_chat_group_members m ON m.group_id=g.id AND m.user_id=$2 WHERE g.id=$1",[req.params.id,req.user.id]);
+      const group=groupResult.rows[0];
+      if(!group)return sendError(res,404,"Grupo não encontrado.");
+      if(!["owner","moderator"].includes(group.role))return sendError(res,403,"Somente participantes com permissão podem convidar.");
+      const sent=[];
+      for(const entry of entries){
+        const target=await findSocialUser(entry.username.trim().replace(/^@/,"").toLowerCase());
+        if(!target||target.id===req.user.id)return sendError(res,404,"Um dos contatos selecionados não foi encontrado.");
+        const friendship=await getFriendship(req.user.id,target.id);
+        if(!friendship||friendship.status!=="accepted")return sendError(res,403,"Só é possível convidar amigos.");
+        const key=await db.query("SELECT 1 FROM anitos_chat_keys WHERE user_id=$1",[target.id]);
+        if(!key.rows.length)return sendError(res,409,"Todos os convidados precisam ativar o ANITOPE MSN.");
+        const existing=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[group.id,target.id]);
+        if(existing.rows.length)continue;
+        const inviteId=entry.inviteId,messageId=crypto.randomUUID();
+          // O cliente envia o envelope já criptografado; o servidor não recebe o texto claro.
+        await db.query("INSERT INTO anitos_chat_group_invitations(id,group_id,inviter_id,invitee_id,status) VALUES($1,$2,$3,$4,'pending') ON CONFLICT(id) DO NOTHING",[inviteId,group.id,req.user.id,target.id]);
+        await db.query("INSERT INTO anitos_chat_messages(id,sender_id,recipient_id,payload) VALUES($1,$2,$3,$4)",[messageId,req.user.id,target.id,JSON.stringify(entry.payload)]);
+        sent.push(target.username);
+      }
+      return res.status(201).json({sent});
+    }catch(err){console.error("[chat] Falha ao convidar membros:",err.message);return sendError(res,500,"Não foi possível enviar os convites.");}
+  });
+  app.get("/api/chat/group-invitations/:id",requireAuth,async(req,res)=>{
+    try{
+      const result=await db.query("SELECT id,status,group_id FROM anitos_chat_group_invitations WHERE id=$1 AND invitee_id=$2",[req.params.id,req.user.id]);
+      if(!result.rows[0])return sendError(res,404,"Convite não encontrado.");
+      return res.json({invitation:result.rows[0]});
+    }catch(err){console.error("[chat] Falha ao consultar convite:",err.message);return sendError(res,500,"Não foi possível consultar o convite.");}
+  });
+  app.post("/api/chat/group-invitations/:id/:action",requireAuth,async(req,res)=>{
+    const action=String(req.params.action||"");
+    if(!["accept","decline"].includes(action)||!hasOnlyKeys(req.body,[]))return sendError(res,400,"Resposta ao convite inválida.");
+    const client=await db.connect();
+    try{
+      await client.query("BEGIN");
+      const found=await client.query("SELECT i.id,i.group_id,i.inviter_id,g.name FROM anitos_chat_group_invitations i JOIN anitos_chat_groups g ON g.id=i.group_id WHERE i.id=$1 AND i.invitee_id=$2 AND i.status='pending' AND EXISTS(SELECT 1 FROM anitos_chat_group_members inviter_member WHERE inviter_member.group_id=i.group_id AND inviter_member.user_id=i.inviter_id) FOR UPDATE OF i",[req.params.id,req.user.id]);
+      if(!found.rows[0]){await client.query("ROLLBACK");return sendError(res,404,"Convite não encontrado ou já respondido.");}
+      if(action==="accept"){
+        const key=await client.query("SELECT 1 FROM anitos_chat_keys WHERE user_id=$1",[req.user.id]);
+        if(!key.rows.length){await client.query("ROLLBACK");return sendError(res,409,"Ative o ANITOPE MSN antes de aceitar convites de grupo.");}
+        await client.query("INSERT INTO anitos_chat_group_members(group_id,user_id,role) VALUES($1,$2,'member') ON CONFLICT DO NOTHING",[found.rows[0].group_id,req.user.id]);
+        await client.query("UPDATE anitos_chat_groups SET updated_at=now() WHERE id=$1",[found.rows[0].group_id]);
+      }
+      await client.query("UPDATE anitos_chat_group_invitations SET status=$1,responded_at=now() WHERE id=$2",[action==="accept"?"accepted":"declined",req.params.id]);
+      await client.query("COMMIT");
+      return res.json({status:action==="accept"?"accepted":"declined",groupId:found.rows[0].group_id});
+    }catch(err){try{await client.query("ROLLBACK")}catch{}console.error("[chat] Falha ao responder convite:",err.message);return sendError(res,500,"Não foi possível responder ao convite.");}
+    finally{client.release();}
   });
   app.get("/api/chat/groups/:id/messages",requireAuth,async(req,res)=>{
     try{
