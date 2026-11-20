@@ -1611,7 +1611,7 @@ function registerAuthRoutes(app, express, db) {
     const client=await db.connect();
     try{
       await client.query("BEGIN");
-      const found=await client.query("SELECT i.id,i.group_id,i.inviter_id,g.name FROM anitos_chat_group_invitations i JOIN anitos_chat_groups g ON g.id=i.group_id WHERE i.id=$1 AND i.invitee_id=$2 AND i.status='pending' FOR UPDATE OF i",[req.params.id,req.user.id]);
+      const found=await client.query("SELECT i.id,i.group_id,i.inviter_id,g.name FROM anitos_chat_group_invitations i JOIN anitos_chat_groups g ON g.id=i.group_id WHERE i.id=$1 AND i.invitee_id=$2 AND i.status='pending' AND EXISTS(SELECT 1 FROM anitos_chat_group_members inviter_member WHERE inviter_member.group_id=i.group_id AND inviter_member.user_id=i.inviter_id) FOR UPDATE OF i",[req.params.id,req.user.id]);
       if(!found.rows[0]){await client.query("ROLLBACK");return sendError(res,404,"Convite não encontrado ou já respondido.");}
       if(action==="accept"){
         const key=await client.query("SELECT 1 FROM anitos_chat_keys WHERE user_id=$1",[req.user.id]);
