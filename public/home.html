@@ -771,27 +771,24 @@ body::after{z-index:10029!important}
   body::after{z-index:10029!important}
 }
 
-/* ANITOPE — adaptação mobile preservando a interface clássica */
+/* ANITOPE — layout mobile baseado na referência enviada */
 .mobile-header-actions,.mobile-app-nav{display:none!important}
 @media(max-width:760px){
-  /* Mantém cores, fonte VT323, molduras e efeito CRT do tema original. */
+  html,body{max-width:100%;overflow-x:hidden}
+  body{padding-bottom:66px}
   main{width:100%;max-width:100%;padding:0 10px 14px}
-  .site-window{position:relative;top:auto;margin-bottom:10px}
-  .site-header{flex-wrap:wrap;min-width:0}
-  .brand-copy{min-width:0;flex:1}
-  .brand-title-logo{max-width:min(260px,55vw)}
-  .site-nav{display:flex;align-items:stretch;gap:3px;flex-wrap:wrap;padding:5px}
-  .site-nav-group{display:flex;flex:1 1 100%;gap:3px;flex-wrap:wrap}
-  .site-nav-right{margin:0;justify-content:flex-start}
-  .site-tab{flex:1 1 auto;min-width:0;padding:6px 8px;font-size:19px}
-  .site-search-input{flex:1 1 100%;width:100%;max-width:none}
-  #dashboardGrid{
-    display:grid;
-    grid-template-columns:minmax(0,1fr);
-    grid-template-areas:none;
-    gap:12px;
-    align-items:start
-  }
+  .site-window{position:sticky;top:0;z-index:10040;margin:0 0 10px;padding:3px}
+  .site-header{display:flex;flex-wrap:nowrap;align-items:center;gap:7px;min-width:0;padding:4px 6px}
+  .brand-home-link{flex:0 0 auto}
+  .brand-logo{width:35px;height:35px;flex-basis:35px}
+  .brand-copy{flex:1;min-width:0}
+  .brand-title-logo{height:25px;max-width:100%;object-position:left center}
+  .brand-subtitle{display:none}
+  .mobile-header-actions{display:flex!important;align-items:center;justify-content:flex-end;gap:13px;flex:0 0 auto;margin-left:auto}
+  .mobile-header-actions a{display:grid;place-items:center;width:27px;height:30px;color:#fff;text-decoration:none;font:25px Arial,sans-serif}
+  .site-nav{display:none!important}
+  #navMessage{margin:4px 0 0}
+  #dashboardGrid{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:none;gap:10px;align-items:start}
   #dashboardGrid>.profile-sidebar,
   #dashboardGrid>.dashboard-main,
   #dashboardGrid>.social-side-stack{display:contents}
@@ -803,31 +800,62 @@ body::after{z-index:10029!important}
   #dashboardGrid #bannerPanel,
   #dashboardGrid #friendsPanel,
   #dashboardGrid #campaignsPanel{grid-column:1;min-width:0;width:100%;margin:0}
-  #dashboardGrid .profile-sidebar{min-width:0}
-  #dashboardGrid .profile-panel-content,
-  #dashboardGrid .orkut-box-content{min-width:0}
-  #dashboardGrid .profile-panel-identity{flex-wrap:wrap}
-  #dashboardGrid .profile-name-section{min-width:0}
-  #dashboardGrid .post-composer{width:100%;min-width:0}
-  #dashboardGrid .post-composer-form{min-width:0;flex-wrap:wrap}
-  #dashboardGrid .post-composer-input{min-width:0}
+  .orkut-box{margin-bottom:0;padding:3px;border-width:2px}
+  .orkut-box-title{padding:5px 9px;font-size:21px}
+  .orkut-box-content{padding:9px;margin-top:3px;min-width:0}
+  #dashboardGrid .profile-panel{padding:3px}
+  #dashboardGrid .profile-panel-content{background:transparent;border:0;margin:0;padding:8px 9px 5px}
+  #dashboardGrid .profile-panel-identity{display:flex;flex-direction:row;align-items:center;gap:10px;flex-wrap:nowrap;text-align:left;padding:0 0 8px}
+  #dashboardGrid .profile-avatar{width:52px;height:52px;max-width:52px;flex:0 0 52px;margin:0;object-fit:cover;border:2px solid #fff}
+  #dashboardGrid .profile-name-section{display:grid;gap:2px;min-width:0;padding:0;border:0;text-align:left}
+  #dashboardGrid .profile-display-name{font-size:24px;line-height:1.05}
+  #dashboardGrid .profile-handle{font-size:17px;overflow-wrap:anywhere}
+  #dashboardGrid .profile-extra{padding:7px 0 2px;font-size:18px}
+  #dashboardGrid .profile-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;margin:5px 0 0;padding-top:6px;border-top:1px solid #aaa}
+  #dashboardGrid .profile-menu-section{display:contents}
+  #dashboardGrid .profile-menu-item{min-width:0;padding:5px 6px;font-size:18px;text-align:left}
+  #dashboardGrid .summary-panel .orkut-box-content{padding:9px}
+  #dashboardGrid .summary-greeting{font-size:25px;margin:0 0 7px}
+  #dashboardGrid .summary-counters{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:7px 0}
+  #dashboardGrid .summary-counters>div{min-width:0;padding:6px}
+  #dashboardGrid .summary-details p{margin:5px 0;overflow-wrap:anywhere}
+  #dashboardGrid .post-composer{width:100%;min-width:0;padding:8px;gap:8px}
+  #dashboardGrid .post-composer-avatar{width:38px;height:38px;flex-basis:38px}
+  #dashboardGrid .post-composer-prompt{min-width:0;overflow-wrap:anywhere}
+  #dashboardGrid .post-feedback{margin:0}
+  #dashboardGrid .requests-stack{display:contents}
+  #dashboardGrid #requestsPanel .orkut-box-content{min-height:0}
+  #dashboardGrid #requestsPanel h2{font-size:20px}
+  #dashboardGrid #friendRequestList,
+  #dashboardGrid #friendList,
+  #dashboardGrid #campaignList{min-width:0;overflow-wrap:anywhere}
   #dashboardGrid .post-feed,
   #dashboardGrid .post-card{max-width:100%;min-width:0}
+  #dashboardGrid .post-card{overflow-wrap:anywhere}
   #dashboardGrid img,
   #dashboardGrid iframe,
   #dashboardGrid video{max-width:100%}
-  .profile-field-row{grid-template-columns:minmax(0,1fr)}
-  .edit-profile-row{grid-template-columns:minmax(0,1fr)}
+  #dashboardGrid .profile-cover{height:100px}
+  #dashboardGrid .dashboard-widget .orkut-box-content{min-height:0}
+  #dashboardGrid .social-person{max-width:100%;min-width:0}
+  .profile-field-row,.edit-profile-row{grid-template-columns:minmax(0,1fr)}
   .site-footer{display:flex;flex-wrap:wrap;gap:4px 8px}
+  .mobile-app-nav{display:grid!important;position:fixed;left:0;right:0;bottom:0;z-index:10060;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:4px 2px max(4px,env(safe-area-inset-bottom));background:#e5e5e5;border-top:2px solid #fff;box-shadow:0 -2px 5px rgba(0,0,0,.2)}
+  .mobile-app-nav a{display:flex;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:1px;color:var(--blue);font:15px VT323,monospace;text-decoration:none;white-space:nowrap}
+  .mobile-app-nav a span:first-child{font:22px Arial,sans-serif;line-height:1.05}
+  .mobile-app-nav a[aria-current="page"]{color:#d00070;background:#d8e8f8}
 }
 @media(max-width:420px){
   main{padding-left:7px;padding-right:7px}
-  .site-header{gap:6px;padding:4px}
-  .brand-logo{width:34px;height:34px;flex-basis:34px}
-  .brand-title-logo{max-width:48vw}
-  .site-tab{font-size:18px;padding:5px}
-  .profile-avatar{max-width:72px;height:auto}
-  .summary-counters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .site-header{gap:5px;padding:3px 5px}
+  .brand-logo{width:32px;height:32px;flex-basis:32px}
+  .brand-title-logo{height:23px}
+  .mobile-header-actions{gap:9px}
+  .mobile-header-actions a{width:25px;font-size:23px}
+  #dashboardGrid{gap:9px}
+  #dashboardGrid .profile-menu-item{font-size:17px;padding:4px}
+  #dashboardGrid .summary-counters>div{padding:5px}
+  .mobile-app-nav a{font-size:14px}
 }
 </style>
 </head>
