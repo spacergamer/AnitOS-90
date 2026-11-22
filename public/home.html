@@ -863,7 +863,7 @@ body::after{z-index:10029!important}
   #dashboardGrid .summary-counters>div{padding:5px}
   .mobile-app-nav a{font-size:16px}
 }
-.cel-atalhos-alternar{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:5px 2px 7px;background:transparent;border:0;border-bottom:1px solid #aaa;color:var(--blue);font:21px "VT323",monospace;text-align:left;text-transform:lowercase}.cel-atalhos-alternar:hover{background:transparent;color:#0000cc}.cel-atalhos-alternar:active{border:0;border-bottom:1px solid #aaa}.cel-atalhos-seta{flex:0 0 20px;transition:transform .18s ease}.cel-atalhos-alternar[aria-expanded="true"] .cel-atalhos-seta{transform:rotate(180deg)}#profilePanelBody[hidden]{display:none!important}
+.cel-atalhos-alternar{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:5px 2px 7px;background:transparent;border:0;border-bottom:1px solid #aaa;color:var(--blue);font:21px "VT323",monospace;text-align:left;text-transform:lowercase}.cel-atalhos-alternar:hover{background:transparent;color:#0000cc}.cel-atalhos-alternar:active{border:0;border-bottom:1px solid #aaa}.cel-atalhos-seta{flex:0 0 20px;transition:transform .18s ease}.cel-atalhos-alternar[aria-expanded="true"] .cel-atalhos-seta{transform:rotate(180deg)}#profileShortcuts[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -896,8 +896,6 @@ body::after{z-index:10029!important}
     <div class="profile-sidebar">
       <aside class="profile-panel orkut-box">
       <div class="orkut-box-title">Perfil</div>
-      <button type="button" class="cel-atalhos-alternar" aria-expanded="false"><span>atalhos</span><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down cel-atalhos-seta" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
-      <div id="profilePanelBody">
       <div class="profile-panel-content">
         <div class="profile-panel-identity">
           <img class="profile-avatar" id="profileAvatar" alt="Foto de perfil">
@@ -909,6 +907,7 @@ body::after{z-index:10029!important}
         <div class="profile-extra" id="profileExtra">Informações extras ainda não adicionadas.</div>
       </div>
       <nav class="profile-menu" aria-label="Menu do perfil">
+        <button type="button" class="cel-atalhos-alternar" aria-expanded="false"><span>atalhos</span><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down cel-atalhos-seta" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
         <div id="profileShortcuts">
           <div class="profile-menu-section">
             <button class="profile-menu-item" type="button" id="openProfileEditor">editar perfil</button>
@@ -928,7 +927,6 @@ body::after{z-index:10029!important}
           </div>
         </div>
       </nav>
-      </div>
       </aside>
     </div>
     <section class="dashboard-main">
@@ -1651,8 +1649,8 @@ function openProfileEditor(){
 function closeProfileEditor(){showDashboardView("about");}
 $("openProfileEditor").addEventListener("click",openProfileEditor);
 const profileShortcutsToggle=document.querySelector(".cel-atalhos-alternar");
-profileShortcutsToggle?.addEventListener("click",()=>{const expanded=profileShortcutsToggle.getAttribute("aria-expanded")==="true";profileShortcutsToggle.setAttribute("aria-expanded",String(!expanded));$("profilePanelBody").hidden=expanded;});
-$("profilePanelBody").hidden=true;
+profileShortcutsToggle?.addEventListener("click",()=>{const expanded=profileShortcutsToggle.getAttribute("aria-expanded")==="true";profileShortcutsToggle.setAttribute("aria-expanded",String(!expanded));$("profileShortcuts").hidden=expanded;});
+$("profileShortcuts").hidden=true;
 function restoreOwnProfileView(){
   if(!profileViewUser)return;
   profileViewUser=null;
