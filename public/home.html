@@ -1646,12 +1646,6 @@ function openProfileEditor(){
   $("profileNameInput").focus();
 }
 function closeProfileEditor(){showDashboardView("about");}
-$("profileShortcutsToggle").addEventListener("click",()=>{
-  const expanded=$("profileShortcutsToggle").getAttribute("aria-expanded")==="true";
-  $("profileShortcutsToggle").setAttribute("aria-expanded",String(!expanded));
-  $("profileShortcuts").hidden=expanded;
-  $("profileShortcutsLabel").textContent=expanded?"atalhos v":"atalhos ^";
-});
 $("openProfileEditor").addEventListener("click",openProfileEditor);
 function restoreOwnProfileView(){
   if(!profileViewUser)return;
