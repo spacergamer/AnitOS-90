@@ -754,6 +754,33 @@
             z-index: 999;
         }
     </style>
+<style>
+@media(max-width:760px){
+html,body{width:100%;min-width:0;min-height:100%;height:auto;overflow-x:hidden;overflow-y:auto}
+body{min-height:100vh;height:auto;display:block}
+#desktop{display:flex;flex-direction:column;gap:10px;width:100%;height:auto;min-height:100vh;padding:8px;overflow:visible}
+.sidebar{width:100%;max-width:none;min-width:0;gap:8px}
+.main-area{width:100%;min-width:0;max-width:100%;flex:none;min-height:0}
+.window{width:100%;min-width:0;max-width:100%;max-height:none}
+.window-content{min-width:0;max-height:none;overflow:visible;padding:8px}
+.title-bar{gap:8px;flex-wrap:wrap;font-size:19px}
+#center-logo{max-width:48%;max-height:20%;opacity:.18}
+.grid-2,.grid-3,.grid-4{grid-template-columns:minmax(0,1fr);gap:8px}
+.flex-row{display:flex;flex-wrap:wrap;gap:6px}
+.flex-row>*{min-width:0;max-width:100%;flex:1 1 110px}
+input,select,textarea,button{max-width:100%;min-width:0}
+input,select,textarea{width:100%}
+.modal{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:calc(100vw - 20px);min-width:0;max-width:520px;max-height:calc(100dvh - 20px);overflow:auto}
+#log-flutuante{left:8px;right:8px;bottom:8px;width:auto;max-width:none;max-height:28vh}
+}
+@media(max-width:420px){
+#desktop{padding:6px;gap:8px}
+.window-content{padding:6px}
+.title-bar{font-size:18px}
+.flex-row>*{flex-basis:100%}
+#log-flutuante{font-size:16px;height:120px}
+}
+</style>
 </head>
 
 <body>
