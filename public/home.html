@@ -237,7 +237,7 @@ button:disabled{opacity:.6;cursor:wait}
 .profile-edit-link{display:inline-block;margin-top:3px;padding:0;border:0;background:transparent;color:var(--blue);font:17px 'VT323',monospace;text-decoration:underline;cursor:pointer}
 .profile-edit-link:hover{color:#0000cc;background:transparent}
 .profile-extra{border-top:1px solid #aaa;padding:8px 3px 2px;text-align:left;font-size:19px;white-space:pre-wrap;overflow-wrap:anywhere}
-.profile-menu{display:grid;gap:7px;margin-top:7px}.profile-shortcuts-toggle{display:flex;align-items:center;gap:7px;width:100%;padding:5px 9px;background:#e5e5e5;border:1px solid #999;color:var(--blue);font:20px 'VT323',monospace;text-align:left;cursor:pointer}.profile-shortcuts-toggle:hover{background:#fff;color:#000080;text-decoration:underline}.profile-shortcuts-toggle svg{display:block;flex:0 0 18px;width:18px;height:18px}.profile-menu-section{display:grid;gap:3px;padding-top:9px;border-top:2px groove #fff}.profile-menu-section:first-child{padding-top:0;border-top:0}#profileShortcuts{display:grid;gap:10px}#profileShortcuts[hidden]{display:none!important}
+.profile-menu{display:grid;gap:9px;margin-top:12px;padding-top:10px;border-top:2px groove #fff}.profile-menu-heading{padding:0 2px 5px;border-bottom:1px solid #aaa;color:var(--blue);font:21px 'VT323',monospace;text-transform:lowercase} .profile-menu-section{display:grid;gap:3px;padding-top:9px;border-top:2px groove #fff}.profile-menu-section:first-child{padding-top:0;border-top:0}#profileShortcuts{display:grid;gap:10px}
 .profile-menu-item{display:block;width:100%;padding:5px 9px;text-align:left;background:#e5e5e5;border:1px solid #999;color:var(--blue);font:20px 'VT323',monospace;cursor:pointer}
 .profile-menu-item:hover{background:#fff;color:#000080;text-decoration:underline}
 .profile-menu-item.active{font-weight:normal;border-left:1px solid #999;background:#e5e5e5;color:var(--blue);text-decoration:none}
@@ -906,10 +906,7 @@ body::after{z-index:10029!important}
         <div class="profile-extra" id="profileExtra">Informações extras ainda não adicionadas.</div>
       </div>
       <nav class="profile-menu" aria-label="Menu do perfil">
-        <button class="profile-shortcuts-toggle" type="button" id="profileShortcutsToggle" aria-expanded="true" aria-controls="profileShortcuts">
-          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect></svg>
-          <span id="profileShortcutsLabel">atalhos ^</span>
-        </button>
+        <div class="profile-menu-heading">atalhos</div>
         <div id="profileShortcuts">
           <div class="profile-menu-section">
             <button class="profile-menu-item" type="button" id="openProfileEditor">editar perfil</button>
