@@ -867,7 +867,9 @@ body::after{z-index:10029!important}
 
 /* Home mobile: resumo primeiro e atalhos em faixa própria. */
 @media(max-width:760px){
-  #dashboardGrid.home-mode .profile-panel{display:none!important}
+  #dashboardGrid.home-mode .profile-panel{display:contents!important}
+  #dashboardGrid.home-mode .profile-panel>.orkut-box-title,
+  #dashboardGrid.home-mode .profile-panel>.profile-panel-content{display:none!important}
   #dashboardGrid.home-mode .summary-panel{order:-2}
   #dashboardGrid.home-mode .profile-menu{
     order:-1;
