@@ -864,6 +864,53 @@ body::after{z-index:10029!important}
   .mobile-app-nav a{font-size:16px}
 }
 .cel-atalhos-alternar{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:5px 2px 7px;background:transparent;border:0;border-bottom:1px solid #aaa;color:var(--blue);font:21px "VT323",monospace;text-align:left;text-transform:lowercase}.cel-atalhos-alternar:hover{background:transparent;color:#0000cc}.cel-atalhos-alternar:active{border:0;border-bottom:1px solid #aaa}.cel-atalhos-seta{flex:0 0 20px;transition:transform .18s ease}.cel-atalhos-alternar[aria-expanded="true"] .cel-atalhos-seta{transform:rotate(180deg)}#profileShortcuts[hidden]{display:none!important}
+
+/* Home mobile: resumo primeiro e atalhos em faixa própria. */
+@media(max-width:760px){
+  #dashboardGrid.home-mode .profile-panel{display:none!important}
+  #dashboardGrid.home-mode .summary-panel{order:-2}
+  #dashboardGrid.home-mode .profile-menu{
+    order:-1;
+    grid-column:1/-1;
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    gap:0;
+    width:100%;
+    margin:0;
+    padding:3px;
+    background:var(--win);
+    border:2px solid;
+    border-color:var(--light) var(--black) var(--black) var(--light);
+    box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light)
+  }
+  #dashboardGrid.home-mode .profile-menu::before{
+    content:"Atalhos";
+    display:block;
+    grid-column:1/-1;
+    padding:5px 9px;
+    background:linear-gradient(90deg,var(--blue),#1084d0);
+    color:#fff;
+    font-size:21px;
+    font-weight:bold;
+    text-shadow:1px 1px #000
+  }
+  #dashboardGrid.home-mode .cel-atalhos-alternar{display:none!important}
+  #dashboardGrid.home-mode #profileShortcuts[hidden]{
+    display:grid!important;
+    grid-column:1/-1;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:3px;
+    padding:7px 3px 3px
+  }
+  #dashboardGrid.home-mode .profile-menu-section{display:contents}
+  #dashboardGrid.home-mode .profile-menu-item{
+    min-width:0;
+    width:100%;
+    padding:5px 6px;
+    font-size:18px;
+    text-align:left
+  }
+}
 </style>
 </head>
 <body>
