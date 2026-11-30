@@ -793,6 +793,9 @@ body::after{z-index:10029!important}
   .site-nav{display:none!important}
   #navMessage{margin:4px 0 0}
   #dashboardGrid{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:none;gap:10px;align-items:start}
+  /* Em telas móveis, os widgets laterais não aparecem em nenhuma aba. */
+  #dashboardGrid #friendsPanel,
+  #dashboardGrid #campaignsPanel{display:none!important}
   #dashboardGrid>.profile-sidebar,
   #dashboardGrid>.dashboard-main,
   #dashboardGrid>.social-side-stack{display:contents}
