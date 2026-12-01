@@ -866,10 +866,45 @@ body::after{z-index:10029!important}
   #dashboardGrid .summary-counters>div{padding:5px}
   .mobile-app-nav a{font-size:16px}
 }
-.cel-atalhos-alternar{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:5px 2px 7px;background:transparent;border:0;border-bottom:1px solid #aaa;color:var(--blue);font:21px "VT323",monospace;text-align:left;text-transform:lowercase}.cel-atalhos-alternar:hover{background:transparent;color:#0000cc}.cel-atalhos-alternar:active{border:0;border-bottom:1px solid #aaa}.cel-atalhos-seta{flex:0 0 20px;transition:transform .18s ease}.cel-atalhos-alternar[aria-expanded="true"] .cel-atalhos-seta{transform:rotate(180deg)}#profileShortcuts[hidden]{display:none!important}
+.cel-atalhos-alternar{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:5px 2px 7px;background:transparent;border:0;border-bottom:1px solid #aaa;color:var(--blue);font:21px "VT323",monospace;text-align:left;text-transform:lowercase}.cel-atalhos-alternar:hover{background:transparent;color:#0000cc}.cel-atalhos-alternar:active{border:0;border-bottom:1px solid #aaa}.cel-atalhos-indicator{display:grid;place-items:center;flex:0 0 24px;width:24px;height:22px;background:var(--win);border:2px outset #fff;color:var(--blue);font:bold 22px/1 "VT323",monospace}#profileShortcuts[hidden]{display:none!important}
 
 /* Home mobile: resumo primeiro e atalhos em faixa própria. */
 @media(max-width:760px){
+  #dashboardGrid.home-mode .mobile-home-identity{
+    display:flex;
+    order:-3;
+    grid-column:1/-1;
+    align-items:center;
+    gap:7px;
+    width:100%;
+    min-width:0;
+    margin:0;
+    padding:4px;
+    background:var(--win);
+    border:2px solid;
+    border-color:var(--light) var(--black) var(--black) var(--light);
+    box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light)
+  }
+  #dashboardGrid.home-mode .mobile-home-avatar{
+    display:block;
+    width:54px;
+    height:54px;
+    flex:0 0 54px;
+    object-fit:cover;
+    background:#ddd;
+    border:2px solid #fff;
+    box-shadow:1px 1px 2px #000
+  }
+  #dashboardGrid.home-mode .mobile-home-banner{
+    flex:1;
+    min-width:0;
+    height:54px;
+    background-color:#008080;
+    background-image:linear-gradient(120deg,#008080,#000080);
+    background-size:cover;
+    background-position:center;
+    border:2px inset var(--dark)
+  }
   #dashboardGrid.home-mode .profile-panel{display:contents!important}
   #dashboardGrid.home-mode .profile-panel>.orkut-box-title,
   #dashboardGrid.home-mode .profile-panel>.profile-panel-content{display:none!important}
@@ -888,19 +923,21 @@ body::after{z-index:10029!important}
     border-color:var(--light) var(--black) var(--black) var(--light);
     box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light)
   }
-  #dashboardGrid.home-mode .profile-menu::before{
-    content:"Atalhos";
-    display:block;
+  #dashboardGrid.home-mode .cel-atalhos-alternar{
+    display:flex;
     grid-column:1/-1;
+    align-items:center;
     padding:5px 9px;
     background:linear-gradient(90deg,var(--blue),#1084d0);
     color:#fff;
+    border:0;
     font-size:21px;
     font-weight:bold;
     text-shadow:1px 1px #000
   }
-  #dashboardGrid.home-mode .cel-atalhos-alternar{display:none!important}
-  #dashboardGrid.home-mode #profileShortcuts[hidden]{
+  #dashboardGrid.home-mode .cel-atalhos-alternar:hover{background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff}
+  #dashboardGrid.home-mode .cel-atalhos-indicator{background:#c0c0c0;color:#000080;text-shadow:none}
+  #dashboardGrid.home-mode #profileShortcuts:not([hidden]){
     display:grid!important;
     grid-column:1/-1;
     grid-template-columns:repeat(2,minmax(0,1fr));
@@ -946,6 +983,10 @@ body::after{z-index:10029!important}
 <main>
   <div class="dashboard-grid" id="dashboardGrid">
     <div class="profile-sidebar">
+      <section class="mobile-home-identity orkut-box" aria-label="Identidade e banner">
+        <img class="mobile-home-avatar" id="mobileHomeAvatar" alt="Foto de perfil">
+        <div class="mobile-home-banner" id="mobileHomeBanner" aria-label="Banner do perfil"></div>
+      </section>
       <aside class="profile-panel orkut-box">
       <div class="orkut-box-title">Perfil</div>
       <div class="profile-panel-content">
@@ -959,7 +1000,7 @@ body::after{z-index:10029!important}
         <div class="profile-extra" id="profileExtra">Informações extras ainda não adicionadas.</div>
       </div>
       <nav class="profile-menu" aria-label="Menu do perfil">
-        <button type="button" class="cel-atalhos-alternar" aria-expanded="false"><span>atalhos</span><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down cel-atalhos-seta" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+        <button type="button" class="cel-atalhos-alternar" aria-expanded="false" aria-controls="profileShortcuts"><span>atalhos</span><span class="cel-atalhos-indicator" aria-hidden="true">+</span></button>
         <div id="profileShortcuts">
           <div class="profile-menu-section">
             <button class="profile-menu-item" type="button" id="openProfileEditor">editar perfil</button>
@@ -1600,6 +1641,8 @@ async function loadPublicProfilePage(username){
   $("profileHandle").textContent=p.username;
   $("profileAvatar").src=postAvatar(p.profilePhoto,p.displayName);
   $("profileCover").style.backgroundImage=p.profileBanner?"url("+JSON.stringify(p.profileBanner)+")":"";
+  $("mobileHomeAvatar").src=postAvatar(p.profilePhoto,p.displayName);
+  $("mobileHomeBanner").style.backgroundImage=p.profileBanner?"url("+JSON.stringify(p.profileBanner)+")":"linear-gradient(120deg,#008080,#000080)";
   $("profileExtra").textContent="";
   const isOwnProfile=(p.id!=null&&currentUser?.id!=null&&String(p.id)===String(currentUser.id))||String(p.username||username||"").trim().toLowerCase()===String(currentUser?.username||"").trim().toLowerCase();
   $("openProfileEditor").hidden=!isOwnProfile;
@@ -1701,7 +1744,7 @@ function openProfileEditor(){
 function closeProfileEditor(){showDashboardView("about");}
 $("openProfileEditor").addEventListener("click",openProfileEditor);
 const profileShortcutsToggle=document.querySelector(".cel-atalhos-alternar");
-profileShortcutsToggle?.addEventListener("click",()=>{const expanded=profileShortcutsToggle.getAttribute("aria-expanded")==="true";profileShortcutsToggle.setAttribute("aria-expanded",String(!expanded));$("profileShortcuts").hidden=expanded;});
+profileShortcutsToggle?.addEventListener("click",()=>{const expanded=profileShortcutsToggle.getAttribute("aria-expanded")==="true";profileShortcutsToggle.setAttribute("aria-expanded",String(!expanded));$("profileShortcuts").hidden=expanded;const indicator=profileShortcutsToggle.querySelector(".cel-atalhos-indicator");if(indicator)indicator.textContent=expanded?"+":"−";});
 $("profileShortcuts").hidden=true;
 function restoreOwnProfileView(){
   if(!profileViewUser)return;
@@ -1881,6 +1924,8 @@ async function updateDailyPhrase(){
 function setProfilePreview(){
   $("profileCover").style.backgroundImage=currentUser?.profileBanner?"url("+JSON.stringify(currentUser.profileBanner)+")":"";
   $("profileAvatar").src=currentUser?.profilePhoto||"";
+  $("mobileHomeAvatar").src=currentUser?.profilePhoto||"";
+  $("mobileHomeBanner").style.backgroundImage=currentUser?.profileBanner?"url("+JSON.stringify(currentUser.profileBanner)+")":"linear-gradient(120deg,#008080,#000080)";
   $("profileDisplayName").textContent=currentUser?.displayName||"Usuário";
   $("profileHandle").textContent=(currentUser?.username?currentUser.username:"")+(currentUser?.publicCode?"  #"+currentUser.publicCode:"");
   updateTimeGreeting();
