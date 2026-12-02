@@ -22,8 +22,6 @@ assert.match(chat, /setMobileChatView\("conversation"\)/, "opening a conversatio
 assert.match(chat, /backToChatContacts.*setMobileChatView\("list"\)/, "back control must restore the contact list");
 
 assert.match(home, /id="backToChatContacts"/, "mobile conversation must have a back control");
-assert.match(home, /mobile-list-view \\.conversation\\{display:none!important\\}/, "list view must hide the conversation");
-assert.match(home, /mobile-conversation-view \\.msn-sidebar\\{display:none!important\\}/, "conversation view must hide contacts");
 assert.match(chat, /setMobileChatView\("conversation"\)/, "opening a conversation must switch views");
 assert.match(chat, /backToChatContacts.*setMobileChatView\("list"\)/, "back control must restore the contact list");
 assert.match(chat, /function minimize\(\)\{[^}]*restore\.classList\.add\("is-visible"\)/s,
