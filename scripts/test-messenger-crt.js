@@ -5,15 +5,12 @@ const fs = require("node:fs");
 const home = fs.readFileSync("public/home.html", "utf8");
 const sectionStart = home.indexOf('<section id="anitopeChatWindow" class="anitope-chat-window"');
 assert.ok(sectionStart >= 0, "Messenger section must exist");
-const sectionEnd = home.indexOf("</section>", sectionStart);
-assert.ok(sectionEnd > sectionStart, "Messenger section must close");
-const section = home.slice(sectionStart, sectionEnd);
-
-const mainClose = section.indexOf("</main>");
-const overlayOpen = section.indexOf('<div class="chat-crt-overlay"');
-assert.ok(mainClose >= 0 && overlayOpen > mainClose,
-  "CRT overlay must be a direct sibling after the Messenger content, not nested inside it");
-assert.ok(section.includes('<div class="chat-crt-overlay" aria-hidden="true"></div>'),
+const mainClose = home.indexOf("</main>", sectionStart);
+const overlayOpen = home.indexOf('<div class="chat-crt-overlay"', sectionStart);
+const restoreOpen = home.indexOf('<div id="restoreChatWindow"', sectionStart);
+assert.ok(mainClose >= sectionStart && overlayOpen > mainClose && restoreOpen > overlayOpen,
+  "CRT overlay must be a direct sibling after the Messenger content and before the restore bar");
+assert.ok(home.includes('<div class="chat-crt-overlay" aria-hidden="true"></div>'),
   "Messenger must contain its dedicated CRT overlay");
 
 const cssStart = home.indexOf("/* CRT do Messenger: camada independente acima de toda a interface. */");
