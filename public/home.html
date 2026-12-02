@@ -795,7 +795,8 @@ body::after{z-index:10029!important}
   #dashboardGrid{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:none;gap:10px;align-items:start}
   /* Em telas móveis, os widgets laterais não aparecem em nenhuma aba. */
   #dashboardGrid #friendsPanel,
-  #dashboardGrid #campaignsPanel{display:none!important}
+  #dashboardGrid #campaignsPanel,
+  #dashboardGrid #bannerPanel{display:none!important}
   #dashboardGrid>.profile-sidebar,
   #dashboardGrid>.dashboard-main,
   #dashboardGrid>.social-side-stack{display:contents}
@@ -885,11 +886,17 @@ body::after{z-index:10029!important}
     border-color:var(--light) var(--black) var(--black) var(--light);
     box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light)
   }
-  #dashboardGrid.home-mode .mobile-home-avatar{
+  #dashboardGrid.home-mode .mobile-home-avatar-link{
     display:block;
     width:54px;
     height:54px;
     flex:0 0 54px;
+    line-height:0
+  }
+  #dashboardGrid.home-mode .mobile-home-avatar{
+    display:block;
+    width:100%;
+    height:100%;
     object-fit:cover;
     background:#ddd;
     border:2px solid #fff;
@@ -984,7 +991,7 @@ body::after{z-index:10029!important}
   <div class="dashboard-grid" id="dashboardGrid">
     <div class="profile-sidebar">
       <section class="mobile-home-identity orkut-box" aria-label="Identidade e banner">
-        <img class="mobile-home-avatar" id="mobileHomeAvatar" alt="Foto de perfil">
+        <a class="mobile-home-avatar-link" href="/profiles" aria-label="Abrir Perfil"><img class="mobile-home-avatar" id="mobileHomeAvatar" alt="Foto de perfil"></a>
         <div class="mobile-home-banner" id="mobileHomeBanner" aria-label="Banner do perfil"></div>
       </section>
       <aside class="profile-panel orkut-box">
