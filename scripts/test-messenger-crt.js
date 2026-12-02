@@ -3,29 +3,43 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
 const home = fs.readFileSync("public/home.html", "utf8");
-const sectionMatch = home.match(/<section id="anitopeChatWindow" class="anitope-chat-window"[^>]*>([\\s\\S]*?)<\\/section>/);
-assert.ok(sectionMatch, "Messenger section must exist");
-const section = sectionMatch[1];
-assert.match(section, /<\\/main>\\s*<div class="chat-crt-overlay"/,
+const sectionStart = home.indexOf('<section id="anitopeChatWindow" class="anitope-chat-window"');
+assert.ok(sectionStart >= 0, "Messenger section must exist");
+const sectionEnd = home.indexOf("</section>", sectionStart);
+assert.ok(sectionEnd > sectionStart, "Messenger section must close");
+const section = home.slice(sectionStart, sectionEnd);
+
+const mainClose = section.indexOf("</main>");
+const overlayOpen = section.indexOf('<div class="chat-crt-overlay"');
+assert.ok(mainClose >= 0 && overlayOpen > mainClose,
   "CRT overlay must be a direct sibling after the Messenger content, not nested inside it");
-assert.match(section, /<div class="chat-crt-overlay" aria-hidden="true"><\\/div>/,
+assert.ok(section.includes('<div class="chat-crt-overlay" aria-hidden="true"></div>'),
   "Messenger must contain its dedicated CRT overlay");
 
 const cssStart = home.indexOf("/* CRT do Messenger: camada independente acima de toda a interface. */");
 const cssEnd = home.indexOf("</style>", cssStart);
 assert.ok(cssStart >= 0 && cssEnd > cssStart, "dedicated Messenger CRT CSS must exist");
 const crtCss = home.slice(cssStart, cssEnd);
-assert.match(crtCss, /\\.anitope-chat-window\\{[^}]*z-index:10050!important/s,
+const sectionRuleStart = crtCss.indexOf(".anitope-chat-window{");
+const sectionRuleEnd = crtCss.indexOf("}", sectionRuleStart);
+const sectionRule = crtCss.slice(sectionRuleStart, sectionRuleEnd);
+assert.ok(sectionRule.includes("z-index:10050!important"),
   "Messenger must stack above the global body CRT layer");
-assert.match(crtCss, /\\.anitope-chat-window\\{[^}]*isolation:isolate!important/s,
+assert.ok(sectionRule.includes("isolation:isolate!important"),
   "Messenger must establish its own predictable stacking context");
-assert.match(crtCss, /\\.chat-crt-overlay\\{[^}]*position:absolute!important;[^}]*inset:0!important;[^}]*z-index:2147483647!important/s,
+
+const overlayRuleStart = crtCss.indexOf(".chat-crt-overlay{");
+const overlayRuleEnd = crtCss.indexOf("}", overlayRuleStart);
+const overlayRule = crtCss.slice(overlayRuleStart, overlayRuleEnd);
+assert.ok(overlayRule.includes("position:absolute!important"));
+assert.ok(overlayRule.includes("inset:0!important"));
+assert.ok(overlayRule.includes("z-index:2147483647!important"),
   "CRT overlay must cover the entire Messenger above its content");
-assert.match(crtCss, /background-color:rgba\\(0,0,0,\\.07\\)!important/,
+assert.ok(overlayRule.includes("background-color:rgba(0,0,0,.07)!important"),
   "CRT overlay must tint the full screen, not only draw scanlines");
-assert.match(crtCss, /repeating-linear-gradient/);
-assert.match(crtCss, /animation:chat-crt-flicker 1\\.1s steps\\(2,end\\) infinite!important/);
-assert.match(crtCss, /prefers-reduced-motion:reduce/);
-assert.match(crtCss, /opacity:\\.68!important/);
+assert.ok(overlayRule.includes("repeating-linear-gradient"));
+assert.ok(overlayRule.includes("animation:chat-crt-flicker 1.1s steps(2,end) infinite!important"));
+assert.ok(crtCss.includes("prefers-reduced-motion:reduce"));
+assert.ok(crtCss.includes("opacity:.68!important"));
 
 console.log("Messenger CRT layering and rendering regression tests passed.");
