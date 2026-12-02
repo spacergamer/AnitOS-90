@@ -997,6 +997,12 @@ body::after{z-index:10029!important}
   #anitopeChatWindow .composer textarea{height:54px!important;min-height:48px!important;max-height:100px!important}
 }
 
+
+/* O Messenger precisa ficar acima das camadas CRT globais do body. */
+.anitope-chat-window{z-index:10050!important}
+.anitope-chat-window>.window{position:relative!important;z-index:1!important}
+.anitope-chat-window .chat-crt-overlay{z-index:10060!important}
+
 /* Filtro CRT aplicado à imagem inteira do Messenger. */
 .anitope-chat-window>.window{
   position:relative!important;
