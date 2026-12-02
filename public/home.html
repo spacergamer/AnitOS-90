@@ -996,6 +996,19 @@ body::after{z-index:10029!important}
   #anitopeChatWindow .composer{flex:0 0 auto!important}
   #anitopeChatWindow .composer textarea{height:54px!important;min-height:48px!important;max-height:100px!important}
 }
+
+/* Filtros CRT também sobre a janela do Anitope Live Messenger. */
+.anitope-chat-window::before,
+.anitope-chat-window::after{
+  content:""!important;position:absolute!important;inset:0!important;
+  z-index:100!important;pointer-events:none!important;
+  background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.25) 50%)!important;
+  background-size:100% 4px!important;
+}
+.anitope-chat-window::before{animation:scroll-lines 8s linear infinite!important}
+@media(prefers-reduced-motion:reduce){
+  .anitope-chat-window::before{animation:none!important}
+}
 </style>
 </head>
 <body>
