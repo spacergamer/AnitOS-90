@@ -449,7 +449,7 @@ function setupMsnSidebar(){const status=$("chatPresence"),display=$("chatPresenc
 function renderOwnMsnProfile(){const user=me||{};$("chatProfileName").textContent=user.displayName||user.username||"Usuário";$("chatProfileHandle").textContent=user.username?"@"+user.username:"";$("chatProfileAvatar").src=user.profilePhoto||"/img/as.png";const banner=$("chatProfileBanner");if(user.profileBanner){banner.src=user.profileBanner;banner.alt="Banner do perfil";}else{banner.removeAttribute("src");banner.alt="";}}
 function setupMessengerWindow(){
  const shell=$("anitopeChatWindow"),bar=$("chatWindowTitlebar");
- const open=$("openChatButton"),min=$("minimizeChatWindow"),max=$("maximizeChatWindow");
+ const open=$("openChatButton"),headerOpen=$("openChatHeaderButton"),min=$("minimizeChatWindow"),max=$("maximizeChatWindow");
  const close=$("closeChatWindow"),restore=$("restoreChatWindow"),restoreBtn=$("restoreChatButton");
  if(!shell||!bar)return;
  const desktop=()=>window.matchMedia("(min-width: 761px)").matches;
@@ -464,6 +464,7 @@ function setupMessengerWindow(){
   shell.style.left="";shell.style.top="";shell.style.right="";shell.style.bottom="";
  }
  open?.addEventListener("click",show);
+ headerOpen?.addEventListener("click",show);
  min?.addEventListener("click",minimize);
  restoreBtn?.addEventListener("click",show);
  max?.addEventListener("click",toggleMaximize);
