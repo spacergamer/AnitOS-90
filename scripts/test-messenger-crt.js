@@ -36,7 +36,10 @@ assert.ok(overlayRule.includes("background-color:rgba(0,0,0,.07)!important"),
   "CRT overlay must tint the full screen, not only draw scanlines");
 assert.ok(overlayRule.includes("repeating-linear-gradient"));
 assert.ok(overlayRule.includes("animation:chat-crt-flicker 1.1s steps(2,end) infinite!important"));
-assert.ok(crtCss.includes("prefers-reduced-motion:reduce"));
-assert.ok(crtCss.includes("opacity:.68!important"));
+assert.ok(crtCss.includes("animation:chat-crt-flicker 1.1s steps(2,end) infinite!important"));
+assert.ok(crtCss.includes("0%,100%{opacity:.42}"));
+assert.ok(crtCss.includes("50%{opacity:.86}"));
+assert.ok(!crtCss.includes(".chat-crt-overlay{animation:none"),
+  "the Messenger flicker must remain active even when reduced motion is preferred");
 
 console.log("Messenger CRT layering and rendering regression tests passed.");
