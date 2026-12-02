@@ -997,32 +997,42 @@ body::after{z-index:10029!important}
   #anitopeChatWindow .composer textarea{height:54px!important;min-height:48px!important;max-height:100px!important}
 }
 
-/* Filtros CRT completos no conteúdo do Anitope Live Messenger. */
-.anitope-chat-window>.window{
-  position:relative!important;
+/* Camada CRT sobreposta à janela inteira do Messenger. */
+.anitope-chat-window{
   isolation:isolate!important;
-  animation:crt-screen-flicker .14s steps(2,end) infinite!important;
 }
-@keyframes crt-screen-flicker{
-  0%,100%{filter:brightness(1)}
-  50%{filter:brightness(.985)}
-}
-.anitope-chat-window>.window::before,
-.anitope-chat-window>.window::after{
+.anitope-chat-window::before,
+.anitope-chat-window::after{
   content:""!important;
   position:absolute!important;
   inset:0!important;
+  z-index:10030!important;
+  display:block!important;
   pointer-events:none!important;
-  background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.25) 50%)!important;
-  background-size:100% 4px!important;
 }
-.anitope-chat-window>.window::before{
-  z-index:30!important;
+.anitope-chat-window::before{
+  background:repeating-linear-gradient(
+    to bottom,
+    rgba(18,16,16,0) 0,
+    rgba(18,16,16,0) 2px,
+    rgba(0,0,0,.24) 2px,
+    rgba(0,0,0,.24) 4px
+  )!important;
+  opacity:.78!important;
   animation:scroll-lines 8s linear infinite!important;
 }
-.anitope-chat-window>.window::after{z-index:29!important}
+.anitope-chat-window::after{
+  background:rgba(0,0,0,.035)!important;
+  opacity:.25!important;
+  animation:crt-screen-flicker .12s steps(2,end) infinite!important;
+}
+@keyframes crt-screen-flicker{
+  0%,100%{opacity:.18}
+  50%{opacity:.48}
+}
 @media(prefers-reduced-motion:reduce){
-  .anitope-chat-window>.window::before,.anitope-chat-window>.window{animation:none!important}
+  .anitope-chat-window::before,
+  .anitope-chat-window::after{animation:none!important}
 }
 </style>
 </head>
