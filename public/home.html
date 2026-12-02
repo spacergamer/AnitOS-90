@@ -767,7 +767,7 @@ body::after{z-index:10029!important}
   border:2px outset #fff!important;font:bold 22px 'VT323',monospace!important;
 }
 @media(max-width:760px){
-  .anitope-chat-window{resize:none!important;min-width:0!important;min-height:0!important}
+  .anitope-chat-window{position:fixed!important;inset:0!important;z-index:10050!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;right:0!important;bottom:0!important;left:0!important;top:0!important;resize:none!important;min-width:0!important;min-height:0!important;border:0!important;padding:0!important;box-shadow:none!important}.anitope-chat-window>.window{width:100%!important;height:100%!important;padding:3px!important}.anitope-chat-window #chatWindowTitlebar .win-controls #maximizeChatWindow{display:none!important}
   body::before{z-index:10030!important}
   body::after{z-index:10029!important}
 }
@@ -786,7 +786,7 @@ body::after{z-index:10029!important}
   .brand-title-logo{height:25px;max-width:100%;object-position:left center}
   .brand-subtitle{display:none}
   .mobile-header-actions{display:flex!important;align-items:center;justify-content:flex-end;gap:9px;flex:0 0 auto;margin-left:auto}
-  .mobile-header-actions a{display:grid;place-items:center;width:28px;height:32px;flex:0 0 28px;padding:0;color:#fff;text-decoration:none}
+  .mobile-header-actions a,.mobile-header-actions button{display:grid;place-items:center;width:28px;height:32px;flex:0 0 28px;padding:0;color:#fff;text-decoration:none;background:transparent;border:0;box-shadow:none;cursor:pointer}.mobile-header-actions button:hover,.mobile-header-actions button:active{background:transparent;color:#fff;border:0;box-shadow:none}.mobile-header-actions button svg{display:block;width:23px;height:23px;stroke:currentColor}
   .mobile-header-actions img{display:block!important;width:24px!important;height:24px!important;max-width:none!important;max-height:none!important;object-fit:contain;image-rendering:auto;opacity:1;filter:grayscale(1) brightness(0) invert(1)!important}
   .mobile-header-actions a[href="/search"] svg{width:21px;height:21px;display:block}
   .mobile-header-actions a[href="/notifications"] svg{width:21px;height:21px;display:block}
@@ -967,7 +967,7 @@ body::after{z-index:10029!important}
   <div class="site-header">
     <a class="brand-home-link" href="/home" aria-label="Ir para Início"><img class="brand-logo" src="/anitopeboard/img/as.png" alt="Anitope Science"></a>
     <div class="brand-copy"><a class="brand-home-link brand-title-home-link" href="/home" aria-label="Ir para Início"><img class="brand-title-logo" src="/img/ANET_LOGO.png" alt="Anitope Network"></a><div class="brand-subtitle">A Ciência Salvando Vidas desde 1972.</div></div>
-    <div class="mobile-header-actions" aria-label="Atalhos"><a href="/notifications" aria-label="Notificações" title="Notificações"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bell"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg></a><a href="/search" aria-label="Pesquisar" title="Pesquisar"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg></a></div>
+    <div class="mobile-header-actions" aria-label="Atalhos"><button type="button" id="openChatHeaderButton" aria-label="Abrir Anitope Live Messenger" title="Chat"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-message-circle"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg></button><a href="/notifications" aria-label="Notificações" title="Notificações"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bell"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg></a><a href="/search" aria-label="Pesquisar" title="Pesquisar"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg></a></div>
   </div>
   <nav class="site-nav" aria-label="Navegação principal">
     <div class="site-nav-group site-nav-left">
