@@ -998,44 +998,39 @@ body::after{z-index:10029!important}
 }
 
 
-/* O Messenger precisa ficar acima das camadas CRT globais do body. */
-.anitope-chat-window{z-index:10050!important}
-.anitope-chat-window>.window{position:relative!important;z-index:1!important}
-.anitope-chat-window .chat-crt-overlay{z-index:10060!important}
-
-/* Filtro CRT aplicado à imagem inteira do Messenger. */
+/* CRT do Messenger: camada independente acima de toda a interface. */
+.anitope-chat-window{
+  z-index:10050!important;
+  isolation:isolate!important;
+}
 .anitope-chat-window>.window{
   position:relative!important;
-  animation:chat-crt-brightness 1.1s ease-in-out infinite!important;
+  z-index:1!important;
+  animation:none!important;
 }
 .chat-crt-overlay{
   position:absolute!important;
   inset:0!important;
-  z-index:10030!important;
+  z-index:2147483647!important;
   display:block!important;
   pointer-events:none!important;
-  background:repeating-linear-gradient(
+  background-color:rgba(0,0,0,.07)!important;
+  background-image:repeating-linear-gradient(
     to bottom,
-    rgba(18,16,16,0) 0,
-    rgba(18,16,16,0) 2px,
-    rgba(0,0,0,.24) 2px,
-    rgba(0,0,0,.24) 4px
-  );
-  opacity:.9!important;
-  animation:chat-crt-scan 8s linear infinite!important;
+    rgba(0,0,0,0) 0 2px,
+    rgba(0,0,0,.28) 2px 4px
+  )!important;
+  opacity:.62!important;
+  animation:chat-crt-flicker 1.1s steps(2,end) infinite!important;
 }
-@keyframes chat-crt-brightness{
-  0%,100%{filter:brightness(1)}
-  50%{filter:brightness(.88)}
-}
-@keyframes chat-crt-scan{
-  from{background-position:0 0}
-  to{background-position:0 100%}
+@keyframes chat-crt-flicker{
+  0%,100%{opacity:.58}
+  50%{opacity:.84}
 }
 @media(prefers-reduced-motion:reduce){
-  .anitope-chat-window>.window,
-  .chat-crt-overlay{animation:none!important}
+  .chat-crt-overlay{animation:none!important;opacity:.68!important}
 }
+
 </style>
 </head>
 <body>
@@ -1364,8 +1359,8 @@ body::after{z-index:10029!important}
 <form id="composer" class="composer"><div id="groupMessageTools" class="group-message-tools" hidden aria-label="Ferramentas de mensagem"><button type="button" data-emoji="😀" title="Inserir sorriso">☺</button><button type="button" data-emoji="😉" title="Inserir piscadela">;)</button><button type="button" data-emoji="😂" title="Inserir risada">:D</button><button type="button" data-emoji="❤️" title="Inserir coração">♥</button><span class="tool-divider"></span><button type="button" id="formatBold" title="Negrito" aria-pressed="false"><b>B</b></button><button type="button" id="formatItalic" title="Itálico" aria-pressed="false"><i>I</i></button><label title="Cor do nome">Nome <input id="senderNameColor" type="color" value="#000080" aria-label="Cor do nome"></label><label title="Cor da mensagem">Texto <input id="messageTextColor" type="color" value="#111111" aria-label="Cor da mensagem"></label></div><textarea id="messageInput" maxlength="4000" placeholder="Digite sua mensagem..." disabled></textarea><div class="composer-foot"><button id="sendButton" type="submit" disabled>Enviar</button></div></form></section>
 </div>
 <span id="connectionStatus" hidden aria-live="polite">Conectando ao ANITOPE NETWORK...</span>
-<div class="chat-crt-overlay" aria-hidden="true"></div>
 </main>
+<div class="chat-crt-overlay" aria-hidden="true"></div>
 <div id="restoreChatWindow" class="restore-bar" aria-hidden="true"><span>Amigos online (<span id="chatOnlineCount">0</span>)</span><button type="button" id="restoreChatButton" aria-label="Abrir Anitope Live Messenger" title="Abrir">+</button></div>
 </section>
 
