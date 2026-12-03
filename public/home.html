@@ -867,7 +867,7 @@ body::after{z-index:10029!important}
   #dashboardGrid .summary-counters>div{padding:5px}
   .mobile-app-nav a{font-size:16px}
 }
-.cel-atalhos-alternar{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:5px 2px 7px;background:transparent;border:0;border-bottom:1px solid #aaa;color:var(--blue);font:21px "VT323",monospace;text-align:left;text-transform:lowercase}.cel-atalhos-alternar:hover{background:transparent;color:#0000cc}.cel-atalhos-alternar:active{border:0;border-bottom:1px solid #aaa}.cel-atalhos-indicator{display:grid;place-items:center;flex:0 0 24px;width:24px;height:22px;background:var(--win);border:2px outset #fff;color:var(--blue);font:bold 22px/1 "VT323",monospace}#profileShortcuts[hidden]{display:none!important}
+.cel-atalhos-alternar{display:none;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:5px 2px 7px;background:transparent;border:0;border-bottom:1px solid #aaa;color:var(--blue);font:21px "VT323",monospace;text-align:left;text-transform:lowercase}.cel-atalhos-alternar:hover{background:transparent;color:#0000cc}.cel-atalhos-alternar:active{border:0;border-bottom:1px solid #aaa}.cel-atalhos-indicator{display:grid;place-items:center;flex:0 0 24px;width:24px;height:22px;background:var(--win);border:2px outset #fff;color:var(--blue);font:bold 22px/1 "VT323",monospace}#profileShortcuts[hidden]{display:none!important}
 
 /* Home mobile: resumo primeiro e atalhos em faixa própria. */
 @media(max-width:760px){
@@ -1801,8 +1801,32 @@ function openProfileEditor(){
 function closeProfileEditor(){showDashboardView("about");}
 $("openProfileEditor").addEventListener("click",openProfileEditor);
 const profileShortcutsToggle=document.querySelector(".cel-atalhos-alternar");
-profileShortcutsToggle?.addEventListener("click",()=>{const expanded=profileShortcutsToggle.getAttribute("aria-expanded")==="true";profileShortcutsToggle.setAttribute("aria-expanded",String(!expanded));$("profileShortcuts").hidden=expanded;const indicator=profileShortcutsToggle.querySelector(".cel-atalhos-indicator");if(indicator)indicator.textContent=expanded?"+":"−";});
-$("profileShortcuts").hidden=true;
+const profileShortcutsPanel=$("profileShortcuts");
+function syncProfileShortcutsForViewport(){
+  const isMobile=window.matchMedia("(max-width: 760px)").matches;
+  if(profileShortcutsToggle)profileShortcutsToggle.hidden=!isMobile;
+  if(isMobile){
+    profileShortcutsPanel.hidden=true;
+    profileShortcutsToggle?.setAttribute("aria-expanded","false");
+    const indicator=profileShortcutsToggle?.querySelector(".cel-atalhos-indicator");
+    if(indicator)indicator.textContent="+";
+  }else{
+    profileShortcutsPanel.hidden=false;
+    profileShortcutsToggle?.setAttribute("aria-expanded","true");
+    const indicator=profileShortcutsToggle?.querySelector(".cel-atalhos-indicator");
+    if(indicator)indicator.textContent="−";
+  }
+}
+profileShortcutsToggle?.addEventListener("click",()=>{
+  if(!window.matchMedia("(max-width: 760px)").matches)return;
+  const expanded=profileShortcutsToggle.getAttribute("aria-expanded")==="true";
+  profileShortcutsToggle.setAttribute("aria-expanded",String(!expanded));
+  profileShortcutsPanel.hidden=expanded;
+  const indicator=profileShortcutsToggle.querySelector(".cel-atalhos-indicator");
+  if(indicator)indicator.textContent=expanded?"+":"−";
+});
+syncProfileShortcutsForViewport();
+window.addEventListener("resize",syncProfileShortcutsForViewport);
 function restoreOwnProfileView(){
   if(!profileViewUser)return;
   profileViewUser=null;
