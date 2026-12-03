@@ -464,6 +464,54 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
   .mail-selection-toolbar button,.mail-update-actions button{font-size:17px}
   .mail-pagination button{font-size:15px}
 }
+/* Prevent message content from escaping its card on mobile. */
+@media(max-width:760px){
+  .mail-updates-list,
+  .mail-update,
+  .mail-update-body,
+  .mail-dev-tab-panel,
+  #mailAccountMessages,
+  #mailSiteUpdates,
+  #mailDevSentMessages{
+    box-sizing:border-box;
+    width:100%;
+    max-width:100%;
+    min-width:0;
+  }
+  .mail-update-body{
+    display:block;
+    overflow-wrap:anywhere!important;
+    word-break:break-word;
+    white-space:pre-wrap;
+    text-align:left;
+  }
+  .mail-update-body *,
+  .mail-update-body a,
+  .mail-update-body span,
+  .mail-update-body p,
+  .mail-update-body div,
+  .mail-update-body li{
+    max-width:100%!important;
+    min-width:0!important;
+    overflow-wrap:anywhere!important;
+    word-break:break-word;
+    box-sizing:border-box;
+  }
+  .mail-update-body img,
+  .mail-update-body video,
+  .mail-update-body iframe{
+    max-width:100%!important;
+    height:auto;
+  }
+  .mail-update-body pre,
+  .mail-update-body table{
+    display:block;
+    max-width:100%!important;
+    overflow-x:auto;
+    white-space:pre-wrap;
+  }
+  .mail-update-body code{white-space:pre-wrap;overflow-wrap:anywhere}
+}
 </style>
 </head>
 <body>
