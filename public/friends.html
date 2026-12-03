@@ -51,6 +51,8 @@ main{width:min(1600px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
 .friends-mobile-tools{display:none}
 @media(max-width:760px){
   .friends-mobile-tools{display:block;margin:0 0 9px}
+  .friends-tabs{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;gap:3px;padding-bottom:2px}
+  .friends-tab{flex:0 0 auto;white-space:nowrap}
   .friends-search-wrap{
     display:flex;align-items:center;gap:9px;width:100%;min-width:0;
     box-sizing:border-box;padding:7px 11px;margin:0 0 9px;
@@ -250,13 +252,14 @@ async function selectFriendsTab(tab){
   const sortRow=document.querySelector(".friends-sort-row");if(sortRow)sortRow.hidden=view!=="friends";
   document.querySelectorAll(".friends-sort").forEach(button=>button.classList.toggle("active",button.dataset.sort===friendsSortMode));
   const album=document.getElementById("friendsAlbum");album.replaceChildren();
+  const count=document.getElementById("friendsCount");if(count)count.textContent="";
   document.getElementById("friendsContent").setAttribute("aria-labelledby",tab.id);
   const status=document.getElementById("friendsStatus");status.hidden=true;
   try{
     const result=await api("/api/friends?view="+encodeURIComponent(view),{cache:"no-store"});
     if(requestId!==friendsTabRequestId)return;
     const users=result.users||[];
-    if(!users.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent=emptyMessages[view];album.append(empty);return;}
+    if(!users.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent=emptyMessages[view];album.append(empty);if(count)count.textContent="(0)";return;}
     users.forEach(user=>{
       const item=document.createElement("article");item.className="album-item";item.dataset.createdAt=user.created_at||"";
       const avatar=document.createElement("img");
