@@ -998,33 +998,15 @@ body::after{z-index:10029!important}
 }
 
 
-/* CRT do Messenger: camada independente acima de toda a interface. */
-.anitope-chat-window{
-  z-index:10050!important;
-  isolation:isolate!important;
-  animation:chat-crt-window-flicker 1.2s steps(2,end) infinite!important;
-}
-.anitope-chat-window>.window{
-  position:relative!important;
-  z-index:1!important;
-}
-.chat-crt-overlay{
-  position:absolute!important;
-  inset:0!important;
-  z-index:2147483647!important;
-  display:block!important;
-  pointer-events:none!important;
-  background-color:rgba(0,0,0,.04)!important;
-  background-image:repeating-linear-gradient(
-    to bottom,
-    rgba(0,0,0,0) 0 2px,
-    rgba(0,0,0,.22) 2px 4px
-  )!important;
-  opacity:.72!important;
-}
-@keyframes chat-crt-window-flicker{
-  0%,100%{filter:brightness(1)}
-  50%{filter:brightness(.68)}
+/* No mobile, reutiliza o CRT global do site sobre o Messenger.
+   Desktop permanece inalterado. */
+@media(max-width:760px){
+  body:has(#anitopeChatWindow:not([hidden]))::before{
+    z-index:10060!important;
+  }
+  body:has(#anitopeChatWindow:not([hidden]))::after{
+    z-index:10059!important;
+  }
 }
 
 </style>
@@ -1356,7 +1338,7 @@ body::after{z-index:10029!important}
 </div>
 <span id="connectionStatus" hidden aria-live="polite">Conectando ao ANITOPE NETWORK...</span>
 </main>
-<div class="chat-crt-overlay" aria-hidden="true"></div>
+
 <div id="restoreChatWindow" class="restore-bar" aria-hidden="true"><span>Amigos online (<span id="chatOnlineCount">0</span>)</span><button type="button" id="restoreChatButton" aria-label="Abrir Anitope Live Messenger" title="Abrir">+</button></div>
 </section>
 
