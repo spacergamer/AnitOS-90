@@ -1002,12 +1002,11 @@ body::after{z-index:10029!important}
 .anitope-chat-window{
   z-index:10050!important;
   isolation:isolate!important;
+  animation:chat-crt-window-flicker 1.2s steps(2,end) infinite!important;
 }
 .anitope-chat-window>.window{
   position:relative!important;
   z-index:1!important;
-  filter:brightness(1)!important;
-  animation:chat-crt-window-flicker 1.2s steps(2,end) infinite!important;
 }
 .chat-crt-overlay{
   position:absolute!important;
