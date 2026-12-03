@@ -35,15 +35,11 @@ assert.ok(overlayRule.includes("z-index:2147483647!important"),
 assert.ok(overlayRule.includes("background-color:rgba(0,0,0,.04)!important"),
   "CRT overlay must add a subtle screen tint");
 assert.ok(overlayRule.includes("repeating-linear-gradient"));
-const windowRuleStart = crtCss.indexOf(".anitope-chat-window>.window{");
-const windowRuleEnd = crtCss.indexOf("}", windowRuleStart);
-const windowRule = crtCss.slice(windowRuleStart, windowRuleEnd);
-assert.ok(windowRule.includes("animation:chat-crt-window-flicker 1.2s steps(2,end) infinite!important"),
-  "the actual Messenger content must run the CRT flicker animation");
-assert.ok(windowRule.includes("filter:brightness(1)!important"));
+assert.ok(sectionRule.includes("animation:chat-crt-window-flicker 1.2s steps(2,end) infinite!important"),
+  "the outer Messenger window itself must run the CRT flicker animation");
 assert.ok(crtCss.includes("@keyframes chat-crt-window-flicker"));
 assert.ok(crtCss.includes("0%,100%{filter:brightness(1)}"));
 assert.ok(crtCss.includes("50%{filter:brightness(.68)}"),
-  "the flicker must visibly dim the whole Messenger content, not only the scanline overlay");
+  "the flicker must dim the complete Messenger window, including its CRT overlay");
 
 console.log("Messenger CRT layering and rendering regression tests passed.");
