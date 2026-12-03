@@ -47,67 +47,35 @@ main{width:min(1600px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
 @media(max-width:460px){main{padding:0 10px 20px}.site-nav{gap:3px;padding:5px}.site-tab{font-size:20px;flex:1 1 42%}.brand-logo{width:42px;height:42px;flex-basis:42px}.brand-title-logo{max-width:min(260px,65vw)}.brand-subtitle{font-size:16px}.album-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){body:before{animation:none}}
 
-/* Organização da lista no mobile: mantém a identidade visual AnitOS/Windows 95. */
-.friends-mobile-tools{display:none}
+/* Layout mobile compacto, preservando a identidade visual original do AnitOS. */
 @media(max-width:760px){
-  .friends-mobile-tools{display:block;margin:0 0 9px}
   .friends-tabs{
     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
-    gap:3px;margin:0 0 9px;padding:0 0 3px;
-    overflow:visible;border-bottom:2px solid #555;
+    gap:3px;margin:0 0 10px;padding-bottom:3px;
   }
   .friends-tab{
-    display:flex;align-items:center;justify-content:center;
-    width:100%;min-width:0;min-height:38px;box-sizing:border-box;
-    padding:5px 4px;font-size:18px;line-height:1.05;
-    white-space:normal;text-align:center;
+    min-width:0;min-height:38px;padding:6px 4px;
+    font-size:18px;line-height:1.1;text-align:center;
+    white-space:normal;overflow-wrap:anywhere;
   }
-  .friends-search-wrap{
-    display:flex;align-items:center;gap:9px;width:100%;min-width:0;
-    box-sizing:border-box;padding:7px 11px;margin:0 0 9px;
-    color:#111;background:#fff;border:2px inset #aaa;border-radius:18px;
-    font:22px VT323,monospace;
-  }
-  .friends-search-wrap span{font:24px Arial,sans-serif;color:#666}
-  .friends-search-wrap input{
-    flex:1;min-width:0;width:100%;padding:2px 0;border:0;outline:0;
-    color:#111;background:transparent;font:20px VT323,monospace;
-  }
-  .friends-list-heading{
-    display:flex;align-items:center;justify-content:space-between;gap:8px;
-    padding:8px 10px;background:#c0c0c0;border:2px outset #fff;
-  }
-  .friends-list-heading .album-heading{margin:0;font:22px VT323,monospace}
-  .friends-count{flex:0 0 auto;color:#444;font:17px VT323,monospace}
-  .friends-sort-row{
-    display:flex;align-items:center;justify-content:flex-end;gap:7px;
-    padding:7px 9px;background:#e5e5e5;border:1px solid #999;
-    border-top:0;color:#555;font:17px VT323,monospace;
-  }
-  .friends-sort{
-    padding:0;border:0;background:transparent;color:var(--blue);
-    font:17px VT323,monospace;text-decoration:underline;cursor:pointer;
-  }
-  .friends-sort.active{color:#111;font-weight:bold;text-decoration:none}
-  .album-heading{font-size:22px}
-  .album-grid{display:flex;flex-direction:column;grid-template-columns:none}
+  .album-heading{margin:0 0 8px;font-size:23px}
+  .album-grid{display:flex;flex-direction:column;gap:0;min-width:0}
   .album-item,.album-item:nth-child(4n+2),.album-item:nth-child(4n+3){
-    display:flex;align-items:center;gap:10px;min-width:0;padding:9px;
-    background:#e5e5e5;border:1px solid #aaa;
+    display:flex;align-items:center;gap:10px;min-width:0;
+    padding:9px;background:#e5e5e5;border:1px solid #aaa;
   }
-  .album-photo{width:48px;height:48px;flex:0 0 48px;border-width:2px}
-  .album-copy{flex:1;min-width:0;padding-top:0;gap:2px}
-  .album-name{font-size:22px;line-height:1.1}
-  .album-handle,.album-details{font-size:16px;line-height:1.15}
-  .album-actions{margin-top:4px}
+  .album-photo{width:46px;height:46px;flex:0 0 46px}
+  .album-copy{flex:1;min-width:0;padding:0;gap:3px}
+  .album-name{font-size:21px;line-height:1.1;overflow-wrap:anywhere}
+  .album-handle,.album-details{font-size:16px;line-height:1.2;overflow-wrap:anywhere}
+  .album-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+  .album-actions button{min-height:32px;padding:5px 9px}
 }
 @media(max-width:420px){
-  .friends-sort-row{gap:5px;padding:6px;font-size:16px;flex-wrap:wrap}
-  .friends-sort{font-size:16px}
   .friends-tab{font-size:16px}
-  .album-photo{width:43px;height:43px;flex-basis:43px}
+  .album-item,.album-item:nth-child(4n+2),.album-item:nth-child(4n+3){gap:8px;padding:8px}
+  .album-photo{width:42px;height:42px;flex-basis:42px}
 }
-
 </style>
 <style>
 .mobile-header-actions,.mobile-app-nav{display:none!important}
@@ -215,11 +183,7 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
             <button class="friends-tab" role="tab" aria-selected="false" aria-controls="friendsContent" id="tabReceived" data-view="received">Pedidos recebidos</button>
             <button class="friends-tab" role="tab" aria-selected="false" aria-controls="friendsContent" id="tabSent" data-view="sent">Pedidos enviados</button>
           </nav>
-          <div class="friends-mobile-tools">
-            <label class="friends-search-wrap" for="friendsSearch"><span aria-hidden="true">⌕</span><input id="friendsSearch" type="search" placeholder="buscar entre os amigos" autocomplete="off"></label>
-            <div class="friends-list-heading"><h2 class="album-heading" id="albumHeading">Meus amigos</h2><span class="friends-count" id="friendsCount"></span></div>
-            <div class="friends-sort-row"><span>ordenar:</span><button type="button" class="friends-sort active" data-sort="recent">mais recentes</button><span>|</span><button type="button" class="friends-sort" data-sort="oldest">mais antigos</button></div>
-          </div>
+          <h2 class="album-heading" id="albumHeading">Meus amigos</h2>
           <div id="friendsContent" role="tabpanel" aria-labelledby="tabFriends" tabindex="0">
             <div class="album-grid" id="friendsAlbum"><p class="empty-state">Sua lista de amigos aparecerá aqui.</p></div>
           </div>
@@ -234,44 +198,21 @@ async function api(url,options={}){const method=String(options.method||"GET").to
 const labels={friends:"Meus amigos",blocked:"Pessoas bloqueadas",received:"Pedidos recebidos",sent:"Pedidos enviados"};
 const emptyMessages={friends:"Sua lista de amigos aparecerá aqui.",blocked:"Você ainda não bloqueou ninguém.",received:"Você não tem pedidos de amizade recebidos.",sent:"Você não enviou pedidos de amizade."};
 let friendsTabRequestId=0;
-let friendsSortMode="recent";
-function applyFriendsListView(){
-  const album=document.getElementById("friendsAlbum");
-  const search=(document.getElementById("friendsSearch")?.value||"").trim().toLocaleLowerCase("pt-BR");
-  const items=[...album.querySelectorAll(".album-item")];
-  items.sort((a,b)=>{
-    const av=Date.parse(a.dataset.createdAt)||0,bv=Date.parse(b.dataset.createdAt)||0;
-    return friendsSortMode==="oldest"?av-bv:bv-av;
-  });
-  items.forEach(item=>{item.hidden=search!==""&&!item.textContent.toLocaleLowerCase("pt-BR").includes(search);album.append(item);});
-  const count=document.getElementById("friendsCount");
-  if(count)count.textContent="("+items.filter(item=>!item.hidden).length+(search?" de "+items.length:"")+")";
-}
-document.getElementById("friendsSearch").addEventListener("input",applyFriendsListView);
-document.querySelectorAll(".friends-sort").forEach(button=>button.addEventListener("click",()=>{
-  friendsSortMode=button.dataset.sort;
-  document.querySelectorAll(".friends-sort").forEach(item=>item.classList.toggle("active",item===button));
-  applyFriendsListView();
-}));
 async function selectFriendsTab(tab){
   const requestId=++friendsTabRequestId;
   document.querySelectorAll(".friends-tab").forEach(t=>{const active=t===tab;t.setAttribute("aria-selected",String(active));t.tabIndex=active?0:-1;});
   const view=tab.dataset.view;
   document.getElementById("albumHeading").textContent=labels[view];
-  const search=document.getElementById("friendsSearch");if(search)search.value="";
-  const sortRow=document.querySelector(".friends-sort-row");if(sortRow)sortRow.hidden=view!=="friends";
-  document.querySelectorAll(".friends-sort").forEach(button=>button.classList.toggle("active",button.dataset.sort===friendsSortMode));
   const album=document.getElementById("friendsAlbum");album.replaceChildren();
-  const count=document.getElementById("friendsCount");if(count)count.textContent="(0)";
   document.getElementById("friendsContent").setAttribute("aria-labelledby",tab.id);
   const status=document.getElementById("friendsStatus");status.hidden=true;
   try{
     const result=await api("/api/friends?view="+encodeURIComponent(view),{cache:"no-store"});
     if(requestId!==friendsTabRequestId)return;
     const users=result.users||[];
-    if(!users.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent=emptyMessages[view];album.append(empty);if(count)count.textContent="(0)";return;}
+    if(!users.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent=emptyMessages[view];album.append(empty);return;}
     users.forEach(user=>{
-      const item=document.createElement("article");item.className="album-item";item.dataset.createdAt=user.created_at||"";
+      const item=document.createElement("article");item.className="album-item";
       const avatar=document.createElement("img");
       avatar.className="album-photo";
       avatar.src=user.profile_photo_url||"data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="116" height="116"><rect width="116" height="116" fill="#ddd"/><rect x="8" y="8" width="100" height="100" fill="#c0c0c0" stroke="#fff" stroke-width="3"/></svg>');
@@ -299,7 +240,6 @@ async function selectFriendsTab(tab){
       }
       item.append(avatar,copy);album.append(item);
     });
-    applyFriendsListView();
   }catch(error){if(requestId!==friendsTabRequestId)return;status.hidden=false;status.textContent=error.message;}
 }
 
