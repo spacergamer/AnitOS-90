@@ -354,6 +354,44 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
 .mobile-app-nav a[aria-current=page]{color:#d00070;background:#d8e8f8}
 }
 @media(max-width:420px){main{padding-left:7px;padding-right:7px}.site-header{gap:5px;padding:3px 5px}.brand-logo{width:32px;height:32px;flex-basis:32px}.brand-title-logo{height:23px}.mobile-header-actions{gap:7px}.mobile-header-actions a{width:25px;height:29px;flex-basis:25px}.dashboard-grid{gap:9px}}
+
+/* Correio mobile: cartões verticais com largura total e leitura confortável. */
+@media(max-width:760px){
+  .dashboard-grid.mail-view{display:block;width:100%;min-width:0}
+  .dashboard-grid.mail-view .dashboard-main{display:block;width:100%;min-width:0}
+  .dashboard-grid.mail-view .mail-panel{width:100%;min-width:0;padding:3px}
+  .mail-panel>.orkut-box-title{font-size:23px;padding:7px 10px}
+  .mail-panel-content{display:grid;gap:10px;padding:7px}
+  .mail-intro{font-size:18px;line-height:1.25}
+  .mail-main-tabs{display:flex;gap:4px;overflow-x:auto;overscroll-behavior-x:contain;white-space:nowrap;padding:5px 5px 0;margin:5px 0 0}
+  .mail-dev-tab{flex:0 0 auto;min-width:max-content;padding:7px 12px;font-size:19px}
+  .mail-dev-tab-panel{min-width:0;padding:8px;background:#e5e5e5}
+  .mail-folder-heading{display:flex;align-items:center;gap:5px;margin:3px 0 10px;font-size:24px}
+  .mail-selection-toolbar{display:flex;align-items:center;gap:6px;padding:7px;margin:0 0 10px;flex-wrap:wrap}
+  .mail-selection-toolbar>span{width:100%;font-size:17px}
+  .mail-selection-toolbar button{flex:1 1 auto;min-height:34px}
+  .mail-updates-list{display:grid;gap:9px;border:0;background:transparent}
+  .mail-update{display:block;min-width:0;width:100%;padding:11px 12px;background:#fff!important;border:1px solid #a3a3a3!important;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+  .mail-update:last-child{border-bottom:1px solid #a3a3a3}
+  .mail-message-heading{display:flex;align-items:flex-start;gap:7px;margin:0 0 5px}
+  .mail-message-select{flex:0 0 auto;margin:3px 3px 0 0}
+  .mail-message-heading .mail-update-title{flex:1;min-width:0;font-size:23px;line-height:1.12;overflow-wrap:anywhere}
+  .mail-update-meta{display:block;margin:4px 0;font-size:17px;line-height:1.25;color:#555}
+  .mail-update-body{margin:10px 0 8px;font-size:20px;line-height:1.32;text-align:left;overflow-wrap:anywhere}
+  .mail-update-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid #ddd}
+  .mail-update-actions button{min-height:34px;padding:5px 12px;font-size:19px}
+  .mail-pagination{gap:5px;padding:12px 0 4px}
+  .mail-pagination button{min-width:0;min-height:34px;padding:5px 9px}
+  .mail-page-status{font-size:18px}
+  .mail-dev-composer{padding:9px}
+}
+@media(max-width:420px){
+  .mail-panel-content{padding:6px}
+  .mail-dev-tab-panel{padding:7px}
+  .mail-update{padding:10px}
+  .mail-message-heading .mail-update-title{font-size:22px}
+  .mail-update-body{font-size:19px}
+}
 </style>
 </head>
 <body>
