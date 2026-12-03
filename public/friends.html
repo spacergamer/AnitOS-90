@@ -80,6 +80,75 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
 .mobile-app-nav a[aria-current=page]{color:#d00070;background:#d8e8f8}
 }
 @media(max-width:420px){main{padding-left:7px;padding-right:7px}.site-header{gap:5px;padding:3px 5px}.brand-logo{width:32px;height:32px;flex-basis:32px}.brand-title-logo{height:23px}.mobile-header-actions{gap:7px}.mobile-header-actions a{width:25px;height:29px;flex-basis:25px}.dashboard-grid{gap:9px}}
+
+/* Lista de amigos: apresentação compacta inspirada na referência, somente em telas móveis. */
+@media(max-width:760px){
+  .friends-panel{background:#d9e6f5;border:0;padding:0!important;box-shadow:none}
+  .friends-panel>.orkut-box-title{display:none}
+  .friends-panel>.orkut-box-content{padding:0!important;margin:0!important;background:#d9e6f5;border:0;box-shadow:none}
+  .friends-tabs{
+    display:flex;flex-wrap:nowrap;gap:3px;overflow-x:auto;overflow-y:hidden;
+    margin:0 0 9px;padding:0 0 1px;border:0;scrollbar-width:none;
+  }
+  .friends-tabs::-webkit-scrollbar{display:none}
+  .friends-tab{
+    flex:0 0 auto;min-height:42px;padding:8px 12px;
+    color:#315b86;background:#fff;border:1px solid #b9cce1;border-bottom:0;
+    border-radius:7px 7px 0 0;font:18px Arial,sans-serif;white-space:nowrap;
+  }
+  .friends-tab[aria-selected=true]{
+    color:#fff;background:#245b98;border:1px solid #245b98;
+    font-weight:700;top:0;
+  }
+  .album-heading{
+    display:flex;align-items:center;justify-content:space-between;
+    min-height:44px;margin:0;padding:10px 13px;
+    color:#252525;background:#fff;border:1px solid #c4d3e2;
+    border-radius:10px 10px 0 0;font:700 16px Arial,sans-serif;
+  }
+  #friendsContent{min-width:0}
+  .album-grid{
+    display:flex;flex-direction:column;min-width:0;
+    overflow:hidden;background:#fff;border:1px solid #c4d3e2;
+    border-top:0;border-radius:0 0 10px 10px;
+  }
+  .album-item,.album-item:nth-child(4n+2),.album-item:nth-child(4n+3){
+    display:flex;align-items:center;gap:11px;min-width:0;
+    min-height:68px;padding:9px 11px;background:#fff;
+    border:0;border-top:1px solid #e1e8ef;
+  }
+  .album-item:first-child{border-top:0}
+  .album-photo{
+    width:43px;height:43px;flex:0 0 43px;
+    border:1px solid #d3dce6;border-radius:6px;box-shadow:none;
+  }
+  .album-copy{
+    flex:1;min-width:0;gap:3px;padding:0;
+    display:flex;align-items:flex-start;
+  }
+  .album-name{
+    max-width:100%;color:#28649d;font:700 16px/1.2 Arial,sans-serif;
+    overflow-wrap:anywhere;
+  }
+  .album-handle{font:13px/1.2 Arial,sans-serif;color:#687887;overflow-wrap:anywhere}
+  .album-details{
+    max-width:100%;font:13px/1.25 Arial,sans-serif;color:#687887;
+    white-space:normal;overflow-wrap:anywhere;
+  }
+  .album-actions{gap:5px;margin-top:5px}
+  .album-actions button{
+    min-height:30px;padding:5px 9px;color:#285f94;background:#f1f6fb;
+    border:1px solid #c7d7e7;border-radius:5px;font:13px Arial,sans-serif;
+  }
+  .empty-state{padding:20px 12px;background:#fff;border:0;font:14px Arial,sans-serif}
+  .friends-panel .status{padding:9px 11px;background:#fff;border-radius:7px}
+}
+@media(max-width:420px){
+  .friends-tab{padding:8px 10px;font-size:16px}
+  .album-item{gap:9px;padding:9px}
+  .album-photo{width:40px;height:40px;flex-basis:40px}
+}
+
 </style>
 </head>
 <body>
