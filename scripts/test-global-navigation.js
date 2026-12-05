@@ -29,4 +29,9 @@ assert.match(home, /id="openChatHeaderButton"/);
 assert.match(home, /href="\/campaigns">ver todas<\/a>/);
 assert.match(home, /href="\/campaigns">campanhas<\/a>/);
 
+assert.match(server, /app\.get\("\/notifications"[^\n]*\/mailbox/);
+assert.match(campaignPage, /tab=sheet/);
+assert.match(room, /get\("tab"\)==="sheet"\?"sheet":"data"/);
+assert.match(campaignPage, /class="mobile-app-nav"/);
+
 console.log("Global navigation and campaigns page tests passed.");
