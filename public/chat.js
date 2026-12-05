@@ -1,7 +1,7 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
 const enc=new TextEncoder(),dec=new TextDecoder();
-let me=null,contacts=[],groups=[],activeGroup=null,activeGroupMembers=[],activeGlobal=false,globalMembers=[],active=null,identity=null,privateMessagingInit=null,deviceRegistry=[],privateHistoryEnvelopes=new Map(),groupHistoryEnvelopes=new Map(),privateArchiveEnvelopes=new Map(),groupArchiveEnvelopes=new Map(),pendingPrivateArchive=new Map(),pendingGroupArchive=new Map(),conversationRows=[],pollTimer=null,contactTimer=null,groupTimer=null,messengerSocket=null;
+let me=null,contacts=[],groups=[],activeGroup=null,activeGroupMembers=[],activeGlobal=false,globalMembers=[],active=null,identity=null,privateMessagingInit=null,messengerReadyResolve=null,messengerReady=new Promise(resolve=>{messengerReadyResolve=resolve;}),deviceRegistry=[],privateHistoryEnvelopes=new Map(),groupHistoryEnvelopes=new Map(),privateArchiveEnvelopes=new Map(),groupArchiveEnvelopes=new Map(),pendingPrivateArchive=new Map(),pendingGroupArchive=new Map(),conversationRows=[],pollTimer=null,contactTimer=null,groupTimer=null,messengerSocket=null;
 const b64u={
  encode(buffer){return btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");},
  decode(value){const s=String(value).replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));}
@@ -1310,6 +1310,7 @@ function setupMessengerWindow(){
  }
 }
 async function initializePrivateMessaging(){
+ await messengerReady;
  if(identity?.deviceId&&identity?.archiveKey)return identity;
  if(privateMessagingInit)return privateMessagingInit;
  privateMessagingInit=(async()=>{
@@ -1347,6 +1348,7 @@ async function start(){
   contactTimer=setInterval(refreshContacts,10000);await refreshGroups();groupTimer=setInterval(refreshGroups,15000);
   pollTimer=setInterval(()=>{void retryPendingArchive();if(active)refreshMessages();else if(activeGroup)refreshGroupMessages();else if(activeGlobal)refreshGlobalRoom();},2500);
  }catch(err){showNotice(err.message,true);$("connectionStatus").textContent="Mensagens não disponíveis";}
+ finally{messengerReadyResolve?.();}
 }
 window.addEventListener("beforeunload",()=>{clearInterval(pollTimer);clearInterval(contactTimer);clearInterval(groupTimer);});
 start();
