@@ -289,20 +289,22 @@ async function manageChatDevices(){
    if(!targets.length){showNotice("Este é o único dispositivo autorizado.");return;}
    for(const target of targets){
     const answer=await msnDialog("Re-sincronizar histórico?",{description:"Dispositivo: "+target.label+"\nFingerprint: "+target.fingerprint+"\n\nIsso reenvia envelopes criptografados para as mensagens recentes.",confirmLabel:"Sincronizar"});
-    if(answer)void syncAllHistoryToDevice(target,target.device_id).catch(error=>showNotice("A sincronização falhou: "+error.message,true));
+    if(answer)await syncAllHistoryToDevice(target,target.device_id);
    }
    return;
   }
+  let historySyncStarted=false;
   for(const pairing of pending){
    const answer=await msnDialog("Autorizar novo dispositivo?",{description:"Dispositivo: "+pairing.label+"\nFingerprint: "+pairing.fingerprint+"\n\nA solicitação expira em cinco minutos. Só aprove se você iniciou o pareamento no outro navegador.",confirmLabel:"Aprovar"});
    if(!answer)continue;
    await approvePendingDevice(pairing,identity.deviceId);
    const status=await api("/api/chat/devices/pairings/"+encodeURIComponent(pairing.id));
    showNotice("Dispositivo "+pairing.label+" autorizado. Iniciando a preparação do histórico privado...");
+   historySyncStarted=true;
    void syncAllHistoryToDevice(pairing,status.pairing.new_device_id).catch(error=>showNotice("O pareamento foi concluído, mas a sincronização do histórico falhou: "+error.message,true));
   }
   const refreshed=await api("/api/chat/devices");
-  if(!(refreshed.pendingPairings||[]).length)showNotice("Pareamentos pendentes concluídos.");
+  if(!historySyncStarted&&!(refreshed.pendingPairings||[]).length)showNotice("Pareamentos pendentes concluídos.");
  }catch(error){showNotice(error.message,true);}
 }
 function setupDeviceControls(){
