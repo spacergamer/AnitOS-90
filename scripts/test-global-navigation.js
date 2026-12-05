@@ -1,0 +1,31 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+
+const server = fs.readFileSync("server.js", "utf8");
+const campaignPage = fs.readFileSync("public/campaigns.html", "utf8");
+const sharedNav = fs.readFileSync("public/global-nav.js", "utf8");
+const pages = ["home", "mail", "friends", "community", "profiles"];
+
+assert.match(server, /app\.get\("\/campaigns"[^\n]*public","campaigns\.html"/);
+assert.match(server, /app\.get\("\/chat"[^\n]*\/home\?openChat=1/);
+assert.match(campaignPage, /fetch\("\/api\/campaigns"/);
+assert.match(campaignPage, /campaigns\.forEach\(/);
+assert.doesNotMatch(campaignPage, /campaigns\.slice\(/);
+assert.match(campaignPage, /\/board\.html\?campaign=/);
+assert.match(campaignPage, /\/room\.html\?campaign=/);
+assert.match(sharedNav, /campaigns:"\/campaigns"/);
+assert.match(sharedNav, /\/api\/auth\/logout/);
+
+for (const page of pages) {
+  const html = fs.readFileSync("public/" + page + ".html", "utf8");
+  assert.match(html, /href="\/campaigns"/, page + " must expose campaigns navigation");
+  assert.match(html, /href="\/chat"/, page + " must expose the Messenger shortcut");
+  assert.match(html, /src="\/global-nav\.js" defer/, page + " must load shared navigation");
+}
+
+const home = fs.readFileSync("public/home.html", "utf8");
+assert.match(home, /id="openChatHeaderButton"/);
+assert.match(home, /href="\/campaigns">ver todas<\/a>/);
+assert.match(home, /href="\/campaigns">campanhas<\/a>/);
+
+console.log("Global navigation and campaigns page tests passed.");
