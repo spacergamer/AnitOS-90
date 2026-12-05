@@ -1625,6 +1625,18 @@ function registerAuthRoutes(app, express, db) {
       return res.json({contacts:result.rows,presence:ownPresence.rows[0]?.presence_status||"available"});
     }catch(err){console.error("[chat] Falha ao listar contatos:",err.message);return sendError(res,500,"Não foi possível carregar os contatos.");}
   });
+  app.get("/api/chat/keys/devices/:username",requireAuth,async(req,res)=>{
+    try{
+      const target=await findSocialUser(req.params.username);
+      if(!target||target.id===req.user.id)return sendError(res,404,"Contato não encontrado.");
+      const relation=await getFriendship(req.user.id,target.id);
+      if(!relation||relation.status!=="accepted")return sendError(res,403,"A lista de dispositivos só está disponível entre amigos.");
+      const result=await db.query("SELECT user_id,device_id,public_jwk,signing_jwk,fingerprint FROM anitos_chat_devices WHERE user_id=ANY($1::text[]) AND status='active' ORDER BY user_id,device_id",[[req.user.id,target.id]]);
+      const senderDevices=result.rows.filter(row=>row.user_id===req.user.id),recipientDevices=result.rows.filter(row=>row.user_id===target.id);
+      if(!senderDevices.length||!recipientDevices.length)return sendError(res,409,"Todos os participantes precisam ter ao menos um dispositivo E2EE ativo.");
+      return res.json({senderDevices,recipientDevices});
+    }catch(err){console.error("[chat] Falha ao listar dispositivos da conversa:",err.message);return sendError(res,500,"Não foi possível consultar os dispositivos da conversa.");}
+  });
   app.get("/api/chat/messages/:username",requireAuth,async(req,res)=>{
     try{
       const target=await findSocialUser(req.params.username);
@@ -1638,7 +1650,7 @@ function registerAuthRoutes(app, express, db) {
       const beforeId=typeof req.query.beforeId==="string"?req.query.beforeId:null;
       if((beforeAt===null)!==(beforeId===null)||beforeAt!==null&&(!Number.isFinite(Date.parse(beforeAt))||beforeId.length<1||beforeId.length>128))return sendError(res,400,"Cursor de histórico inválido.");
       const result=await db.query(
-        "SELECT id,sender_id,recipient_id,payload,created_at FROM anitos_chat_messages "+
+        "SELECT m.id,m.sender_id,m.recipient_id,m.payload,m.created_at,sd.signing_jwk AS sender_signing_jwk FROM anitos_chat_messages m LEFT JOIN anitos_chat_devices sd ON sd.user_id=m.sender_id AND sd.device_id=m.payload->>'senderDeviceId' "+
         "WHERE ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)) "+
         "AND ($3::timestamptz IS NULL OR (created_at,id)<($3::timestamptz,$4::text)) "+
         "ORDER BY created_at DESC,id DESC LIMIT $5",
