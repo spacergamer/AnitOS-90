@@ -32,6 +32,8 @@ for(const clientFlow of [
   "async function manageChatDevices",
   "function setupDeviceControls",
   "pendingPairingId",
+  "accountId:me.id",
+  "Recarregue o ANITOPE MSN para gerar um novo pedido",
   "ANITOPE MSN DEVICE TRANSFER V1",
   "setupDeviceControls();"
 ]) assert.ok(client.includes(clientFlow), "Missing client multi-device flow: "+clientFlow);
