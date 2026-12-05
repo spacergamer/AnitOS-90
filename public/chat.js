@@ -416,22 +416,25 @@ async function deriveWrapKey(privateKey,publicJwk,conversationId){
 function pairContext(a,b){return [a.toLowerCase(),b.toLowerCase()].sort().join(":");}
 function signedPayload(p,senderId,recipientId){return JSON.stringify({senderId,recipientId,version:p.version,ephemeralPublicKey:{kty:p.ephemeralPublicKey.kty,crv:p.ephemeralPublicKey.crv,x:p.ephemeralPublicKey.x,y:p.ephemeralPublicKey.y},iv:p.iv,ciphertext:p.ciphertext,senderWrapIv:p.senderWrapIv,senderWrappedKey:p.senderWrappedKey,recipientWrapIv:p.recipientWrapIv,recipientWrappedKey:p.recipientWrappedKey});}
 async function encryptMessage(text,contact){
- if(identity?.deviceId!=="legacy-primary")throw new Error("Este dispositivo já está vinculado, mas o envio multi-dispositivo ainda está sendo implementado. Use o navegador original para enviar mensagens por enquanto.");
+ const registry=await api("/api/chat/keys/devices/"+encodeURIComponent(contact.username));
+ const devices=[...(registry.senderDevices||[]),...(registry.recipientDevices||[])];
+ if(!devices.some(device=>device.user_id===me.id&&device.device_id===identity.deviceId))throw new Error("Este dispositivo não está ativo no registro EDWARD.");
+ if(devices.length<2||devices.length>16)throw new Error("A conversa precisa ter entre dois e dezesseis dispositivos E2EE ativos.");
  const contentKey=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt","decrypt"]);
  const rawKey=await crypto.subtle.exportKey("raw",contentKey),iv=crypto.getRandomValues(new Uint8Array(12));
- const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},contentKey,enc.encode(text));
+ const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},contentKey,enc.encode(text));
  const ephemeral=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
  const ephemeralPublicKey=await crypto.subtle.exportKey("jwk",ephemeral.publicKey);
- const context=pairContext(me.username,contact.username);
- const senderWrap=await deriveWrapKey(ephemeral.privateKey,identity.publicKey,context);
- const recipientWrap=await deriveWrapKey(ephemeral.privateKey,contact.publicKey,context);
- const senderWrapIv=crypto.getRandomValues(new Uint8Array(12)),recipientWrapIv=crypto.getRandomValues(new Uint8Array(12));
- const [senderWrappedKey,recipientWrappedKey]=await Promise.all([
-  crypto.subtle.encrypt({name:"AES-GCM",iv:senderWrapIv},senderWrap,rawKey),
-  crypto.subtle.encrypt({name:"AES-GCM",iv:recipientWrapIv},recipientWrap,rawKey)
- ]);
- const payload={version:1,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(cipher),senderWrapIv:b64u.encode(senderWrapIv),senderWrappedKey:b64u.encode(senderWrappedKey),recipientWrapIv:b64u.encode(recipientWrapIv),recipientWrappedKey:b64u.encode(recipientWrappedKey)};
- payload.senderSignature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(signedPayload(payload,me.id,contact.id))));
+ const context=pairContext(me.username,contact.username),recipients=[];
+ for(const device of devices){
+  const wrapKey=await deriveDeviceMessageWrapKey(ephemeral.privateKey,device.public_jwk,context,device.user_id,device.device_id);
+  const wrapIv=crypto.getRandomValues(new Uint8Array(12));
+  const wrappedKey=await crypto.subtle.encrypt({name:"AES-GCM",iv:wrapIv},wrapKey,rawKey);
+  recipients.push({userId:device.user_id,deviceId:device.device_id,wrapIv:b64u.encode(wrapIv),wrappedKey:b64u.encode(wrappedKey)});
+ }
+ recipients.sort((a,b)=>(a.userId+"|"+a.deviceId).localeCompare(b.userId+"|"+b.deviceId));
+ const payload={version:3,senderDeviceId:identity.deviceId,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext),recipients};
+ payload.senderSignature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(deviceSignedPayload(payload,me.id,contact.id))));
  return payload;
 }
 async function decryptMessage(row){
