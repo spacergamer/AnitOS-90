@@ -1466,6 +1466,8 @@ function registerAuthRoutes(app, express, db) {
       try{
         await client.query("BEGIN");
         await client.query("SELECT id FROM anitos_users WHERE id=$1 FOR UPDATE",[req.user.id]);
+        const vault=await client.query("SELECT current_key_version FROM anitos_chat_account_vaults WHERE user_id=$1 FOR UPDATE",[req.user.id]);
+        if(vault.rows.length){await client.query("ROLLBACK");return sendError(res,409,"Esta conta usa EDWARD Account Vault. A revogação exige rotação da chave de arquivo; use o fluxo de rotação do Vault.");}
         const target=await client.query("SELECT device_id,status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 FOR UPDATE",[req.user.id,req.params.deviceId]);
         const approver=await client.query("SELECT signing_jwk,status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 FOR SHARE",[req.user.id,approverId]);
         if(!target.rows[0]||target.rows[0].status!=="active"){await client.query("ROLLBACK");return sendError(res,404,"Dispositivo ativo não encontrado.");}
