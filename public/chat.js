@@ -658,20 +658,20 @@ async function getIdentity(serverKey){
  }
  const fresh=await createLocalDeviceIdentity();
  if(serverKey){
-  try{
-   const recovery=await api("/api/chat/account-vault/recovery");
-   if(recovery.exists){
-    const registry=await api("/api/chat/devices");
-    const activeDevices=(registry.devices||[]).filter(item=>item.status==="active");
-    if(!activeDevices.length)return recoverAccountVaultDevice(fresh);
-    const choice=await msnDialog("Recuperar ou parear dispositivo?",{
-     description:"Você pode parear com um dispositivo ativo ou recuperar a conta usando o código EDWARD. A recuperação revogará todos os dispositivos cadastrados. Escolha Recuperar somente se não tiver acesso confiável a nenhum deles.",
-     confirmLabel:"Recuperar conta",cancelLabel:"Parear"
-    });
-    if(choice)return recoverAccountVaultDevice(fresh);
-   }
-  }catch(error){
-   if(String(error.message||"").includes("Account Vault"))throw error;
+  let recovery=null;
+  try{recovery=await api("/api/chat/account-vault/recovery");}
+  catch(error){
+   if(!String(error.message||"").includes("não foi inicializado"))throw error;
+  }
+  if(recovery?.exists){
+   const registry=await api("/api/chat/devices");
+   const activeDevices=(registry.devices||[]).filter(item=>item.status==="active");
+   if(!activeDevices.length)return recoverAccountVaultDevice(fresh);
+   const choice=await msnDialog("Recuperar ou parear dispositivo?",{
+    description:"Você pode parear com um dispositivo ativo ou recuperar a conta usando o código EDWARD. A recuperação revogará todos os dispositivos cadastrados. Escolha Recuperar somente se não tiver acesso confiável a nenhum deles.",
+    confirmLabel:"Recuperar conta",cancelLabel:"Parear"
+   });
+   if(choice)return recoverAccountVaultDevice(fresh);
   }
   return beginDevicePairing(fresh);
  }
