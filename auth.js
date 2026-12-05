@@ -1733,6 +1733,24 @@ function registerAuthRoutes(app, express, db) {
     }catch(err){console.error("[chat] Falha ao carregar arquivo de grupo:",err.message);return sendError(res,500,"Não foi possível carregar o arquivo do grupo.");}
   });
 
+  app.post("/api/chat/devices/:deviceId/history-import",requireAuth,async(req,res)=>{
+    const sourceDeviceId=typeof req.body?.sourceDeviceId==="string"?req.body.sourceDeviceId:"";
+    const signature=typeof req.body?.signature==="string"?req.body.signature:"";
+    if(!hasOnlyKeys(req.body,["sourceDeviceId","signature"])||!sourceDeviceId||sourceDeviceId.length>128||typeof signature!=="string"||!/^([A-Za-z0-9_-]{80,100})$/.test(signature))return sendError(res,400,"A autorização de importação do histórico é inválida.");
+    try{
+      const [source,target]=await Promise.all([
+        db.query("SELECT signing_jwk,status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2",[req.user.id,sourceDeviceId]),
+        db.query("SELECT status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2",[req.user.id,req.params.deviceId])
+      ]);
+      if(!source.rows[0]||source.rows[0].status!=="active"||!source.rows[0].signing_jwk||!target.rows[0]||target.rows[0].status!=="active")return sendError(res,403,"Os dispositivos de origem e destino precisam estar ativos.");
+      if(sourceDeviceId===req.params.deviceId)return sendError(res,400,"A origem e o destino do histórico devem ser dispositivos diferentes.");
+      const document={action:"ANITOPE_MSN_HISTORY_IMPORT_ENABLE_V1",userId:req.user.id,sourceDeviceId,targetDeviceId:req.params.deviceId};
+      if(!verifyDeviceSignature(source.rows[0].signing_jwk,document,signature))return sendError(res,403,"A assinatura da autorização de importação é inválida.");
+      await db.query("UPDATE anitos_chat_devices SET history_import_enabled=true WHERE user_id=$1 AND device_id=$2",[req.user.id,req.params.deviceId]);
+      return res.json({enabled:true});
+    }catch(err){console.error("[chat] Falha ao autorizar importação do histórico:",err.message);return sendError(res,500,"Não foi possível autorizar a importação do histórico.");}
+  });
+
   // Sidecars do histórico: envelopes assinados e cifrados para um dispositivo específico.
   app.post("/api/chat/device-envelopes/private",requireAuth,async(req,res)=>{
     const targetDeviceId=typeof req.body?.deviceId==="string"?req.body.deviceId:"";
