@@ -1884,9 +1884,10 @@ function registerAuthRoutes(app, express, db) {
   });
   app.post("/api/chat/groups/:id/invitations",requireAuth,async(req,res)=>{
     const entries=req.body?.invitations;
-    const b64=value=>typeof value==="string"&&value.length>=16&&value.length<=30000&&/^[A-Za-z0-9_-]+$/.test(value);
+    const b64=value=>typeof value==="string"&&value.length>=16&&value.length<=100000&&/^[A-Za-z0-9_-]+$/.test(value);
     const validJwk=value=>isPlainObject(value)&&value.kty==="EC"&&value.crv==="P-256"&&typeof value.x==="string"&&typeof value.y==="string"&&value.d===undefined&&/^[A-Za-z0-9_-]{43}$/.test(value.x)&&/^[A-Za-z0-9_-]{43}$/.test(value.y);
-    const validPayload=p=>isPlainObject(p)&&hasOnlyKeys(p,["version","ephemeralPublicKey","iv","ciphertext","senderWrapIv","senderWrappedKey","recipientWrapIv","recipientWrappedKey","senderSignature"])&&p.version===1&&validJwk(p.ephemeralPublicKey)&&[p.iv,p.senderWrapIv,p.recipientWrapIv].every(v=>typeof v==="string"&&/^[A-Za-z0-9_-]{16}$/.test(v))&&[p.ciphertext,p.senderWrappedKey,p.recipientWrappedKey,p.senderSignature].every(b64);
+    const validRecipient=value=>isPlainObject(value)&&hasOnlyKeys(value,["userId","deviceId","wrapIv","wrappedKey"])&&typeof value.userId==="string"&&value.userId.length<=128&&typeof value.deviceId==="string"&&value.deviceId.length<=128&&typeof value.wrapIv==="string"&&/^[A-Za-z0-9_-]{16}$/.test(value.wrapIv)&&b64(value.wrappedKey);
+    const validPayload=p=>isPlainObject(p)&&hasOnlyKeys(p,["version","senderDeviceId","ephemeralPublicKey","iv","ciphertext","recipients","senderSignature"])&&p.version===3&&typeof p.senderDeviceId==="string"&&p.senderDeviceId.length>0&&p.senderDeviceId.length<=128&&validJwk(p.ephemeralPublicKey)&&typeof p.iv==="string"&&/^[A-Za-z0-9_-]{16}$/.test(p.iv)&&b64(p.ciphertext)&&b64(p.senderSignature)&&Array.isArray(p.recipients)&&p.recipients.length>=2&&p.recipients.length<=16&&p.recipients.every(validRecipient);
     if(!hasOnlyKeys(req.body,["invitations"])||!Array.isArray(entries)||entries.length<1||entries.length>5||!entries.every(e=>isPlainObject(e)&&hasOnlyKeys(e,["username","inviteId","payload"])&&typeof e.username==="string"&&e.username.trim().length<=32&&typeof e.inviteId==="string"&&/^[a-f0-9-]{36}$/i.test(e.inviteId)&&validPayload(e.payload)))return sendError(res,400,"Selecione até cinco contatos e envelopes criptografados válidos.");
     try{
       const groupResult=await db.query("SELECT g.id,g.name,g.owner_id,m.role FROM anitos_chat_groups g JOIN anitos_chat_group_members m ON m.group_id=g.id AND m.user_id=$2 WHERE g.id=$1",[req.params.id,req.user.id]);
@@ -1901,6 +1902,12 @@ function registerAuthRoutes(app, express, db) {
         if(!friendship||friendship.status!=="accepted")return sendError(res,403,"Só é possível convidar amigos.");
         const key=await db.query("SELECT 1 FROM anitos_chat_keys WHERE user_id=$1",[target.id]);
         if(!key.rows.length)return sendError(res,409,"Todos os convidados precisam ativar o ANITOPE MSN.");
+        const devices=await db.query("SELECT user_id,device_id,signing_jwk FROM anitos_chat_devices WHERE user_id=ANY($1::text[]) AND status='active' ORDER BY user_id,device_id",[[req.user.id,target.id]]);
+        const expected=devices.rows.map(row=>row.user_id+"|"+row.device_id).sort(),actual=entry.payload.recipients.map(row=>row.userId+"|"+row.deviceId).sort();
+        const sender=devices.rows.find(row=>row.user_id===req.user.id&&row.device_id===entry.payload.senderDeviceId);
+        if(!sender||!sender.signing_jwk||!devices.rows.some(row=>row.user_id===target.id)||new Set(actual).size!==actual.length||actual.join("\\n")!==expected.join("\\n"))return sendError(res,409,"Os destinatários EDWARD do convite não correspondem aos dispositivos ativos.");
+        const signedDocument={senderId:req.user.id,recipientId:target.id,version:entry.payload.version,senderDeviceId:entry.payload.senderDeviceId,ephemeralPublicKey:entry.payload.ephemeralPublicKey,iv:entry.payload.iv,ciphertext:entry.payload.ciphertext,recipients:entry.payload.recipients.slice().sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0))};
+        if(!verifyDeviceSignature(sender.signing_jwk,signedDocument,entry.payload.senderSignature))return sendError(res,403,"A assinatura EDWARD do convite é inválida.");
         const existing=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[group.id,target.id]);
         if(existing.rows.length)continue;
         const inviteId=entry.inviteId,messageId=crypto.randomUUID();
