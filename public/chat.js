@@ -96,6 +96,97 @@ function openKeyStore(){return new Promise((resolve,reject)=>{const request=inde
 async function keyStore(mode,operation){const db=await openKeyStore();return new Promise((resolve,reject)=>{const tx=db.transaction("identity",mode),store=tx.objectStore("identity"),req=operation(store);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();tx.onerror=()=>reject(tx.error);});}
 async function fingerprintLegacy(jwk){const raw=new Uint8Array([...b64u.decode(jwk.x),...b64u.decode(jwk.y)]);const hash=await crypto.subtle.digest("SHA-256",raw);return [...new Uint8Array(hash)].map(v=>v.toString(16).padStart(2,"0")).join("");}
 async function fingerprint(jwk,signingJwk){const raw=new Uint8Array([...b64u.decode(jwk.x),...b64u.decode(jwk.y),...b64u.decode(signingJwk.x),...b64u.decode(signingJwk.y)]);const hash=await crypto.subtle.digest("SHA-256",raw);return [...new Uint8Array(hash)].map(v=>v.toString(16).padStart(2,"0")).join("");}
+function stableJson(value){
+ if(value===null||typeof value!=="object")return JSON.stringify(value);
+ if(Array.isArray(value))return "["+value.map(stableJson).join(",")+"]";
+ return "{"+Object.keys(value).sort().map(key=>JSON.stringify(key)+":"+stableJson(value[key])).join(",")+"}";
+}
+async function deriveDeviceTransferKey(privateKey,publicJwk,pairingId){
+ const publicKey=await crypto.subtle.importKey("jwk",publicJwk,{name:"ECDH",namedCurve:"P-256"},false,[]);
+ const bits=await crypto.subtle.deriveBits({name:"ECDH",public:publicKey},privateKey,256);
+ const material=await crypto.subtle.importKey("raw",bits,"HKDF",false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:enc.encode(pairingId),info:enc.encode("ANITOPE MSN DEVICE TRANSFER V1")},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+async function createLocalDeviceIdentity(){
+ const pair=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
+ const publicKey=await crypto.subtle.exportKey("jwk",pair.publicKey),privateJwk=await crypto.subtle.exportKey("jwk",pair.privateKey);
+ const privateKey=await crypto.subtle.importKey("jwk",privateJwk,{name:"ECDH",namedCurve:"P-256"},false,["deriveBits"]);
+ const signingPair=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
+ const signingPublicKey=await crypto.subtle.exportKey("jwk",signingPair.publicKey),signingPrivateJwk=await crypto.subtle.exportKey("jwk",signingPair.privateKey);
+ const signingPrivateKey=await crypto.subtle.importKey("jwk",signingPrivateJwk,{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
+ return {publicKey,privateKey,signingPublicKey,signingPrivateKey};
+}
+async function finishDevicePairing(saved){
+ const pairingId=saved.pendingPairingId;
+ showNotice("Solicitação de pareamento criada. No navegador original, abra Dispositivos e aprove esta solicitação. O código expira em cinco minutos.");
+ const started=Date.now();
+ while(Date.now()-started<5*60_000){
+  const data=await api("/api/chat/devices/pairings/"+encodeURIComponent(pairingId));
+  const pairing=data.pairing;
+  if(pairing.status==="approved"){
+   if(!pairing.new_device_id||!pairing.encrypted_transfer)throw new Error("O servidor aprovou o dispositivo sem um pacote de confirmação válido.");
+   const transfer=pairing.encrypted_transfer;
+   const wrapKey=await deriveDeviceTransferKey(saved.privateKey,transfer.ephemeralPublicKey,pairingId);
+   const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(transfer.iv)},wrapKey,b64u.decode(transfer.ciphertext));
+   const proof=JSON.parse(dec.decode(clear));
+   if(proof.version!==1||proof.pairingId!==pairingId||proof.nonce!==pairing.nonce)throw new Error("A confirmação criptográfica do pareamento não corresponde a esta solicitação.");
+   const expected=await fingerprint(saved.publicKey,saved.signingPublicKey);
+   if(expected!==pairing.fingerprint)throw new Error("A identidade aprovada não corresponde às chaves locais deste navegador.");
+   saved.deviceId=pairing.new_device_id;
+   delete saved.pendingPairingId;
+   await keyStore("readwrite",s=>s.put(saved,"identity"));
+   hideNotice();
+   return saved;
+  }
+  if(pairing.status==="expired"||pairing.status==="rejected")throw new Error("A solicitação de pareamento expirou ou foi recusada. Inicie novamente quando o navegador original estiver disponível.");
+  await new Promise(resolve=>setTimeout(resolve,1800));
+ }
+ throw new Error("O pareamento não foi aprovado em cinco minutos. A solicitação expirou; tente novamente.");
+}
+async function beginDevicePairing(saved){
+ const created=await api("/api/chat/devices/pairings",{method:"POST",body:JSON.stringify({publicKey:saved.publicKey,signingPublicKey:saved.signingPublicKey,label:(navigator.userAgent||"Novo navegador").slice(0,70)})});
+ saved.pendingPairingId=created.pairing.id;
+ await keyStore("readwrite",s=>s.put(saved,"identity"));
+ return finishDevicePairing(saved);
+}
+async function approvePendingDevice(pairing,deviceId){
+ const ephemeral=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
+ const ephemeralPublicKey=await crypto.subtle.exportKey("jwk",ephemeral.publicKey);
+ const wrapKey=await deriveDeviceTransferKey(ephemeral.privateKey,pairing.public_jwk,pairing.id);
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const proof={version:1,pairingId:pairing.id,nonce:pairing.nonce,approvedAt:new Date().toISOString()};
+ const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},wrapKey,enc.encode(JSON.stringify(proof)));
+ const encryptedTransfer={version:1,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext)};
+ const encryptedTransferHash=[...new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(stableJson(encryptedTransfer))))].map(v=>v.toString(16).padStart(2,"0")).join("");
+ const document={action:"ANITOPE_MSN_DEVICE_PAIR_V1",userId:me.id,challengeId:pairing.id,nonce:pairing.nonce,publicKey:pairing.public_jwk,signingPublicKey:pairing.signing_jwk,fingerprint:pairing.fingerprint,label:pairing.label,expiresAt:new Date(pairing.expires_at).toISOString(),encryptedTransferHash};
+ const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(stableJson(document))));
+ await api("/api/chat/devices/pairings/"+encodeURIComponent(pairing.id)+"/approve",{method:"POST",body:JSON.stringify({deviceId,signature,encryptedTransfer})});
+}
+async function manageChatDevices(){
+ if(!identity?.deviceId){showNotice("Este navegador ainda não possui um dispositivo E2EE autorizado.",true);return;}
+ try{
+  const data=await api("/api/chat/devices"),devices=data.devices||[],pending=data.pendingPairings||[];
+  const activeDevices=devices.filter(d=>d.status==="active");
+  if(!pending.length){
+   const names=activeDevices.map(d=>"• "+d.label+" ("+d.device_id+")").join("\n")||"Nenhum dispositivo registrado.";
+   showNotice("Dispositivos autorizados:\n"+names);
+   return;
+  }
+  for(const pairing of pending){
+   const answer=await msnDialog("Autorizar novo dispositivo?",{description:"Dispositivo: "+pairing.label+"\nFingerprint: "+pairing.fingerprint+"\n\nA solicitação expira em cinco minutos. Só aprove se você iniciou o pareamento no outro navegador.",confirmLabel:"Aprovar"});
+   if(!answer)continue;
+   await approvePendingDevice(pairing,identity.deviceId);
+   showNotice("Dispositivo "+pairing.label+" autorizado. A sincronização do histórico ainda será preparada nesta etapa.");
+  }
+  const refreshed=await api("/api/chat/devices");
+  if(!(refreshed.pendingPairings||[]).length)showNotice("Pareamentos pendentes concluídos.");
+ }catch(error){showNotice(error.message,true);}
+}
+function setupDeviceControls(){
+ const toolbar=document.querySelector("#anitopeChatWindow .toolbar");
+ if(!toolbar||$("chatDevicesButton"))return;
+ const button=document.createElement("a");button.href="#";button.id="chatDevicesButton";button.textContent="Dispositivos";button.addEventListener("click",event=>{event.preventDefault();manageChatDevices();});toolbar.append(button);
+}
 async function getIdentity(serverKey){
  let saved=await keyStore("readonly",s=>s.get("identity"));
  if(saved){
@@ -106,23 +197,38 @@ async function getIdentity(serverKey){
    saved.signingPublicKey=signingPublicKey;
    await keyStore("readwrite",s=>s.put(saved,"identity"));
   }
-  const fp=await fingerprint(saved.publicKey,saved.signingPublicKey);
-  if(serverKey&&!serverKey.signingPublicKey){const legacyFp=await fingerprintLegacy(saved.publicKey);if(legacyFp!==serverKey.fingerprint)throw new Error("A chave deste navegador não corresponde à chave pública da conta.");}
-  else if(serverKey&&fp!==serverKey.fingerprint)throw new Error("As chaves deste navegador não correspondem às chaves públicas da conta. Não gerei outras chaves para evitar perder acesso às conversas.");
-  if(!serverKey||!serverKey.signingPublicKey)await api("/api/chat/keys",{method:"PUT",body:JSON.stringify({publicKey:saved.publicKey,signingPublicKey:saved.signingPublicKey})});
+  if(saved.pendingPairingId)return finishDevicePairing(saved);
+  if(saved.deviceId&&saved.deviceId!=="legacy-primary"){
+   const registry=await api("/api/chat/devices");
+   const device=(registry.devices||[]).find(d=>d.device_id===saved.deviceId&&d.status==="active");
+   if(!device||device.fingerprint!==await fingerprint(saved.publicKey,saved.signingPublicKey))throw new Error("Este dispositivo não está mais autorizado. A identidade local foi preservada.");
+   return saved;
+  }
+  if(serverKey){
+   const legacyFp=await fingerprintLegacy(saved.publicKey);
+   const fullFp=await fingerprint(saved.publicKey,saved.signingPublicKey);
+   if(legacyFp===serverKey.fingerprint||fullFp===serverKey.fingerprint){
+    saved.deviceId="legacy-primary";
+    if(!serverKey.signingPublicKey)await api("/api/chat/keys",{method:"PUT",body:JSON.stringify({publicKey:saved.publicKey,signingPublicKey:saved.signingPublicKey})});
+    await keyStore("readwrite",s=>s.put(saved,"identity"));
+    return saved;
+   }
+   const registry=await api("/api/chat/devices");
+   const device=(registry.devices||[]).find(d=>d.status==="active"&&d.fingerprint===fullFp);
+   if(device){saved.deviceId=device.device_id;await keyStore("readwrite",s=>s.put(saved,"identity"));return saved;}
+   throw new Error("As chaves locais não correspondem a um dispositivo autorizado desta conta. Não substituí nenhuma chave.");
+  }
+  if(saved.deviceId)return saved;
+  saved.deviceId="legacy-primary";
+  await keyStore("readwrite",s=>s.put(saved,"identity"));
   return saved;
  }
- if(serverKey)throw new Error("Esta conta já possui chaves E2EE criadas em outro navegador. A recuperação/importação de chave será necessária; não substitua as chaves antigas.");
- const pair=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
- const publicKey=await crypto.subtle.exportKey("jwk",pair.publicKey),privateJwk=await crypto.subtle.exportKey("jwk",pair.privateKey);
- const privateKey=await crypto.subtle.importKey("jwk",privateJwk,{name:"ECDH",namedCurve:"P-256"},false,["deriveBits"]);
- const signingPair=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
- const signingPublicKey=await crypto.subtle.exportKey("jwk",signingPair.publicKey),signingPrivateJwk=await crypto.subtle.exportKey("jwk",signingPair.privateKey);
- const signingPrivateKey=await crypto.subtle.importKey("jwk",signingPrivateJwk,{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
- const savedIdentity={publicKey,privateKey,signingPublicKey,signingPrivateKey};
- await keyStore("readwrite",s=>s.put(savedIdentity,"identity"));
- await api("/api/chat/keys",{method:"PUT",body:JSON.stringify({publicKey,signingPublicKey})});
- return savedIdentity;
+ const fresh=await createLocalDeviceIdentity();
+ if(serverKey)return beginDevicePairing(fresh);
+ fresh.deviceId="legacy-primary";
+ await keyStore("readwrite",s=>s.put(fresh,"identity"));
+ await api("/api/chat/keys",{method:"PUT",body:JSON.stringify({publicKey:fresh.publicKey,signingPublicKey:fresh.signingPublicKey})});
+ return fresh;
 }
 async function deriveWrapKey(privateKey,publicJwk,conversationId){
  const publicKey=await crypto.subtle.importKey("jwk",publicJwk,{name:"ECDH",namedCurve:"P-256"},false,[]);
@@ -133,6 +239,7 @@ async function deriveWrapKey(privateKey,publicJwk,conversationId){
 function pairContext(a,b){return [a.toLowerCase(),b.toLowerCase()].sort().join(":");}
 function signedPayload(p,senderId,recipientId){return JSON.stringify({senderId,recipientId,version:p.version,ephemeralPublicKey:{kty:p.ephemeralPublicKey.kty,crv:p.ephemeralPublicKey.crv,x:p.ephemeralPublicKey.x,y:p.ephemeralPublicKey.y},iv:p.iv,ciphertext:p.ciphertext,senderWrapIv:p.senderWrapIv,senderWrappedKey:p.senderWrappedKey,recipientWrapIv:p.recipientWrapIv,recipientWrappedKey:p.recipientWrappedKey});}
 async function encryptMessage(text,contact){
+ if(identity?.deviceId!=="legacy-primary")throw new Error("Este dispositivo já está vinculado, mas o envio multi-dispositivo ainda está sendo implementado. Use o navegador original para enviar mensagens por enquanto.");
  const contentKey=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt","decrypt"]);
  const rawKey=await crypto.subtle.exportKey("raw",contentKey),iv=crypto.getRandomValues(new Uint8Array(12));
  const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},contentKey,enc.encode(text));
@@ -166,7 +273,7 @@ async function decryptMessage(row){
 }
 function groupSignedPayload(p,senderId){return JSON.stringify({senderId,version:p.version,groupId:p.groupId,ephemeralPublicKey:{kty:p.ephemeralPublicKey.kty,crv:p.ephemeralPublicKey.crv,x:p.ephemeralPublicKey.x,y:p.ephemeralPublicKey.y},iv:p.iv,ciphertext:p.ciphertext,recipients:p.recipients.slice().sort((a,b)=>a.userId.localeCompare(b.userId)).map(r=>({userId:r.userId,wrapIv:r.wrapIv,wrappedKey:r.wrappedKey}))});}
 async function deriveGroupWrapKey(privateKey,publicJwk,groupId){const publicKey=await crypto.subtle.importKey("jwk",publicJwk,{name:"ECDH",namedCurve:"P-256"},false,[]);const bits=await crypto.subtle.deriveBits({name:"ECDH",public:publicKey},privateKey,256);const material=await crypto.subtle.importKey("raw",bits,"HKDF",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:enc.encode(groupId),info:enc.encode("ANITOPE MSN GROUP E2EE v1")},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);}
-async function encryptGroupMessage(text){if(!activeGroup||!identity)throw new Error("Abra um grupo válido.");const members=activeGroupMembers;if(members.length<2||members.some(m=>!m.public_jwk||!m.signing_jwk))throw new Error("Todos os participantes precisam ter chaves E2EE válidas.");const contentKey=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt","decrypt"]);const rawKey=await crypto.subtle.exportKey("raw",contentKey),iv=crypto.getRandomValues(new Uint8Array(12));const style=getGroupMessageStyle();const messageEnvelope=JSON.stringify({anitopeMessage:1,text,style});const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},contentKey,enc.encode(messageEnvelope));const ephemeral=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);const ephemeralPublicKey=await crypto.subtle.exportKey("jwk",ephemeral.publicKey);const recipients=[];for(const member of members){const wrapKey=await deriveGroupWrapKey(ephemeral.privateKey,member.id===me.id?identity.publicKey:member.public_jwk,activeGroup.id);const wrapIv=crypto.getRandomValues(new Uint8Array(12));const wrappedKey=await crypto.subtle.encrypt({name:"AES-GCM",iv:wrapIv},wrapKey,rawKey);recipients.push({userId:member.id,wrapIv:b64u.encode(wrapIv),wrappedKey:b64u.encode(wrappedKey)});}recipients.sort((a,b)=>a.userId.localeCompare(b.userId));const payload={version:2,groupId:activeGroup.id,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext),recipients};payload.senderSignature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(groupSignedPayload(payload,me.id))));return payload;}
+async function encryptGroupMessage(text){if(identity?.deviceId!=="legacy-primary")throw new Error("Este dispositivo já está vinculado, mas o envio multi-dispositivo ainda está sendo implementado. Use o navegador original para enviar mensagens por enquanto.");if(!activeGroup||!identity)throw new Error("Abra um grupo válido.");const members=activeGroupMembers;if(members.length<2||members.some(m=>!m.public_jwk||!m.signing_jwk))throw new Error("Todos os participantes precisam ter chaves E2EE válidas.");const contentKey=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt","decrypt"]);const rawKey=await crypto.subtle.exportKey("raw",contentKey),iv=crypto.getRandomValues(new Uint8Array(12));const style=getGroupMessageStyle();const messageEnvelope=JSON.stringify({anitopeMessage:1,text,style});const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},contentKey,enc.encode(messageEnvelope));const ephemeral=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);const ephemeralPublicKey=await crypto.subtle.exportKey("jwk",ephemeral.publicKey);const recipients=[];for(const member of members){const wrapKey=await deriveGroupWrapKey(ephemeral.privateKey,member.id===me.id?identity.publicKey:member.public_jwk,activeGroup.id);const wrapIv=crypto.getRandomValues(new Uint8Array(12));const wrappedKey=await crypto.subtle.encrypt({name:"AES-GCM",iv:wrapIv},wrapKey,rawKey);recipients.push({userId:member.id,wrapIv:b64u.encode(wrapIv),wrappedKey:b64u.encode(wrappedKey)});}recipients.sort((a,b)=>a.userId.localeCompare(b.userId));const payload={version:2,groupId:activeGroup.id,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext),recipients};payload.senderSignature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(groupSignedPayload(payload,me.id))));return payload;}
 async function decryptGroupMessage(row){const p=row.payload;if(!activeGroup||p.version!==2||p.groupId!==activeGroup.id||!Array.isArray(p.recipients))throw new Error("Envelope de grupo inválido.");const sender=activeGroupMembers.find(m=>m.id===row.sender_id);if(!sender?.signing_jwk||!p.senderSignature)throw new Error("Chave de assinatura do remetente ausente.");const verifyKey=await crypto.subtle.importKey("jwk",sender.signing_jwk,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);const valid=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},verifyKey,b64u.decode(p.senderSignature),enc.encode(groupSignedPayload(p,row.sender_id)));if(!valid)throw new Error("Assinatura inválida: a mensagem pode ter sido alterada ou forjada.");const recipient=p.recipients.find(r=>r.userId===me.id);if(!recipient)throw new Error("Esta mensagem não foi criptografada para este participante.");const wrapKey=await deriveGroupWrapKey(identity.privateKey,p.ephemeralPublicKey,activeGroup.id);const raw=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(recipient.wrapIv)},wrapKey,b64u.decode(recipient.wrappedKey));const contentKey=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(p.iv)},contentKey,b64u.decode(p.ciphertext));return dec.decode(clear);}
 function avatar(url){return url||"/img/as.png";}
 function favoriteKey(){return "anitope-msn-favorites:"+String(me?.username||"guest").toLowerCase();}
@@ -502,7 +609,7 @@ function setupMessengerWindow(){
   show();history.replaceState(null,"",location.pathname+location.hash);
  }
 }
-async function start(){try{const auth=await api("/api/auth/me");me=auth.user;if(typeof window.io==="function"){messengerSocket=window.io({withCredentials:true,transports:["websocket","polling"]});messengerSocket.on("chat:private:new",event=>{if(active&&[me.id,active.id].includes(event.senderId)&&[me.id,active.id].includes(event.recipientId))void refreshMessages();});messengerSocket.on("chat:group:new",event=>{if(activeGroup&&activeGroup.id===event.groupId)void refreshGroupMessages();});messengerSocket.on("connect_error",()=>{$("connectionStatus").textContent="Sincronização em reconexão";});messengerSocket.on("connect",()=>{$("connectionStatus").textContent="Conectado ao ANITOPE NETWORK";if(active)void refreshMessages();else if(activeGroup)void refreshGroupMessages();});}if(!me?.username)throw new Error("Entre em sua conta para usar o ANITOPE MSN.");renderOwnMsnProfile();await refreshContacts();setupMsnSidebar();setupGroupComposerTools();contactTimer=setInterval(refreshContacts,10000);await refreshGroups();groupTimer=setInterval(refreshGroups,15000);try{if(!crypto.subtle||!indexedDB)throw new Error("Este navegador não oferece os recursos necessários para criptografia segura.");const mine=await api("/api/chat/keys/me");identity=await getIdentity(mine.publicKey?{publicKey:mine.publicKey,signingPublicKey:mine.signingPublicKey,fingerprint:mine.fingerprint}:null);if(activeGroup)await openGroup(activeGroup);}catch(keyError){identity=null;showNotice("A Sala Global continua disponível. Recursos de conversas privadas E2EE indisponíveis: "+keyError.message,true);}pollTimer=setInterval(()=>{if(active)refreshMessages();else if(activeGroup)refreshGroupMessages();else if(activeGlobal)refreshGlobalRoom();},2500);}catch(err){showNotice(err.message,true);$("connectionStatus").textContent="Mensagens não disponíveis";}}
+async function start(){try{const auth=await api("/api/auth/me");me=auth.user;if(typeof window.io==="function"){messengerSocket=window.io({withCredentials:true,transports:["websocket","polling"]});messengerSocket.on("chat:private:new",event=>{if(active&&[me.id,active.id].includes(event.senderId)&&[me.id,active.id].includes(event.recipientId))void refreshMessages();});messengerSocket.on("chat:group:new",event=>{if(activeGroup&&activeGroup.id===event.groupId)void refreshGroupMessages();});messengerSocket.on("connect_error",()=>{$("connectionStatus").textContent="Sincronização em reconexão";});messengerSocket.on("connect",()=>{$("connectionStatus").textContent="Conectado ao ANITOPE NETWORK";if(active)void refreshMessages();else if(activeGroup)void refreshGroupMessages();});}if(!me?.username)throw new Error("Entre em sua conta para usar o ANITOPE MSN.");renderOwnMsnProfile();await refreshContacts();setupMsnSidebar();setupGroupComposerTools();contactTimer=setInterval(refreshContacts,10000);await refreshGroups();groupTimer=setInterval(refreshGroups,15000);try{if(!crypto.subtle||!indexedDB)throw new Error("Este navegador não oferece os recursos necessários para criptografia segura.");const mine=await api("/api/chat/keys/me");identity=await getIdentity(mine.publicKey?{publicKey:mine.publicKey,signingPublicKey:mine.signingPublicKey,fingerprint:mine.fingerprint}:null);setupDeviceControls();if(activeGroup)await openGroup(activeGroup);}catch(keyError){identity=null;showNotice("A Sala Global continua disponível. Recursos de conversas privadas E2EE indisponíveis: "+keyError.message,true);}pollTimer=setInterval(()=>{if(active)refreshMessages();else if(activeGroup)refreshGroupMessages();else if(activeGlobal)refreshGlobalRoom();},2500);}catch(err){showNotice(err.message,true);$("connectionStatus").textContent="Mensagens não disponíveis";}}
 window.addEventListener("beforeunload",()=>{clearInterval(pollTimer);clearInterval(contactTimer);clearInterval(groupTimer);});
 start();
 })();
