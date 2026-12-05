@@ -22,6 +22,7 @@ assert.ok(sharedNav.includes("/messenger-shell.html"));
 assert.ok(sharedNav.includes("/socket.io/socket.io.js"));
 assert.ok(sharedNav.includes("/chat.js"));
 assert.match(sharedNav, /openChatHeaderButton/);
+assert.match(sharedNav, /oldLink\\.replaceWith\\(button\\)/);
 assert.ok(sharedNav.includes("nav.append(link)"));
 assert.match(messengerShell, /id="anitopeChatWindow"/);
 assert.match(messengerShell, /id="restoreChatWindow"/);
