@@ -1,0 +1,15 @@
+"use strict";
+const fs=require("node:fs");
+const assert=require("node:assert/strict");
+const server=fs.readFileSync("server.js","utf8");
+const auth=fs.readFileSync("auth.js","utf8");
+const chat=fs.readFileSync("public/chat.js","utf8");
+const home=fs.readFileSync("public/home.html","utf8");
+assert.match(server,/if\(s\.data\.userId\)s\.join\("chat:user:"\+s\.data\.userId\)/);
+assert.match(auth,/emit\("chat:private:new",event\)/);
+assert.match(auth,/emit\("chat:group:new",event\)/);
+assert.match(chat,/messengerSocket=window\.io\(/);
+assert.match(chat,/messengerSocket\.on\("chat:private:new"/);
+assert.match(chat,/messengerSocket\.on\("chat:group:new"/);
+assert.match(home,/<script src="\/socket\.io\/socket\.io\.js"><\/script>/);
+console.log("ANITOPE MSN realtime wiring: OK");

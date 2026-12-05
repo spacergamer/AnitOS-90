@@ -315,6 +315,7 @@ async function canAccessCampaign(userId,campaignId){
 }
 
 io.on("connection",s=>{
+ if(s.data.userId)s.join("chat:user:"+s.data.userId);
  s.on("system:ping",(_sentAt,ack)=>{if(!allowEvent(s,"system:ping",30,60_000))return;if(typeof ack==="function")ack(Date.now())});
  s.on("room:create",async p=>{
   if(!allowEvent(s,"room:create",3,60_000))return;
