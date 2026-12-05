@@ -644,6 +644,21 @@ async function getIdentity(serverKey){
    await keyStore("readwrite",s=>s.put(saved,"identity"));
   }
   if(saved.accountId&&saved.accountId!==me.id)throw new Error("A identidade E2EE local pertence a outra conta. Ela foi preservada e não será reutilizada.");
+  if(saved.deviceId==="legacy-primary"){
+   const registry=await api("/api/chat/devices");deviceRegistry=registry.devices||[];
+   const legacy=deviceRegistry.find(item=>item.device_id==="legacy-primary"&&item.status==="active");
+   if(!legacy){
+    const recovery=await api("/api/chat/account-vault/recovery").catch(()=>null);
+    if(recovery?.exists){
+     const choice=await msnDialog("Dispositivo original revogado",{
+      description:"O dispositivo original não está mais autorizado. Você pode recuperar a conta com o código EDWARD; isso revogará os dispositivos restantes e cadastrará este navegador novamente.",
+      confirmLabel:"Recuperar conta",cancelLabel:"Cancelar"
+     });
+     if(choice)return recoverAccountVaultDevice(await createLocalDeviceIdentity());
+    }
+    throw new Error("O dispositivo original foi revogado e não há uma recuperação EDWARD disponível.");
+   }
+  }
   if(saved.pendingPairingId)return finishDevicePairing(saved);
   if(saved.deviceId&&saved.deviceId!=="legacy-primary"){
    const registry=await api("/api/chat/devices");deviceRegistry=registry.devices||[];
