@@ -44,6 +44,8 @@ for(const clientFlow of [
   "ANITOPE MSN GROUP HISTORY KEY V1",
   "ANITOPE_MSN_GROUP_HISTORY_ENVELOPE_V1",
   "async function manageChatDevices",
+  "Re-sincronizar histórico?",
+  "A administração e a sincronização do histórico são feitas pelo navegador original.",
   "async function decryptMessage(row)",
   "async function refreshMessages()",
   "privateHistoryEnvelopes",
