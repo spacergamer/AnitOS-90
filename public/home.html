@@ -1024,9 +1024,9 @@ body::after{z-index:10029!important}
       <a class="site-tab" id="navProfileTab" href="/profiles">Perfil</a>
       <a class="site-tab" href="/mailbox">Correio</a>
       <a class="site-tab" id="navFriendsTab" href="/friends">Amigos</a>
-      <a class="site-tab" href="/community">Comunidades</a>
-      <button class="site-tab" type="button" data-nav="campaigns">Campanhas</button>
-      <button class="site-tab" type="button" data-nav="notifications">Notificações</button>
+      <a class="site-tab" href="/community">Comunidades</a>\n      <a class="site-tab" href="/chat">Bate-papo</a>
+      <a class="site-tab" href="/campaigns">Campanhas</a>
+      <a class="site-tab" href="/home?view=notifications">Notificações</a>
     </div>
     <div class="site-nav-group site-nav-right">
       <a class="site-tab" href="/home?open=membership">Seja Membro</a>
@@ -1065,7 +1065,7 @@ body::after{z-index:10029!important}
             <button class="profile-menu-item active" type="button" id="profileHomeButton">perfil</button>
             <button class="profile-menu-item" type="button" data-panel-nav="postagens">postagens</button>
             <button class="profile-menu-item" type="button" data-panel-nav="depoimentos">depoimentos</button>
-            <a class="profile-menu-item" href="#campaignsPanel">campanhas</a>
+            <a class="profile-menu-item" href="/campaigns">campanhas</a>
           </div>
           <div class="profile-menu-section">
             <button class="profile-menu-item" type="button" id="openChatButton">bate-papo</button>
@@ -1250,7 +1250,7 @@ body::after{z-index:10029!important}
         <div class="orkut-box-content">
           <h2>minhas campanhas <span class="count-label" id="campaignCount">(0)</span></h2>
           <div id="campaignList" class="campaign-list"><p class="empty-state">carregando campanhas...</p></div>
-          <div class="widget-actions"><a href="/home">ver todas</a><button type="button" data-panel-nav="gerenciar campanhas">gerenciar</button></div>
+          <div class="widget-actions"><a href="/campaigns">ver todas</a><button type="button" data-panel-nav="gerenciar campanhas">gerenciar</button></div>
         </div>
       </section>
     </div>
@@ -2372,7 +2372,7 @@ async function loadOwnCampaigns(){
 loadOwnCampaigns();
 (async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;renderDemoFriends();loadMonthlySummary();pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\/profiles\/([^/]+)\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");if(requestedView==="mail"){location.replace("/mailbox");return;}showDashboardView(requestedView==="profile"?"about":requestedView==="posts"?"posts":requestedView==="friends"?"friends":"home");}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
 </script>
-  <script src="/moderation.js" defer></script>
+  <script src="/moderation.js" defer></script>\n  <script src="/global-nav.js" defer></script>
 
 
 <script src="/socket.io/socket.io.js"></script>
