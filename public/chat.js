@@ -1,7 +1,7 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
 const enc=new TextEncoder(),dec=new TextDecoder();
-let me=null,contacts=[],groups=[],activeGroup=null,activeGroupMembers=[],activeGlobal=false,globalMembers=[],active=null,identity=null,deviceRegistry=[],privateHistoryEnvelopes=new Map(),conversationRows=[],pollTimer=null,contactTimer=null,groupTimer=null,messengerSocket=null;
+let me=null,contacts=[],groups=[],activeGroup=null,activeGroupMembers=[],activeGlobal=false,globalMembers=[],active=null,identity=null,deviceRegistry=[],privateHistoryEnvelopes=new Map(),groupHistoryEnvelopes=new Map(),conversationRows=[],pollTimer=null,contactTimer=null,groupTimer=null,messengerSocket=null;
 const b64u={
  encode(buffer){return btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");},
  decode(value){const s=String(value).replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));}
@@ -128,6 +128,67 @@ async function createPrivateHistoryEnvelope(row,rawKey,targetDeviceId,targetPubl
  const document={action:"ANITOPE_MSN_PRIVATE_HISTORY_ENVELOPE_V1",userId:me.id,messageId:row.id,targetDeviceId,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext)};
  const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(stableJson(document))));
  return {messageId:row.id,version:1,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext),signature};
+}
+async function deriveGroupHistoryWrapKey(privateKey,publicJwk,messageId){
+ const publicKey=await crypto.subtle.importKey("jwk",publicJwk,{name:"ECDH",namedCurve:"P-256"},false,[]);
+ const bits=await crypto.subtle.deriveBits({name:"ECDH",public:publicKey},privateKey,256);
+ const material=await crypto.subtle.importKey("raw",bits,"HKDF",false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:enc.encode(messageId),info:enc.encode("ANITOPE MSN GROUP HISTORY KEY V1")},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+async function extractGroupContentKey(row,groupId,members){
+ const p=row.payload;
+ if(!p||p.version!==2||p.groupId!==groupId)throw new Error("Formato de grupo não suportado.");
+ const sender=members.find(member=>member.id===row.sender_id);
+ if(!sender?.signing_jwk||!p.senderSignature)throw new Error("Assinatura do remetente ausente.");
+ const verifyKey=await crypto.subtle.importKey("jwk",sender.signing_jwk,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
+ const valid=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},verifyKey,b64u.decode(p.senderSignature),enc.encode(groupSignedPayload(p,row.sender_id)));
+ if(!valid)throw new Error("Assinatura da mensagem de grupo inválida.");
+ const recipient=p.recipients.find(item=>item.userId===me.id);
+ if(!recipient)throw new Error("A mensagem não foi criptografada para esta conta.");
+ const wrapKey=await deriveGroupWrapKey(identity.privateKey,p.ephemeralPublicKey,groupId);
+ return crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(recipient.wrapIv)},wrapKey,b64u.decode(recipient.wrappedKey));
+}
+async function createGroupHistoryEnvelope(row,groupId,rawKey,targetDeviceId,targetPublicJwk){
+ const ephemeral=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
+ const ephemeralPublicKey=await crypto.subtle.exportKey("jwk",ephemeral.publicKey);
+ const wrapKey=await deriveGroupHistoryWrapKey(ephemeral.privateKey,targetPublicJwk,row.id);
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},wrapKey,rawKey);
+ const document={action:"ANITOPE_MSN_GROUP_HISTORY_ENVELOPE_V1",userId:me.id,groupId,messageId:row.id,targetDeviceId,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext)};
+ const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(stableJson(document))));
+ return {messageId:row.id,version:1,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext),signature};
+}
+async function syncGroupHistoryToDevice(pairing,targetDeviceId){
+ const targetPublicJwk=pairing.public_jwk;
+ let saved=0,skipped=0;
+ for(let index=0;index<groups.length;index++){
+  const group=groups[index];
+  let details,messages;
+  try{
+   details=await api("/api/chat/groups/"+encodeURIComponent(group.id));
+   messages=await api("/api/chat/groups/"+encodeURIComponent(group.id)+"/messages");
+  }catch{skipped++;continue;}
+  const members=details.members||[],batch=[];
+  for(const row of messages.messages||[]){
+   try{
+    const rawKey=await extractGroupContentKey(row,group.id,members);
+    batch.push(await createGroupHistoryEnvelope(row,group.id,rawKey,targetDeviceId,targetPublicJwk));
+   }catch{skipped++;}
+  }
+  for(let offset=0;offset<batch.length;offset+=50){
+   const envelopes=batch.slice(offset,offset+50);
+   await api("/api/chat/device-envelopes/groups/"+encodeURIComponent(group.id),{method:"POST",body:JSON.stringify({deviceId:targetDeviceId,sourceDeviceId:identity.deviceId,envelopes})});
+   saved+=envelopes.length;
+   showNotice("Sincronizando histórico de grupos: "+saved+" mensagens preparadas. Grupo "+(index+1)+"/"+groups.length+".");
+   await new Promise(resolve=>setTimeout(resolve,3200));
+  }
+ }
+ showNotice("Histórico de grupos preparado: "+saved+" mensagens. "+skipped+" mensagens não puderam ser reprocessadas.");
+}
+async function syncAllHistoryToDevice(pairing,targetDeviceId){
+ await syncPrivateHistoryToDevice(pairing,targetDeviceId);
+ await syncGroupHistoryToDevice(pairing,targetDeviceId);
+ showNotice("Histórico privado e de grupos preparado para "+pairing.label+".");
 }
 async function syncPrivateHistoryToDevice(pairing,targetDeviceId){
  const targetPublicJwk=pairing.public_jwk;
