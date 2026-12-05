@@ -321,34 +321,52 @@ async function ensureAccountVault(saved=identity){
   const document={action:"ANITOPE_ACCOUNT_VAULT_BOOTSTRAP_V1",userId:me.id,deviceId:saved.deviceId,keyVersion:1,recoveryWrap,deviceEnvelope};
   const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},saved.signingPrivateKey,enc.encode(stableJson(document))));
   await api("/api/chat/account-vault/bootstrap",{method:"POST",body:JSON.stringify({deviceId:saved.deviceId,keyVersion:1,recoveryWrap,deviceEnvelope,signature})});
-  saved.archiveKey=await crypto.subtle.importKey("raw",rawKey,{name:"AES-GCM"},true,["encrypt","decrypt"]);
-  saved.archiveKeyVersion=1;
+  const key=await crypto.subtle.importKey("raw",rawKey,{name:"AES-GCM"},true,["encrypt","decrypt"]);
+  saved.archiveKeys=[{version:1,key}];saved.archiveKey=key;saved.archiveKeyVersion=1;
   await keyStore("readwrite",store=>store.put(saved,"identity"));
   return saved.archiveKey;
  }
- const keyVersion=data.keyVersion;
- if(saved.archiveKey&&saved.archiveKeyVersion===keyVersion){
-  if(!data.deviceEnvelope){const raw=await crypto.subtle.exportKey("raw",saved.archiveKey);await saveVaultDeviceEnvelope(saved,keyVersion,raw);}
-  return saved.archiveKey;
+ const versions=data.keyVersions||[{keyVersion:data.keyVersion,recoveryWrap:data.recoveryWrap,deviceEnvelope:data.deviceEnvelope}];
+ const known=new Map((saved.archiveKeys||[]).map(item=>[item.version,item.key]));
+ if(saved.archiveKey&&Number.isSafeInteger(saved.archiveKeyVersion))known.set(saved.archiveKeyVersion,saved.archiveKey);
+ let recoveryCode=null;
+ for(const version of versions){
+  if(known.has(version.keyVersion)){
+   if(!version.deviceEnvelope)await saveVaultDeviceEnvelope(saved,version.keyVersion,await crypto.subtle.exportKey("raw",known.get(version.keyVersion)));
+   continue;
+  }
+  let rawKey;
+  if(version.deviceEnvelope){
+   rawKey=await openVaultDeviceEnvelope(version.deviceEnvelope,saved.privateKey,me.id,version.keyVersion);
+  }else{
+   if(!recoveryCode){
+    const response=await msnDialog("Recuperar Account Vault",{
+     description:"Este dispositivo não possui todos os envelopes de chave. Informe o código de recuperação da conta. O mesmo código recupera todas as épocas do arquivo.",
+     fields:[{name:"recoveryCode",label:"Código de recuperação",required:true,maxLength:100}],
+     confirmLabel:"Recuperar"
+    });
+    if(!response?.recoveryCode)throw new Error("A recuperação do Account Vault foi cancelada.");
+    recoveryCode=response.recoveryCode.trim();
+   }
+   try{rawKey=await openVaultRecoveryWrap(version.recoveryWrap,recoveryCode);}
+   catch{throw new Error("Código de recuperação incorreto ou arquivo de recuperação inválido.");}
+  }
+  const key=await crypto.subtle.importKey("raw",rawKey,{name:"AES-GCM"},true,["encrypt","decrypt"]);
+  known.set(version.keyVersion,key);
+  if(!version.deviceEnvelope)await saveVaultDeviceEnvelope(saved,version.keyVersion,rawKey);
  }
- let rawKey;
- if(data.deviceEnvelope){
-  rawKey=await openVaultDeviceEnvelope(data.deviceEnvelope,saved.privateKey,me.id,keyVersion);
- }else{
-  const response=await msnDialog("Recuperar Account Vault",{
-   description:"Este dispositivo não possui um envelope local. Informe o código de recuperação da conta.",
-   fields:[{name:"recoveryCode",label:"Código de recuperação",required:true,maxLength:100}],
-   confirmLabel:"Recuperar"
-  });
-  if(!response?.recoveryCode)throw new Error("A recuperação do Account Vault foi cancelada.");
-  try{rawKey=await openVaultRecoveryWrap(data.recoveryWrap,response.recoveryCode.trim());}
-  catch{throw new Error("Código de recuperação incorreto ou arquivo de recuperação inválido.");}
-  await saveVaultDeviceEnvelope(saved,keyVersion,rawKey);
- }
- saved.archiveKey=await crypto.subtle.importKey("raw",rawKey,{name:"AES-GCM"},true,["encrypt","decrypt"]);
- saved.archiveKeyVersion=keyVersion;
+ saved.archiveKeys=[...known.entries()].sort((a,b)=>a[0]-b[0]).map(([version,key])=>({version,key}));
+ const current=known.get(data.keyVersion);
+ if(!current)throw new Error("A época atual do Account Vault não pôde ser recuperada.");
+ saved.archiveKey=current;saved.archiveKeyVersion=data.keyVersion;
  await keyStore("readwrite",store=>store.put(saved,"identity"));
  return saved.archiveKey;
+}
+function archiveKeyForVersion(version){
+ const found=(identity?.archiveKeys||[]).find(item=>item.version===version);
+ if(found)return found.key;
+ if(identity?.archiveKeyVersion===version)return identity.archiveKey;
+ return null;
 }
 async function createAccountArchiveEnvelope(messageId,rawKey,groupId=null){
  const keyVersion=identity.archiveKeyVersion,iv=crypto.getRandomValues(new Uint8Array(12));
@@ -362,7 +380,9 @@ async function createAccountArchiveEnvelope(messageId,rawKey,groupId=null){
 async function openAccountArchiveEnvelope(item,messageId,groupId=null){
  const envelope=item.envelope,scope=groupId?"GROUP|"+groupId:"PRIVATE";
  const aad="ANITOPE ACCOUNT VAULT MESSAGE KEY V1|"+me.id+"|"+scope+"|"+messageId+"|"+item.key_version;
- return crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(envelope.iv),additionalData:enc.encode(aad)},identity.archiveKey,b64u.decode(envelope.ciphertext));
+ const key=archiveKeyForVersion(item.key_version);
+ if(!key)throw new Error("A chave da época "+item.key_version+" do Account Vault não está disponível.");
+ return crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(envelope.iv),additionalData:enc.encode(aad)},key,b64u.decode(envelope.ciphertext));
 }
 async function archivePrivateContentKey(row,rawKey){
  if(privateArchiveEnvelopes.has(row.id))return;
@@ -405,8 +425,14 @@ async function finishDevicePairing(saved){
    const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(transfer.iv)},wrapKey,b64u.decode(transfer.ciphertext));
    const proof=JSON.parse(dec.decode(clear));
    if(proof.version!==1||proof.pairingId!==pairingId||proof.nonce!==pairing.nonce||proof.importHistory!==(pairing.import_history===true))throw new Error("A confirmação criptográfica do pareamento não corresponde a esta solicitação.");
-   if(typeof proof.archiveKey!=="string"||!Number.isSafeInteger(proof.archiveKeyVersion)||proof.archiveKeyVersion<1)throw new Error("O dispositivo original não transferiu a chave do Account Vault.");
-   saved.archiveKey=await crypto.subtle.importKey("raw",b64u.decode(proof.archiveKey),{name:"AES-GCM"},true,["encrypt","decrypt"]);
+   if(typeof proof.archiveKey!=="string"||!Number.isSafeInteger(proof.archiveKeyVersion)||proof.archiveKeyVersion<1||!Array.isArray(proof.archiveKeys))throw new Error("O dispositivo original não transferiu as chaves do Account Vault.");
+   saved.archiveKeys=[];
+   for(const item of proof.archiveKeys){
+    if(!Number.isSafeInteger(item.version)||item.version<1||typeof item.key!=="string")throw new Error("Uma época transferida do Account Vault é inválida.");
+    saved.archiveKeys.push({version:item.version,key:await crypto.subtle.importKey("raw",b64u.decode(item.key),{name:"AES-GCM"},true,["encrypt","decrypt"])});
+   }
+   saved.archiveKey=saved.archiveKeys.find(item=>item.version===proof.archiveKeyVersion)?.key;
+   if(!saved.archiveKey)throw new Error("A época atual do Account Vault não foi transferida.");
    saved.archiveKeyVersion=proof.archiveKeyVersion;
    saved.importHistory=proof.importHistory===true;
    const expected=await fingerprint(saved.publicKey,saved.signingPublicKey);
@@ -415,7 +441,7 @@ async function finishDevicePairing(saved){
    delete saved.pendingPairingId;
    const registry=await api("/api/chat/devices");deviceRegistry=registry.devices||[];
    await keyStore("readwrite",s=>s.put(saved,"identity"));
-   await saveVaultDeviceEnvelope(saved,saved.archiveKeyVersion,await crypto.subtle.exportKey("raw",saved.archiveKey));
+   for(const item of saved.archiveKeys)await saveVaultDeviceEnvelope(saved,item.version,await crypto.subtle.exportKey("raw",item.key));
    hideNotice();
    return saved;
   }
@@ -440,7 +466,11 @@ async function approvePendingDevice(pairing,deviceId){
  const ephemeralPublicKey=await crypto.subtle.exportKey("jwk",ephemeral.publicKey);
  const wrapKey=await deriveDeviceTransferKey(ephemeral.privateKey,pairing.public_jwk,pairing.id);
  const iv=crypto.getRandomValues(new Uint8Array(12));
- const proof={version:1,pairingId:pairing.id,nonce:pairing.nonce,importHistory:pairing.import_history===true,archiveKey,archiveKeyVersion,approvedAt:new Date().toISOString()};
+ const archiveKeys=[];
+ const keyMap=new Map((identity.archiveKeys||[]).map(item=>[item.version,item.key]));
+ keyMap.set(archiveKeyVersion,identity.archiveKey);
+ for(const [version,key] of [...keyMap.entries()].sort((a,b)=>a[0]-b[0]))archiveKeys.push({version,key:b64u.encode(await crypto.subtle.exportKey("raw",key))});
+ const proof={version:1,pairingId:pairing.id,nonce:pairing.nonce,importHistory:pairing.import_history===true,archiveKey,archiveKeyVersion,archiveKeys,approvedAt:new Date().toISOString()};
  const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},wrapKey,enc.encode(JSON.stringify(proof)));
  const encryptedTransfer={version:1,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext)};
  const encryptedTransferHash=[...new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(stableJson(encryptedTransfer))))].map(v=>v.toString(16).padStart(2,"0")).join("");
