@@ -1530,6 +1530,7 @@ function registerAuthRoutes(app, express, db) {
       const client=await db.connect();
       try{
         await client.query("BEGIN");
+        await client.query("SELECT id FROM anitos_users WHERE id=$1 FOR UPDATE",[req.user.id]);
         const signer=await client.query("SELECT signing_jwk,status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 FOR SHARE",[req.user.id,deviceId]);
         if(!signer.rows[0]||signer.rows[0].status!=="active"||!signer.rows[0].signing_jwk){await client.query("ROLLBACK");return sendError(res,403,"O dispositivo solicitante não está ativo.");}
         const existing=await client.query("SELECT key_version FROM anitos_chat_account_vault_key_versions WHERE user_id=$1 ORDER BY key_version FOR UPDATE",[req.user.id]);
