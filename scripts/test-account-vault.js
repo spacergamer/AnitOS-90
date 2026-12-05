@@ -60,6 +60,7 @@ for (const route of [
   'app.get("/api/chat/account-vault/recovery"',
   'app.post("/api/chat/account-vault/recover-device"',
   'app.post("/api/chat/account-vault/bootstrap"',
+  'app.post("/api/chat/account-vault/password-wraps"',
   'app.post("/api/chat/account-vault/device-envelope"',
   'app.post("/api/chat/account-vault/rotate"',
   'app.post("/api/chat/account-vault/archive/private"',
