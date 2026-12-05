@@ -115,6 +115,20 @@ Private and group message content keys receive separate account-specific archive
 - Losing every device is recoverable only if the user still has the recovery code. If both all devices and the recovery code are lost, the archive is cryptographically unrecoverable.
 - The server cannot reset, reconstruct, or email the recovery code.
 
-### Foundation status
+### Implementation status
 
-This commit adds the versioned persistence model and strict server-side validation/signature primitives. Client bootstrap, recovery-code UX, archive-envelope backfill, new-message archive sidecars, and mandatory rotation during revocation are subsequent integration steps. The existing device-assisted history import remains unchanged until those steps are wired and tested.
+The Account Vault integration now includes:
+
+- Client-generated 256-bit archive keys with device-specific ECDH envelopes.
+- A one-time recovery code wrapping every key epoch with PBKDF2-SHA-256 (600,000 iterations) and AES-256-GCM.
+- Device pairing that transfers all archive-key epochs only inside the authenticated encrypted transfer.
+- Recovery enrollment after total device loss. The recovery flow creates a new key epoch, enrolls a new device, and revokes previously registered devices.
+- Account-specific private and group archive envelopes for decrypted message content keys.
+- Backfill of archive envelopes during history transfer and automatic archival as messages are decrypted.
+- Signed rotation before device revocation. Previous epochs remain available to preserve old history.
+
+The server stores only encrypted wraps, public keys, signatures, and opaque message-key envelopes. It never receives archive keys or recovery codes in plaintext.
+
+### Remaining validation
+
+Real two-browser interoperability tests, PostgreSQL migration/transaction testing, interrupted bulk-history recovery, and broader security review are still required before production release. The implementation PR remains a draft until those checks pass.
