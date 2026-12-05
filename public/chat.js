@@ -1,7 +1,7 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
 const enc=new TextEncoder(),dec=new TextDecoder();
-let me=null,contacts=[],groups=[],activeGroup=null,activeGroupMembers=[],activeGlobal=false,globalMembers=[],active=null,conversationSwitchToken=0,identity=null,privateMessagingInit=null,messengerReadyResolve=null,messengerReady=new Promise(resolve=>{messengerReadyResolve=resolve;}),deviceRegistry=[],privateHistoryEnvelopes=new Map(),groupHistoryEnvelopes=new Map(),privateArchiveEnvelopes=new Map(),groupArchiveEnvelopes=new Map(),pendingPrivateArchive=new Map(),pendingGroupArchive=new Map(),conversationRows=[],pollTimer=null,contactTimer=null,groupTimer=null,messengerSocket=null;
+let me=null,contacts=[],groups=[],activeGroup=null,activeGroupMembers=[],activeGlobal=false,globalMembers=[],active=null,conversationSwitchToken=0,identity=null,privateMessagingInit=null,deviceHeartbeatTimer=null,messengerReadyResolve=null,messengerReady=new Promise(resolve=>{messengerReadyResolve=resolve;}),deviceRegistry=[],privateHistoryEnvelopes=new Map(),groupHistoryEnvelopes=new Map(),privateArchiveEnvelopes=new Map(),groupArchiveEnvelopes=new Map(),pendingPrivateArchive=new Map(),pendingGroupArchive=new Map(),conversationRows=[],pollTimer=null,contactTimer=null,groupTimer=null,messengerSocket=null;
 const b64u={
  encode(buffer){return btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");},
  decode(value){const s=String(value).replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));}
@@ -1377,6 +1377,9 @@ async function initializePrivateMessaging(){
    const mine=await api("/api/chat/keys/me");
    identity=await getIdentity(mine.publicKey?{publicKey:mine.publicKey,signingPublicKey:mine.signingPublicKey,fingerprint:mine.fingerprint}:null);
    await ensureAccountVault(identity);
+   const deviceRegistryData=await api("/api/chat/devices?deviceId="+encodeURIComponent(identity.deviceId));
+   deviceRegistry=deviceRegistryData.devices||[];
+   if(!deviceHeartbeatTimer)deviceHeartbeatTimer=setInterval(()=>{if(identity?.deviceId)void api("/api/chat/devices?deviceId="+encodeURIComponent(identity.deviceId)).catch(()=>{});},60_000);
    setupDeviceControls();
    void archiveAllAccountHistory().catch(error=>showNotice("A preparação do arquivo EDWARD será retomada: "+error.message,true));
    if(activeGroup)await openGroup(activeGroup);
@@ -1408,6 +1411,6 @@ async function start(){
  }catch(err){showNotice(err.message,true);$("connectionStatus").textContent="Mensagens não disponíveis";}
  finally{messengerReadyResolve?.();}
 }
-window.addEventListener("beforeunload",()=>{clearInterval(pollTimer);clearInterval(contactTimer);clearInterval(groupTimer);});
+window.addEventListener("beforeunload",()=>{clearInterval(pollTimer);clearInterval(contactTimer);clearInterval(groupTimer);clearInterval(deviceHeartbeatTimer);});
 start();
 })();
