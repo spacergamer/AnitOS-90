@@ -24,3 +24,6 @@ const vault=fs.readFileSync("migrations/20261205_anitope_account_vault.sql","utf
 assert.ok(vault.includes("REFERENCES anitos_chat_devices(user_id, device_id)"),"Account Vault migration must run after device registry creation");
 assert.ok(vault.includes("REFERENCES anitos_chat_group_messages(id)"),"Account Vault migration must run after group message table creation");
 assert.ok(vault.includes("DEFERRABLE INITIALLY DEFERRED"),"Vault current key-version reference must allow atomic bootstrap");
+
+const vaultRecovery=fs.readFileSync("migrations/20261205_anitope_account_vault_recovery.sql","utf8");
+assert.ok(vaultRecovery.includes("ADD COLUMN IF NOT EXISTS recovery_verifier text"),"Total-device-loss recovery needs a persisted verifier");
