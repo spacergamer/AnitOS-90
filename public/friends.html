@@ -228,8 +228,7 @@ async function selectFriendsTab(tab){
         !details.profession&&details.sector?"Setor: "+details.sector:""
       ].filter(Boolean);
       const information=document.createElement("div");information.className="album-details";
-      information.textContent=info.length?info.join("
-"):"Informações do perfil ainda não adicionadas.";
+      information.textContent=info.length?info.join("\\n"):"Informações do perfil ainda não adicionadas.";
       copy.append(link,handle,information);
       if(view==="received"||view==="blocked"){
         const actions=document.createElement("div");actions.className="album-actions";
@@ -272,8 +271,7 @@ document.getElementById("friendsAlbum").addEventListener("click",async event=>{
   document.getElementById("profileAvatar").src=user.profilePhoto||"data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#008080"/><circle cx="48" cy="34" r="17" fill="#000080"/><path d="M15 90c3-23 15-35 33-35s30 12 33 35" fill="#000080"/></svg>');
   const d=user.profileDetails||{};
   const extra=[d.country?"Nacionalidade: "+d.country:"",d.gender&&d.gender!=="Não exibir"?"Gênero: "+d.gender:"",d.profession?"Profissão: "+d.profession:d.sector?"Setor: "+d.sector:""].filter(Boolean);
-  document.getElementById("profileExtra").textContent=extra.join("
-");
+  document.getElementById("profileExtra").textContent=extra.join("\\n");
 }catch(e){if(e.status===401){location.replace("/login.html");return}const n=document.getElementById("friendsStatus");n.hidden=false;n.textContent="Não foi possível confirmar sua sessão: "+e.message}})();
 document.getElementById("profileHomeButton").addEventListener("click",()=>{location.href="/profiles";});
 document.getElementById("openProfileEditor").addEventListener("click",()=>{location.href="/profiles?view=edit";});
