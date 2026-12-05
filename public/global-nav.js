@@ -7,10 +7,13 @@ function addMessengerControls(){
   let actions=header.querySelector(".mobile-header-actions");
   if(!actions){actions=document.createElement("div");actions.className="mobile-header-actions";actions.setAttribute("aria-label","Atalhos");header.append(actions);}
   if(!document.getElementById("openChatHeaderButton")){
+   const oldLink=actions.querySelector('a[href="/chat"]');
    const button=document.createElement("button");
-   button.type="button";button.id="openChatHeaderButton";button.setAttribute("aria-label","Abrir Anitope Live Messenger");button.title="Bate-papo";
-   button.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>';
-   actions.prepend(button);
+   button.type="button";button.id="openChatHeaderButton";button.className="messenger-header-button";
+   button.setAttribute("aria-label","Abrir Anitope Live Messenger");button.title="Bate-papo";
+   button.innerHTML=oldLink?.innerHTML||'<svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>';
+   button.style.cssText="display:grid;place-items:center;width:30px;height:32px;padding:0;border:0;background:transparent;color:inherit;cursor:pointer";
+   if(oldLink)oldLink.replaceWith(button);else actions.prepend(button);
   }
  }
  const nav=document.querySelector(".site-nav .site-nav-left");
