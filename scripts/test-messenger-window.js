@@ -9,7 +9,7 @@ const chat = fs.readFileSync("public/chat.js", "utf8");
 // An !important inset overrides the drag handler's inline left/top updates.
 assert.doesNotMatch(styles, /position:fixed!important;z-index:10020!important;inset:[^;]*!important/,
   "desktop !important inset must not lock the window position");
-assert.match(styles, /\.anitope-chat-window\{[^}]*right:28px;bottom:24px/s,
+assert.match(styles, /\.anitope-chat-window\s*\{[^}]*right:28px;bottom:24px/s,
   "initial desktop position must still be defined");
 assert.match(chat, /function setupMessengerWindow\(\)/);
 assert.ok(chat.includes("function renderContacts(") || chat.includes("async function renderContacts("), "renderContacts must be present before Messenger startup");
