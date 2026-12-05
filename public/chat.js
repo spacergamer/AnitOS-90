@@ -439,6 +439,12 @@ async function encryptMessage(text,contact){
 }
 async function decryptMessage(row){
  const p=row.payload,own=row.sender_id===me.id;
+ if(p?.version===3){
+  const raw=await extractPrivateContentKey(row,active);
+  const contentKey=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);
+  const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(p.iv)},contentKey,b64u.decode(p.ciphertext));
+  return dec.decode(clear);
+ }
  const primary=deviceRegistry.find(device=>device.device_id==="legacy-primary"&&device.status==="active");
  const senderSigningKey=own?(identity.deviceId==="legacy-primary"?identity.signingPublicKey:primary?.signing_jwk):active.signingPublicKey;
  if(!senderSigningKey||!p.senderSignature)throw new Error("Assinatura digital ausente.");
