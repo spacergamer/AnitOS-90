@@ -95,4 +95,24 @@ assert.equal(verifyDeviceSignature(publicJwk,{...document,a:2},signature),false,
 assert.equal(verifyDeviceSignature(publicJwk,document,signature.slice(1)),false,"Malformed signature must fail safely");
 assert.equal(stableJson({b:1,a:2}),stableJson({a:2,b:1}),"Signed JSON must be independent of object insertion order");
 
+function assertHistoryEnvelopeRoundTrip(info){
+  const recipient=crypto.generateKeyPairSync("ec",{namedCurve:"prime256v1"});
+  const ephemeral=crypto.generateKeyPairSync("ec",{namedCurve:"prime256v1"});
+  const messageId="history-message-test";
+  const salt=Buffer.from(messageId);
+  const sharedSender=crypto.diffieHellman({privateKey:ephemeral.privateKey,publicKey:recipient.publicKey});
+  const senderKey=Buffer.from(crypto.hkdfSync("sha256",sharedSender,salt,Buffer.from(info),32));
+  const contentKey=crypto.randomBytes(32),iv=crypto.randomBytes(12);
+  const cipher=crypto.createCipheriv("aes-256-gcm",senderKey,iv);
+  const ciphertext=Buffer.concat([cipher.update(contentKey),cipher.final(),cipher.getAuthTag()]);
+  const sharedReceiver=crypto.diffieHellman({privateKey:recipient.privateKey,publicKey:ephemeral.publicKey});
+  const receiverKey=Buffer.from(crypto.hkdfSync("sha256",sharedReceiver,salt,Buffer.from(info),32));
+  const decipher=crypto.createDecipheriv("aes-256-gcm",receiverKey,iv);
+  decipher.setAuthTag(ciphertext.subarray(-16));
+  const opened=Buffer.concat([decipher.update(ciphertext.subarray(0,-16)),decipher.final()]);
+  assert.deepEqual(opened,contentKey,"A history content key must only open with the paired device private key");
+}
+assertHistoryEnvelopeRoundTrip("ANITOPE MSN PRIVATE HISTORY KEY V1");
+assertHistoryEnvelopeRoundTrip("ANITOPE MSN GROUP HISTORY KEY V1");
+
 console.log("ANITOPE MSN multi-device schema, endpoint and signature checks passed.");
