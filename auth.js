@@ -1441,8 +1441,8 @@ function registerAuthRoutes(app, express, db) {
         if(activeCount.rows[0].total>=8){await client.query("ROLLBACK");return sendError(res,409,"Esta conta já atingiu o limite de oito dispositivos ativos.");}
         const newDeviceId=crypto.randomUUID();
         const inserted=await client.query(
-          "INSERT INTO anitos_chat_devices(user_id,device_id,label,public_jwk,signing_jwk,fingerprint) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(user_id,device_id) DO NOTHING RETURNING device_id",
-          [req.user.id,newDeviceId,pairing.label,JSON.stringify(pairing.public_jwk),JSON.stringify(pairing.signing_jwk),pairing.fingerprint]
+          "INSERT INTO anitos_chat_devices(user_id,device_id,label,public_jwk,signing_jwk,fingerprint,history_import_enabled) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(user_id,device_id) DO NOTHING RETURNING device_id",
+          [req.user.id,newDeviceId,pairing.label,JSON.stringify(pairing.public_jwk),JSON.stringify(pairing.signing_jwk),pairing.fingerprint,pairing.import_history===true]
         );
         if(!inserted.rows.length){await client.query("ROLLBACK");return sendError(res,409,"Este dispositivo já foi cadastrado.");}
         await client.query(
@@ -1572,7 +1572,7 @@ function registerAuthRoutes(app, express, db) {
         const document={action:"ANITOPE_ACCOUNT_VAULT_RECOVER_DEVICE_V1",userId:req.user.id,deviceId,publicKey,signingPublicKey,label,fingerprint,expectedKeyVersion,keyVersion,recoveryProof,nextRecoveryProof,recoveryWrap,deviceEnvelopes};
         if(!verifyVaultSignature(signingPublicKey,document,signature)){await client.query("ROLLBACK");return sendError(res,403,"A assinatura de recuperação do novo dispositivo é inválida.");}
         await client.query("UPDATE anitos_chat_devices SET status='revoked',revoked_at=now() WHERE user_id=$1 AND status='active'",[req.user.id]);
-        const inserted=await client.query("INSERT INTO anitos_chat_devices(user_id,device_id,label,public_jwk,signing_jwk,fingerprint) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(user_id,device_id) DO NOTHING RETURNING device_id",[req.user.id,deviceId,label,JSON.stringify(publicKey),JSON.stringify(signingPublicKey),fingerprint]);
+        const inserted=await client.query("INSERT INTO anitos_chat_devices(user_id,device_id,label,public_jwk,signing_jwk,fingerprint,history_import_enabled) VALUES($1,$2,$3,$4,$5,$6,true) ON CONFLICT(user_id,device_id) DO NOTHING RETURNING device_id",[req.user.id,deviceId,label,JSON.stringify(publicKey),JSON.stringify(signingPublicKey),fingerprint]);
         if(!inserted.rows.length){await client.query("ROLLBACK");return sendError(res,409,"O novo dispositivo já está cadastrado.");}
         await client.query("INSERT INTO anitos_chat_account_vault_key_versions(user_id,key_version,recovery_wrap) VALUES($1,$2,$3)",[req.user.id,keyVersion,JSON.stringify(recoveryWrap)]);
         for(const item of deviceEnvelopes)await client.query("INSERT INTO anitos_chat_account_vault_device_envelopes(user_id,device_id,key_version,envelope) VALUES($1,$2,$3,$4)",[req.user.id,deviceId,item.keyVersion,JSON.stringify(item.envelope)]);
@@ -1678,13 +1678,15 @@ function registerAuthRoutes(app, express, db) {
     }catch(err){console.error("[chat] Falha ao salvar arquivo privado:",err.message);return sendError(res,500,"Não foi possível salvar os envelopes do arquivo privado.");}
   });
 
-  app.get("/api/chat/account-vault/archive/private/:username",requireAuth,async(req,res)=>{
+  app.get("/api/chat/account-vault/archive/private/:username/:deviceId",requireAuth,async(req,res)=>{
     try{
       const target=await findSocialUser(req.params.username);
       if(!target||target.id===req.user.id)return sendError(res,404,"Conversa não encontrada.");
       const relation=await getFriendship(req.user.id,target.id);
       if(!relation||relation.status!=="accepted")return sendError(res,403,"O histórico está disponível somente entre amigos.");
-      const result=await db.query("SELECT e.message_id,e.key_version,e.envelope FROM anitos_chat_message_archive_envelopes e JOIN anitos_chat_messages m ON m.id=e.message_id WHERE e.user_id=$1 AND ((m.sender_id=$1 AND m.recipient_id=$2) OR (m.sender_id=$2 AND m.recipient_id=$1)) ORDER BY m.created_at ASC,e.key_version ASC",[req.user.id,target.id]);
+      const device=await db.query("SELECT history_import_enabled,created_at FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 AND status='active'",[req.user.id,req.params.deviceId]);
+      if(!device.rows.length)return sendError(res,403,"Este dispositivo não está ativo.");
+      const result=await db.query("SELECT e.message_id,e.key_version,e.envelope FROM anitos_chat_message_archive_envelopes e JOIN anitos_chat_messages m ON m.id=e.message_id WHERE e.user_id=$1 AND ((m.sender_id=$1 AND m.recipient_id=$2) OR (m.sender_id=$2 AND m.recipient_id=$1)) AND ($4::boolean=true OR m.created_at>=$3) ORDER BY m.created_at ASC,e.key_version ASC",[req.user.id,target.id,device.rows[0].created_at,device.rows[0].history_import_enabled]);
       return res.json({envelopes:result.rows});
     }catch(err){console.error("[chat] Falha ao carregar arquivo privado:",err.message);return sendError(res,500,"Não foi possível carregar o arquivo privado.");}
   });
@@ -1720,11 +1722,13 @@ function registerAuthRoutes(app, express, db) {
     }catch(err){console.error("[chat] Falha ao salvar arquivo de grupo:",err.message);return sendError(res,500,"Não foi possível salvar os envelopes do arquivo do grupo.");}
   });
 
-  app.get("/api/chat/account-vault/archive/groups/:groupId",requireAuth,async(req,res)=>{
+  app.get("/api/chat/account-vault/archive/groups/:groupId/:deviceId",requireAuth,async(req,res)=>{
     try{
       const member=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.groupId,req.user.id]);
       if(!member.rows.length)return sendError(res,404,"Grupo não encontrado.");
-      const result=await db.query("SELECT e.message_id,e.key_version,e.envelope FROM anitos_chat_group_message_archive_envelopes e JOIN anitos_chat_group_messages m ON m.id=e.message_id WHERE e.user_id=$1 AND m.group_id=$2 ORDER BY m.created_at ASC,e.key_version ASC",[req.user.id,req.params.groupId]);
+      const device=await db.query("SELECT history_import_enabled,created_at FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 AND status='active'",[req.user.id,req.params.deviceId]);
+      if(!device.rows.length)return sendError(res,403,"Este dispositivo não está ativo.");
+      const result=await db.query("SELECT e.message_id,e.key_version,e.envelope FROM anitos_chat_group_message_archive_envelopes e JOIN anitos_chat_group_messages m ON m.id=e.message_id WHERE e.user_id=$1 AND m.group_id=$2 AND ($4::boolean=true OR m.created_at>=$3) ORDER BY m.created_at ASC,e.key_version ASC",[req.user.id,req.params.groupId,device.rows[0].created_at,device.rows[0].history_import_enabled]);
       return res.json({envelopes:result.rows});
     }catch(err){console.error("[chat] Falha ao carregar arquivo de grupo:",err.message);return sendError(res,500,"Não foi possível carregar o arquivo do grupo.");}
   });
