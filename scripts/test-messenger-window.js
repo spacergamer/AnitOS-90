@@ -43,6 +43,17 @@ assert.match(home, /#restoreChatWindow\.restore-bar\.is-visible\{display:flex!im
 assert.match(home, /id="restoreChatWindow" class="restore-bar" aria-hidden="true"/,
   "restore bar must start hidden without relying on the HTML hidden attribute");
 
+const startBlockEnd = chat.indexOf('window.addEventListener("beforeunload"', startIndex);
+assert.ok(startBlockEnd > startIndex, "Messenger startup block must remain identifiable");
+assert.doesNotMatch(chat.slice(startIndex, startBlockEnd), /getIdentity\\(|ensureAccountVault\\(/,
+  "opening the site must not initialize EDWARD or show its enrollment dialog");
+assert.match(chat, /async function initializePrivateMessaging\\(\\)[\\s\\S]*?await ensureAccountVault\\(identity\\)/,
+  "EDWARD enrollment must run through the lazy private-messaging initializer");
+assert.match(chat, /function show\\(\\)\\{[^}]*initializePrivateMessaging\\(\\)/,
+  "opening the chat window must trigger private-messaging initialization");
+assert.match(chat, /function normalizePairingPublicJwk\\([\\s\\S]*?return \\{kty:"EC",crv:"P-256",x:value.x,y:value.y\\}/,
+  "device pairing must send normalized public-only P-256 JWKs");
+
 const setupCall = chat.indexOf("setupMessengerWindow();");
 const firstDomBinding = chat.indexOf('$("contactSearch").addEventListener');
 assert.ok(setupCall !== -1 && setupCall < firstDomBinding,
