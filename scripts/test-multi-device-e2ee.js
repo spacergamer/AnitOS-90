@@ -39,14 +39,14 @@ for(const clientFlow of [
   "async function createGroupHistoryEnvelope",
   "async function syncGroupHistoryToDevice",
   "async function syncAllHistoryToDevice",
-  "async function decryptGroupMessage(row)",
+  "async function decryptGroupMessage(row,groupId=activeGroup?.id,members=activeGroupMembers)",
   "async function refreshGroupMessages()",
   "groupHistoryEnvelopes",
   "ANITOPE MSN GROUP HISTORY KEY V1",
   "ANITOPE_MSN_GROUP_HISTORY_ENVELOPE_V1",
   "async function manageChatDevices",
   "Re-sincronizar histórico?",
-  "async function decryptMessage(row)",
+  "async function decryptMessage(row,contact=active)",
   "async function refreshMessages()",
   "privateHistoryEnvelopes",
   "ANITOPE MSN PRIVATE HISTORY KEY V1",
@@ -115,8 +115,8 @@ function assertHistoryEnvelopeRoundTrip(info){
 assertHistoryEnvelopeRoundTrip("ANITOPE MSN PRIVATE HISTORY KEY V1");
 assertHistoryEnvelopeRoundTrip("ANITOPE MSN GROUP HISTORY KEY V1");
 
-assert.match(client,/async function refreshMessages\(\)\{if\(!active\|\|!identity\?\.deviceId\)return;/,"Private history polling must stop when the E2EE identity is unavailable");
-assert.match(client,/async function refreshGroupMessages\(\)\{if\(!activeGroup\|\|!identity\?\.deviceId\)return;/,"Group history polling must stop when the E2EE identity is unavailable");
+assert.match(client,/async function refreshMessages\(\)\{\s*const contact=active;if\(!contact\|\|!identity\?\.deviceId\)return;/,"Private history polling must stop when the E2EE identity is unavailable");
+assert.match(client,/async function refreshGroupMessages\(\)\{\s*const group=activeGroup;if\(!group\|\|!identity\?\.deviceId\)return;/,"Group history polling must stop when the E2EE identity is unavailable");
 assert.match(client,/if\(saved\.accountId===me\.id\|\|saved\.accountId==null\)return beginDevicePairing\(saved\);/,"Legacy local identities without accountId must require explicit pairing instead of being rejected");
 
 assert.match(auth,/app\.use\("\/api\/chat",\(req,res,next\)=>\{[\s\S]*?protocol!=="3"[\s\S]*?status\(426\)/,"Protected ANITOPE MSN routes must reject outdated clients server-side");
