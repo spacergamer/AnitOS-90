@@ -5,6 +5,7 @@ const fs=require("node:fs");
 const {stableJson,verifyDeviceSignature}=require("../lib/anitope-device-crypto");
 const auth=fs.readFileSync("auth.js","utf8");
 const migration=fs.readFileSync("migrations/20261204_anitope_msn_multi_device.sql","utf8");
+const importChoiceMigration=fs.readFileSync("migrations/20261205_anitope_msn_history_import_choice.sql","utf8");
 const protocol=fs.readFileSync("docs/ANITOPE-MSN-MULTI-DEVICE-E2EE.md","utf8");
 const client=fs.readFileSync("public/chat.js","utf8");
 
@@ -167,3 +168,11 @@ function assertPerDeviceEnvelopeIsolation(){
 }
 assertPerDeviceEnvelopeIsolation();
 console.log("ANITOPE MSN multi-device and EDWARD v3 device-envelope checks passed.");
+
+assert.ok(importChoiceMigration.includes("ADD COLUMN IF NOT EXISTS import_history boolean NOT NULL DEFAULT false"),"Device pairing must persist the explicit history-import choice");
+assert.ok(auth.includes("import_history"),"Server pairing responses and approvals must carry the history-import choice");
+assert.ok(auth.includes("req.body.importHistory"),"The server must require the new device to submit its import preference");
+assert.ok(client.includes('msnDialog("Importar conversas da conta?"'),"A new device must ask whether to import account conversations");
+assert.ok(client.includes('confirmLabel:"Sim",cancelLabel:"Não"'),"The import prompt must offer explicit Yes and No choices");
+assert.ok(client.includes("if(pairing.import_history===true)historyTargets.push"),"The original device must sync history only when the new device opted in");
+assert.ok(client.includes("saved.importHistory=proof.importHistory===true"),"The paired device must verify and retain the approved import choice");
