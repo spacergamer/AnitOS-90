@@ -15,3 +15,6 @@ assert.ok(repair.includes(createGroupMessages),"A later repair migration must he
 assert.ok(repair.includes("anitos_chat_group_messages_history_idx"),"The repair migration must restore the history index");
 assert.ok(auth.includes('filter(name=>/^\\d+_.+\\.sql$/.test(name)).sort()'),"Startup must apply numbered migrations in lexical order");
 console.log("Database migration dependency checks passed.");
+
+const importChoice=fs.readFileSync("migrations/20261205_anitope_msn_history_import_choice.sql","utf8");
+assert.ok(importChoice.includes("ADD COLUMN IF NOT EXISTS import_history boolean NOT NULL DEFAULT false"),"History import preference migration must be idempotent");
