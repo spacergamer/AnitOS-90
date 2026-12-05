@@ -61,3 +61,22 @@ Ainda faltam os novos formatos de mensagens privadas/de grupo para todos os disp
 - Private and group history endpoints accept a stable cursor composed of `created_at` + `id`, with bounded page sizes and a `hasMore/nextCursor` response. This avoids timestamp collisions and removes the previous 150/200-message ceiling from device-history preparation.
 - The original authorized device now traverses every cursor page when preparing private and group history envelopes for a paired device. Existing message payloads and local private keys are not rewritten.
 - This stage does **not** yet enable new devices to send messages, nor does it replace the original-device-assisted history rewrapping model with an account archive key. Those require the next EDWARD protocol step (per-device message-key envelopes and server validation of the complete active-device recipient set).
+
+
+## EDWARD v3 — mensagens endereçadas a dispositivos
+
+A implementação EDWARD v3 adiciona envelopes individuais para cada dispositivo ativo:
+
+- Antes de enviar uma DM, o cliente consulta o registro dos dispositivos ativos dos dois amigos. Para grupos, consulta o registro de todos os participantes.
+- Uma única chave de conteúdo AES-GCM cifra o corpo da mensagem. O cliente cria uma chave de envelope ECDH/HKDF distinta para cada par `userId + deviceId` e envolve a chave de conteúdo em cada dispositivo.
+- A assinatura ECDSA do remetente cobre o conteúdo cifrado, o identificador do dispositivo remetente e a lista ordenada completa de destinatários. O servidor verifica essa assinatura com a chave pública registrada para o dispositivo.
+- O servidor compara a lista recebida com todos os dispositivos ativos no momento do envio. DMs exigem ao menos um dispositivo ativo por participante; grupos exigem ao menos um dispositivo ativo por membro. Omissões, duplicatas, dispositivos revogados e dispositivos não registrados são rejeitados.
+- Ao ler uma mensagem v3, o cliente procura somente o envelope correspondente ao próprio `userId + deviceId`, verifica a assinatura do dispositivo remetente e abre a chave de conteúdo localmente.
+- Mensagens privadas legadas v1 e mensagens de grupo legadas v2 continuam legíveis, incluindo o histórico já preparado por sidecars. Novos envios, inclusive o conteúdo cifrado de convites de grupo, usam v3.
+- Revogar um dispositivo o remove das listas de destinatários dos próximos envios. A revogação não apaga cópias ou conteúdo que o dispositivo já conseguiu descriptografar.
+
+### Limites que permanecem
+
+- O histórico anterior ao pareamento ainda depende de um dispositivo autorizado que consiga re-criptografar as chaves antigas. A chave de arquivo por conta e a importação confirmada Sim/Não ainda não foram implementadas.
+- A sincronização multi-dispositivo das novas mensagens passa a ser direta: cada mensagem v3 já inclui envelopes para todos os dispositivos ativos conhecidos no instante do envio.
+- O corpo em texto claro existe transitoriamente na memória/DOM do dispositivo enquanto o usuário escreve ou lê. O servidor recebe e persiste somente o payload cifrado.

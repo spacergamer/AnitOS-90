@@ -1625,6 +1625,18 @@ function registerAuthRoutes(app, express, db) {
       return res.json({contacts:result.rows,presence:ownPresence.rows[0]?.presence_status||"available"});
     }catch(err){console.error("[chat] Falha ao listar contatos:",err.message);return sendError(res,500,"Não foi possível carregar os contatos.");}
   });
+  app.get("/api/chat/keys/devices/:username",requireAuth,async(req,res)=>{
+    try{
+      const target=await findSocialUser(req.params.username);
+      if(!target||target.id===req.user.id)return sendError(res,404,"Contato não encontrado.");
+      const relation=await getFriendship(req.user.id,target.id);
+      if(!relation||relation.status!=="accepted")return sendError(res,403,"A lista de dispositivos só está disponível entre amigos.");
+      const result=await db.query("SELECT user_id,device_id,public_jwk,signing_jwk,fingerprint FROM anitos_chat_devices WHERE user_id=ANY($1::text[]) AND status='active' ORDER BY user_id,device_id",[[req.user.id,target.id]]);
+      const senderDevices=result.rows.filter(row=>row.user_id===req.user.id),recipientDevices=result.rows.filter(row=>row.user_id===target.id);
+      if(!senderDevices.length||!recipientDevices.length)return sendError(res,409,"Todos os participantes precisam ter ao menos um dispositivo E2EE ativo.");
+      return res.json({senderDevices,recipientDevices});
+    }catch(err){console.error("[chat] Falha ao listar dispositivos da conversa:",err.message);return sendError(res,500,"Não foi possível consultar os dispositivos da conversa.");}
+  });
   app.get("/api/chat/messages/:username",requireAuth,async(req,res)=>{
     try{
       const target=await findSocialUser(req.params.username);
@@ -1638,10 +1650,10 @@ function registerAuthRoutes(app, express, db) {
       const beforeId=typeof req.query.beforeId==="string"?req.query.beforeId:null;
       if((beforeAt===null)!==(beforeId===null)||beforeAt!==null&&(!Number.isFinite(Date.parse(beforeAt))||beforeId.length<1||beforeId.length>128))return sendError(res,400,"Cursor de histórico inválido.");
       const result=await db.query(
-        "SELECT id,sender_id,recipient_id,payload,created_at FROM anitos_chat_messages "+
+        "SELECT m.id,m.sender_id,m.recipient_id,m.payload,m.created_at,sd.signing_jwk AS sender_signing_jwk FROM anitos_chat_messages m LEFT JOIN anitos_chat_devices sd ON sd.user_id=m.sender_id AND sd.device_id=m.payload->>'senderDeviceId' "+
         "WHERE ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)) "+
-        "AND ($3::timestamptz IS NULL OR (created_at,id)<($3::timestamptz,$4::text)) "+
-        "ORDER BY created_at DESC,id DESC LIMIT $5",
+        "AND ($3::timestamptz IS NULL OR (m.created_at,m.id)<($3::timestamptz,$4::text)) "+
+        "ORDER BY m.created_at DESC,m.id DESC LIMIT $5",
         [req.user.id,target.id,beforeAt,beforeId,limit+1]
       );
       const hasMore=result.rows.length>limit;
@@ -1653,17 +1665,24 @@ function registerAuthRoutes(app, express, db) {
   app.post("/api/chat/messages",requireAuth,async(req,res)=>{
     const username=typeof req.body?.recipientUsername==="string"?req.body.recipientUsername.trim().replace(/^@/,"").toLowerCase():"";
     const p=req.body?.payload;
-    const b64=value=>typeof value==="string"&&value.length>=16&&value.length<=30000&&/^[A-Za-z0-9_-]+$/.test(value);
+    const b64=value=>typeof value==="string"&&value.length>=16&&value.length<=100000&&/^[A-Za-z0-9_-]+$/.test(value);
     const validJwk=value=>isPlainObject(value)&&value.kty==="EC"&&value.crv==="P-256"&&typeof value.x==="string"&&typeof value.y==="string"&&value.d===undefined&&/^[A-Za-z0-9_-]{43}$/.test(value.x)&&/^[A-Za-z0-9_-]{43}$/.test(value.y);
-    if(!hasOnlyKeys(req.body,["recipientUsername","payload"])||!isPlainObject(p)||!hasOnlyKeys(p,["version","ephemeralPublicKey","iv","ciphertext","senderWrapIv","senderWrappedKey","recipientWrapIv","recipientWrappedKey","senderSignature"])||p.version!==1||!validJwk(p.ephemeralPublicKey)||![p.iv,p.senderWrapIv,p.recipientWrapIv].every(v=>typeof v==="string"&&/^[A-Za-z0-9_-]{16}$/.test(v))||![p.ciphertext,p.senderWrappedKey,p.recipientWrappedKey,p.senderSignature].every(b64))return sendError(res,400,"O envelope criptografado é inválido.");
+    const validRecipient=value=>isPlainObject(value)&&hasOnlyKeys(value,["userId","deviceId","wrapIv","wrappedKey"])&&typeof value.userId==="string"&&value.userId.length<=128&&typeof value.deviceId==="string"&&value.deviceId.length<=128&&typeof value.wrapIv==="string"&&/^[A-Za-z0-9_-]{16}$/.test(value.wrapIv)&&b64(value.wrappedKey);
+    if(!hasOnlyKeys(req.body,["recipientUsername","payload"])||!isPlainObject(p)||!hasOnlyKeys(p,["version","senderDeviceId","ephemeralPublicKey","iv","ciphertext","recipients","senderSignature"])||p.version!==3||typeof p.senderDeviceId!=="string"||p.senderDeviceId.length<1||p.senderDeviceId.length>128||!validJwk(p.ephemeralPublicKey)||typeof p.iv!=="string"||!/^[A-Za-z0-9_-]{16}$/.test(p.iv)||!b64(p.ciphertext)||!b64(p.senderSignature)||!Array.isArray(p.recipients)||p.recipients.length<2||p.recipients.length>16||!p.recipients.every(validRecipient))return sendError(res,400,"Envelope EDWARD v3 inválido.");
     try{
       const target=await findSocialUser(username);
       if(!target)return sendError(res,404,"Destinatário não encontrado.");
       if(target.id===req.user.id)return sendError(res,400,"Não é possível enviar uma mensagem para si mesmo.");
       const relation=await getFriendship(req.user.id,target.id);
       if(!relation||relation.status!=="accepted")return sendError(res,403,"Só é possível conversar com amigos.");
-      const keys=await db.query("SELECT user_id FROM anitos_chat_keys WHERE user_id=ANY($1::text[])",[[req.user.id,target.id]]);
-      if(keys.rows.length!==2)return sendError(res,409,"Ambos os participantes precisam ativar o ANITOPE MSN antes de conversar.");
+      const devices=await db.query("SELECT user_id,device_id,signing_jwk FROM anitos_chat_devices WHERE user_id=ANY($1::text[]) AND status='active' ORDER BY user_id,device_id",[[req.user.id,target.id]]);
+      const expected=devices.rows.map(row=>row.user_id+"|"+row.device_id).sort();
+      const actual=p.recipients.map(row=>row.userId+"|"+row.deviceId).sort();
+      const sender=devices.rows.find(row=>row.user_id===req.user.id&&row.device_id===p.senderDeviceId);
+      if(!sender||!sender.signing_jwk)return sendError(res,403,"O dispositivo remetente não está autorizado nesta conta.");
+      if(!devices.rows.some(row=>row.user_id===req.user.id)||!devices.rows.some(row=>row.user_id===target.id)||new Set(actual).size!==actual.length||actual.join("\n")!==expected.join("\n"))return sendError(res,409,"Os destinatários EDWARD não correspondem a todos os dispositivos ativos dos participantes.");
+      const signedDocument={senderId:req.user.id,recipientId:target.id,version:p.version,senderDeviceId:p.senderDeviceId,ephemeralPublicKey:p.ephemeralPublicKey,iv:p.iv,ciphertext:p.ciphertext,recipients:p.recipients.slice().sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0))};
+      if(!verifyDeviceSignature(sender.signing_jwk,signedDocument,p.senderSignature))return sendError(res,403,"A assinatura EDWARD do dispositivo remetente é inválida.");
       const allowed=await consumeRateLimit(db,"chat:send:"+req.user.id,40,60_000);
       if(!allowed)return sendError(res,429,"Você enviou mensagens demais. Aguarde um instante.");
       const id=crypto.randomUUID();
@@ -1920,6 +1939,19 @@ function registerAuthRoutes(app, express, db) {
     }catch(err){try{await client.query("ROLLBACK")}catch{}console.error("[chat] Falha ao responder convite:",err.message);return sendError(res,500,"Não foi possível responder ao convite.");}
     finally{client.release();}
   });
+  app.get("/api/chat/groups/:id/devices",requireAuth,async(req,res)=>{
+    try{
+      const member=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+      if(!member.rows.length)return sendError(res,404,"Grupo não encontrado.");
+      const [memberRows,result]=await Promise.all([
+        db.query("SELECT user_id FROM anitos_chat_group_members WHERE group_id=$1",[req.params.id]),
+        db.query("SELECT d.user_id,d.device_id,d.public_jwk,d.signing_jwk,d.fingerprint FROM anitos_chat_group_members m JOIN anitos_chat_devices d ON d.user_id=m.user_id AND d.status='active' WHERE m.group_id=$1 ORDER BY d.user_id,d.device_id",[req.params.id])
+      ]);
+      const covered=new Set(result.rows.map(row=>row.user_id));
+      if(memberRows.rows.length<2||memberRows.rows.some(row=>!covered.has(row.user_id)))return sendError(res,409,"Todos os participantes precisam ter ao menos um dispositivo E2EE ativo.");
+      return res.json({devices:result.rows});
+    }catch(err){console.error("[chat] Falha ao listar dispositivos do grupo:",err.message);return sendError(res,500,"Não foi possível consultar os dispositivos do grupo.");}
+  });
   app.get("/api/chat/groups/:id/messages",requireAuth,async(req,res)=>{
     try{
       const member=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
@@ -1930,9 +1962,9 @@ function registerAuthRoutes(app, express, db) {
       const beforeId=typeof req.query.beforeId==="string"?req.query.beforeId:null;
       if((beforeAt===null)!==(beforeId===null)||beforeAt!==null&&(!Number.isFinite(Date.parse(beforeAt))||beforeId.length<1||beforeId.length>128))return sendError(res,400,"Cursor de histórico inválido.");
       const result=await db.query(
-        "SELECT id,group_id,sender_id,payload,created_at FROM anitos_chat_group_messages "+
-        "WHERE group_id=$1 AND ($2::timestamptz IS NULL OR (created_at,id)<($2::timestamptz,$3::text)) "+
-        "ORDER BY created_at DESC,id DESC LIMIT $4",
+        "SELECT m.id,m.group_id,m.sender_id,m.payload,m.created_at,sd.signing_jwk AS sender_signing_jwk FROM anitos_chat_group_messages m LEFT JOIN anitos_chat_devices sd ON sd.user_id=m.sender_id AND sd.device_id=m.payload->>'senderDeviceId' "+
+        "WHERE m.group_id=$1 AND ($2::timestamptz IS NULL OR (m.created_at,m.id)<($2::timestamptz,$3::text)) "+
+        "ORDER BY m.created_at DESC,m.id DESC LIMIT $4",
         [req.params.id,beforeAt,beforeId,limit+1]
       );
       const hasMore=result.rows.length>limit;
@@ -1945,20 +1977,31 @@ function registerAuthRoutes(app, express, db) {
     const p=req.body?.payload;
     const b64=value=>typeof value==="string"&&value.length>=16&&value.length<=100000&&/^[A-Za-z0-9_-]+$/.test(value);
     const validJwk=value=>isPlainObject(value)&&value.kty==="EC"&&value.crv==="P-256"&&typeof value.x==="string"&&typeof value.y==="string"&&value.d===undefined&&/^[A-Za-z0-9_-]{43}$/.test(value.x)&&/^[A-Za-z0-9_-]{43}$/.test(value.y);
-    if(!hasOnlyKeys(req.body,["payload"])||!isPlainObject(p)||!hasOnlyKeys(p,["version","groupId","ephemeralPublicKey","iv","ciphertext","recipients","senderSignature"])||p.version!==2||p.groupId!==req.params.id||!validJwk(p.ephemeralPublicKey)||typeof p.iv!=="string"||!/^[A-Za-z0-9_-]{16}$/.test(p.iv)||!b64(p.ciphertext)||!b64(p.senderSignature)||!Array.isArray(p.recipients)||p.recipients.length<2||p.recipients.length>50||!p.recipients.every(r=>isPlainObject(r)&&hasOnlyKeys(r,["userId","wrapIv","wrappedKey"])&&typeof r.userId==="string"&&r.userId.length<=128&&typeof r.wrapIv==="string"&&/^[A-Za-z0-9_-]{16}$/.test(r.wrapIv)&&b64(r.wrappedKey)))return sendError(res,400,"Envelope de grupo inválido.");
+    const validRecipient=value=>isPlainObject(value)&&hasOnlyKeys(value,["userId","deviceId","wrapIv","wrappedKey"])&&typeof value.userId==="string"&&value.userId.length<=128&&typeof value.deviceId==="string"&&value.deviceId.length<=128&&typeof value.wrapIv==="string"&&/^[A-Za-z0-9_-]{16}$/.test(value.wrapIv)&&b64(value.wrappedKey);
+    if(!hasOnlyKeys(req.body,["payload"])||!isPlainObject(p)||!hasOnlyKeys(p,["version","groupId","senderDeviceId","ephemeralPublicKey","iv","ciphertext","recipients","senderSignature"])||p.version!==3||p.groupId!==req.params.id||typeof p.senderDeviceId!=="string"||p.senderDeviceId.length<1||p.senderDeviceId.length>128||!validJwk(p.ephemeralPublicKey)||typeof p.iv!=="string"||!/^[A-Za-z0-9_-]{16}$/.test(p.iv)||!b64(p.ciphertext)||!b64(p.senderSignature)||!Array.isArray(p.recipients)||p.recipients.length<2||p.recipients.length>400||!p.recipients.every(validRecipient))return sendError(res,400,"Envelope EDWARD v3 de grupo inválido.");
     try{
-      const members=await db.query("SELECT user_id FROM anitos_chat_group_members WHERE group_id=$1 ORDER BY user_id",[req.params.id]);
-      if(!members.rows.length)return sendError(res,404,"Grupo não encontrado.");
-      const expected=members.rows.map(row=>row.user_id),actual=p.recipients.map(row=>row.userId);
-      if(!expected.includes(req.user.id))return sendError(res,404,"Grupo não encontrado.");
-      if(new Set(actual).size!==actual.length||actual.slice().sort().join("|")!==expected.slice().sort().join("|"))return sendError(res,409,"A lista de destinatários não corresponde aos participantes atuais do grupo.");
+      const membership=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+      if(!membership.rows.length)return sendError(res,404,"Grupo não encontrado.");
+      const [memberRows,members]=await Promise.all([
+        db.query("SELECT user_id FROM anitos_chat_group_members WHERE group_id=$1",[req.params.id]),
+        db.query("SELECT d.user_id,d.device_id,d.signing_jwk FROM anitos_chat_group_members m JOIN anitos_chat_devices d ON d.user_id=m.user_id AND d.status='active' WHERE m.group_id=$1 ORDER BY d.user_id,d.device_id",[req.params.id])
+      ]);
+      const covered=new Set(members.rows.map(row=>row.user_id));
+      if(memberRows.rows.length<2||memberRows.rows.some(row=>!covered.has(row.user_id)))return sendError(res,409,"Todos os participantes precisam ter ao menos um dispositivo E2EE ativo.");
+      const expected=members.rows.map(row=>row.user_id+"|"+row.device_id).sort();
+      const actual=p.recipients.map(row=>row.userId+"|"+row.deviceId).sort();
+      const sender=members.rows.find(row=>row.user_id===req.user.id&&row.device_id===p.senderDeviceId);
+      if(!sender||!sender.signing_jwk)return sendError(res,403,"O dispositivo remetente não está autorizado neste grupo.");
+      if(expected.length<2||expected.length>400||new Set(actual).size!==actual.length||actual.join("\n")!==expected.join("\n"))return sendError(res,409,"Os destinatários EDWARD não correspondem a todos os dispositivos ativos do grupo.");
+      const signedDocument={senderId:req.user.id,version:p.version,groupId:p.groupId,senderDeviceId:p.senderDeviceId,ephemeralPublicKey:p.ephemeralPublicKey,iv:p.iv,ciphertext:p.ciphertext,recipients:p.recipients.slice().sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0))};
+      if(!verifyDeviceSignature(sender.signing_jwk,signedDocument,p.senderSignature))return sendError(res,403,"A assinatura EDWARD do dispositivo remetente é inválida.");
       const allowed=await consumeRateLimit(db,"chat:group:send:"+req.user.id,40,60_000);
       if(!allowed)return sendError(res,429,"Você enviou mensagens demais. Aguarde um instante.");
       const id=crypto.randomUUID();
       const result=await db.query("INSERT INTO anitos_chat_group_messages(id,group_id,sender_id,payload) VALUES($1,$2,$3,$4) RETURNING id,group_id,sender_id,payload,created_at",[id,req.params.id,req.user.id,JSON.stringify(p)]);
       await db.query("UPDATE anitos_chat_groups SET updated_at=now() WHERE id=$1",[req.params.id]);
       const message=result.rows[0],io=app.get("io");
-      if(io){const event={messageId:message.id,groupId:message.group_id,senderId:message.sender_id,createdAt:message.created_at};for(const member of members.rows)io.to("chat:user:"+member.user_id).emit("chat:group:new",event);}
+      if(io){const event={messageId:message.id,groupId:message.group_id,senderId:message.sender_id,createdAt:message.created_at};for(const userId of new Set(members.rows.map(member=>member.user_id)))io.to("chat:user:"+userId).emit("chat:group:new",event);}
       return res.status(201).json({message});
     }catch(err){console.error("[chat] Falha ao enviar mensagem ao grupo:",err.message);return sendError(res,500,"Não foi possível enviar a mensagem ao grupo.");}
   });

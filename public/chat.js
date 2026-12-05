@@ -101,6 +101,15 @@ function stableJson(value){
  if(Array.isArray(value))return "["+value.map(stableJson).join(",")+"]";
  return "{"+Object.keys(value).sort().map(key=>JSON.stringify(key)+":"+stableJson(value[key])).join(",")+"}";
 }
+async function deriveDeviceMessageWrapKey(privateKey,publicJwk,conversationId,userId,deviceId){
+ const publicKey=await crypto.subtle.importKey("jwk",publicJwk,{name:"ECDH",namedCurve:"P-256"},false,[]);
+ const bits=await crypto.subtle.deriveBits({name:"ECDH",public:publicKey},privateKey,256);
+ const material=await crypto.subtle.importKey("raw",bits,"HKDF",false,["deriveKey"]);
+ const info="ANITOPE MSN EDWARD DEVICE MESSAGE V3|"+userId+"|"+deviceId;
+ return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:enc.encode(conversationId),info:enc.encode(info)},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+function deviceSignedPayload(p,senderId,recipientId){return stableJson({senderId,recipientId,version:p.version,senderDeviceId:p.senderDeviceId,ephemeralPublicKey:p.ephemeralPublicKey,iv:p.iv,ciphertext:p.ciphertext,recipients:p.recipients.slice().sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0))});}
+function groupDeviceSignedPayload(p,senderId){return stableJson({senderId,version:p.version,groupId:p.groupId,senderDeviceId:p.senderDeviceId,ephemeralPublicKey:p.ephemeralPublicKey,iv:p.iv,ciphertext:p.ciphertext,recipients:p.recipients.slice().sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0))});}
 async function deriveHistoryWrapKey(privateKey,publicJwk,messageId){
  const publicKey=await crypto.subtle.importKey("jwk",publicJwk,{name:"ECDH",namedCurve:"P-256"},false,[]);
  const bits=await crypto.subtle.deriveBits({name:"ECDH",public:publicKey},privateKey,256);
@@ -109,6 +118,17 @@ async function deriveHistoryWrapKey(privateKey,publicJwk,messageId){
 }
 async function extractPrivateContentKey(row,contact){
  const p=row.payload,own=row.sender_id===me.id;
+ if(p?.version===3){
+  const senderSigningKey=row.sender_signing_jwk||(own&&p.senderDeviceId===identity.deviceId?identity.signingPublicKey:null);
+  if(!senderSigningKey||!p.senderSignature)throw new Error("Assinatura do dispositivo remetente ausente.");
+  const verifyKey=await crypto.subtle.importKey("jwk",senderSigningKey,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
+  const valid=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},verifyKey,b64u.decode(p.senderSignature),enc.encode(deviceSignedPayload(p,row.sender_id,row.recipient_id)));
+  if(!valid)throw new Error("Assinatura EDWARD da mensagem inválida.");
+  const recipient=p.recipients.find(item=>item.userId===me.id&&item.deviceId===identity.deviceId);
+  if(!recipient)throw new Error("A mensagem não possui envelope para este dispositivo.");
+  const wrapKey=await deriveDeviceMessageWrapKey(identity.privateKey,p.ephemeralPublicKey,pairContext(me.username,contact.username),me.id,identity.deviceId);
+  return crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(recipient.wrapIv)},wrapKey,b64u.decode(recipient.wrappedKey));
+ }
  if(!p||p.version!==1)throw new Error("Formato legado não suportado.");
  const senderSigningKey=own?identity.signingPublicKey:contact.signingPublicKey;
  if(!senderSigningKey||!p.senderSignature)throw new Error("Assinatura digital ausente.");
@@ -137,6 +157,17 @@ async function deriveGroupHistoryWrapKey(privateKey,publicJwk,messageId){
 }
 async function extractGroupContentKey(row,groupId,members){
  const p=row.payload;
+ if(p?.version===3&&p.groupId===groupId){
+  const senderSigningKey=row.sender_signing_jwk||(p.senderDeviceId===identity.deviceId?identity.signingPublicKey:null);
+  if(!senderSigningKey||!p.senderSignature)throw new Error("Assinatura do dispositivo remetente ausente.");
+  const verifyKey=await crypto.subtle.importKey("jwk",senderSigningKey,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
+  const valid=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},verifyKey,b64u.decode(p.senderSignature),enc.encode(groupDeviceSignedPayload(p,row.sender_id)));
+  if(!valid)throw new Error("Assinatura EDWARD da mensagem de grupo inválida.");
+  const recipient=p.recipients.find(item=>item.userId===me.id&&item.deviceId===identity.deviceId);
+  if(!recipient)throw new Error("A mensagem de grupo não possui envelope para este dispositivo.");
+  const wrapKey=await deriveDeviceMessageWrapKey(identity.privateKey,p.ephemeralPublicKey,groupId,me.id,identity.deviceId);
+  return crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(recipient.wrapIv)},wrapKey,b64u.decode(recipient.wrappedKey));
+ }
  if(!p||p.version!==2||p.groupId!==groupId)throw new Error("Formato de grupo não suportado.");
  const sender=members.find(member=>member.id===row.sender_id);
  if(!sender?.signing_jwk||!p.senderSignature)throw new Error("Assinatura do remetente ausente.");
@@ -385,26 +416,35 @@ async function deriveWrapKey(privateKey,publicJwk,conversationId){
 function pairContext(a,b){return [a.toLowerCase(),b.toLowerCase()].sort().join(":");}
 function signedPayload(p,senderId,recipientId){return JSON.stringify({senderId,recipientId,version:p.version,ephemeralPublicKey:{kty:p.ephemeralPublicKey.kty,crv:p.ephemeralPublicKey.crv,x:p.ephemeralPublicKey.x,y:p.ephemeralPublicKey.y},iv:p.iv,ciphertext:p.ciphertext,senderWrapIv:p.senderWrapIv,senderWrappedKey:p.senderWrappedKey,recipientWrapIv:p.recipientWrapIv,recipientWrappedKey:p.recipientWrappedKey});}
 async function encryptMessage(text,contact){
- if(identity?.deviceId!=="legacy-primary")throw new Error("Este dispositivo já está vinculado, mas o envio multi-dispositivo ainda está sendo implementado. Use o navegador original para enviar mensagens por enquanto.");
+ const registry=await api("/api/chat/keys/devices/"+encodeURIComponent(contact.username));
+ const devices=[...(registry.senderDevices||[]),...(registry.recipientDevices||[])];
+ if(!devices.some(device=>device.user_id===me.id&&device.device_id===identity.deviceId))throw new Error("Este dispositivo não está ativo no registro EDWARD.");
+ if(devices.length<2||devices.length>16)throw new Error("A conversa precisa ter entre dois e dezesseis dispositivos E2EE ativos.");
  const contentKey=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt","decrypt"]);
  const rawKey=await crypto.subtle.exportKey("raw",contentKey),iv=crypto.getRandomValues(new Uint8Array(12));
- const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},contentKey,enc.encode(text));
+ const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},contentKey,enc.encode(text));
  const ephemeral=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
  const ephemeralPublicKey=await crypto.subtle.exportKey("jwk",ephemeral.publicKey);
- const context=pairContext(me.username,contact.username);
- const senderWrap=await deriveWrapKey(ephemeral.privateKey,identity.publicKey,context);
- const recipientWrap=await deriveWrapKey(ephemeral.privateKey,contact.publicKey,context);
- const senderWrapIv=crypto.getRandomValues(new Uint8Array(12)),recipientWrapIv=crypto.getRandomValues(new Uint8Array(12));
- const [senderWrappedKey,recipientWrappedKey]=await Promise.all([
-  crypto.subtle.encrypt({name:"AES-GCM",iv:senderWrapIv},senderWrap,rawKey),
-  crypto.subtle.encrypt({name:"AES-GCM",iv:recipientWrapIv},recipientWrap,rawKey)
- ]);
- const payload={version:1,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(cipher),senderWrapIv:b64u.encode(senderWrapIv),senderWrappedKey:b64u.encode(senderWrappedKey),recipientWrapIv:b64u.encode(recipientWrapIv),recipientWrappedKey:b64u.encode(recipientWrappedKey)};
- payload.senderSignature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(signedPayload(payload,me.id,contact.id))));
+ const context=pairContext(me.username,contact.username),recipients=[];
+ for(const device of devices){
+  const wrapKey=await deriveDeviceMessageWrapKey(ephemeral.privateKey,device.public_jwk,context,device.user_id,device.device_id);
+  const wrapIv=crypto.getRandomValues(new Uint8Array(12));
+  const wrappedKey=await crypto.subtle.encrypt({name:"AES-GCM",iv:wrapIv},wrapKey,rawKey);
+  recipients.push({userId:device.user_id,deviceId:device.device_id,wrapIv:b64u.encode(wrapIv),wrappedKey:b64u.encode(wrappedKey)});
+ }
+ recipients.sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0));
+ const payload={version:3,senderDeviceId:identity.deviceId,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext),recipients};
+ payload.senderSignature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(deviceSignedPayload(payload,me.id,contact.id))));
  return payload;
 }
 async function decryptMessage(row){
  const p=row.payload,own=row.sender_id===me.id;
+ if(p?.version===3){
+  const raw=await extractPrivateContentKey(row,active);
+  const contentKey=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);
+  const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(p.iv)},contentKey,b64u.decode(p.ciphertext));
+  return dec.decode(clear);
+ }
  const primary=deviceRegistry.find(device=>device.device_id==="legacy-primary"&&device.status==="active");
  const senderSigningKey=own?(identity.deviceId==="legacy-primary"?identity.signingPublicKey:primary?.signing_jwk):active.signingPublicKey;
  if(!senderSigningKey||!p.senderSignature)throw new Error("Assinatura digital ausente.");
@@ -434,9 +474,36 @@ async function decryptMessage(row){
 }
 function groupSignedPayload(p,senderId){return JSON.stringify({senderId,version:p.version,groupId:p.groupId,ephemeralPublicKey:{kty:p.ephemeralPublicKey.kty,crv:p.ephemeralPublicKey.crv,x:p.ephemeralPublicKey.x,y:p.ephemeralPublicKey.y},iv:p.iv,ciphertext:p.ciphertext,recipients:p.recipients.slice().sort((a,b)=>a.userId.localeCompare(b.userId)).map(r=>({userId:r.userId,wrapIv:r.wrapIv,wrappedKey:r.wrappedKey}))});}
 async function deriveGroupWrapKey(privateKey,publicJwk,groupId){const publicKey=await crypto.subtle.importKey("jwk",publicJwk,{name:"ECDH",namedCurve:"P-256"},false,[]);const bits=await crypto.subtle.deriveBits({name:"ECDH",public:publicKey},privateKey,256);const material=await crypto.subtle.importKey("raw",bits,"HKDF",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:enc.encode(groupId),info:enc.encode("ANITOPE MSN GROUP E2EE v1")},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);}
-async function encryptGroupMessage(text){if(identity?.deviceId!=="legacy-primary")throw new Error("Este dispositivo já está vinculado, mas o envio multi-dispositivo ainda está sendo implementado. Use o navegador original para enviar mensagens por enquanto.");if(!activeGroup||!identity)throw new Error("Abra um grupo válido.");const members=activeGroupMembers;if(members.length<2||members.some(m=>!m.public_jwk||!m.signing_jwk))throw new Error("Todos os participantes precisam ter chaves E2EE válidas.");const contentKey=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt","decrypt"]);const rawKey=await crypto.subtle.exportKey("raw",contentKey),iv=crypto.getRandomValues(new Uint8Array(12));const style=getGroupMessageStyle();const messageEnvelope=JSON.stringify({anitopeMessage:1,text,style});const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},contentKey,enc.encode(messageEnvelope));const ephemeral=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);const ephemeralPublicKey=await crypto.subtle.exportKey("jwk",ephemeral.publicKey);const recipients=[];for(const member of members){const wrapKey=await deriveGroupWrapKey(ephemeral.privateKey,member.id===me.id?identity.publicKey:member.public_jwk,activeGroup.id);const wrapIv=crypto.getRandomValues(new Uint8Array(12));const wrappedKey=await crypto.subtle.encrypt({name:"AES-GCM",iv:wrapIv},wrapKey,rawKey);recipients.push({userId:member.id,wrapIv:b64u.encode(wrapIv),wrappedKey:b64u.encode(wrappedKey)});}recipients.sort((a,b)=>a.userId.localeCompare(b.userId));const payload={version:2,groupId:activeGroup.id,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext),recipients};payload.senderSignature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(groupSignedPayload(payload,me.id))));return payload;}
+async function encryptGroupMessage(text){
+ if(!activeGroup||!identity)throw new Error("Abra um grupo válido.");
+ const registry=await api("/api/chat/groups/"+encodeURIComponent(activeGroup.id)+"/devices"),devices=registry.devices||[];
+ if(!devices.some(device=>device.user_id===me.id&&device.device_id===identity.deviceId))throw new Error("Este dispositivo não está autorizado neste grupo.");
+ if(devices.length<2||devices.length>400)throw new Error("O grupo precisa ter entre dois e quatrocentos dispositivos E2EE ativos.");
+ const contentKey=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt","decrypt"]);
+ const rawKey=await crypto.subtle.exportKey("raw",contentKey),iv=crypto.getRandomValues(new Uint8Array(12));
+ const style=getGroupMessageStyle(),messageEnvelope=JSON.stringify({anitopeMessage:1,text,style});
+ const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},contentKey,enc.encode(messageEnvelope));
+ const ephemeral=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
+ const ephemeralPublicKey=await crypto.subtle.exportKey("jwk",ephemeral.publicKey),recipients=[];
+ for(const device of devices){
+  const wrapKey=await deriveDeviceMessageWrapKey(ephemeral.privateKey,device.public_jwk,activeGroup.id,device.user_id,device.device_id);
+  const wrapIv=crypto.getRandomValues(new Uint8Array(12));
+  const wrappedKey=await crypto.subtle.encrypt({name:"AES-GCM",iv:wrapIv},wrapKey,rawKey);
+  recipients.push({userId:device.user_id,deviceId:device.device_id,wrapIv:b64u.encode(wrapIv),wrappedKey:b64u.encode(wrappedKey)});
+ }
+ recipients.sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0));
+ const payload={version:3,groupId:activeGroup.id,senderDeviceId:identity.deviceId,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext),recipients};
+ payload.senderSignature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(groupDeviceSignedPayload(payload,me.id))));
+ return payload;
+}
 async function decryptGroupMessage(row){
  const p=row.payload;
+ if(p?.version===3&&activeGroup&&p.groupId===activeGroup.id){
+  const raw=await extractGroupContentKey(row,activeGroup.id,activeGroupMembers);
+  const contentKey=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);
+  const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(p.iv)},contentKey,b64u.decode(p.ciphertext));
+  return dec.decode(clear);
+ }
  if(!activeGroup||p.version!==2||p.groupId!==activeGroup.id||!Array.isArray(p.recipients))throw new Error("Envelope de grupo inválido.");
  const sender=activeGroupMembers.find(m=>m.id===row.sender_id);
  if(!sender?.signing_jwk||!p.senderSignature)throw new Error("Chave de assinatura do remetente ausente.");
