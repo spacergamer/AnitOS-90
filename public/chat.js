@@ -587,17 +587,27 @@ async function revokeAccountVaultDevice(){
   showNotice("Dispositivo revogado. A chave de arquivo foi rotacionada para a época "+nextVersion+".");
  }catch(error){showNotice(error.message,true);}
 }
+async function fetchAccountArchivePages(path){
+ const envelopes=new Map();let cursor=null,hasMore=true;
+ while(hasMore){
+  const query=new URLSearchParams({limit:"200"});
+  if(cursor){query.set("beforeAt",cursor.beforeAt);query.set("beforeId",cursor.beforeId);query.set("beforeVersion",String(cursor.beforeVersion));}
+  const data=await api(path+"&"+query.toString());
+  for(const item of data.envelopes||[])envelopes.set(item.message_id,item);
+  hasMore=data.hasMore===true;cursor=data.nextCursor||null;
+  if(hasMore&&!cursor)throw new Error("O servidor retornou um cursor incompleto para o arquivo EDWARD.");
+ }
+ return envelopes;
+}
 async function fetchPrivateArchiveMap(contact){
  const document={action:"ANITOPE_ACCOUNT_VAULT_ARCHIVE_READ_PRIVATE_V1",userId:me.id,deviceId:identity.deviceId,conversationUserId:contact.id};
  const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(stableJson(document))));
- const data=await api("/api/chat/account-vault/archive/private/"+encodeURIComponent(contact.username)+"/"+encodeURIComponent(identity.deviceId)+"?signature="+encodeURIComponent(signature));
- return new Map((data.envelopes||[]).map(item=>[item.message_id,item]));
+ return fetchAccountArchivePages("/api/chat/account-vault/archive/private/"+encodeURIComponent(contact.username)+"/"+encodeURIComponent(identity.deviceId)+"?signature="+encodeURIComponent(signature));
 }
 async function fetchGroupArchiveMap(groupId){
  const document={action:"ANITOPE_ACCOUNT_VAULT_ARCHIVE_READ_GROUP_V1",userId:me.id,deviceId:identity.deviceId,groupId};
  const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(stableJson(document))));
- const data=await api("/api/chat/account-vault/archive/groups/"+encodeURIComponent(groupId)+"/"+encodeURIComponent(identity.deviceId)+"?signature="+encodeURIComponent(signature));
- return new Map((data.envelopes||[]).map(item=>[item.message_id,item]));
+ return fetchAccountArchivePages("/api/chat/account-vault/archive/groups/"+encodeURIComponent(groupId)+"/"+encodeURIComponent(identity.deviceId)+"?signature="+encodeURIComponent(signature));
 }
 async function archiveAllAccountHistory(){
  if(!identity?.archiveKey)return;
