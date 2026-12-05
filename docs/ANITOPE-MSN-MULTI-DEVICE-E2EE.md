@@ -125,6 +125,7 @@ The Account Vault integration now includes:
 - Recovery enrollment after total device loss. The recovery flow creates a new key epoch, enrolls a new device, and revokes previously registered devices.
 - Account-specific private and group archive envelopes for decrypted message content keys.
 - Backfill of archive envelopes during history transfer and automatic archival as messages are decrypted.
+- Per-device history-import consent is enforced by archive retrieval and history rewrapping; choosing “Não” exposes only messages created after that device was authorized. A later explicit resync can enable historical access.
 - Signed rotation before device revocation. Previous epochs remain available to preserve old history.
 
 The server stores only encrypted wraps, public keys, signatures, and opaque message-key envelopes. It never receives archive keys or recovery codes in plaintext.
