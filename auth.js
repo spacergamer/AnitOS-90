@@ -1681,7 +1681,7 @@ function registerAuthRoutes(app, express, db) {
       const sender=devices.rows.find(row=>row.user_id===req.user.id&&row.device_id===p.senderDeviceId);
       if(!sender||!sender.signing_jwk)return sendError(res,403,"O dispositivo remetente não está autorizado nesta conta.");
       if(!devices.rows.some(row=>row.user_id===req.user.id)||!devices.rows.some(row=>row.user_id===target.id)||new Set(actual).size!==actual.length||actual.join("\n")!==expected.join("\n"))return sendError(res,409,"Os destinatários EDWARD não correspondem a todos os dispositivos ativos dos participantes.");
-      const signedDocument={senderId:req.user.id,recipientId:target.id,version:p.version,senderDeviceId:p.senderDeviceId,ephemeralPublicKey:p.ephemeralPublicKey,iv:p.iv,ciphertext:p.ciphertext,recipients:p.recipients.slice().sort((a,b)=>(a.userId+"|"+a.deviceId).localeCompare(b.userId+"|"+b.deviceId))};
+      const signedDocument={senderId:req.user.id,recipientId:target.id,version:p.version,senderDeviceId:p.senderDeviceId,ephemeralPublicKey:p.ephemeralPublicKey,iv:p.iv,ciphertext:p.ciphertext,recipients:p.recipients.slice().sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0))};
       if(!verifyDeviceSignature(sender.signing_jwk,signedDocument,p.senderSignature))return sendError(res,403,"A assinatura EDWARD do dispositivo remetente é inválida.");
       const allowed=await consumeRateLimit(db,"chat:send:"+req.user.id,40,60_000);
       if(!allowed)return sendError(res,429,"Você enviou mensagens demais. Aguarde um instante.");
@@ -1993,7 +1993,7 @@ function registerAuthRoutes(app, express, db) {
       const sender=members.rows.find(row=>row.user_id===req.user.id&&row.device_id===p.senderDeviceId);
       if(!sender||!sender.signing_jwk)return sendError(res,403,"O dispositivo remetente não está autorizado neste grupo.");
       if(expected.length<2||expected.length>400||new Set(actual).size!==actual.length||actual.join("\n")!==expected.join("\n"))return sendError(res,409,"Os destinatários EDWARD não correspondem a todos os dispositivos ativos do grupo.");
-      const signedDocument={senderId:req.user.id,version:p.version,groupId:p.groupId,senderDeviceId:p.senderDeviceId,ephemeralPublicKey:p.ephemeralPublicKey,iv:p.iv,ciphertext:p.ciphertext,recipients:p.recipients.slice().sort((a,b)=>(a.userId+"|"+a.deviceId).localeCompare(b.userId+"|"+b.deviceId))};
+      const signedDocument={senderId:req.user.id,version:p.version,groupId:p.groupId,senderDeviceId:p.senderDeviceId,ephemeralPublicKey:p.ephemeralPublicKey,iv:p.iv,ciphertext:p.ciphertext,recipients:p.recipients.slice().sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0))};
       if(!verifyDeviceSignature(sender.signing_jwk,signedDocument,p.senderSignature))return sendError(res,403,"A assinatura EDWARD do dispositivo remetente é inválida.");
       const allowed=await consumeRateLimit(db,"chat:group:send:"+req.user.id,40,60_000);
       if(!allowed)return sendError(res,429,"Você enviou mensagens demais. Aguarde um instante.");
