@@ -349,8 +349,8 @@ async function ensureAccountVault(saved=identity){
  const data=await api("/api/chat/account-vault?deviceId="+encodeURIComponent(saved.deviceId));
  if(!data.exists){
   const rawKey=crypto.getRandomValues(new Uint8Array(32));
-  const credentials=await msnDialog("Vincular EDWARD à conta",{
-   description:"A chave de recuperação será protegida pela senha desta conta. Não haverá código separado para guardar. A senha nunca será enviada ao servidor como chave.",
+  const credentials=await msnDialog("Vincular criptografia EDWARD-EE2E à conta",{
+   description:"A chave de recuperação será protegida pela senha desta conta. A senha nunca será enviada ao servidor como chave.",
    fields:[{name:"accountPassword",label:"Senha atual da conta",type:"password",required:true,maxLength:200}],
    confirmLabel:"Vincular à conta",cancelLabel:"Cancelar"
   });
