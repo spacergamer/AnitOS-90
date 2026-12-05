@@ -1,6 +1,8 @@
 "use strict";
 const assert=require("node:assert/strict");
+const crypto=require("node:crypto");
 const fs=require("node:fs");
+const {stableJson,verifyDeviceSignature}=require("../lib/anitope-device-crypto");
 const auth=fs.readFileSync("auth.js","utf8");
 const migration=fs.readFileSync("migrations/20261204_anitope_msn_multi_device.sql","utf8");
 const protocol=fs.readFileSync("docs/ANITOPE-MSN-MULTI-DEVICE-E2EE.md","utf8");
@@ -16,7 +18,7 @@ for(const route of [
 for(const invariant of [
   "ANITOPE_MSN_DEVICE_PAIR_V1",
   "ANITOPE_MSN_DEVICE_REVOKE_V1",
-  "crypto.verify",
+  "verifyDeviceSignature",
   "encryptedTransferHash",
   "status='active'",
   "status='revoked'",
@@ -37,4 +39,13 @@ assert.ok(migration.includes("REFERENCES anitos_chat_group_messages(id)"), "Grou
 assert.ok(protocol.includes("nunca armazena texto claro"), "Protocol must state server plaintext prohibition");
 assert.ok(protocol.includes("não ativa ainda"), "Protocol must not claim the feature is complete");
 
-console.log("ANITOPE MSN multi-device schema and endpoint wiring checks passed.");
+const pair=crypto.generateKeyPairSync("ec",{namedCurve:"prime256v1"});
+const publicJwk=pair.publicKey.export({format:"jwk"});
+const document={z:2,action:"ANITOPE_MSN_DEVICE_PAIR_V1",nested:{b:2,a:1},a:1};
+const signature=crypto.sign("sha256",Buffer.from(stableJson(document)),{key:pair.privateKey,dsaEncoding:"ieee-p1363"}).toString("base64url");
+assert.equal(verifyDeviceSignature(publicJwk,document,signature),true,"Valid P-256 approval signature must verify");
+assert.equal(verifyDeviceSignature(publicJwk,{...document,a:2},signature),false,"Tampered approval document must fail verification");
+assert.equal(verifyDeviceSignature(publicJwk,document,signature.slice(1)),false,"Malformed signature must fail safely");
+assert.equal(stableJson({b:1,a:2}),stableJson({a:2,b:1}),"Signed JSON must be independent of object insertion order");
+
+console.log("ANITOPE MSN multi-device schema, endpoint and signature checks passed.");
