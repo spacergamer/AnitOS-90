@@ -280,12 +280,17 @@ async function approvePendingDevice(pairing,deviceId){
 }
 async function manageChatDevices(){
  if(!identity?.deviceId){showNotice("Este navegador ainda não possui um dispositivo E2EE autorizado.",true);return;}
+ if(identity.deviceId!=="legacy-primary"){showNotice("A administração e a sincronização do histórico são feitas pelo navegador original.");return;}
  try{
   const data=await api("/api/chat/devices"),devices=data.devices||[],pending=data.pendingPairings||[];
   const activeDevices=devices.filter(d=>d.status==="active");
   if(!pending.length){
-   const names=activeDevices.map(d=>"• "+d.label+" ("+d.device_id+")").join("\n")||"Nenhum dispositivo registrado.";
-   showNotice("Dispositivos autorizados:\n"+names);
+   const targets=activeDevices.filter(d=>d.device_id!==identity.deviceId);
+   if(!targets.length){showNotice("Este é o único dispositivo autorizado.");return;}
+   for(const target of targets){
+    const answer=await msnDialog("Re-sincronizar histórico?",{description:"Dispositivo: "+target.label+"\nFingerprint: "+target.fingerprint+"\n\nIsso reenvia envelopes criptografados para as mensagens recentes.",confirmLabel:"Sincronizar"});
+    if(answer)void syncAllHistoryToDevice(target,target.device_id).catch(error=>showNotice("A sincronização falhou: "+error.message,true));
+   }
    return;
   }
   for(const pairing of pending){
