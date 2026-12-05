@@ -674,6 +674,20 @@ function registerAuthRoutes(app, express, db) {
     }catch(err){console.error("[auth] Falha ao entrar:",err.message);return sendError(res,500,"Não foi possível iniciar a sessão.");}
   });
 
+  app.post("/api/auth/verify-password",databaseRequired,requireAuth,limitAuthAttempts(db),async(req,res)=>{
+    try{
+      if(!hasOnlyKeys(req.body,["password"])||typeof req.body.password!=="string"||req.body.password.length<8||req.body.password.length>200)
+        return sendError(res,400,"Informe a senha atual da conta.");
+      const found=await db.query("SELECT password_salt,password_hash FROM anitos_users WHERE id=$1",[req.user.id]);
+      const user=found.rows[0];
+      if(!user)return sendError(res,404,"Conta não encontrada.");
+      const candidate=await scrypt(req.body.password,user.password_salt,64),expected=Buffer.from(user.password_hash,"hex");
+      if(candidate.length!==expected.length||!crypto.timingSafeEqual(candidate,expected))
+        return sendError(res,403,"A senha da conta está incorreta.");
+      return res.json({verified:true});
+    }catch(err){console.error("[auth] Falha ao validar senha da conta:",err.message);return sendError(res,500,"Não foi possível validar a senha da conta.");}
+  });
+
   app.post("/api/auth/reveal-recovery-code",databaseRequired,limitAuthAttempts(db,{ipLimit:3,userLimit:3,windowMs:24*60*60*1000}),async(req,res)=>{
     try{
       const username=String(req.body?.username||"").trim().replace(/^@/,"").toLowerCase();
