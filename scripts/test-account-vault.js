@@ -78,6 +78,8 @@ assert.ok(auth.includes("beforeVersion") && auth.includes("nextCursor") && auth.
 assert.ok(client.includes("async function fetchAccountArchivePages") && client.includes("beforeVersion"), "Clients must consume every archive page");
 assert.ok(auth.includes("recovery_verifier"), "Recovery enrollment must validate possession of the archive key");
 assert.ok(auth.includes("verifyVaultSignature"), "Vault mutations must verify device signatures");
+assert.ok(auth.includes('app.post("/api/auth/verify-password"'), "Account-bound recovery must verify the current account password");
+assert.ok(auth.includes('app.post("/api/chat/account-vault/password-wraps"'), "Legacy recovery wraps must be migratable to account-password protection");
 assert.ok(auth.includes("Os envelopes não correspondem exatamente aos dispositivos que permanecerão ativos"), "Rotation must cover every remaining active device");
 assert.ok(auth.includes("A revogação exige rotação da chave de arquivo"), "Legacy revocation must be blocked after vault bootstrap");
 for (const flow of [
