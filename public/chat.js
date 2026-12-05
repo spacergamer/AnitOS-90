@@ -617,43 +617,13 @@ async function revokeAccountVaultDevice(){
    confirmLabel:"Sim",cancelLabel:"Não",danger:true
   });
   if(!confirmed)return;
-  await ensureAccountVault(identity);
-  const current=await api("/api/chat/account-vault?deviceId="+encodeURIComponent(identity.deviceId));
-  const currentEpoch=(current.keyVersions||[]).find(item=>item.keyVersion===current.keyVersion);
-  if(!currentEpoch)throw new Error("A versão atual do Vault não foi encontrada.");
-  const legacy=currentEpoch.recoveryWrap?.kdf==="PBKDF2-SHA256";
-  const password=await msnDialog("Confirmar senha da conta",{
-   description:"Para concluir a revogação, confirme a senha que protege a chave EDWARD."+(legacy?"\nEste Vault antigo também exige o código EDWARD legado.":""),
-   fields:[
-    {name:"accountPassword",label:"Senha atual da conta",type:"password",required:true,maxLength:200},
-    ...(legacy?[{name:"legacyCode",label:"Código EDWARD antigo",type:"password",required:true,maxLength:100}]:[])
-   ],
-   confirmLabel:"Continuar",cancelLabel:"Cancelar"
-  });
-  if(!password?.accountPassword)return;
-  await verifyAccountPassword(password.accountPassword);
-  const recoverySecret=legacy?password.legacyCode.trim():password.accountPassword;
-  let recovered;
-  try{recovered=await openVaultRecoveryWrap(currentEpoch.recoveryWrap,recoverySecret);}
-  catch{throw new Error(legacy?"O código EDWARD antigo está incorreto.":"A senha da conta está incorreta.");}
-  const localRaw=await crypto.subtle.exportKey("raw",identity.archiveKey);
-  if(b64u.encode(recovered)!==b64u.encode(localRaw))throw new Error("A proteção de recuperação não corresponde à chave de arquivo deste dispositivo.");
-  const revokedDeviceIds=targets.map(item=>item.device_id).sort();
-  const nextVersion=current.keyVersion+1,rawKey=crypto.getRandomValues(new Uint8Array(32));
-  const recoveryWrap=await createVaultRecoveryWrap(rawKey,password.accountPassword);
-  const recoveryProof=await accountVaultRecoveryProof(rawKey),previousRecoveryProof=await accountVaultRecoveryProof(localRaw);
-  const deviceEnvelopes=[{deviceId:identity.deviceId,envelope:await createVaultDeviceEnvelope(rawKey,identity.publicKey,me.id,nextVersion)}];
-  const document={action:"ANITOPE_ACCOUNT_VAULT_ROTATE_V1",userId:me.id,deviceId:identity.deviceId,keyVersion:nextVersion,recoveryWrap,deviceEnvelopes,revokedDeviceIds,recoveryProof,previousRecoveryProof};
+  const deviceIds=targets.map(item=>item.device_id).sort();
+  const document={action:"ANITOPE_MSN_DEVICE_REVOKE_OTHERS_V1",userId:me.id,deviceId:identity.deviceId,deviceIds};
   const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(stableJson(document))));
-  await api("/api/chat/account-vault/rotate",{method:"POST",body:JSON.stringify({deviceId:identity.deviceId,expectedKeyVersion:current.keyVersion,keyVersion:nextVersion,recoveryWrap,deviceEnvelopes,revokedDeviceIds,recoveryProof,previousRecoveryProof,signature})});
-  const newKey=await crypto.subtle.importKey("raw",rawKey,{name:"AES-GCM"},true,["encrypt","decrypt"]);
-  const archiveKeys=new Map((identity.archiveKeys||[]).map(item=>[item.version,item.key]));
-  archiveKeys.set(identity.archiveKeyVersion,identity.archiveKey);archiveKeys.set(nextVersion,newKey);
-  identity.archiveKeys=[...archiveKeys.entries()].sort((a,b)=>a[0]-b[0]).map(([version,key])=>({version,key}));
-  identity.archiveKey=newKey;identity.archiveKeyVersion=nextVersion;
-  await keyStore("readwrite",store=>store.put(identity,"identity"));
-  const refreshed=await api("/api/chat/devices?deviceId="+encodeURIComponent(identity.deviceId));deviceRegistry=refreshed.devices||[];
-  showNotice("Os outros dispositivos foram revogados. A chave de arquivo foi rotacionada para a época "+nextVersion+".");
+  await api("/api/chat/devices/revoke-others",{method:"POST",body:JSON.stringify({deviceId:identity.deviceId,deviceIds,signature})});
+  const refreshed=await api("/api/chat/devices?deviceId="+encodeURIComponent(identity.deviceId));
+  deviceRegistry=refreshed.devices||[];
+  showNotice("Os outros dispositivos foram revogados. Este navegador continua autorizado.");
  }catch(error){showNotice(error.message,true);}
 }
 async function fetchAccountArchivePages(path){
