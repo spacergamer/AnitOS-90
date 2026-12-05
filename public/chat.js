@@ -341,20 +341,21 @@ async function manageChatDevices(){
    }
    return;
   }
-  const historyTargets=[];
+  const historyTargets=[];let declinedHistoryImport=false;
   for(const pairing of pending){
-   const answer=await msnDialog("Autorizar novo dispositivo?",{description:"Dispositivo: "+pairing.label+"\nFingerprint: "+pairing.fingerprint+"\n\nA solicitação expira em cinco minutos. Só aprove se você iniciou o pareamento no outro navegador.",confirmLabel:"Aprovar"});
+   const answer=await msnDialog("Autorizar novo dispositivo?",{description:"Dispositivo: "+pairing.label+"\nFingerprint: "+pairing.fingerprint+"\nImportar histórico: "+(pairing.import_history?"Sim":"Não")+"\n\nA solicitação expira em cinco minutos. Só aprove se você iniciou o pareamento no outro navegador.",confirmLabel:"Aprovar"});
    if(!answer)continue;
    await approvePendingDevice(pairing,identity.deviceId);
    const status=await api("/api/chat/devices/pairings/"+encodeURIComponent(pairing.id));
    showNotice("Dispositivo "+pairing.label+" autorizado. Iniciando a preparação do histórico privado...");
    if(pairing.import_history===true)historyTargets.push({pairing,deviceId:status.pairing.new_device_id});
-   else showNotice("Dispositivo autorizado. O histórico anterior não será importado, conforme a escolha feita no novo navegador.");
+   else declinedHistoryImport=true;
   }
   const refreshed=await api("/api/chat/devices");
   if(historyTargets.length){
    void (async()=>{for(const target of historyTargets)await syncAllHistoryToDevice(target.pairing,target.deviceId);})().catch(error=>showNotice("O pareamento foi concluído, mas a sincronização do histórico falhou: "+error.message,true));
-  }else if(!(refreshed.pendingPairings||[]).length)showNotice("Pareamentos pendentes concluídos.");
+  }else if(declinedHistoryImport)showNotice("Dispositivo autorizado. O histórico anterior não será importado, conforme a escolha feita no novo navegador.");
+  else if(!(refreshed.pendingPairings||[]).length)showNotice("Pareamentos pendentes concluídos.");
  }catch(error){showNotice(error.message,true);}
 }
 function setupDeviceControls(){
