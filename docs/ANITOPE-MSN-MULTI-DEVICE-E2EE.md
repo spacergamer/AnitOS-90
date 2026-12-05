@@ -91,3 +91,30 @@ When a browser creates a new device-pairing request, it now asks **“Importar c
 - Closing or dismissing the prompt is treated as **Não**.
 
 This step uses the existing source-device-assisted history rewrapping. It does not yet provide a standalone account archive key or recovery when every authorized device is lost; those remain separate EDWARD work items.
+
+
+## EDWARD Account Vault — foundation design
+
+The Account Vault is an account-scoped archive-key layer, separate from device message-encryption keys.
+
+### Key hierarchy and storage
+
+- Each account has a random 256-bit Archive Key for each key epoch. The Archive Key is generated on an authorized client and is never uploaded in plaintext.
+- Every active device receives its own ECDH P-256 / HKDF-SHA-256 / AES-256-GCM envelope for the current Archive Key. The server stores only the ephemeral public key, nonce, and ciphertext.
+- The user-held recovery code derives a wrapping key with PBKDF2-HMAC-SHA-256 (600,000 iterations and a random 128-bit salt). That wrapping key encrypts the Archive Key with AES-256-GCM. The recovery code is shown once and must be stored outside the account/browser.
+- Recovery metadata and device envelopes are versioned. Key epochs are immutable; rotating the current epoch protects future archive entries while older epochs remain necessary to open previously archived history.
+
+### Message archive envelopes
+
+Private and group message content keys receive separate account-specific archive envelopes. A DM may therefore have one archive envelope for each participant's own vault; a group message can have one for each member account. These sidecars are independent from the existing EDWARD v3 per-device recipient envelopes and do not rewrite message payloads.
+
+### Revocation and recovery semantics
+
+- Before revocation is finalized for an account with a vault, an active device must create a new Archive Key epoch, a new recovery wrap, and envelopes for every remaining active device. The revoked device must not receive the new epoch.
+- Previously archived content remains readable with the old epoch by a device that already obtained that key. Revocation cannot erase data or keys already copied by a device.
+- Losing every device is recoverable only if the user still has the recovery code. If both all devices and the recovery code are lost, the archive is cryptographically unrecoverable.
+- The server cannot reset, reconstruct, or email the recovery code.
+
+### Foundation status
+
+This commit adds the versioned persistence model and strict server-side validation/signature primitives. Client bootstrap, recovery-code UX, archive-envelope backfill, new-message archive sidecars, and mandatory rotation during revocation are subsequent integration steps. The existing device-assisted history import remains unchanged until those steps are wired and tested.
