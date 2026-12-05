@@ -44,6 +44,6 @@ As tabelas `anitos_chat_message_device_envelopes` e `anitos_chat_group_message_d
 
 ## Estado desta entrega
 
-A primeira etapa adiciona o esquema de dispositivos, desafios e sidecars; também foram adicionados endpoints autenticados para listar dispositivos, iniciar/consultar pareamentos, aprovar um novo dispositivo com assinatura ECDSA de um dispositivo ativo e revogar outro dispositivo com assinatura. O limite atual é de oito dispositivos ativos por conta, com desafio de cinco minutos e nonce aleatório.
+A primeira etapa adiciona o esquema de dispositivos, desafios e sidecars; também foram adicionados endpoints autenticados para listar dispositivos, iniciar/consultar pareamentos, aprovar um novo dispositivo com assinatura ECDSA de um dispositivo ativo e revogar outro dispositivo com assinatura. O limite atual é de oito dispositivos ativos por conta, com desafio de cinco minutos, nonce aleatório e limites de frequência para iniciar, aprovar e revogar.
 
 O fluxo visual/criptográfico do cliente ainda não foi ligado a esses endpoints. Também faltam o re-envelope paginado do histórico, a leitura/escrita dos sidecars, os novos formatos de mensagens privadas/de grupo e testes ponta a ponta com navegadores reais. Portanto, esta etapa **não ativa ainda a sincronização multi-dispositivo**. Não anunciar a funcionalidade como concluída até essas etapas passarem.
