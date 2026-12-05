@@ -133,3 +133,14 @@ The server stores only encrypted wraps, public keys, signatures, and opaque mess
 ### Remaining validation
 
 Real two-browser interoperability tests, PostgreSQL migration/transaction testing, interrupted bulk-history recovery, and broader security review are still required before production release. The implementation PR remains a draft until those checks pass.
+
+
+## EDWARD Account Vault — recuperação vinculada à conta
+
+Novos Account Vaults protegem a Archive Key com uma chave derivada localmente da senha atual da conta usando PBKDF2-HMAC-SHA-256 (600.000 iterações) e salt aleatório por época. O servidor recebe apenas o envelope AES-GCM cifrado e seus metadados; a senha e a chave derivada nunca são enviadas.
+
+- Não há mais código aleatório de recuperação para novos Vaults.
+- A recuperação em um novo navegador solicita a senha atual da conta e registra o novo dispositivo com assinatura local.
+- A rotação de época cria novos envelopes protegidos pela senha informada.
+- Vaults antigos permanecem compatíveis com o formato de código anterior; a recuperação de épocas antigas pode exigir o código legado até a migração.
+- Alterar a senha da conta exige re-proteger as épocas do Vault em um dispositivo autorizado. Perder todos os dispositivos e também a senha que protege o Vault torna o arquivo irrecuperável.
