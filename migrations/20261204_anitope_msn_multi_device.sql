@@ -72,6 +72,18 @@ CREATE TABLE IF NOT EXISTS anitos_chat_message_device_envelopes (
 CREATE INDEX IF NOT EXISTS anitos_chat_message_device_envelopes_device_idx
   ON anitos_chat_message_device_envelopes(user_id,device_id,message_id);
 
+-- Ensure the legacy group-message table exists before creating its FK sidecar.
+-- This also repairs databases whose migration ledger is ahead of their actual schema.
+CREATE TABLE IF NOT EXISTS anitos_chat_group_messages (
+  id text PRIMARY KEY,
+  group_id text NOT NULL REFERENCES anitos_chat_groups(id) ON DELETE CASCADE,
+  sender_id text NOT NULL REFERENCES anitos_users(id) ON DELETE CASCADE,
+  payload jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS anitos_chat_group_messages_history_idx
+  ON anitos_chat_group_messages(group_id,created_at DESC);
+
 CREATE TABLE IF NOT EXISTS anitos_chat_group_message_device_envelopes (
   message_id text NOT NULL REFERENCES anitos_chat_group_messages(id) ON DELETE CASCADE,
   user_id text NOT NULL,
