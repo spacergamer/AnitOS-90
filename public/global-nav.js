@@ -1,6 +1,6 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
-const routes={friends:"/friends",community:"/community",campaigns:"/campaigns",notifications:"/home?view=notifications"};
+const routes={friends:"/friends",community:"/community",campaigns:"/campaigns",notifications:"/notifications"};
 document.addEventListener("click",async event=>{
  const action=event.target.closest("[data-nav]");
  if(action){const target=routes[action.dataset.nav];if(target){event.preventDefault();location.assign(target);}return;}
