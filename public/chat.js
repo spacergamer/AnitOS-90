@@ -1,7 +1,7 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
 const enc=new TextEncoder(),dec=new TextDecoder();
-let me=null,contacts=[],groups=[],activeGroup=null,activeGroupMembers=[],activeGlobal=false,globalMembers=[],active=null,identity=null,conversationRows=[],pollTimer=null,contactTimer=null,groupTimer=null,messengerSocket=null;
+let me=null,contacts=[],groups=[],activeGroup=null,activeGroupMembers=[],activeGlobal=false,globalMembers=[],active=null,identity=null,deviceRegistry=[],privateHistoryEnvelopes=new Map(),conversationRows=[],pollTimer=null,contactTimer=null,groupTimer=null,messengerSocket=null;
 const b64u={
  encode(buffer){return btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");},
  decode(value){const s=String(value).replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));}
@@ -100,6 +100,60 @@ function stableJson(value){
  if(value===null||typeof value!=="object")return JSON.stringify(value);
  if(Array.isArray(value))return "["+value.map(stableJson).join(",")+"]";
  return "{"+Object.keys(value).sort().map(key=>JSON.stringify(key)+":"+stableJson(value[key])).join(",")+"}";
+}
+async function deriveHistoryWrapKey(privateKey,publicJwk,messageId){
+ const publicKey=await crypto.subtle.importKey("jwk",publicJwk,{name:"ECDH",namedCurve:"P-256"},false,[]);
+ const bits=await crypto.subtle.deriveBits({name:"ECDH",public:publicKey},privateKey,256);
+ const material=await crypto.subtle.importKey("raw",bits,"HKDF",false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:enc.encode(messageId),info:enc.encode("ANITOPE MSN PRIVATE HISTORY KEY V1")},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+async function extractPrivateContentKey(row,contact){
+ const p=row.payload,own=row.sender_id===me.id;
+ if(!p||p.version!==1)throw new Error("Formato legado não suportado.");
+ const senderSigningKey=own?identity.signingPublicKey:contact.signingPublicKey;
+ if(!senderSigningKey||!p.senderSignature)throw new Error("Assinatura digital ausente.");
+ const verifyKey=await crypto.subtle.importKey("jwk",senderSigningKey,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
+ const valid=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},verifyKey,b64u.decode(p.senderSignature),enc.encode(signedPayload(p,row.sender_id,row.recipient_id)));
+ if(!valid)throw new Error("Assinatura da mensagem inválida.");
+ const wrapIv=b64u.decode(own?p.senderWrapIv:p.recipientWrapIv),wrapped=b64u.decode(own?p.senderWrappedKey:p.recipientWrappedKey);
+ const wrapKey=await deriveWrapKey(identity.privateKey,p.ephemeralPublicKey,pairContext(me.username,contact.username));
+ return crypto.subtle.decrypt({name:"AES-GCM",iv:wrapIv},wrapKey,wrapped);
+}
+async function createPrivateHistoryEnvelope(row,rawKey,targetDeviceId,targetPublicJwk){
+ const ephemeral=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
+ const ephemeralPublicKey=await crypto.subtle.exportKey("jwk",ephemeral.publicKey);
+ const wrapKey=await deriveHistoryWrapKey(ephemeral.privateKey,targetPublicJwk,row.id);
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},wrapKey,rawKey);
+ const document={action:"ANITOPE_MSN_PRIVATE_HISTORY_ENVELOPE_V1",userId:me.id,messageId:row.id,targetDeviceId,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext)};
+ const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(stableJson(document))));
+ return {messageId:row.id,version:1,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext),signature};
+}
+async function syncPrivateHistoryToDevice(pairing,targetDeviceId){
+ const targetPublicJwk=pairing.public_jwk;
+ let saved=0,skipped=0,requests=0;
+ showNotice("Preparando o histórico privado para "+pairing.label+"...");
+ for(let index=0;index<contacts.length;index++){
+  const contact=contacts[index];
+  if(!contact.publicKey||!contact.signingPublicKey)continue;
+  let rows=[];
+  try{const data=await api("/api/chat/messages/"+encodeURIComponent(contact.username));rows=data.messages||[];}catch{skipped++;continue;}
+  const batch=[];
+  for(const row of rows){
+   try{
+    const rawKey=await extractPrivateContentKey(row,contact);
+    batch.push(await createPrivateHistoryEnvelope(row,rawKey,targetDeviceId,targetPublicJwk));
+   }catch{skipped++;}
+  }
+  for(let offset=0;offset<batch.length;offset+=50){
+   const envelopes=batch.slice(offset,offset+50);
+   await api("/api/chat/device-envelopes/private",{method:"POST",body:JSON.stringify({deviceId:targetDeviceId,sourceDeviceId:identity.deviceId,envelopes})});
+   saved+=envelopes.length;requests++;
+   showNotice("Sincronizando histórico privado: "+saved+" mensagens preparadas. Conversa "+(index+1)+"/"+contacts.length+".");
+   if(requests%18===0)await new Promise(resolve=>setTimeout(resolve,3200));
+  }
+ }
+ showNotice("Histórico privado preparado: "+saved+" mensagens. "+skipped+" mensagens não puderam ser reprocessadas.");
 }
 async function deriveDeviceTransferKey(privateKey,publicJwk,pairingId){
  const publicKey=await crypto.subtle.importKey("jwk",publicJwk,{name:"ECDH",namedCurve:"P-256"},false,[]);
