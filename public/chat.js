@@ -553,27 +553,30 @@ async function revokeAccountVaultDevice(){
   const targets=(data.devices||[]).filter(item=>item.status==="active"&&item.device_id!==identity.deviceId);
   if(!targets.length){showNotice("Não há outro dispositivo ativo para revogar.");return;}
   const listing=targets.map(item=>item.label+" — ID: "+item.device_id+" — "+(item.fingerprint||"sem fingerprint")).join("\n");
+  const current=await api("/api/chat/account-vault?deviceId="+encodeURIComponent(identity.deviceId));
+  const currentEpoch=(current.keyVersions||[]).find(item=>item.keyVersion===current.keyVersion);
+  if(!currentEpoch)throw new Error("A versão atual do Vault não foi encontrada.");
+  const legacy=currentEpoch.recoveryWrap?.kdf==="PBKDF2-SHA256";
   const answer=await msnDialog("Rotacionar e revogar dispositivo",{
-   description:"A revogação cria uma nova época de chave e entrega envelopes somente aos dispositivos que permanecerão ativos. O dispositivo revogado continuará podendo acessar dados antigos que já obteve.\n\n"+listing+"\n\nInforme o ID exato do dispositivo e o código de recuperação atual.",
+   description:"A revogação cria uma nova época protegida pela senha da conta. O dispositivo revogado continuará podendo acessar dados antigos que já obteve. Informe a senha atual; para Vaults antigos, informe também o código legado uma última vez.\n\n"+listing,
    fields:[
     {name:"deviceId",label:"ID exato do dispositivo",required:true,maxLength:128},
-    {name:"recoveryCode",label:"Código de recuperação atual",required:true,maxLength:100}
+    {name:"accountPassword",label:"Senha atual da conta",type:"password",required:true,maxLength:200},
+    ...(legacy?[{name:"legacyCode",label:"Código EDWARD antigo",type:"password",required:true,maxLength:100}]:[])
    ],
    confirmLabel:"Rotacionar e revogar",cancelLabel:"Cancelar",danger:true
   });
   if(!answer)return;
   const target=targets.find(item=>item.device_id===answer.deviceId.trim());
   if(!target)throw new Error("O ID informado não corresponde a um dispositivo ativo desta conta.");
-  const current=await api("/api/chat/account-vault?deviceId="+encodeURIComponent(identity.deviceId));
-  const currentEpoch=(current.keyVersions||[]).find(item=>item.keyVersion===current.keyVersion);
-  if(!currentEpoch)throw new Error("A versão atual do Vault não foi encontrada.");
+  const recoverySecret=legacy?answer.legacyCode.trim():answer.accountPassword;
   let recovered;
-  try{recovered=await openVaultRecoveryWrap(currentEpoch.recoveryWrap,answer.recoveryCode.trim());}
-  catch{throw new Error("O código de recuperação informado está incorreto.");}
+  try{recovered=await openVaultRecoveryWrap(currentEpoch.recoveryWrap,recoverySecret);}
+  catch{throw new Error(legacy?"O código EDWARD antigo está incorreto.":"A senha da conta está incorreta.");}
   const localRaw=await crypto.subtle.exportKey("raw",identity.archiveKey);
-  if(b64u.encode(recovered)!==b64u.encode(localRaw))throw new Error("O código de recuperação não corresponde à chave de arquivo deste dispositivo.");
+  if(b64u.encode(recovered)!==b64u.encode(localRaw))throw new Error("A proteção de recuperação não corresponde à chave de arquivo deste dispositivo.");
   const nextVersion=current.keyVersion+1,rawKey=crypto.getRandomValues(new Uint8Array(32));
-  const recoveryWrap=await createVaultRecoveryWrap(rawKey,answer.recoveryCode.trim());
+  const recoveryWrap=await createVaultRecoveryWrap(rawKey,answer.accountPassword);
   const recoveryProof=await accountVaultRecoveryProof(rawKey),previousRecoveryProof=await accountVaultRecoveryProof(localRaw);
   const remaining=(data.devices||[]).filter(item=>item.status==="active"&&item.device_id!==target.device_id);
   const deviceEnvelopes=[];
