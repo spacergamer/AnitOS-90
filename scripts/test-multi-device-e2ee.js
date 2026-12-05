@@ -115,4 +115,7 @@ function assertHistoryEnvelopeRoundTrip(info){
 assertHistoryEnvelopeRoundTrip("ANITOPE MSN PRIVATE HISTORY KEY V1");
 assertHistoryEnvelopeRoundTrip("ANITOPE MSN GROUP HISTORY KEY V1");
 
+assert.match(client,/async function refreshMessages\(\)\{if\(!active\|\|!identity\?\.deviceId\)return;/,"Private history polling must stop when the E2EE identity is unavailable");
+assert.match(client,/async function refreshGroupMessages\(\)\{if\(!activeGroup\|\|!identity\?\.deviceId\)return;/,"Group history polling must stop when the E2EE identity is unavailable");
+
 console.log("ANITOPE MSN multi-device schema, endpoint and signature checks passed.");
