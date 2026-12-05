@@ -14,9 +14,10 @@ function ensureMsnDialogStyles(){
  if(document.getElementById("msnDialogStyles"))return;
  const style=document.createElement("style");style.id="msnDialogStyles";style.textContent=`
  .msn-dialog-overlay{position:fixed;inset:0;z-index:10050;isolation:isolate;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.72);font-family:'VT323',monospace;font-size:22px;color:#111}
- .msn-dialog-overlay::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.25) 50%);background-size:100% 4px;animation:scroll-lines 8s linear infinite}
+ .msn-dialog-overlay::before,.msn-dialog-overlay::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.25) 50%);background-size:100% 4px}
+ .msn-dialog-overlay::before{z-index:2;animation:scroll-lines 8s linear infinite}
+ .msn-dialog-overlay::after{z-index:3}
  .msn-dialog{position:relative;z-index:1;isolation:isolate;width:min(460px,100%);max-height:min(90vh,720px);overflow:auto;background:#c0c0c0;border:3px solid;border-color:#fff #000 #000 #fff;box-shadow:5px 5px 0 rgba(0,0,0,.55);font:22px 'VT323',monospace;color:#111}
- .msn-dialog::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;background:repeating-linear-gradient(to bottom,transparent 0,transparent 2px,rgba(0,0,0,.13) 3px,transparent 4px);opacity:.55}
  .msn-dialog-titlebar{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 7px;background:linear-gradient(90deg,#000080,#008080);color:#fff;font-weight:bold;text-shadow:1px 1px #000}
  .msn-dialog-close{width:25px;height:24px;padding:0;border:2px solid;border-color:#fff #000 #000 #fff;background:#c0c0c0;color:#000;font: bold 18px Arial}
  .msn-dialog-content{position:relative;z-index:1;padding:12px;background:#c0c0c0}
