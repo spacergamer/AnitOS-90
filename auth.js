@@ -1358,6 +1358,9 @@ function registerAuthRoutes(app, express, db) {
     if(!hasOnlyKeys(req.body,["publicKey","signingPublicKey","label"])||!validPublicJwk(publicKey)||!validPublicJwk(signingKey))return sendError(res,400,"As chaves públicas do novo dispositivo são inválidas.");
     const label=typeof req.body.label==="string"?req.body.label.replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,80):"Novo dispositivo";
     try{
+      const allowed=await consumeRateLimit(db,"chat:device-pair:"+req.user.id,5,60_000);
+      if(!allowed)return sendError(res,429,"Muitas solicitações de pareamento. Aguarde um minuto.");
+      await db.query("UPDATE anitos_chat_device_pairings SET status='expired' WHERE user_id=$1 AND status='pending' AND expires_at<=now()",[req.user.id]);
       const count=await db.query("SELECT count(*)::int AS total FROM anitos_chat_devices WHERE user_id=$1 AND status='active'",[req.user.id]);
       if(count.rows[0].total>=8)return sendError(res,409,"Esta conta já atingiu o limite de oito dispositivos ativos.");
       const fingerprint=crypto.createHash("sha256").update(Buffer.concat([Buffer.from(publicKey.x,"base64url"),Buffer.from(publicKey.y,"base64url"),Buffer.from(signingKey.x,"base64url"),Buffer.from(signingKey.y,"base64url")])).digest("hex");
@@ -1396,6 +1399,8 @@ function registerAuthRoutes(app, express, db) {
     if(!hasOnlyKeys(req.body,["deviceId","signature","encryptedTransfer"])||!deviceId||deviceId.length>128||!b64(signature)||!isPlainObject(transfer)||!hasOnlyKeys(transfer,["version","ephemeralPublicKey","iv","ciphertext"])||transfer.version!==1||!validJwk(transfer.ephemeralPublicKey)||typeof transfer.iv!=="string"||!/^[A-Za-z0-9_-]{16}$/.test(transfer.iv)||!b64(transfer.ciphertext))return sendError(res,400,"A aprovação ou o pacote criptografado é inválido.");
     const stable=value=>Array.isArray(value)?"["+value.map(stable).join(",")+"]":value&&typeof value==="object"?"{"+Object.keys(value).sort().map(key=>JSON.stringify(key)+":"+stable(value[key])).join(",")+"}":JSON.stringify(value);
     try{
+      const allowed=await consumeRateLimit(db,"chat:device-approve:"+req.user.id,10,60_000);
+      if(!allowed)return sendError(res,429,"Muitas aprovações de dispositivos. Aguarde um minuto.");
       const client=await db.connect();
       try{
         await client.query("BEGIN");
@@ -1439,9 +1444,12 @@ function registerAuthRoutes(app, express, db) {
     if(!hasOnlyKeys(req.body,["approverDeviceId","signature"])||!approverId||approverId.length>128||typeof signature!=="string"||!/^[A-Za-z0-9_-]{80,100}$/.test(signature))return sendError(res,400,"A solicitação de revogação é inválida.");
     const stable=value=>Array.isArray(value)?"["+value.map(stable).join(",")+"]":value&&typeof value==="object"?"{"+Object.keys(value).sort().map(key=>JSON.stringify(key)+":"+stable(value[key])).join(",")+"}":JSON.stringify(value);
     try{
+      const allowed=await consumeRateLimit(db,"chat:device-revoke:"+req.user.id,5,60_000);
+      if(!allowed)return sendError(res,429,"Muitas revogações de dispositivos. Aguarde um minuto.");
       const client=await db.connect();
       try{
         await client.query("BEGIN");
+        await client.query("SELECT id FROM anitos_users WHERE id=$1 FOR UPDATE",[req.user.id]);
         const target=await client.query("SELECT device_id,status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 FOR UPDATE",[req.user.id,req.params.deviceId]);
         const approver=await client.query("SELECT signing_jwk,status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 FOR SHARE",[req.user.id,approverId]);
         if(!target.rows[0]||target.rows[0].status!=="active"){await client.query("ROLLBACK");return sendError(res,404,"Dispositivo ativo não encontrado.");}
