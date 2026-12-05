@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Campanhas | AnitOS '90</title>
+<link rel="icon" href="/anitopeboard/img/as.ico">
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{--win:#c0c0c0;--light:#fff;--dark:#808080;--black:#000;--blue:#000080;--cyan:#05ffa1;--teal:#008080}
+*{box-sizing:border-box}html{min-height:100%;background:var(--teal)}
+body{margin:0;min-height:100vh;background:linear-gradient(180deg,var(--teal),#000033);font:22px 'VT323',monospace;color:#111}
+body:before,body:after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.25) 50%);background-size:100% 4px}
+body:before{z-index:10005;animation:scroll-lines 8s linear infinite}body:after{z-index:10004}
+@keyframes scroll-lines{to{background-position:0 100%}}
+@media(prefers-reduced-motion:reduce){body:before{animation:none}}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.site-window{position:sticky;top:0;z-index:2;background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);padding:4px;margin:0 auto 14px;width:min(1600px,100%)}
+.site-header{display:flex;align-items:center;gap:8px;padding:4px 8px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff}
+.brand-logo{width:38px;height:38px;object-fit:contain;background:#fff;border:1px solid #777}
+.brand-title{font-size:30px;color:#fff}.brand-subtitle{font-size:18px;color:#ddd}.mobile-header-actions{display:none;margin-left:auto}.mobile-header-actions a{display:grid;place-items:center;width:30px;height:32px;color:#fff}.mobile-header-actions svg{width:23px;height:23px}
+.site-nav{display:flex;flex-wrap:wrap;gap:4px;padding:7px 5px 0;border-top:2px groove #fff}
+.site-tab{min-width:75px;padding:5px 12px;background:var(--win);border:2px outset #fff;border-bottom:0;color:#111;text-align:center;font:21px 'VT323',monospace}
+.site-tab.active{background:#e5e5e5;font-weight:bold}
+main{width:min(1200px,100%);margin:0 auto;padding:0 16px 30px;position:relative;z-index:1}
+h1{font-size:36px;color:#fff;text-shadow:2px 2px #000;margin:12px 0}
+.panel{background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);padding:4px;margin-bottom:14px}
+.panel-title{padding:5px 9px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;font-size:24px}
+.panel-content{padding:12px;background:#e5e5e5;border:2px inset #777;margin-top:4px}
+.campaign-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.campaign-card{min-width:0;padding:12px;background:#fff;border:2px inset #888}
+.campaign-card h2{margin:0 0 7px;color:var(--blue);font-size:27px;overflow-wrap:anywhere}
+.campaign-meta{margin:4px 0;color:#444;font-size:19px}
+.campaign-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.campaign-actions a,.campaign-actions button{display:inline-block;padding:6px 10px;background:var(--win);border:2px outset #fff;border-right-color:#000;border-bottom-color:#000;color:#111;font:20px 'VT323',monospace;cursor:pointer}
+.code{display:inline-block;padding:3px 8px;background:#111;color:var(--cyan);letter-spacing:2px;font-size:25px}
+.empty{padding:20px;text-align:center;color:#444;background:#fff;border:1px dashed #888}
+.status{min-height:24px;margin:8px 0;color:#333}
+@media(max-width:760px){body{padding-bottom:72px}.site-window{margin-bottom:10px}.site-header{padding:4px 6px}.brand-logo{width:35px;height:35px}.mobile-header-actions{display:flex}.brand-copy{min-width:0}.brand-title{font-size:25px}main{padding:0 10px 20px}.site-nav{display:none}.campaign-grid{grid-template-columns:1fr}.mobile-app-nav{display:grid;position:fixed;left:0;right:0;bottom:0;z-index:10020;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:6px 4px max(6px,env(safe-area-inset-bottom));background:#e5e5e5;border-top:2px solid #fff;box-shadow:0 -2px 5px #0003}.mobile-app-nav a{display:flex;min-width:0;min-height:48px;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px 1px;color:var(--blue);font:16px/1 VT323,monospace;text-decoration:none;white-space:nowrap}.mobile-app-nav svg{width:23px;height:23px}.mobile-app-nav a[aria-current=page]{color:#d00070;background:#d8e8f8}}
+</style>
+</head>
+<body>
+<header class="site-window">
+ <div class="site-header"><img class="brand-logo" src="/anitopeboard/img/as.png" alt="Anitope Science"><div class="brand-copy"><a class="brand-title" href="/home">AnitOS '90</a><div class="brand-subtitle">A Ciência Salvando Vidas desde 1972.</div></div><div class="mobile-header-actions"><a href="/chat" aria-label="Abrir bate-papo" title="Bate-papo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></a></div></div>
+ <nav class="site-nav" aria-label="Navegação principal">
+  <a class="site-tab" href="/home">Início</a><a class="site-tab" href="/profiles">Perfil</a><a class="site-tab" href="/mailbox">Correio</a><a class="site-tab" href="/friends">Amigos</a><a class="site-tab" href="/community">Comunidades</a><a class="site-tab active" href="/campaigns" aria-current="page">Campanhas</a><a class="site-tab" href="/chat">Bate-papo</a><a class="site-tab" href="/home?open=membership">Seja Membro</a><button class="site-tab" id="navLogout" type="button">Sair</button>
+ </nav>
+</header>
+<main>
+ <h1>Campanhas</h1>
+ <section class="panel"><div class="panel-title">Todas as campanhas das quais você participa</div><div class="panel-content">
+  <p>Campanhas em que você é Mestre ou Jogador, organizadas pela última atualização.</p>
+  <p class="status" id="campaignStatus" role="status" aria-live="polite">Carregando campanhas...</p>
+  <div class="campaign-grid" id="campaignList"></div>
+ </div></section>
+</main>
+<nav class="mobile-app-nav" aria-label="Navegação mobile">
+<a href="/home">⌂<span>início</span></a><a href="/mailbox">✉<span>correio</span></a><a href="/friends">♙<span>amigos</span></a><a href="/community">◉<span>comunidades</span></a><a href="/profiles">▣<span>perfil</span></a><a href="/campaigns" aria-current="page">▱<span>campanhas</span></a>
+</nav>
+<script>
+(async()=>{
+ const list=document.getElementById("campaignList"),status=document.getElementById("campaignStatus");
+ const button=(label,href)=>{const a=document.createElement("a");a.textContent=label;a.href=href;return a;};
+ try{
+  const response=await fetch("/api/campaigns",{credentials:"same-origin",cache:"no-store"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok){if(response.status===401){location.replace("/login.html");return;}throw new Error(data.error||"Não foi possível carregar as campanhas.");}
+  const campaigns=Array.isArray(data.campaigns)?data.campaigns:[];
+  status.textContent=campaigns.length+" campanha(s) encontrada(s).";
+  if(!campaigns.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="Você ainda não participa de campanhas.";list.append(empty);return;}
+  campaigns.forEach(campaign=>{
+   const card=document.createElement("article");card.className="campaign-card";
+   const title=document.createElement("h2");title.textContent=campaign.title||"Campanha";
+   const role=document.createElement("p");role.className="campaign-meta";role.textContent=campaign.is_owner?"Você é o Mestre":"Você participa como Jogador";
+   card.append(title,role);
+   if(campaign.is_owner&&campaign.join_code){const label=document.createElement("p");label.className="campaign-meta";label.textContent="Código para jogadores:";const code=document.createElement("span");code.className="code";code.textContent=campaign.join_code;card.append(label,code);}
+   const actions=document.createElement("div");actions.className="campaign-actions";
+   if(campaign.is_owner)actions.append(button("Abrir no ANITOPEBOARD","/board.html?campaign="+encodeURIComponent(campaign.id)));
+   actions.append(button(campaign.is_owner?"Abrir sala RGN":"Entrar na sala RGN","/room.html?campaign="+encodeURIComponent(campaign.id)));
+   if(!campaign.is_owner)actions.append(button("Ver minhas fichas","/room.html?campaign="+encodeURIComponent(campaign.id)+"&tab=sheet"));
+   card.append(actions);
+   const meta=document.createElement("p");meta.className="campaign-meta";meta.textContent="Atualizada em "+(campaign.updated_at?new Date(campaign.updated_at).toLocaleDateString("pt-BR"):"data não disponível");card.append(meta);
+   list.append(card);
+  });
+ }catch(error){status.textContent=error.message;status.style.color="#8b0000";}
+})();
+</script>
+<script src="/global-nav.js" defer></script>
+</body></html>
