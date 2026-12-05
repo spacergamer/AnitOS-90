@@ -1607,7 +1607,6 @@ function registerAuthRoutes(app, express, db) {
       const result=await db.query(
         "SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,k.public_jwk,k.signing_jwk,k.fingerprint,"+
         "COALESCE((SELECT jsonb_agg(jsonb_build_object('device_id',d.device_id,'public_jwk',d.public_jwk,'signing_jwk',d.signing_jwk,'fingerprint',d.fingerprint) ORDER BY d.created_at,d.device_id) FROM anitos_chat_devices d WHERE d.user_id=u.id AND d.status='active'),'[]'::jsonb) AS active_devices,"+
-        "COALESCE((SELECT jsonb_agg(jsonb_build_object('device_id',d.device_id,'public_jwk',d.public_jwk,'signing_jwk',d.signing_jwk,'fingerprint',d.fingerprint) ORDER BY d.created_at,d.device_id) FROM anitos_chat_devices d WHERE d.user_id=u.id AND d.status='active'),'[]'::jsonb) AS active_devices,"+
         "(coalesce(p.last_seen>now()-interval '45 seconds',false) AND coalesce(p.presence_status,'available')<>'invisible') AS online,coalesce(p.presence_status,'available') AS presence "+
         "FROM friendships f JOIN anitos_users u ON u.id=CASE WHEN f.user_id_1=$1 THEN f.user_id_2 ELSE f.user_id_1 END "+
         "LEFT JOIN anitos_chat_keys k ON k.user_id=u.id LEFT JOIN anitos_chat_presence p ON p.user_id=u.id "+
