@@ -287,6 +287,10 @@ async function openVaultDeviceEnvelope(envelope,privateKey,userId,keyVersion){
  const wrapKey=await deriveVaultDeviceWrapKey(privateKey,envelope.ephemeralPublicKey,userId,keyVersion);
  return crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(envelope.iv),additionalData:enc.encode("ANITOPE ACCOUNT VAULT KEY V1|"+userId+"|"+keyVersion)},wrapKey,b64u.decode(envelope.ciphertext));
 }
+async function accountVaultRecoveryProof(rawKey){
+ const key=await crypto.subtle.importKey("raw",rawKey,{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ return b64u.encode(await crypto.subtle.sign("HMAC",key,enc.encode("ANITOPE ACCOUNT VAULT RECOVERY ENROLLMENT V1|"+me.id)));
+}
 async function createVaultRecoveryWrap(rawKey,recoveryCode){
  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
  const material=await crypto.subtle.importKey("raw",enc.encode(recoveryCode),"PBKDF2",false,["deriveKey"]);
@@ -312,15 +316,16 @@ async function ensureAccountVault(saved=identity){
   const rawKey=crypto.getRandomValues(new Uint8Array(32));
   const recoveryCode=b64u.encode(crypto.getRandomValues(new Uint8Array(24)));
   const recoveryWrap=await createVaultRecoveryWrap(rawKey,recoveryCode);
+  const recoveryProof=await accountVaultRecoveryProof(rawKey);
   const deviceEnvelope=await createVaultDeviceEnvelope(rawKey,saved.publicKey,me.id,1);
   const shown=await msnDialog("Código de recuperação EDWARD",{
    description:"Guarde este código fora do AnitOS e fora deste navegador. Ele será exibido somente agora. Sem ele, a perda de todos os dispositivos significa perda permanente do arquivo.\n\n"+recoveryCode,
    confirmLabel:"Já guardei o código",cancelLabel:"Cancelar"
   });
   if(!shown)throw new Error("A criação do Account Vault foi cancelada; nenhuma chave foi enviada.");
-  const document={action:"ANITOPE_ACCOUNT_VAULT_BOOTSTRAP_V1",userId:me.id,deviceId:saved.deviceId,keyVersion:1,recoveryWrap,deviceEnvelope};
+  const document={action:"ANITOPE_ACCOUNT_VAULT_BOOTSTRAP_V1",userId:me.id,deviceId:saved.deviceId,keyVersion:1,recoveryWrap,deviceEnvelope,recoveryProof};
   const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},saved.signingPrivateKey,enc.encode(stableJson(document))));
-  await api("/api/chat/account-vault/bootstrap",{method:"POST",body:JSON.stringify({deviceId:saved.deviceId,keyVersion:1,recoveryWrap,deviceEnvelope,signature})});
+  await api("/api/chat/account-vault/bootstrap",{method:"POST",body:JSON.stringify({deviceId:saved.deviceId,keyVersion:1,recoveryWrap,deviceEnvelope,recoveryProof,signature})});
   const key=await crypto.subtle.importKey("raw",rawKey,{name:"AES-GCM"},true,["encrypt","decrypt"]);
   saved.archiveKeys=[{version:1,key}];saved.archiveKey=key;saved.archiveKeyVersion=1;
   await keyStore("readwrite",store=>store.put(saved,"identity"));
@@ -507,13 +512,14 @@ async function revokeAccountVaultDevice(){
   if(b64u.encode(recovered)!==b64u.encode(localRaw))throw new Error("O código de recuperação não corresponde à chave de arquivo deste dispositivo.");
   const nextVersion=current.keyVersion+1,rawKey=crypto.getRandomValues(new Uint8Array(32));
   const recoveryWrap=await createVaultRecoveryWrap(rawKey,answer.recoveryCode.trim());
+  const recoveryProof=await accountVaultRecoveryProof(rawKey);
   const remaining=(data.devices||[]).filter(item=>item.status==="active"&&item.device_id!==target.device_id);
   const deviceEnvelopes=[];
   for(const device of remaining)deviceEnvelopes.push({deviceId:device.device_id,envelope:await createVaultDeviceEnvelope(rawKey,device.public_jwk,me.id,nextVersion)});
   deviceEnvelopes.sort((a,b)=>a.deviceId.localeCompare(b.deviceId));
-  const document={action:"ANITOPE_ACCOUNT_VAULT_ROTATE_V1",userId:me.id,deviceId:identity.deviceId,keyVersion:nextVersion,recoveryWrap,deviceEnvelopes,revokedDeviceId:target.device_id};
+  const document={action:"ANITOPE_ACCOUNT_VAULT_ROTATE_V1",userId:me.id,deviceId:identity.deviceId,keyVersion:nextVersion,recoveryWrap,deviceEnvelopes,revokedDeviceId:target.device_id,recoveryProof};
   const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(stableJson(document))));
-  await api("/api/chat/account-vault/rotate",{method:"POST",body:JSON.stringify({deviceId:identity.deviceId,expectedKeyVersion:current.keyVersion,keyVersion:nextVersion,recoveryWrap,deviceEnvelopes,revokedDeviceId:target.device_id,signature})});
+  await api("/api/chat/account-vault/rotate",{method:"POST",body:JSON.stringify({deviceId:identity.deviceId,expectedKeyVersion:current.keyVersion,keyVersion:nextVersion,recoveryWrap,deviceEnvelopes,revokedDeviceId:target.device_id,recoveryProof,signature})});
   const newKey=await crypto.subtle.importKey("raw",rawKey,{name:"AES-GCM"},true,["encrypt","decrypt"]);
   const archiveKeys=new Map((identity.archiveKeys||[]).map(item=>[item.version,item.key]));
   archiveKeys.set(identity.archiveKeyVersion,identity.archiveKey);
@@ -564,6 +570,40 @@ function setupDeviceControls(){
  const button=document.createElement("a");button.href="#";button.id="chatDevicesButton";button.textContent="Dispositivos";button.addEventListener("click",event=>{event.preventDefault();manageChatDevices();});toolbar.append(button);
  const revoke=document.createElement("a");revoke.href="#";revoke.id="chatVaultRevokeButton";revoke.textContent="Revogar dispositivo";revoke.addEventListener("click",event=>{event.preventDefault();revokeAccountVaultDevice();});toolbar.append(revoke);
 }
+async function recoverAccountVaultDevice(saved){
+ const vault=await api("/api/chat/account-vault/recovery");
+ if(!vault.exists||!Array.isArray(vault.keyVersions)||!vault.keyVersions.length)throw new Error("Esta conta ainda não possui um Account Vault recuperável.");
+ const answer=await msnDialog("Recuperar conta EDWARD",{
+  description:"Informe o código de recuperação. Este procedimento cria uma nova época de chave e revoga todos os dispositivos anteriormente cadastrados. As épocas antigas serão preservadas no novo dispositivo.",
+  fields:[{name:"recoveryCode",label:"Código de recuperação",required:true,maxLength:100}],
+  confirmLabel:"Recuperar e substituir dispositivos"
+ });
+ if(!answer?.recoveryCode)throw new Error("A recuperação da conta foi cancelada.");
+ const recoveryCode=answer.recoveryCode.trim(),archiveKeys=[];
+ for(const item of vault.keyVersions){
+  const raw=await openVaultRecoveryWrap(item.recoveryWrap,recoveryCode);
+  archiveKeys.push({version:item.keyVersion,raw});
+ }
+ const current=archiveKeys.find(item=>item.version===vault.keyVersion);
+ if(!current)throw new Error("A chave atual do arquivo não foi encontrada.");
+ const nextVersion=vault.keyVersion+1,nextRaw=crypto.getRandomValues(new Uint8Array(32));
+ const recoveryWrap=await createVaultRecoveryWrap(nextRaw,recoveryCode);
+ const deviceId=crypto.randomUUID(),label=(navigator.userAgent||"Dispositivo recuperado").replace(/[\\u0000-\\u001f\\u007f]/g," ").slice(0,80)||"Dispositivo recuperado";
+ const allKeys=[...archiveKeys,{version:nextVersion,raw:nextRaw}],deviceEnvelopes=[];
+ for(const item of allKeys)deviceEnvelopes.push({keyVersion:item.version,envelope:await createVaultDeviceEnvelope(item.raw,saved.publicKey,me.id,item.version)});
+ const fingerprintValue=await fingerprint(saved.publicKey,saved.signingPublicKey);
+ const recoveryProof=await accountVaultRecoveryProof(current.raw),nextRecoveryProof=await accountVaultRecoveryProof(nextRaw);
+ const document={action:"ANITOPE_ACCOUNT_VAULT_RECOVER_DEVICE_V1",userId:me.id,deviceId,publicKey:saved.publicKey,signingPublicKey:saved.signingPublicKey,label,fingerprint:fingerprintValue,expectedKeyVersion:vault.keyVersion,keyVersion:nextVersion,recoveryProof,nextRecoveryProof,recoveryWrap,deviceEnvelopes};
+ const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},saved.signingPrivateKey,enc.encode(stableJson(document))));
+ await api("/api/chat/account-vault/recover-device",{method:"POST",body:JSON.stringify({deviceId,publicKey:saved.publicKey,signingPublicKey:saved.signingPublicKey,label,fingerprint:fingerprintValue,expectedKeyVersion:vault.keyVersion,keyVersion:nextVersion,recoveryProof,nextRecoveryProof,recoveryWrap,deviceEnvelopes,signature})});
+ saved.deviceId=deviceId;saved.accountId=me.id;saved.archiveKeys=[];
+ for(const item of allKeys)saved.archiveKeys.push({version:item.version,key:await crypto.subtle.importKey("raw",item.raw,{name:"AES-GCM"},true,["encrypt","decrypt"])});
+ saved.archiveKey=saved.archiveKeys.find(item=>item.version===nextVersion).key;saved.archiveKeyVersion=nextVersion;
+ await keyStore("readwrite",store=>store.put(saved,"identity"));
+ const registry=await api("/api/chat/devices");deviceRegistry=registry.devices||[];
+ showNotice("Conta EDWARD recuperada. Os dispositivos anteriores foram revogados e o arquivo foi preservado.");
+ return saved;
+}
 async function getIdentity(serverKey){
  let saved=await keyStore("readonly",s=>s.get("identity"));
  if(saved){
@@ -607,7 +647,28 @@ async function getIdentity(serverKey){
   if(saved.deviceId)return saved;
  }
  const fresh=await createLocalDeviceIdentity();
- if(serverKey)return beginDevicePairing(fresh);
+ if(serverKey){
+  try{
+   const recovery=await api("/api/chat/account-vault/recovery");
+   if(recovery.exists){
+    const registry=await api("/api/chat/devices");
+    const activeDevices=(registry.devices||[]).filter(item=>item.status==="active");
+    if(!activeDevices.length)return recoverAccountVaultDevice(fresh);
+    const choice=await msnDialog("Recuperar ou parear dispositivo?",{
+     description:"Você pode parear com um dispositivo ativo ou recuperar a conta usando o código EDWARD. A recuperação revogará todos os dispositivos cadastrados. Escolha Recuperar somente se não tiver acesso confiável a nenhum deles.",
+     confirmLabel:"Recuperar conta",cancelLabel:"Parear"
+    });
+    if(choice)return recoverAccountVaultDevice(fresh);
+   }
+  }catch(error){
+   if(String(error.message||"").includes("Account Vault"))throw error;
+  }
+  return beginDevicePairing(fresh);
+ }
+ try{
+  const recovery=await api("/api/chat/account-vault/recovery");
+  if(recovery.exists)return recoverAccountVaultDevice(fresh);
+ }catch{}
  fresh.deviceId="legacy-primary";
  await keyStore("readwrite",s=>s.put(fresh,"identity"));
  await api("/api/chat/keys",{method:"PUT",body:JSON.stringify({publicKey:fresh.publicKey,signingPublicKey:fresh.signingPublicKey})});
