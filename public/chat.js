@@ -533,7 +533,6 @@ async function revokeAccountVaultDevice(){
 }
 async function manageChatDevices(){
  if(!identity?.deviceId){showNotice("Este navegador ainda não possui um dispositivo E2EE autorizado.",true);return;}
- if(identity.deviceId!=="legacy-primary"){showNotice("A administração e a sincronização do histórico são feitas pelo navegador original.");return;}
  try{
   await ensureAccountVault(identity);
   const data=await api("/api/chat/devices"),devices=data.devices||[],pending=data.pendingPairings||[];
