@@ -588,7 +588,7 @@ async function recoverAccountVaultDevice(saved){
  if(!current)throw new Error("A chave atual do arquivo não foi encontrada.");
  const nextVersion=vault.keyVersion+1,nextRaw=crypto.getRandomValues(new Uint8Array(32));
  const recoveryWrap=await createVaultRecoveryWrap(nextRaw,recoveryCode);
- const deviceId=crypto.randomUUID(),label=(navigator.userAgent||"Dispositivo recuperado").replace(/[\\u0000-\\u001f\\u007f]/g," ").slice(0,80)||"Dispositivo recuperado";
+ const deviceId=crypto.randomUUID(),label=(navigator.userAgent||"Dispositivo recuperado").replace(/[\\x00-\\x1f\\x7f]/g," ").slice(0,80)||"Dispositivo recuperado";
  const allKeys=[...archiveKeys,{version:nextVersion,raw:nextRaw}],deviceEnvelopes=[];
  for(const item of allKeys)deviceEnvelopes.push({keyVersion:item.version,envelope:await createVaultDeviceEnvelope(item.raw,saved.publicKey,me.id,item.version)});
  const fingerprintValue=await fingerprint(saved.publicKey,saved.signingPublicKey);
@@ -619,7 +619,17 @@ async function getIdentity(serverKey){
   if(saved.deviceId&&saved.deviceId!=="legacy-primary"){
    const registry=await api("/api/chat/devices");deviceRegistry=registry.devices||[];
    const device=deviceRegistry.find(d=>d.device_id===saved.deviceId&&d.status==="active");
-   if(!device||device.fingerprint!==await fingerprint(saved.publicKey,saved.signingPublicKey))throw new Error("Este dispositivo não está mais autorizado. A identidade local foi preservada.");
+   if(!device||device.fingerprint!==await fingerprint(saved.publicKey,saved.signingPublicKey)){
+    const recovery=await api("/api/chat/account-vault/recovery").catch(()=>null);
+    if(recovery?.exists){
+     const choice=await msnDialog("Dispositivo não autorizado",{
+      description:"Este dispositivo não está mais autorizado. Você pode recuperar a conta com o código EDWARD; isso revogará todos os dispositivos restantes e cadastrará este navegador novamente.",
+      confirmLabel:"Recuperar conta",cancelLabel:"Cancelar"
+     });
+     if(choice)return recoverAccountVaultDevice(await createLocalDeviceIdentity());
+    }
+    throw new Error("Este dispositivo não está mais autorizado. A identidade local foi preservada.");
+   }
    return saved;
   }
   if(serverKey){
