@@ -1519,6 +1519,31 @@ function registerAuthRoutes(app, express, db) {
     }catch(err){console.error("[chat] Falha ao consultar Account Vault:",err.message);return sendError(res,500,"Não foi possível consultar o Account Vault.");}
   });
 
+  app.post("/api/chat/account-vault/password-wraps",requireAuth,async(req,res)=>{
+    const {deviceId,wraps,signature}=req.body||{};
+    const valid=Array.isArray(wraps)&&wraps.length>=1&&wraps.length<=MAX_RECOVERY_EPOCHS&&
+      wraps.every(item=>isPlainObject(item)&&hasOnlyKeys(item,["keyVersion","recoveryWrap"])&&Number.isSafeInteger(item.keyVersion)&&item.keyVersion>0&&isRecoveryWrap(item.recoveryWrap)&&item.recoveryWrap.kdf==="ACCOUNT-PASSWORD-PBKDF2-SHA256")&&
+      new Set(wraps.map(item=>item.keyVersion)).size===wraps.length;
+    if(!hasOnlyKeys(req.body,["deviceId","wraps","signature"])||typeof deviceId!=="string"||!deviceId||deviceId.length>128||!valid||typeof signature!=="string"||!/^([A-Za-z0-9_-]{80,100})$/.test(signature))
+      return sendError(res,400,"Os novos envelopes de senha do Account Vault são inválidos.");
+    try{
+      const client=await db.connect();
+      try{
+        await client.query("BEGIN");
+        const signer=await client.query("SELECT signing_jwk,status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 FOR SHARE",[req.user.id,deviceId]);
+        if(!signer.rows[0]||signer.rows[0].status!=="active"||!signer.rows[0].signing_jwk){await client.query("ROLLBACK");return sendError(res,403,"O dispositivo solicitante não está ativo.");}
+        const existing=await client.query("SELECT key_version FROM anitos_chat_account_vault_key_versions WHERE user_id=$1 ORDER BY key_version FOR UPDATE",[req.user.id]);
+        const expected=existing.rows.map(row=>row.key_version),provided=wraps.map(item=>item.keyVersion).sort((a,b)=>a-b);
+        if(expected.length!==provided.length||expected.some((value,index)=>value!==provided[index])){await client.query("ROLLBACK");return sendError(res,409,"A migração precisa incluir todas as épocas existentes do Vault.");}
+        const document={action:"ANITOPE_ACCOUNT_VAULT_PASSWORD_MIGRATE_V1",userId:req.user.id,deviceId,wraps:wraps.slice().sort((a,b)=>a.keyVersion-b.keyVersion)};
+        if(!verifyVaultSignature(signer.rows[0].signing_jwk,document,signature)){await client.query("ROLLBACK");return sendError(res,403,"A assinatura da migração de recuperação é inválida.");}
+        for(const item of wraps)await client.query("UPDATE anitos_chat_account_vault_key_versions SET recovery_wrap=$3 WHERE user_id=$1 AND key_version=$2",[req.user.id,item.keyVersion,JSON.stringify(item.recoveryWrap)]);
+        await client.query("COMMIT");
+        return res.json({migrated:true,epochs:wraps.length});
+      }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+    }catch(err){console.error("[chat] Falha ao migrar proteção do Vault:",err.message);return sendError(res,500,"Não foi possível vincular a recuperação do Vault à conta.");}
+  });
+
   app.post("/api/chat/account-vault/bootstrap",requireAuth,async(req,res)=>{
     const {deviceId,keyVersion,recoveryWrap,deviceEnvelope,recoveryProof,signature}=req.body||{};
     if(!hasOnlyKeys(req.body,["deviceId","keyVersion","recoveryWrap","deviceEnvelope","recoveryProof","signature"])||
