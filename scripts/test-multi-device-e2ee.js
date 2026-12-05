@@ -21,6 +21,9 @@ for(const route of [
   'app.post("/api/chat/device-envelopes/groups/:groupId"',
   'app.get("/api/chat/device-envelopes/groups/:groupId/:deviceId"'
 ]) assert.ok(auth.includes(route), "Missing device endpoint: "+route);
+assert.ok(auth.includes("AS active_devices"), "Authorized chat participants must receive active device public identities");
+assert.ok(auth.includes("d.status='active'"), "Revoked device keys must never be exposed for future encryption");
+assert.ok(client.includes("activeDevices:Array.isArray(c.active_devices)"), "Client must normalize active contact device identities");
 
 for(const clientFlow of [
   "function stableJson(value)",
