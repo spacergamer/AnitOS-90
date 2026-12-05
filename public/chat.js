@@ -400,6 +400,20 @@ async function ensureAccountVault(saved=identity){
   known.set(version.keyVersion,key);
   if(!version.deviceEnvelope)await saveVaultDeviceEnvelope(saved,version.keyVersion,rawKey);
  }
+ if(versions.some(item=>item.recoveryWrap?.kdf==="PBKDF2-SHA256")&&versions.every(item=>known.has(item.keyVersion))){
+  const credentials=await msnDialog("Atualizar recuperação EDWARD",{
+   description:"Este Vault ainda possui proteção do formato antigo. Vincule todas as épocas à senha da conta agora; depois disso, o código EDWARD antigo deixará de ser necessário.",
+   fields:[{name:"accountPassword",label:"Senha atual da conta",type:"password",required:true,maxLength:200}],
+   confirmLabel:"Vincular todas as chaves",cancelLabel:"Agora não"
+  });
+  if(credentials?.accountPassword){
+   await verifyAccountPassword(credentials.accountPassword);
+   const wraps=await Promise.all(versions.map(async item=>({keyVersion:item.keyVersion,recoveryWrap:await createVaultRecoveryWrap(await crypto.subtle.exportKey("raw",known.get(item.keyVersion)),credentials.accountPassword)})));
+   const document={action:"ANITOPE_ACCOUNT_VAULT_PASSWORD_MIGRATE_V1",userId:me.id,deviceId:saved.deviceId,wraps};
+   const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},saved.signingPrivateKey,enc.encode(stableJson(document))));
+   await api("/api/chat/account-vault/password-wraps",{method:"POST",body:JSON.stringify({deviceId:saved.deviceId,wraps,signature})});
+  }
+ }
  saved.archiveKeys=[...known.entries()].sort((a,b)=>a[0]-b[0]).map(([version,key])=>({version,key}));
  const current=known.get(data.keyVersion);
  if(!current)throw new Error("A época atual do Account Vault não pôde ser recuperada.");
