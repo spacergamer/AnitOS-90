@@ -118,7 +118,7 @@ async function deriveHistoryWrapKey(privateKey,publicJwk,messageId){
 }
 async function extractPrivateContentKey(row,contact){
  const archived=privateArchiveEnvelopes.get(row.id);
- if(archived&&identity.archiveKey&&archived.key_version===identity.archiveKeyVersion)return openAccountArchiveEnvelope(archived,row.id);
+ if(archived&&archiveKeyForVersion(archived.key_version))return openAccountArchiveEnvelope(archived,row.id);
  const p=row.payload,own=row.sender_id===me.id;
  if(p?.version===3){
   const senderSigningKey=row.sender_signing_jwk||(own&&p.senderDeviceId===identity.deviceId?identity.signingPublicKey:null);
@@ -159,7 +159,7 @@ async function deriveGroupHistoryWrapKey(privateKey,publicJwk,messageId){
 }
 async function extractGroupContentKey(row,groupId,members){
  const archived=groupArchiveEnvelopes.get(row.id);
- if(archived&&identity.archiveKey&&archived.key_version===identity.archiveKeyVersion)return openAccountArchiveEnvelope(archived,row.id,groupId);
+ if(archived&&archiveKeyForVersion(archived.key_version))return openAccountArchiveEnvelope(archived,row.id,groupId);
  const p=row.payload;
  if(p?.version===3&&p.groupId===groupId){
   const senderSigningKey=row.sender_signing_jwk||(p.senderDeviceId===identity.deviceId?identity.signingPublicKey:null);
@@ -385,13 +385,13 @@ async function openAccountArchiveEnvelope(item,messageId,groupId=null){
  return crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(envelope.iv),additionalData:enc.encode(aad)},key,b64u.decode(envelope.ciphertext));
 }
 async function archivePrivateContentKey(row,rawKey){
- if(privateArchiveEnvelopes.has(row.id))return;
+ if(privateArchiveEnvelopes.get(row.id)?.key_version===identity.archiveKeyVersion)return;
  const envelope=await createAccountArchiveEnvelope(row.id,rawKey);
  await api("/api/chat/account-vault/archive/private",{method:"POST",body:JSON.stringify({deviceId:identity.deviceId,envelopes:[envelope]})});
  privateArchiveEnvelopes.set(row.id,{key_version:envelope.keyVersion,envelope:{version:1,keyVersion:envelope.keyVersion,iv:envelope.iv,ciphertext:envelope.ciphertext,sourceDeviceId:identity.deviceId,signature:envelope.signature}});
 }
 async function archiveGroupContentKey(row,groupId,rawKey){
- if(groupArchiveEnvelopes.has(row.id))return;
+ if(groupArchiveEnvelopes.get(row.id)?.key_version===identity.archiveKeyVersion)return;
  const envelope=await createAccountArchiveEnvelope(row.id,rawKey,groupId);
  await api("/api/chat/account-vault/archive/groups/"+encodeURIComponent(groupId),{method:"POST",body:JSON.stringify({deviceId:identity.deviceId,envelopes:[envelope]})});
  groupArchiveEnvelopes.set(row.id,{key_version:envelope.keyVersion,envelope:{version:1,keyVersion:envelope.keyVersion,iv:envelope.iv,ciphertext:envelope.ciphertext,sourceDeviceId:identity.deviceId,signature:envelope.signature}});
