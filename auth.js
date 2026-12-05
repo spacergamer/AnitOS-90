@@ -1555,6 +1555,8 @@ function registerAuthRoutes(app, express, db) {
       typeof signature!=="string"||!/^([A-Za-z0-9_-]{80,100})$/.test(signature))
       return sendError(res,400,"Os dados de recuperação e cadastro do dispositivo são inválidos.");
     try{
+      const allowed=await consumeRateLimit(db,"chat:vault-recover:"+req.user.id,5,60*60_000);
+      if(!allowed)return sendError(res,429,"Muitas tentativas de recuperação. Aguarde uma hora.");
       const client=await db.connect();
       try{
         await client.query("BEGIN");
@@ -1621,6 +1623,8 @@ function registerAuthRoutes(app, express, db) {
       typeof signature!=="string"||!/^([A-Za-z0-9_-]{80,100})$/.test(signature))
       return sendError(res,400,"Os dados de rotação do Account Vault são inválidos.");
     try{
+      const allowed=await consumeRateLimit(db,"chat:vault-rotate:"+req.user.id,5,60_000);
+      if(!allowed)return sendError(res,429,"Muitas rotações do Account Vault. Aguarde um minuto.");
       const client=await db.connect();
       try{
         await client.query("BEGIN");
@@ -1654,6 +1658,8 @@ function registerAuthRoutes(app, express, db) {
     const validEntry=e=>isPlainObject(e)&&hasOnlyKeys(e,["messageId","keyVersion","iv","ciphertext","signature"])&&typeof e.messageId==="string"&&e.messageId.length>0&&e.messageId.length<=128&&Number.isSafeInteger(e.keyVersion)&&e.keyVersion>0&&typeof e.iv==="string"&&/^[A-Za-z0-9_-]{16}$/.test(e.iv)&&typeof e.ciphertext==="string"&&/^[A-Za-z0-9_-]{64,4096}$/.test(e.ciphertext)&&typeof e.signature==="string"&&/^[A-Za-z0-9_-]{80,100}$/.test(e.signature);
     if(!hasOnlyKeys(req.body,["deviceId","envelopes"])||typeof req.body.deviceId!=="string"||!req.body.deviceId||req.body.deviceId.length>128||!Array.isArray(entries)||entries.length<1||entries.length>50||!entries.every(validEntry)||new Set(entries.map(e=>e.messageId)).size!==entries.length)return sendError(res,400,"Os envelopes de arquivo privados são inválidos.");
     try{
+      const allowed=await consumeRateLimit(db,"chat:vault-archive-private:"+req.user.id,100,60_000);
+      if(!allowed)return sendError(res,429,"Muitas operações de arquivo privado. Aguarde um minuto.");
       const device=await db.query("SELECT signing_jwk,status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2",[req.user.id,req.body.deviceId]);
       if(!device.rows[0]||device.rows[0].status!=="active"||!device.rows[0].signing_jwk)return sendError(res,403,"Este dispositivo não está ativo.");
       const ids=entries.map(e=>e.messageId);
@@ -1696,6 +1702,8 @@ function registerAuthRoutes(app, express, db) {
     const validEntry=e=>isPlainObject(e)&&hasOnlyKeys(e,["messageId","keyVersion","iv","ciphertext","signature"])&&typeof e.messageId==="string"&&e.messageId.length>0&&e.messageId.length<=128&&Number.isSafeInteger(e.keyVersion)&&e.keyVersion>0&&typeof e.iv==="string"&&/^[A-Za-z0-9_-]{16}$/.test(e.iv)&&typeof e.ciphertext==="string"&&/^[A-Za-z0-9_-]{64,4096}$/.test(e.ciphertext)&&typeof e.signature==="string"&&/^[A-Za-z0-9_-]{80,100}$/.test(e.signature);
     if(!hasOnlyKeys(req.body,["deviceId","envelopes"])||typeof req.body.deviceId!=="string"||!req.body.deviceId||req.body.deviceId.length>128||!Array.isArray(entries)||entries.length<1||entries.length>50||!entries.every(validEntry)||new Set(entries.map(e=>e.messageId)).size!==entries.length)return sendError(res,400,"Os envelopes de arquivo do grupo são inválidos.");
     try{
+      const allowed=await consumeRateLimit(db,"chat:vault-archive-group:"+req.user.id,100,60_000);
+      if(!allowed)return sendError(res,429,"Muitas operações de arquivo de grupo. Aguarde um minuto.");
       const member=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.groupId,req.user.id]);
       if(!member.rows.length)return sendError(res,404,"Grupo não encontrado.");
       const device=await db.query("SELECT signing_jwk,status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2",[req.user.id,req.body.deviceId]);
