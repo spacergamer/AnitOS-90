@@ -1544,7 +1544,7 @@ function registerAuthRoutes(app, express, db) {
   app.post("/api/chat/account-vault/recover-device",requireAuth,async(req,res)=>{
     const {deviceId,publicKey,signingPublicKey,label,fingerprint,expectedKeyVersion,keyVersion,recoveryProof,nextRecoveryProof,recoveryWrap,deviceEnvelopes,signature}=req.body||{};
     const validLabel=typeof label==="string"&&label.length>=1&&label.length<=80;
-    const validEntries=Array.isArray(deviceEnvelopes)&&deviceEnvelopes.length>=1&&deviceEnvelopes.length<=32&&deviceEnvelopes.every(item=>isPlainObject(item)&&hasOnlyKeys(item,["keyVersion","envelope"])&&Number.isSafeInteger(item.keyVersion)&&item.keyVersion>0&&isDeviceEnvelope(item.envelope))&&new Set(deviceEnvelopes.map(item=>item.keyVersion)).size===deviceEnvelopes.length;
+    const validEntries=Array.isArray(deviceEnvelopes)&&deviceEnvelopes.length>=1&&deviceEnvelopes.length<=128&&deviceEnvelopes.every(item=>isPlainObject(item)&&hasOnlyKeys(item,["keyVersion","envelope"])&&Number.isSafeInteger(item.keyVersion)&&item.keyVersion>0&&isDeviceEnvelope(item.envelope))&&new Set(deviceEnvelopes.map(item=>item.keyVersion)).size===deviceEnvelopes.length;
     if(!hasOnlyKeys(req.body,["deviceId","publicKey","signingPublicKey","label","fingerprint","expectedKeyVersion","keyVersion","recoveryProof","nextRecoveryProof","recoveryWrap","deviceEnvelopes","signature"])||
       typeof deviceId!=="string"||!deviceId||deviceId.length>128||!isP256PublicJwk(publicKey)||!isP256PublicJwk(signingPublicKey)||
       !validLabel||typeof fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(fingerprint)||
