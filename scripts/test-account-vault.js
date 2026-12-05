@@ -88,6 +88,8 @@ for (const flow of [
   "async function openAccountArchiveEnvelope",
   "async function archivePrivateContentKey",
   "async function archiveGroupContentKey",
+  "async function archiveAllAccountHistory",
+  "async function retryPendingArchive",
   "/api/chat/account-vault/archive/private",
   "/api/chat/account-vault/archive/groups/",
   "await ensureAccountVault(identity)"
