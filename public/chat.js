@@ -188,6 +188,7 @@ async function finishDevicePairing(saved){
    if(expected!==pairing.fingerprint)throw new Error("A identidade aprovada não corresponde às chaves locais deste navegador.");
    saved.deviceId=pairing.new_device_id;
    delete saved.pendingPairingId;
+   const registry=await api("/api/chat/devices");deviceRegistry=registry.devices||[];
    await keyStore("readwrite",s=>s.put(saved,"identity"));
    hideNotice();
    return saved;
@@ -230,7 +231,9 @@ async function manageChatDevices(){
    const answer=await msnDialog("Autorizar novo dispositivo?",{description:"Dispositivo: "+pairing.label+"\nFingerprint: "+pairing.fingerprint+"\n\nA solicitação expira em cinco minutos. Só aprove se você iniciou o pareamento no outro navegador.",confirmLabel:"Aprovar"});
    if(!answer)continue;
    await approvePendingDevice(pairing,identity.deviceId);
-   showNotice("Dispositivo "+pairing.label+" autorizado. A sincronização do histórico ainda será preparada nesta etapa.");
+   const status=await api("/api/chat/devices/pairings/"+encodeURIComponent(pairing.id));
+   showNotice("Dispositivo "+pairing.label+" autorizado. Iniciando a preparação do histórico privado...");
+   void syncPrivateHistoryToDevice(pairing,status.pairing.new_device_id).catch(error=>showNotice("O pareamento foi concluído, mas a sincronização do histórico falhou: "+error.message,true));
   }
   const refreshed=await api("/api/chat/devices");
   if(!(refreshed.pendingPairings||[]).length)showNotice("Pareamentos pendentes concluídos.");
@@ -254,8 +257,8 @@ async function getIdentity(serverKey){
   if(saved.accountId&&saved.accountId!==me.id)throw new Error("A identidade E2EE local pertence a outra conta. Ela foi preservada e não será reutilizada.");
   if(saved.pendingPairingId)return finishDevicePairing(saved);
   if(saved.deviceId&&saved.deviceId!=="legacy-primary"){
-   const registry=await api("/api/chat/devices");
-   const device=(registry.devices||[]).find(d=>d.device_id===saved.deviceId&&d.status==="active");
+   const registry=await api("/api/chat/devices");deviceRegistry=registry.devices||[];
+   const device=deviceRegistry.find(d=>d.device_id===saved.deviceId&&d.status==="active");
    if(!device||device.fingerprint!==await fingerprint(saved.publicKey,saved.signingPublicKey))throw new Error("Este dispositivo não está mais autorizado. A identidade local foi preservada.");
    return saved;
   }
