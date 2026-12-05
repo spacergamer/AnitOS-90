@@ -120,3 +120,12 @@ assert.match(client,/async function refreshGroupMessages\(\)\{if\(!activeGroup\|
 assert.match(client,/if\(saved\.accountId===me\.id\|\|saved\.accountId==null\)return beginDevicePairing\(saved\);/,"Legacy local identities without accountId must require explicit pairing instead of being rejected");
 
 console.log("ANITOPE MSN multi-device schema, endpoint and signature checks passed.");
+
+
+assert.match(auth,/app\.use\("\/api\/chat",\(req,res,next\)=>\{[\s\S]*?protocol!=="3"[\s\S]*?status\(426\)/,"Protected ANITOPE MSN routes must reject outdated clients server-side");
+assert.match(auth,/path==="\/api\/chat\/global"\|\|path\.startsWith\("\/api\/chat\/global\/"\)/,"Global Room must remain outside EDWARD protocol enforcement");
+assert.match(auth,/beforeAt=typeof req\.query\.beforeAt==="string"\?req\.query\.beforeAt:null/,"Private and group history must validate cursor timestamps");
+assert.match(auth,/ORDER BY created_at DESC,id DESC LIMIT \$5/,"Private history must use a stable timestamp+ID cursor");
+assert.match(auth,/ORDER BY created_at DESC,id DESC LIMIT \$4/,"Group history must use a stable timestamp+ID cursor");
+assert.match(client,/headers\["X-Anitope-Protocol"\]="3"/,"Current client must identify EDWARD protocol v3");
+assert.match(client,/while\(hasMore\)[\\s\\S]*?beforeAt/ ,"Private/group device history sync must traverse every cursor page");
