@@ -12,12 +12,18 @@ for(const route of [
   'app.post("/api/chat/devices/pairings"',
   'app.get("/api/chat/devices/pairings/:id"',
   'app.post("/api/chat/devices/pairings/:id/approve"',
-  'app.post("/api/chat/devices/:deviceId/revoke"'
+  'app.post("/api/chat/devices/:deviceId/revoke"',
+  'app.post("/api/chat/device-envelopes/private"',
+  'app.get("/api/chat/device-envelopes/private/:username/:deviceId"',
+  'app.post("/api/chat/device-envelopes/groups/:groupId"',
+  'app.get("/api/chat/device-envelopes/groups/:groupId/:deviceId"'
 ]) assert.ok(auth.includes(route), "Missing device endpoint: "+route);
 
 for(const invariant of [
   "ANITOPE_MSN_DEVICE_PAIR_V1",
   "ANITOPE_MSN_DEVICE_REVOKE_V1",
+  "ANITOPE_MSN_PRIVATE_HISTORY_ENVELOPE_V1",
+  "ANITOPE_MSN_GROUP_HISTORY_ENVELOPE_V1",
   "verifyDeviceSignature",
   "encryptedTransferHash",
   "status='active'",
