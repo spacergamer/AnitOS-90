@@ -35,6 +35,6 @@ assert.ok(migration.includes("legacy-primary"), "Legacy primary identity must be
 assert.ok(migration.includes("REFERENCES anitos_chat_messages(id)"), "Private history sidecars must reference original messages");
 assert.ok(migration.includes("REFERENCES anitos_chat_group_messages(id)"), "Group history sidecars must reference original messages");
 assert.ok(protocol.includes("não armazena texto claro"), "Protocol must state server plaintext prohibition");
-assert.ok(protocol.includes("não ativa sozinho a sincronização"), "Protocol must not claim the feature is complete");
+assert.ok(protocol.includes("não ativa ainda a sincronização multi-dispositivo"), "Protocol must not claim the feature is complete");
 
 console.log("ANITOPE MSN multi-device schema and endpoint wiring checks passed.");
