@@ -588,56 +588,72 @@ async function approvePendingDevice(pairing,deviceId){
  const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(stableJson(document))));
  await api("/api/chat/devices/pairings/"+encodeURIComponent(pairing.id)+"/approve",{method:"POST",body:JSON.stringify({deviceId,signature,encryptedTransfer})});
 }
+function deviceBrowserName(userAgent){
+ const ua=String(userAgent||"");
+ if(/Edg\//i.test(ua))return "Microsoft Edge";
+ if(/Firefox\//i.test(ua))return "Firefox";
+ if(/OPR\//i.test(ua))return "Opera";
+ if(/SamsungBrowser\//i.test(ua))return "Samsung Internet";
+ if(/CriOS\//i.test(ua))return "Chrome (iOS)";
+ if(/FxiOS\//i.test(ua))return "Firefox (iOS)";
+ if(/Chrome\//i.test(ua))return "Google Chrome";
+ if(/Safari\//i.test(ua))return "Safari";
+ return ua.slice(0,70)||"Navegador desconhecido";
+}
 async function revokeAccountVaultDevice(){
  if(!identity?.deviceId){showNotice("Este navegador ainda não possui um dispositivo E2EE autorizado.",true);return;}
  try{
-  await ensureAccountVault(identity);
-  const data=await api("/api/chat/devices");
+  const data=await api("/api/chat/devices?deviceId="+encodeURIComponent(identity.deviceId));
   const targets=(data.devices||[]).filter(item=>item.status==="active"&&item.device_id!==identity.deviceId);
-  if(!targets.length){showNotice("Não há outro dispositivo ativo para revogar.");return;}
-  const listing=targets.map(item=>item.label+" — ID: "+item.device_id+" — "+(item.fingerprint||"sem fingerprint")).join("\n");
+  if(!targets.length){showNotice("Não há outros dispositivos ativos para revogar.");return;}
+  const listing=targets.map(item=>{
+   const browser=deviceBrowserName(item.label);
+   const ip=item.last_ip||"Não registrado";
+   const date=new Date(item.last_seen_at||item.created_at).toLocaleString();
+   return browser+"\nIP: "+ip+"\nData: "+date;
+  }).join("\n\n");
+  const confirmed=await msnDialog("Revogar dispositivos",{
+   description:listing+"\n\nTem certeza?",
+   confirmLabel:"Sim",cancelLabel:"Não",danger:true
+  });
+  if(!confirmed)return;
+  await ensureAccountVault(identity);
   const current=await api("/api/chat/account-vault?deviceId="+encodeURIComponent(identity.deviceId));
   const currentEpoch=(current.keyVersions||[]).find(item=>item.keyVersion===current.keyVersion);
   if(!currentEpoch)throw new Error("A versão atual do Vault não foi encontrada.");
   const legacy=currentEpoch.recoveryWrap?.kdf==="PBKDF2-SHA256";
-  const answer=await msnDialog("Rotacionar e revogar dispositivo",{
-   description:"A revogação cria uma nova época protegida pela senha da conta. O dispositivo revogado continuará podendo acessar dados antigos que já obteve. Informe a senha atual; para Vaults antigos, informe também o código legado uma última vez.\n\n"+listing,
+  const password=await msnDialog("Confirmar senha da conta",{
+   description:"Para concluir a revogação, confirme a senha que protege a chave EDWARD."+(legacy?"\nEste Vault antigo também exige o código EDWARD legado.":""),
    fields:[
-    {name:"deviceId",label:"ID exato do dispositivo",required:true,maxLength:128},
     {name:"accountPassword",label:"Senha atual da conta",type:"password",required:true,maxLength:200},
     ...(legacy?[{name:"legacyCode",label:"Código EDWARD antigo",type:"password",required:true,maxLength:100}]:[])
    ],
-   confirmLabel:"Rotacionar e revogar",cancelLabel:"Cancelar",danger:true
+   confirmLabel:"Continuar",cancelLabel:"Cancelar"
   });
-  if(!answer)return;
-  const target=targets.find(item=>item.device_id===answer.deviceId.trim());
-  if(!target)throw new Error("O ID informado não corresponde a um dispositivo ativo desta conta.");
-  await verifyAccountPassword(answer.accountPassword);
-  const recoverySecret=legacy?answer.legacyCode.trim():answer.accountPassword;
+  if(!password?.accountPassword)return;
+  await verifyAccountPassword(password.accountPassword);
+  const recoverySecret=legacy?password.legacyCode.trim():password.accountPassword;
   let recovered;
   try{recovered=await openVaultRecoveryWrap(currentEpoch.recoveryWrap,recoverySecret);}
   catch{throw new Error(legacy?"O código EDWARD antigo está incorreto.":"A senha da conta está incorreta.");}
   const localRaw=await crypto.subtle.exportKey("raw",identity.archiveKey);
   if(b64u.encode(recovered)!==b64u.encode(localRaw))throw new Error("A proteção de recuperação não corresponde à chave de arquivo deste dispositivo.");
+  const revokedDeviceIds=targets.map(item=>item.device_id).sort();
   const nextVersion=current.keyVersion+1,rawKey=crypto.getRandomValues(new Uint8Array(32));
-  const recoveryWrap=await createVaultRecoveryWrap(rawKey,answer.accountPassword);
+  const recoveryWrap=await createVaultRecoveryWrap(rawKey,password.accountPassword);
   const recoveryProof=await accountVaultRecoveryProof(rawKey),previousRecoveryProof=await accountVaultRecoveryProof(localRaw);
-  const remaining=(data.devices||[]).filter(item=>item.status==="active"&&item.device_id!==target.device_id);
-  const deviceEnvelopes=[];
-  for(const device of remaining)deviceEnvelopes.push({deviceId:device.device_id,envelope:await createVaultDeviceEnvelope(rawKey,device.public_jwk,me.id,nextVersion)});
-  deviceEnvelopes.sort((a,b)=>a.deviceId.localeCompare(b.deviceId));
-  const document={action:"ANITOPE_ACCOUNT_VAULT_ROTATE_V1",userId:me.id,deviceId:identity.deviceId,keyVersion:nextVersion,recoveryWrap,deviceEnvelopes,revokedDeviceId:target.device_id,recoveryProof,previousRecoveryProof};
+  const deviceEnvelopes=[{deviceId:identity.deviceId,envelope:await createVaultDeviceEnvelope(rawKey,identity.publicKey,me.id,nextVersion)}];
+  const document={action:"ANITOPE_ACCOUNT_VAULT_ROTATE_V1",userId:me.id,deviceId:identity.deviceId,keyVersion:nextVersion,recoveryWrap,deviceEnvelopes,revokedDeviceIds,recoveryProof,previousRecoveryProof};
   const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(stableJson(document))));
-  await api("/api/chat/account-vault/rotate",{method:"POST",body:JSON.stringify({deviceId:identity.deviceId,expectedKeyVersion:current.keyVersion,keyVersion:nextVersion,recoveryWrap,deviceEnvelopes,revokedDeviceId:target.device_id,recoveryProof,previousRecoveryProof,signature})});
+  await api("/api/chat/account-vault/rotate",{method:"POST",body:JSON.stringify({deviceId:identity.deviceId,expectedKeyVersion:current.keyVersion,keyVersion:nextVersion,recoveryWrap,deviceEnvelopes,revokedDeviceIds,recoveryProof,previousRecoveryProof,signature})});
   const newKey=await crypto.subtle.importKey("raw",rawKey,{name:"AES-GCM"},true,["encrypt","decrypt"]);
   const archiveKeys=new Map((identity.archiveKeys||[]).map(item=>[item.version,item.key]));
-  archiveKeys.set(identity.archiveKeyVersion,identity.archiveKey);
-  archiveKeys.set(nextVersion,newKey);
+  archiveKeys.set(identity.archiveKeyVersion,identity.archiveKey);archiveKeys.set(nextVersion,newKey);
   identity.archiveKeys=[...archiveKeys.entries()].sort((a,b)=>a[0]-b[0]).map(([version,key])=>({version,key}));
   identity.archiveKey=newKey;identity.archiveKeyVersion=nextVersion;
   await keyStore("readwrite",store=>store.put(identity,"identity"));
-  const refreshed=await api("/api/chat/devices");deviceRegistry=refreshed.devices||[];
-  showNotice("Dispositivo revogado. A chave de arquivo foi rotacionada para a época "+nextVersion+".");
+  const refreshed=await api("/api/chat/devices?deviceId="+encodeURIComponent(identity.deviceId));deviceRegistry=refreshed.devices||[];
+  showNotice("Os outros dispositivos foram revogados. A chave de arquivo foi rotacionada para a época "+nextVersion+".");
  }catch(error){showNotice(error.message,true);}
 }
 async function fetchAccountArchivePages(path){
