@@ -1465,6 +1465,124 @@ function registerAuthRoutes(app, express, db) {
     }catch(err){console.error("[chat] Falha ao revogar dispositivo:",err.message);return sendError(res,500,"Não foi possível revogar o dispositivo.");}
   });
 
+  // Sidecars do histórico: envelopes assinados e cifrados para um dispositivo específico.
+  app.post("/api/chat/device-envelopes/private",requireAuth,async(req,res)=>{
+    const targetDeviceId=typeof req.body?.deviceId==="string"?req.body.deviceId:"";
+    const sourceDeviceId=typeof req.body?.sourceDeviceId==="string"?req.body.sourceDeviceId:"";
+    const entries=req.body?.envelopes;
+    const b64=value=>typeof value==="string"&&value.length>=16&&value.length<=700_000&&/^[A-Za-z0-9_-]+$/.test(value);
+    const validJwk=value=>isPlainObject(value)&&value.kty==="EC"&&value.crv==="P-256"&&typeof value.x==="string"&&typeof value.y==="string"&&value.d===undefined&&/^[A-Za-z0-9_-]{43}$/.test(value.x)&&/^[A-Za-z0-9_-]{43}$/.test(value.y);
+    const validEnvelope=e=>isPlainObject(e)&&hasOnlyKeys(e,["messageId","version","ephemeralPublicKey","iv","ciphertext","signature"])&&typeof e.messageId==="string"&&e.messageId.length<=128&&e.version===1&&validJwk(e.ephemeralPublicKey)&&typeof e.iv==="string"&&/^[A-Za-z0-9_-]{16}$/.test(e.iv)&&b64(e.ciphertext)&&b64(e.signature);
+    if(!hasOnlyKeys(req.body,["deviceId","sourceDeviceId","envelopes"])||!targetDeviceId||!sourceDeviceId||targetDeviceId===sourceDeviceId||!Array.isArray(entries)||entries.length<1||entries.length>50||!entries.every(validEnvelope)||new Set(entries.map(e=>e.messageId)).size!==entries.length)return sendError(res,400,"Os envelopes privados do histórico são inválidos.");
+    try{
+      const allowed=await consumeRateLimit(db,"chat:history-private:"+req.user.id,20,60_000);
+      if(!allowed)return sendError(res,429,"Muitas operações de sincronização do histórico. Aguarde um minuto.");
+      const [target,source]=await Promise.all([
+        db.query("SELECT 1 FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 AND status='active'",[req.user.id,targetDeviceId]),
+        db.query("SELECT signing_jwk FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 AND status='active'",[req.user.id,sourceDeviceId])
+      ]);
+      if(!target.rows.length||!source.rows[0]?.signing_jwk)return sendError(res,403,"Os dispositivos de origem e destino precisam estar ativos na conta.");
+      const ids=entries.map(e=>e.messageId);
+      const accessible=await db.query(
+        "SELECT m.id FROM anitos_chat_messages m JOIN friendships f ON ((f.user_id_1=m.sender_id AND f.user_id_2=m.recipient_id) OR (f.user_id_1=m.recipient_id AND f.user_id_2=m.sender_id)) "+
+        "WHERE m.id=ANY($1::text[]) AND (m.sender_id=$2 OR m.recipient_id=$2) AND f.status='accepted'",[ids,req.user.id]
+      );
+      if(accessible.rows.length!==ids.length)return sendError(res,403,"Uma ou mais mensagens não pertencem ao histórico acessível desta conta.");
+      for(const entry of entries){
+        const document={action:"ANITOPE_MSN_PRIVATE_HISTORY_ENVELOPE_V1",userId:req.user.id,messageId:entry.messageId,targetDeviceId,ephemeralPublicKey:entry.ephemeralPublicKey,iv:entry.iv,ciphertext:entry.ciphertext};
+        if(!verifyDeviceSignature(source.rows[0].signing_jwk,document,entry.signature))return sendError(res,403,"A assinatura de um envelope privado do histórico é inválida.");
+      }
+      const client=await db.connect();
+      try{
+        await client.query("BEGIN");
+        for(const entry of entries){
+          const envelope={version:entry.version,ephemeralPublicKey:entry.ephemeralPublicKey,iv:entry.iv,ciphertext:entry.ciphertext,sourceDeviceId,signature:entry.signature};
+          await client.query(
+            "INSERT INTO anitos_chat_message_device_envelopes(message_id,user_id,device_id,envelope) VALUES($1,$2,$3,$4) "+
+            "ON CONFLICT(message_id,user_id,device_id) DO UPDATE SET envelope=EXCLUDED.envelope,created_at=now()",
+            [entry.messageId,req.user.id,targetDeviceId,JSON.stringify(envelope)]
+          );
+        }
+        await client.query("COMMIT");
+      }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+      return res.json({saved:entries.length});
+    }catch(err){console.error("[chat] Falha ao salvar envelopes privados do histórico:",err.message);return sendError(res,500,"Não foi possível sincronizar este trecho do histórico privado.");}
+  });
+
+  app.get("/api/chat/device-envelopes/private/:username/:deviceId",requireAuth,async(req,res)=>{
+    try{
+      const target=await findSocialUser(req.params.username);
+      if(!target||target.id===req.user.id)return sendError(res,404,"Conversa não encontrada.");
+      const relation=await getFriendship(req.user.id,target.id);
+      if(!relation||relation.status!=="accepted")return sendError(res,403,"O histórico está disponível somente entre amigos.");
+      const device=await db.query("SELECT 1 FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 AND status='active'",[req.user.id,req.params.deviceId]);
+      if(!device.rows.length)return sendError(res,403,"Este dispositivo não está ativo.");
+      const result=await db.query(
+        "SELECT e.message_id,e.envelope FROM anitos_chat_message_device_envelopes e JOIN anitos_chat_messages m ON m.id=e.message_id "+
+        "WHERE e.user_id=$1 AND e.device_id=$2 AND ((m.sender_id=$1 AND m.recipient_id=$3) OR (m.sender_id=$3 AND m.recipient_id=$1)) ORDER BY m.created_at ASC",
+        [req.user.id,req.params.deviceId,target.id]
+      );
+      return res.json({envelopes:result.rows});
+    }catch(err){console.error("[chat] Falha ao carregar envelopes privados:",err.message);return sendError(res,500,"Não foi possível carregar os envelopes privados deste dispositivo.");}
+  });
+
+  app.post("/api/chat/device-envelopes/groups/:groupId",requireAuth,async(req,res)=>{
+    const targetDeviceId=typeof req.body?.deviceId==="string"?req.body.deviceId:"";
+    const sourceDeviceId=typeof req.body?.sourceDeviceId==="string"?req.body.sourceDeviceId:"";
+    const entries=req.body?.envelopes;
+    const b64=value=>typeof value==="string"&&value.length>=16&&value.length<=700_000&&/^[A-Za-z0-9_-]+$/.test(value);
+    const validJwk=value=>isPlainObject(value)&&value.kty==="EC"&&value.crv==="P-256"&&typeof value.x==="string"&&typeof value.y==="string"&&value.d===undefined&&/^[A-Za-z0-9_-]{43}$/.test(value.x)&&/^[A-Za-z0-9_-]{43}$/.test(value.y);
+    const validEnvelope=e=>isPlainObject(e)&&hasOnlyKeys(e,["messageId","version","ephemeralPublicKey","iv","ciphertext","signature"])&&typeof e.messageId==="string"&&e.messageId.length<=128&&e.version===1&&validJwk(e.ephemeralPublicKey)&&typeof e.iv==="string"&&/^[A-Za-z0-9_-]{16}$/.test(e.iv)&&b64(e.ciphertext)&&b64(e.signature);
+    if(!hasOnlyKeys(req.body,["deviceId","sourceDeviceId","envelopes"])||!targetDeviceId||!sourceDeviceId||targetDeviceId===sourceDeviceId||!Array.isArray(entries)||entries.length<1||entries.length>50||!entries.every(validEnvelope)||new Set(entries.map(e=>e.messageId)).size!==entries.length)return sendError(res,400,"Os envelopes do histórico do grupo são inválidos.");
+    try{
+      const allowed=await consumeRateLimit(db,"chat:history-group:"+req.user.id,20,60_000);
+      if(!allowed)return sendError(res,429,"Muitas operações de sincronização do histórico. Aguarde um minuto.");
+      const member=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.groupId,req.user.id]);
+      if(!member.rows.length)return sendError(res,404,"Grupo não encontrado.");
+      const [target,source]=await Promise.all([
+        db.query("SELECT 1 FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 AND status='active'",[req.user.id,targetDeviceId]),
+        db.query("SELECT signing_jwk FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 AND status='active'",[req.user.id,sourceDeviceId])
+      ]);
+      if(!target.rows.length||!source.rows[0]?.signing_jwk)return sendError(res,403,"Os dispositivos de origem e destino precisam estar ativos na conta.");
+      const ids=entries.map(e=>e.messageId);
+      const accessible=await db.query("SELECT id FROM anitos_chat_group_messages WHERE group_id=$1 AND id=ANY($2::text[])",[req.params.groupId,ids]);
+      if(accessible.rows.length!==ids.length)return sendError(res,403,"Uma ou mais mensagens não pertencem a este grupo.");
+      for(const entry of entries){
+        const document={action:"ANITOPE_MSN_GROUP_HISTORY_ENVELOPE_V1",userId:req.user.id,groupId:req.params.groupId,messageId:entry.messageId,targetDeviceId,ephemeralPublicKey:entry.ephemeralPublicKey,iv:entry.iv,ciphertext:entry.ciphertext};
+        if(!verifyDeviceSignature(source.rows[0].signing_jwk,document,entry.signature))return sendError(res,403,"A assinatura de um envelope do histórico do grupo é inválida.");
+      }
+      const client=await db.connect();
+      try{
+        await client.query("BEGIN");
+        for(const entry of entries){
+          const envelope={version:entry.version,ephemeralPublicKey:entry.ephemeralPublicKey,iv:entry.iv,ciphertext:entry.ciphertext,sourceDeviceId,signature:entry.signature};
+          await client.query(
+            "INSERT INTO anitos_chat_group_message_device_envelopes(message_id,user_id,device_id,envelope) VALUES($1,$2,$3,$4) "+
+            "ON CONFLICT(message_id,user_id,device_id) DO UPDATE SET envelope=EXCLUDED.envelope,created_at=now()",
+            [entry.messageId,req.user.id,targetDeviceId,JSON.stringify(envelope)]
+          );
+        }
+        await client.query("COMMIT");
+      }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+      return res.json({saved:entries.length});
+    }catch(err){console.error("[chat] Falha ao salvar envelopes do histórico do grupo:",err.message);return sendError(res,500,"Não foi possível sincronizar este trecho do histórico do grupo.");}
+  });
+
+  app.get("/api/chat/device-envelopes/groups/:groupId/:deviceId",requireAuth,async(req,res)=>{
+    try{
+      const member=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.groupId,req.user.id]);
+      if(!member.rows.length)return sendError(res,404,"Grupo não encontrado.");
+      const device=await db.query("SELECT 1 FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 AND status='active'",[req.user.id,req.params.deviceId]);
+      if(!device.rows.length)return sendError(res,403,"Este dispositivo não está ativo.");
+      const result=await db.query(
+        "SELECT e.message_id,e.envelope FROM anitos_chat_group_message_device_envelopes e JOIN anitos_chat_group_messages m ON m.id=e.message_id "+
+        "WHERE m.group_id=$1 AND e.user_id=$2 AND e.device_id=$3 ORDER BY m.created_at ASC",
+        [req.params.groupId,req.user.id,req.params.deviceId]
+      );
+      return res.json({envelopes:result.rows});
+    }catch(err){console.error("[chat] Falha ao carregar envelopes do grupo:",err.message);return sendError(res,500,"Não foi possível carregar os envelopes deste grupo.");}
+  });
+
   app.put("/api/chat/presence",requireAuth,async(req,res)=>{
     const presence=String(req.body?.presence||"");
     const allowed=new Set(["available","away","gaming","busy","dnd","invisible"]);
