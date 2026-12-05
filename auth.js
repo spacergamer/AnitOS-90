@@ -1345,11 +1345,17 @@ function registerAuthRoutes(app, express, db) {
   // ANITOPE MSN: registro e autorização criptográfica de dispositivos adicionais.
   app.get("/api/chat/devices",requireAuth,async(req,res)=>{
     try{
-      const result=await db.query(
-        "SELECT device_id,label,public_jwk,signing_jwk,fingerprint,status,created_at,last_seen_at,revoked_at "+
-        "FROM anitos_chat_devices WHERE user_id=$1 ORDER BY created_at ASC,device_id ASC",[req.user.id]
-      );
-      return res.json({devices:result.rows});
+      const [devices,pairings]=await Promise.all([
+        db.query(
+          "SELECT device_id,label,public_jwk,signing_jwk,fingerprint,status,created_at,last_seen_at,revoked_at "+
+          "FROM anitos_chat_devices WHERE user_id=$1 ORDER BY created_at ASC,device_id ASC",[req.user.id]
+        ),
+        db.query(
+          "SELECT id,label,fingerprint,nonce,expires_at,public_jwk,signing_jwk "+
+          "FROM anitos_chat_device_pairings WHERE user_id=$1 AND status='pending' AND expires_at>now() ORDER BY created_at ASC",[req.user.id]
+        )
+      ]);
+      return res.json({devices:devices.rows,pendingPairings:pairings.rows});
     }catch(err){console.error("[chat] Falha ao listar dispositivos:",err.message);return sendError(res,500,"Não foi possível listar os dispositivos.");}
   });
 
@@ -1378,7 +1384,7 @@ function registerAuthRoutes(app, express, db) {
   app.get("/api/chat/devices/pairings/:id",requireAuth,async(req,res)=>{
     try{
       const result=await db.query(
-        "SELECT id,status,label,fingerprint,nonce,expires_at,approved_at,new_device_id,encrypted_transfer "+
+        "SELECT id,status,label,fingerprint,nonce,expires_at,approved_at,new_device_id,encrypted_transfer,public_jwk,signing_jwk "+
         "FROM anitos_chat_device_pairings WHERE id=$1 AND user_id=$2",[req.params.id,req.user.id]
       );
       if(!result.rows.length)return sendError(res,404,"Solicitação de pareamento não encontrada.");
