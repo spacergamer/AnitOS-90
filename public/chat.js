@@ -570,8 +570,6 @@ async function decryptMessage(row){
  if(p?.version===3){
   const raw=await extractPrivateContentKey(row,active);
   await archivePrivateContentKey(row,raw);
-  await archiveGroupContentKey(row,activeGroup.id,raw);
-  await archiveGroupContentKey(row,activeGroup.id,raw);
   const contentKey=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);
   const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(p.iv)},contentKey,b64u.decode(p.ciphertext));
   return dec.decode(clear);
