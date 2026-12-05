@@ -54,6 +54,8 @@ const auth = fs.readFileSync("auth.js", "utf8");
 const client = fs.readFileSync("public/chat.js", "utf8");
 for (const route of [
   'app.get("/api/chat/account-vault"',
+  'app.get("/api/chat/account-vault/recovery"',
+  'app.post("/api/chat/account-vault/recover-device"',
   'app.post("/api/chat/account-vault/bootstrap"',
   'app.post("/api/chat/account-vault/device-envelope"',
   'app.post("/api/chat/account-vault/rotate"',
@@ -62,6 +64,7 @@ for (const route of [
   'app.post("/api/chat/account-vault/archive/groups/:groupId"',
   'app.get("/api/chat/account-vault/archive/groups/:groupId"'
 ]) assert.ok(auth.includes(route), "Missing Account Vault endpoint: " + route);
+assert.ok(auth.includes("recovery_verifier"), "Recovery enrollment must validate possession of the archive key");
 assert.ok(auth.includes("verifyVaultSignature"), "Vault mutations must verify device signatures");
 assert.ok(auth.includes("Os envelopes não correspondem exatamente aos dispositivos que permanecerão ativos"), "Rotation must cover every remaining active device");
 assert.ok(auth.includes("A revogação exige rotação da chave de arquivo"), "Legacy revocation must be blocked after vault bootstrap");
@@ -71,6 +74,9 @@ for (const flow of [
   "async function createVaultDeviceEnvelope",
   "async function openVaultDeviceEnvelope",
   "async function ensureAccountVault",
+  "async function recoverAccountVaultDevice",
+  "async function accountVaultRecoveryProof",
+  "async function revokeAccountVaultDevice",
   "async function saveVaultDeviceEnvelope",
   "archiveKey,archiveKeyVersion",
   "async function createAccountArchiveEnvelope",
