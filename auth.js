@@ -1,4 +1,5 @@
 const crypto = require("node:crypto");
+const {stableJson,verifyDeviceSignature} = require("./lib/anitope-device-crypto");
 const sanitizeHtml = require("sanitize-html");
 const {promisify} = require("node:util");
 const {createSecurityAuditor} = require("./security-audit");
@@ -1397,7 +1398,6 @@ function registerAuthRoutes(app, express, db) {
     const b64=value=>typeof value==="string"&&value.length>=16&&value.length<=2_000_000&&/^[A-Za-z0-9_-]+$/.test(value);
     const validJwk=value=>isPlainObject(value)&&value.kty==="EC"&&value.crv==="P-256"&&typeof value.x==="string"&&typeof value.y==="string"&&value.d===undefined&&/^[A-Za-z0-9_-]{43}$/.test(value.x)&&/^[A-Za-z0-9_-]{43}$/.test(value.y);
     if(!hasOnlyKeys(req.body,["deviceId","signature","encryptedTransfer"])||!deviceId||deviceId.length>128||!b64(signature)||!isPlainObject(transfer)||!hasOnlyKeys(transfer,["version","ephemeralPublicKey","iv","ciphertext"])||transfer.version!==1||!validJwk(transfer.ephemeralPublicKey)||typeof transfer.iv!=="string"||!/^[A-Za-z0-9_-]{16}$/.test(transfer.iv)||!b64(transfer.ciphertext))return sendError(res,400,"A aprovação ou o pacote criptografado é inválido.");
-    const stable=value=>Array.isArray(value)?"["+value.map(stable).join(",")+"]":value&&typeof value==="object"?"{"+Object.keys(value).sort().map(key=>JSON.stringify(key)+":"+stable(value[key])).join(",")+"}":JSON.stringify(value);
     try{
       const allowed=await consumeRateLimit(db,"chat:device-approve:"+req.user.id,10,60_000);
       if(!allowed)return sendError(res,429,"Muitas aprovações de dispositivos. Aguarde um minuto.");
@@ -1416,8 +1416,7 @@ function registerAuthRoutes(app, express, db) {
         if(!approver||approver.status!=="active"||!approver.signing_jwk){await client.query("ROLLBACK");return sendError(res,403,"Este dispositivo não está autorizado a aprovar pareamentos.");}
         const encryptedTransferHash=crypto.createHash("sha256").update(stable(transfer)).digest("hex");
         const document={action:"ANITOPE_MSN_DEVICE_PAIR_V1",userId:req.user.id,challengeId:pairing.id,nonce:pairing.nonce,publicKey:pairing.public_jwk,signingPublicKey:pairing.signing_jwk,fingerprint:pairing.fingerprint,label:pairing.label,expiresAt:new Date(pairing.expires_at).toISOString(),encryptedTransferHash};
-        const publicKey=crypto.createPublicKey({key:approver.signing_jwk,format:"jwk"});
-        const valid=crypto.verify("sha256",Buffer.from(stable(document)),{key:publicKey,dsaEncoding:"ieee-p1363"},Buffer.from(signature,"base64url"));
+        const valid=verifyDeviceSignature(approver.signing_jwk,document,signature);
         if(!valid){await client.query("ROLLBACK");return sendError(res,403,"A assinatura do dispositivo aprovador é inválida.");}
         await client.query("SELECT id FROM anitos_users WHERE id=$1 FOR UPDATE",[req.user.id]);
         const activeCount=await client.query("SELECT count(*)::int AS total FROM anitos_chat_devices WHERE user_id=$1 AND status='active'",[req.user.id]);
@@ -1442,7 +1441,6 @@ function registerAuthRoutes(app, express, db) {
     const approverId=typeof req.body?.approverDeviceId==="string"?req.body.approverDeviceId:"";
     const signature=typeof req.body?.signature==="string"?req.body.signature:"";
     if(!hasOnlyKeys(req.body,["approverDeviceId","signature"])||!approverId||approverId.length>128||typeof signature!=="string"||!/^[A-Za-z0-9_-]{80,100}$/.test(signature))return sendError(res,400,"A solicitação de revogação é inválida.");
-    const stable=value=>Array.isArray(value)?"["+value.map(stable).join(",")+"]":value&&typeof value==="object"?"{"+Object.keys(value).sort().map(key=>JSON.stringify(key)+":"+stable(value[key])).join(",")+"}":JSON.stringify(value);
     try{
       const allowed=await consumeRateLimit(db,"chat:device-revoke:"+req.user.id,5,60_000);
       if(!allowed)return sendError(res,429,"Muitas revogações de dispositivos. Aguarde um minuto.");
@@ -1458,8 +1456,7 @@ function registerAuthRoutes(app, express, db) {
         const count=await client.query("SELECT count(*)::int AS total FROM anitos_chat_devices WHERE user_id=$1 AND status='active'",[req.user.id]);
         if(count.rows[0].total<=1){await client.query("ROLLBACK");return sendError(res,409,"A conta precisa manter ao menos um dispositivo ativo.");}
         const document={action:"ANITOPE_MSN_DEVICE_REVOKE_V1",userId:req.user.id,targetDeviceId:req.params.deviceId,approverDeviceId:approverId};
-        const publicKey=crypto.createPublicKey({key:approver.rows[0].signing_jwk,format:"jwk"});
-        const valid=crypto.verify("sha256",Buffer.from(stable(document)),{key:publicKey,dsaEncoding:"ieee-p1363"},Buffer.from(signature,"base64url"));
+        const valid=verifyDeviceSignature(approver.rows[0].signing_jwk,document,signature);
         if(!valid){await client.query("ROLLBACK");return sendError(res,403,"A assinatura da revogação é inválida.");}
         await client.query("UPDATE anitos_chat_devices SET status='revoked',revoked_at=now() WHERE user_id=$1 AND device_id=$2",[req.user.id,req.params.deviceId]);
         await client.query("COMMIT");
