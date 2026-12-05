@@ -1182,7 +1182,4 @@
 
 
 /* Keep the site's CRT scanlines above the Messenger on mobile. */
-@media(max-width:760px){
- body:has(#anitopeChatWindow:not([hidden]))::before{z-index:10060!important}
- body:has(#anitopeChatWindow:not([hidden]))::after{z-index:10059!important}
-}
+@media(max-width:760px){body:has(#anitopeChatWindow:not([hidden]))::before{z-index:10060!important}body:has(#anitopeChatWindow:not([hidden]))::after{z-index:10059!important}}
