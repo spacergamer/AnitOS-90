@@ -33,7 +33,7 @@ assert.match(styles, /mobile-conversation-view \.msn-sidebar\{display:none!impor
 assert.match(chat, /setMobileChatView\("conversation"\)/, "opening a conversation must switch views");
 assert.match(chat, /backToChatContacts.*setMobileChatView\("list"\)/, "back control must restore the contact list");
 
-assert.match(home, /id="backToChatContacts"/, "mobile conversation must have a back control");
+assert.match(shell, /id="backToChatContacts"/, "mobile conversation must have a back control");
 assert.match(chat, /setMobileChatView\("conversation"\)/, "opening a conversation must switch views");
 assert.match(chat, /backToChatContacts.*setMobileChatView\("list"\)/, "back control must restore the contact list");
 assert.match(chat, /function minimize\(\)\{[^}]*restore\.classList\.add\("is-visible"\)/s,
