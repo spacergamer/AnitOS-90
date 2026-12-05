@@ -53,3 +53,11 @@ O cliente agora cria uma identidade independente por navegador, inicia o pedido 
 O navegador original agora re-envelopeia o histórico privado (até 150 mensagens recentes por contato) e de grupos (até 200 mensagens recentes por grupo) para a chave pública do dispositivo recém-aprovado. Os envelopes auxiliares são assinados pelo dispositivo de origem, enviados em lotes de até 50 e limitados a menos de 20 requisições por minuto por categoria. O novo navegador valida a assinatura do envelope auxiliar e a assinatura original da mensagem antes de abrir o conteúdo. A operação é idempotente e pode ser repetida pelo navegador original no menu **Dispositivos**, inclusive para retomar uma sincronização interrompida.
 
 Ainda faltam os novos formatos de mensagens privadas/de grupo para todos os dispositivos ativos e testes ponta a ponta com navegadores reais. Por segurança, o envio de mensagens a partir de dispositivos pareados permanece bloqueado até a implementação dos envelopes futuros multi-dispositivo. Portanto, esta etapa **não ativa ainda a sincronização multi-dispositivo completa**. Não anunciar a funcionalidade como concluída.
+
+
+## EDWARD v3 — enforcement and complete history traversal
+
+- The server now requires the explicit `X-Anitope-Protocol: 3` header on protected ANITOPE MSN routes. Unsupported clients receive HTTP 426 and cannot send or read protected private/group traffic. The Global Room, presence, and contact-list endpoints remain outside this gate; Global Room is still explicitly non-E2EE.
+- Private and group history endpoints accept a stable cursor composed of `created_at` + `id`, with bounded page sizes and a `hasMore/nextCursor` response. This avoids timestamp collisions and removes the previous 150/200-message ceiling from device-history preparation.
+- The original authorized device now traverses every cursor page when preparing private and group history envelopes for a paired device. Existing message payloads and local private keys are not rewritten.
+- This stage does **not** yet enable new devices to send messages, nor does it replace the original-device-assisted history rewrapping model with an account archive key. Those require the next EDWARD protocol step (per-device message-key envelopes and server validation of the complete active-device recipient set).
