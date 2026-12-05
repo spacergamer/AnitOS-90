@@ -321,15 +321,17 @@ async function accountVaultRecoveryProof(rawKey){
  const key=await crypto.subtle.importKey("raw",rawKey,{name:"HMAC",hash:"SHA-256"},false,["sign"]);
  return b64u.encode(await crypto.subtle.sign("HMAC",key,enc.encode("ANITOPE ACCOUNT VAULT RECOVERY ENROLLMENT V1|"+me.id)));
 }
-async function createVaultRecoveryWrap(rawKey,recoveryCode){
+async function createVaultRecoveryWrap(rawKey,accountPassword){
+ const password=String(accountPassword||"");
+ if(password.length<8||password.length>200)throw new Error("Informe a senha atual da conta para proteger o Account Vault.");
  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
- const material=await crypto.subtle.importKey("raw",enc.encode(recoveryCode),"PBKDF2",false,["deriveKey"]);
+ const material=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveKey"]);
  const wrappingKey=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt,iterations:600000},material,{name:"AES-GCM",length:256},false,["encrypt"]);
  const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:enc.encode("ANITOPE ACCOUNT VAULT RECOVERY V1")},wrappingKey,rawKey);
- return {version:1,kdf:"PBKDF2-SHA256",iterations:600000,salt:b64u.encode(salt),iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext)};
+ return {version:1,kdf:"ACCOUNT-PASSWORD-PBKDF2-SHA256",iterations:600000,salt:b64u.encode(salt),iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext)};
 }
-async function openVaultRecoveryWrap(recoveryWrap,recoveryCode){
- const material=await crypto.subtle.importKey("raw",enc.encode(recoveryCode),"PBKDF2",false,["deriveKey"]);
+async function openVaultRecoveryWrap(recoveryWrap,secret){
+ const material=await crypto.subtle.importKey("raw",enc.encode(String(secret||"")),"PBKDF2",false,["deriveKey"]);
  const wrappingKey=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:b64u.decode(recoveryWrap.salt),iterations:recoveryWrap.iterations},material,{name:"AES-GCM",length:256},false,["decrypt"]);
  return crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(recoveryWrap.iv),additionalData:enc.encode("ANITOPE ACCOUNT VAULT RECOVERY V1")},wrappingKey,b64u.decode(recoveryWrap.ciphertext));
 }
@@ -344,15 +346,16 @@ async function ensureAccountVault(saved=identity){
  const data=await api("/api/chat/account-vault?deviceId="+encodeURIComponent(saved.deviceId));
  if(!data.exists){
   const rawKey=crypto.getRandomValues(new Uint8Array(32));
-  const recoveryCode=b64u.encode(crypto.getRandomValues(new Uint8Array(24)));
-  const recoveryWrap=await createVaultRecoveryWrap(rawKey,recoveryCode);
+  const credentials=await msnDialog("Vincular EDWARD à conta",{
+   description:"A chave de recuperação será protegida pela senha desta conta. Não haverá código separado para guardar. A senha nunca será enviada ao servidor como chave.",
+   fields:[{name:"accountPassword",label:"Senha atual da conta",type:"password",required:true,maxLength:200}],
+   confirmLabel:"Vincular à conta",cancelLabel:"Cancelar"
+  });
+  if(!credentials?.accountPassword)throw new Error("A configuração do Account Vault foi cancelada; nenhuma chave foi enviada.");
+  const accountPassword=credentials.accountPassword;
+  const recoveryWrap=await createVaultRecoveryWrap(rawKey,accountPassword);
   const recoveryProof=await accountVaultRecoveryProof(rawKey);
   const deviceEnvelope=await createVaultDeviceEnvelope(rawKey,saved.publicKey,me.id,1);
-  const shown=await msnDialog("Código de recuperação EDWARD",{
-   description:"Guarde este código fora do AnitOS e fora deste navegador. Ele será exibido somente agora. Sem ele, a perda de todos os dispositivos significa perda permanente do arquivo.\n\n"+recoveryCode,
-   confirmLabel:"Já guardei o código",cancelLabel:"Cancelar"
-  });
-  if(!shown)throw new Error("A criação do Account Vault foi cancelada; nenhuma chave foi enviada.");
   const document={action:"ANITOPE_ACCOUNT_VAULT_BOOTSTRAP_V1",userId:me.id,deviceId:saved.deviceId,keyVersion:1,recoveryWrap,deviceEnvelope,recoveryProof};
   const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},saved.signingPrivateKey,enc.encode(stableJson(document))));
   await api("/api/chat/account-vault/bootstrap",{method:"POST",body:JSON.stringify({deviceId:saved.deviceId,keyVersion:1,recoveryWrap,deviceEnvelope,recoveryProof,signature})});
@@ -364,7 +367,7 @@ async function ensureAccountVault(saved=identity){
  const versions=data.keyVersions||[{keyVersion:data.keyVersion,recoveryWrap:data.recoveryWrap,deviceEnvelope:data.deviceEnvelope}];
  const known=new Map((saved.archiveKeys||[]).map(item=>[item.version,item.key]));
  if(saved.archiveKey&&Number.isSafeInteger(saved.archiveKeyVersion))known.set(saved.archiveKeyVersion,saved.archiveKey);
- let recoveryCode=null;
+ let recoverySecret=null;
  for(const version of versions){
   if(known.has(version.keyVersion)){
    if(!version.deviceEnvelope)await saveVaultDeviceEnvelope(saved,version.keyVersion,await crypto.subtle.exportKey("raw",known.get(version.keyVersion)));
@@ -374,17 +377,20 @@ async function ensureAccountVault(saved=identity){
   if(version.deviceEnvelope){
    rawKey=await openVaultDeviceEnvelope(version.deviceEnvelope,saved.privateKey,me.id,version.keyVersion);
   }else{
-   if(!recoveryCode){
-    const response=await msnDialog("Recuperar Account Vault",{
-     description:"Este dispositivo não possui todos os envelopes de chave. Informe o código de recuperação da conta. O mesmo código recupera todas as épocas do arquivo.",
-     fields:[{name:"recoveryCode",label:"Código de recuperação",required:true,maxLength:100}],
+   if(!recoverySecret){
+    const legacy=version.recoveryWrap?.kdf==="PBKDF2-SHA256";
+    const response=await msnDialog(legacy?"Migrar proteção EDWARD":"Recuperar Account Vault",{
+     description:legacy
+      ?"Este arquivo foi criado pela versão anterior. Informe o código EDWARD antigo para abrir as épocas legadas."
+      :"Este dispositivo não possui todos os envelopes de chave. Informe a senha atual da conta para recuperar as épocas do arquivo.",
+     fields:[{name:"secret",label:legacy?"Código antigo EDWARD":"Senha da conta",type:"password",required:true,maxLength:200}],
      confirmLabel:"Recuperar"
     });
-    if(!response?.recoveryCode)throw new Error("A recuperação do Account Vault foi cancelada.");
-    recoveryCode=response.recoveryCode.trim();
+    if(!response?.secret)throw new Error("A recuperação do Account Vault foi cancelada.");
+    recoverySecret=response.secret.trim();
    }
-   try{rawKey=await openVaultRecoveryWrap(version.recoveryWrap,recoveryCode);}
-   catch{throw new Error("Código de recuperação incorreto ou arquivo de recuperação inválido.");}
+   try{rawKey=await openVaultRecoveryWrap(version.recoveryWrap,recoverySecret);}
+   catch{throw new Error(version.recoveryWrap?.kdf==="PBKDF2-SHA256"?"Código antigo incorreto ou arquivo legado inválido.":"Senha incorreta ou arquivo de recuperação inválido.");}
   }
   const key=await crypto.subtle.importKey("raw",rawKey,{name:"AES-GCM"},true,["encrypt","decrypt"]);
   known.set(version.keyVersion,key);
@@ -714,21 +720,25 @@ function setupDeviceControls(){
 async function recoverAccountVaultDevice(saved){
  const vault=await api("/api/chat/account-vault/recovery");
  if(!vault.exists||!Array.isArray(vault.keyVersions)||!vault.keyVersions.length)throw new Error("Esta conta ainda não possui um Account Vault recuperável.");
+ const hasLegacy=vault.keyVersions.some(item=>item.recoveryWrap?.kdf==="PBKDF2-SHA256");
  const answer=await msnDialog("Recuperar conta EDWARD",{
-  description:"Informe o código de recuperação. Este procedimento cria uma nova época de chave e revoga todos os dispositivos anteriormente cadastrados. As épocas antigas serão preservadas no novo dispositivo.",
-  fields:[{name:"recoveryCode",label:"Código de recuperação",required:true,maxLength:100}],
+  description:"Informe a senha atual da conta. Se o arquivo possuir épocas do formato antigo, informe também o código EDWARD anterior para preservar o histórico legado.",
+  fields:[{name:"accountPassword",label:"Senha atual da conta",type:"password",required:true,maxLength:200},
+   ...(hasLegacy?[{name:"legacyCode",label:"Código EDWARD antigo",type:"password",required:true,maxLength:100}]:[])],
   confirmLabel:"Recuperar e substituir dispositivos"
  });
- if(!answer?.recoveryCode)throw new Error("A recuperação da conta foi cancelada.");
- const recoveryCode=answer.recoveryCode.trim(),archiveKeys=[];
+ if(!answer?.accountPassword)throw new Error("A recuperação da conta foi cancelada.");
+ const accountPassword=answer.accountPassword,legacyCode=answer.legacyCode?.trim(),archiveKeys=[];
  for(const item of vault.keyVersions){
-  const raw=await openVaultRecoveryWrap(item.recoveryWrap,recoveryCode);
+  const secret=item.recoveryWrap?.kdf==="PBKDF2-SHA256"?legacyCode:accountPassword;
+  if(!secret)throw new Error("O código EDWARD antigo é necessário para abrir o histórico legado.");
+  const raw=await openVaultRecoveryWrap(item.recoveryWrap,secret);
   archiveKeys.push({version:item.keyVersion,raw});
  }
  const current=archiveKeys.find(item=>item.version===vault.keyVersion);
  if(!current)throw new Error("A chave atual do arquivo não foi encontrada.");
  const nextVersion=vault.keyVersion+1,nextRaw=crypto.getRandomValues(new Uint8Array(32));
- const recoveryWrap=await createVaultRecoveryWrap(nextRaw,recoveryCode);
+ const recoveryWrap=await createVaultRecoveryWrap(nextRaw,accountPassword);
  const deviceId=crypto.randomUUID(),label=(navigator.userAgent||"Dispositivo recuperado").replace(/[\x00-\x1f\x7f]/g," ").slice(0,80)||"Dispositivo recuperado";
  const allKeys=[...archiveKeys,{version:nextVersion,raw:nextRaw}],deviceEnvelopes=[];
  for(const item of allKeys)deviceEnvelopes.push({keyVersion:item.version,envelope:await createVaultDeviceEnvelope(item.raw,saved.publicKey,me.id,item.version)});
