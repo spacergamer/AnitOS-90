@@ -132,15 +132,29 @@ async function extractPrivateContentKey(row,contact){
   return crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(recipient.wrapIv)},wrapKey,b64u.decode(recipient.wrappedKey));
  }
  if(!p||p.version!==1)throw new Error("Formato legado não suportado.");
- const senderSigningKey=own?identity.signingPublicKey:contact.signingPublicKey;
+ const primary=deviceRegistry.find(device=>device.device_id==="legacy-primary");
+ const senderSigningKey=own?(identity.deviceId==="legacy-primary"?identity.signingPublicKey:primary?.signing_jwk):contact.signingPublicKey;
  if(!senderSigningKey||!p.senderSignature)throw new Error("Assinatura digital ausente.");
  const verifyKey=await crypto.subtle.importKey("jwk",senderSigningKey,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
  const valid=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},verifyKey,b64u.decode(p.senderSignature),enc.encode(signedPayload(p,row.sender_id,row.recipient_id)));
  if(!valid)throw new Error("Assinatura da mensagem inválida.");
+ if(identity.deviceId!=="legacy-primary"){
+  const sidecar=privateHistoryEnvelopes.get(row.id);
+  if(!sidecar)throw new Error("Esta mensagem ainda não foi sincronizada para este dispositivo.");
+  const source=deviceRegistry.find(device=>device.device_id===sidecar.sourceDeviceId);
+  if(!source?.signing_jwk)throw new Error("A chave de assinatura do dispositivo de origem não está disponível.");
+  const document={action:"ANITOPE_MSN_PRIVATE_HISTORY_ENVELOPE_V1",userId:me.id,messageId:row.id,targetDeviceId:identity.deviceId,ephemeralPublicKey:sidecar.ephemeralPublicKey,iv:sidecar.iv,ciphertext:sidecar.ciphertext};
+  const sidecarVerify=await crypto.subtle.importKey("jwk",source.signing_jwk,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
+  const sidecarValid=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},sidecarVerify,b64u.decode(sidecar.signature),enc.encode(stableJson(document)));
+  if(!sidecarValid)throw new Error("Assinatura do envelope de histórico inválida.");
+  const historyKey=await deriveHistoryWrapKey(identity.privateKey,sidecar.ephemeralPublicKey,row.id);
+  return crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(sidecar.iv)},historyKey,b64u.decode(sidecar.ciphertext));
+ }
  const wrapIv=b64u.decode(own?p.senderWrapIv:p.recipientWrapIv),wrapped=b64u.decode(own?p.senderWrappedKey:p.recipientWrappedKey);
  const wrapKey=await deriveWrapKey(identity.privateKey,p.ephemeralPublicKey,pairContext(me.username,contact.username));
  return crypto.subtle.decrypt({name:"AES-GCM",iv:wrapIv},wrapKey,wrapped);
 }
+
 async function createPrivateHistoryEnvelope(row,rawKey,targetDeviceId,targetPublicJwk){
  const ephemeral=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
  const ephemeralPublicKey=await crypto.subtle.exportKey("jwk",ephemeral.publicKey);
@@ -178,11 +192,24 @@ async function extractGroupContentKey(row,groupId,members){
  const verifyKey=await crypto.subtle.importKey("jwk",sender.signing_jwk,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
  const valid=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},verifyKey,b64u.decode(p.senderSignature),enc.encode(groupSignedPayload(p,row.sender_id)));
  if(!valid)throw new Error("Assinatura da mensagem de grupo inválida.");
+ if(identity.deviceId!=="legacy-primary"){
+  const sidecar=groupHistoryEnvelopes.get(row.id);
+  if(!sidecar)throw new Error("Esta mensagem de grupo ainda não foi sincronizada para este dispositivo.");
+  const source=deviceRegistry.find(device=>device.device_id===sidecar.sourceDeviceId);
+  if(!source?.signing_jwk)throw new Error("A chave de assinatura do dispositivo de origem não está disponível.");
+  const document={action:"ANITOPE_MSN_GROUP_HISTORY_ENVELOPE_V1",userId:me.id,groupId,messageId:row.id,targetDeviceId:identity.deviceId,ephemeralPublicKey:sidecar.ephemeralPublicKey,iv:sidecar.iv,ciphertext:sidecar.ciphertext};
+  const sidecarVerify=await crypto.subtle.importKey("jwk",source.signing_jwk,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
+  const sidecarValid=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},sidecarVerify,b64u.decode(sidecar.signature),enc.encode(stableJson(document)));
+  if(!sidecarValid)throw new Error("Assinatura do envelope de histórico do grupo inválida.");
+  const historyKey=await deriveGroupHistoryWrapKey(identity.privateKey,sidecar.ephemeralPublicKey,row.id);
+  return crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(sidecar.iv)},historyKey,b64u.decode(sidecar.ciphertext));
+ }
  const recipient=p.recipients.find(item=>item.userId===me.id);
  if(!recipient)throw new Error("A mensagem não foi criptografada para esta conta.");
  const wrapKey=await deriveGroupWrapKey(identity.privateKey,p.ephemeralPublicKey,groupId);
  return crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(recipient.wrapIv)},wrapKey,b64u.decode(recipient.wrappedKey));
 }
+
 async function createGroupHistoryEnvelope(row,groupId,rawKey,targetDeviceId,targetPublicJwk){
  const ephemeral=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
  const ephemeralPublicKey=await crypto.subtle.exportKey("jwk",ephemeral.publicKey);
@@ -714,349 +741,21 @@ async function encryptMessage(text,contact){
  return payload;
 }
 async function decryptMessage(row){
- const p=row.payload,own=row.sender_id===me.id;
- if(p?.version===3){
-  const raw=await extractPrivateContentKey(row,active);
-  await archivePrivateContentKey(row,raw);
-  const contentKey=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);
-  const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(p.iv)},contentKey,b64u.decode(p.ciphertext));
-  return dec.decode(clear);
- }
- const primary=deviceRegistry.find(device=>device.device_id==="legacy-primary"&&device.status==="active");
- const senderSigningKey=own?(identity.deviceId==="legacy-primary"?identity.signingPublicKey:primary?.signing_jwk):active.signingPublicKey;
- if(!senderSigningKey||!p.senderSignature)throw new Error("Assinatura digital ausente.");
- const verifyKey=await crypto.subtle.importKey("jwk",senderSigningKey,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
- const valid=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},verifyKey,b64u.decode(p.senderSignature),enc.encode(signedPayload(p,row.sender_id,row.recipient_id)));
- if(!valid)throw new Error("Assinatura inválida: a mensagem pode ter sido alterada ou forjada.");
- let raw;
- if(identity.deviceId==="legacy-primary"){
-  const wrapIv=b64u.decode(own?p.senderWrapIv:p.recipientWrapIv),wrapped=b64u.decode(own?p.senderWrappedKey:p.recipientWrappedKey);
-  const wrapKey=await deriveWrapKey(identity.privateKey,p.ephemeralPublicKey,pairContext(me.username,active.username));
-  raw=await crypto.subtle.decrypt({name:"AES-GCM",iv:wrapIv},wrapKey,wrapped);
- }else{
-  const sidecar=privateHistoryEnvelopes.get(row.id);
-  if(!sidecar)throw new Error("Esta mensagem ainda não foi sincronizada para este dispositivo.");
-  const source=deviceRegistry.find(device=>device.device_id===sidecar.sourceDeviceId&&device.status==="active");
-  if(!source?.signing_jwk)throw new Error("O dispositivo que preparou o histórico não está mais autorizado.");
-  const document={action:"ANITOPE_MSN_PRIVATE_HISTORY_ENVELOPE_V1",userId:me.id,messageId:row.id,targetDeviceId:identity.deviceId,ephemeralPublicKey:sidecar.ephemeralPublicKey,iv:sidecar.iv,ciphertext:sidecar.ciphertext};
-  const sidecarVerify=await crypto.subtle.importKey("jwk",source.signing_jwk,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
-  const sidecarValid=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},sidecarVerify,b64u.decode(sidecar.signature),enc.encode(stableJson(document)));
-  if(!sidecarValid)throw new Error("Assinatura do envelope de histórico inválida.");
-  const historyKey=await deriveHistoryWrapKey(identity.privateKey,sidecar.ephemeralPublicKey,row.id);
-  raw=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(sidecar.iv)},historyKey,b64u.decode(sidecar.ciphertext));
- }
+ const raw=await extractPrivateContentKey(row,active);
  await archivePrivateContentKey(row,raw);
  const contentKey=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);
- const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(p.iv)},contentKey,b64u.decode(p.ciphertext));
+ const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(row.payload.iv)},contentKey,b64u.decode(row.payload.ciphertext));
  return dec.decode(clear);
 }
-function groupSignedPayload(p,senderId){return JSON.stringify({senderId,version:p.version,groupId:p.groupId,ephemeralPublicKey:{kty:p.ephemeralPublicKey.kty,crv:p.ephemeralPublicKey.crv,x:p.ephemeralPublicKey.x,y:p.ephemeralPublicKey.y},iv:p.iv,ciphertext:p.ciphertext,recipients:p.recipients.slice().sort((a,b)=>a.userId.localeCompare(b.userId)).map(r=>({userId:r.userId,wrapIv:r.wrapIv,wrappedKey:r.wrappedKey}))});}
-async function deriveGroupWrapKey(privateKey,publicJwk,groupId){const publicKey=await crypto.subtle.importKey("jwk",publicJwk,{name:"ECDH",namedCurve:"P-256"},false,[]);const bits=await crypto.subtle.deriveBits({name:"ECDH",public:publicKey},privateKey,256);const material=await crypto.subtle.importKey("raw",bits,"HKDF",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:enc.encode(groupId),info:enc.encode("ANITOPE MSN GROUP E2EE v1")},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);}
-async function encryptGroupMessage(text){
- if(!activeGroup||!identity)throw new Error("Abra um grupo válido.");
- const registry=await api("/api/chat/groups/"+encodeURIComponent(activeGroup.id)+"/devices"),devices=registry.devices||[];
- if(!devices.some(device=>device.user_id===me.id&&device.device_id===identity.deviceId))throw new Error("Este dispositivo não está autorizado neste grupo.");
- if(devices.length<2||devices.length>400)throw new Error("O grupo precisa ter entre dois e quatrocentos dispositivos E2EE ativos.");
- const contentKey=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt","decrypt"]);
- const rawKey=await crypto.subtle.exportKey("raw",contentKey),iv=crypto.getRandomValues(new Uint8Array(12));
- const style=getGroupMessageStyle(),messageEnvelope=JSON.stringify({anitopeMessage:1,text,style});
- const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},contentKey,enc.encode(messageEnvelope));
- const ephemeral=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
- const ephemeralPublicKey=await crypto.subtle.exportKey("jwk",ephemeral.publicKey),recipients=[];
- for(const device of devices){
-  const wrapKey=await deriveDeviceMessageWrapKey(ephemeral.privateKey,device.public_jwk,activeGroup.id,device.user_id,device.device_id);
-  const wrapIv=crypto.getRandomValues(new Uint8Array(12));
-  const wrappedKey=await crypto.subtle.encrypt({name:"AES-GCM",iv:wrapIv},wrapKey,rawKey);
-  recipients.push({userId:device.user_id,deviceId:device.device_id,wrapIv:b64u.encode(wrapIv),wrappedKey:b64u.encode(wrappedKey)});
- }
- recipients.sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0));
- const payload={version:3,groupId:activeGroup.id,senderDeviceId:identity.deviceId,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext),recipients};
- payload.senderSignature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(groupDeviceSignedPayload(payload,me.id))));
- return payload;
-}
+
 async function decryptGroupMessage(row){
- const p=row.payload;
- if(p?.version===3&&activeGroup&&p.groupId===activeGroup.id){
-  const raw=await extractGroupContentKey(row,activeGroup.id,activeGroupMembers);
-  await archiveGroupContentKey(row,activeGroup.id,raw);
-  const contentKey=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);
-  const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(p.iv)},contentKey,b64u.decode(p.ciphertext));
-  return dec.decode(clear);
- }
- if(!activeGroup||p.version!==2||p.groupId!==activeGroup.id||!Array.isArray(p.recipients))throw new Error("Envelope de grupo inválido.");
- const sender=activeGroupMembers.find(m=>m.id===row.sender_id);
- if(!sender?.signing_jwk||!p.senderSignature)throw new Error("Chave de assinatura do remetente ausente.");
- const verifyKey=await crypto.subtle.importKey("jwk",sender.signing_jwk,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
- const valid=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},verifyKey,b64u.decode(p.senderSignature),enc.encode(groupSignedPayload(p,row.sender_id)));
- if(!valid)throw new Error("Assinatura inválida: a mensagem pode ter sido alterada ou forjada.");
- let raw;
- if(identity.deviceId==="legacy-primary"){
-  const recipient=p.recipients.find(r=>r.userId===me.id);
-  if(!recipient)throw new Error("Esta mensagem não foi criptografada para este participante.");
-  const wrapKey=await deriveGroupWrapKey(identity.privateKey,p.ephemeralPublicKey,activeGroup.id);
-  raw=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(recipient.wrapIv)},wrapKey,b64u.decode(recipient.wrappedKey));
- }else{
-  const sidecar=groupHistoryEnvelopes.get(row.id);
-  if(!sidecar)throw new Error("Esta mensagem de grupo ainda não foi sincronizada para este dispositivo.");
-  const source=deviceRegistry.find(device=>device.device_id===sidecar.sourceDeviceId&&device.status==="active");
-  if(!source?.signing_jwk)throw new Error("O dispositivo que preparou o histórico do grupo não está mais autorizado.");
-  const document={action:"ANITOPE_MSN_GROUP_HISTORY_ENVELOPE_V1",userId:me.id,groupId:activeGroup.id,messageId:row.id,targetDeviceId:identity.deviceId,ephemeralPublicKey:sidecar.ephemeralPublicKey,iv:sidecar.iv,ciphertext:sidecar.ciphertext};
-  const sidecarVerify=await crypto.subtle.importKey("jwk",source.signing_jwk,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
-  const sidecarValid=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},sidecarVerify,b64u.decode(sidecar.signature),enc.encode(stableJson(document)));
-  if(!sidecarValid)throw new Error("Assinatura do envelope de histórico do grupo inválida.");
-  const historyKey=await deriveGroupHistoryWrapKey(identity.privateKey,sidecar.ephemeralPublicKey,row.id);
-  raw=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(sidecar.iv)},historyKey,b64u.decode(sidecar.ciphertext));
- }
+ const raw=await extractGroupContentKey(row,activeGroup.id,activeGroupMembers);
  await archiveGroupContentKey(row,activeGroup.id,raw);
  const contentKey=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);
- const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(p.iv)},contentKey,b64u.decode(p.ciphertext));
+ const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(row.payload.iv)},contentKey,b64u.decode(row.payload.ciphertext));
  return dec.decode(clear);
 }
-function avatar(url){return url||"/img/as.png";}
-function favoriteKey(){return "anitope-msn-favorites:"+String(me?.username||"guest").toLowerCase();}
-function getFavorites(){try{return JSON.parse(localStorage.getItem(favoriteKey())||"[]").filter(x=>typeof x==="string");}catch{return [];}}
-function saveFavorites(ids){try{localStorage.setItem(favoriteKey(),JSON.stringify([...new Set(ids)]));}catch{}}
-function setMobileChatView(view){const shell=$("anitopeChatWindow"),layout=shell?.querySelector(".chat-shell");if(!layout)return;const conversation=view==="conversation";layout.classList.toggle("mobile-list-view",!conversation);layout.classList.toggle("mobile-conversation-view",conversation);}
-function contactButton(c){const button=document.createElement("button");button.type="button";button.className="contact"+(active?.id===c.id?" active":"");button.draggable=true;button.dataset.username=c.username;button.addEventListener("dragstart",event=>{event.dataTransfer.setData("text/plain",c.username);event.dataTransfer.effectAllowed="copy";});const presence=c.presence||c.chat_status||"available";const offline=!c.online||presence==="busy"||presence==="invisible";const state=offline?"offline":presence;const avatarWrap=document.createElement("span");avatarWrap.className="contact-avatar-wrap";avatarWrap.dataset.presence=state;const img=document.createElement("img");img.className="avatar presence-avatar";img.src=avatar(c.profile_photo_url);img.alt="";const avatarDot=document.createElement("i");avatarDot.className="presence-indicator";avatarWrap.append(img,avatarDot);const info=document.createElement("span");info.className="contact-info";const name=document.createElement("span");name.className="contact-name";name.textContent=c.display_name||"Usuário";info.append(name);button.append(avatarWrap,info);button.addEventListener("click",()=>openConversation(c));return button;}
-function renderContacts(){const host=$("contactList"),favoritesHost=$("chatFavorites"),query=$("contactSearch").value.trim().toLocaleLowerCase("pt-BR"),favorites=getFavorites();host.replaceChildren();favoritesHost.replaceChildren();const shown=contacts.filter(c=>(c.display_name+" "+c.username).toLocaleLowerCase("pt-BR").includes(query));const favoriteContacts=contacts.filter(c=>favorites.includes(c.username));$("chatContactCount").textContent="("+contacts.length+")";$("chatFavoriteCount").textContent="("+favoriteContacts.length+")";if(!shown.length){const e=document.createElement("p");e.className="msn-empty";e.textContent=query?"Nenhum contato encontrado.":"Você ainda não tem contatos. Adicione um amigo para começar.";host.append(e);}else shown.forEach(c=>host.append(contactButton(c)));if(!favoriteContacts.length){const e=document.createElement("p");e.className="msn-empty";e.textContent="Arraste aqui seus contatos favoritos, ou adicione-os da sua lista de contatos.";favoritesHost.append(e);}else favoriteContacts.forEach(c=>favoritesHost.append(contactButton(c)));}
-function renderGroups(){
- const host=$("chatGroupList");if(!host)return;host.replaceChildren();
- $("chatGroupCount").textContent="("+(groups.length+1)+")";
- if(!groups.length){const empty=document.createElement("p");empty.className="msn-empty";empty.textContent="Você ainda não criou grupos.";host.append(empty);return;}
- groups.forEach(group=>{const button=document.createElement("button");button.type="button";button.className="msn-global-room msn-group-button"+(activeGroup?.id===group.id?" active":"");button.innerHTML='<img class="msn-group-icon" src="/img/as.png" alt=""><span><strong></strong><small></small></span>';button.querySelector("strong").textContent=group.name;button.querySelector("small").textContent=group.member_count+" participantes";button.addEventListener("click",()=>openGroup(group));host.append(button);});
-}
-async function refreshGroups(){try{const data=await api("/api/chat/groups");groups=data.groups||[];renderGroups();}catch(error){showNotice(error.message,true);}}
 
-function openGroupMemberPicker(){
- if(!activeGroup||activeGroup.owner_id!==me.id)return;
- ensureMsnDialogStyles();
- const overlay=document.createElement("div");overlay.className="msn-dialog-overlay";
- const dialog=document.createElement("section");dialog.className="msn-dialog";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-label","Adicionar participantes");
- const bar=document.createElement("div");bar.className="msn-dialog-titlebar";const heading=document.createElement("span");heading.textContent="Adicionar participantes";
- const close=document.createElement("button");close.type="button";close.className="msn-dialog-close";close.textContent="×";bar.append(heading,close);
- const body=document.createElement("div");body.className="msn-dialog-content";
- const hint=document.createElement("p");hint.className="msn-dialog-description";hint.textContent="Arraste seus contatos para a lista ou clique para selecionar.";
- const drop=document.createElement("div");drop.className="msn-dialog-dropzone";const selectedHost=document.createElement("div");selectedHost.className="msn-dialog-selected";const empty=document.createElement("p");empty.className="msn-dialog-drop-hint";empty.textContent="Nenhum participante selecionado.";drop.append(selectedHost,empty);
- const picker=document.createElement("div");picker.className="msn-dialog-contact-list";
- const actions=document.createElement("div");actions.className="msn-dialog-actions";const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancelar";const done=document.createElement("button");done.type="button";done.className="msn-dialog-primary";done.textContent="Pronto";actions.append(cancel,done);
- body.append(hint,drop,picker,actions);dialog.append(bar,body);overlay.append(dialog);document.body.append(overlay);
- const existing=new Set(activeGroupMembers.map(m=>m.username.toLowerCase()));const chosen=new Map();
- const draw=()=>{selectedHost.replaceChildren();empty.hidden=chosen.size>0;chosen.forEach(contact=>{const chip=document.createElement("span");chip.className="msn-dialog-chip";const label=document.createElement("span");label.textContent=contact.display_name||contact.username;const remove=document.createElement("button");remove.type="button";remove.textContent="×";remove.setAttribute("aria-label","Remover "+contact.username);remove.addEventListener("click",()=>{chosen.delete(contact.username.toLowerCase());draw();});chip.append(label,remove);selectedHost.append(chip);});};
- const add=username=>{const contact=contacts.find(c=>c.username.toLowerCase()===String(username).toLowerCase());if(!contact||existing.has(contact.username.toLowerCase())||chosen.has(contact.username.toLowerCase()))return;chosen.set(contact.username.toLowerCase(),contact);draw();};
- const available=contacts.filter(c=>!existing.has(c.username.toLowerCase()));
- if(!available.length){const none=document.createElement("p");none.className="msn-dialog-empty";none.textContent="Não há contatos disponíveis para adicionar.";picker.append(none);}
- available.forEach(contact=>{const item=document.createElement("button");item.type="button";item.className="msn-dialog-contact";item.draggable=true;const photo=document.createElement("img");photo.src=avatar(contact.profile_photo_url);photo.alt="";const copy=document.createElement("span");const name=document.createElement("span");name.textContent=contact.display_name||contact.username;const username=document.createElement("small");username.textContent="@"+contact.username;copy.append(name,username);item.append(photo,copy);item.addEventListener("click",()=>add(contact.username));item.addEventListener("dragstart",event=>{event.dataTransfer.setData("text/plain",contact.username);event.dataTransfer.effectAllowed="copy";});picker.append(item);});
- drop.addEventListener("dragover",event=>{event.preventDefault();drop.classList.add("is-over");event.dataTransfer.dropEffect="copy";});
- drop.addEventListener("dragleave",event=>{if(!drop.contains(event.relatedTarget))drop.classList.remove("is-over");});
- drop.addEventListener("drop",event=>{event.preventDefault();drop.classList.remove("is-over");add(event.dataTransfer.getData("text/plain"));});
- let settled=false;const finish=()=>{if(settled)return;settled=true;document.removeEventListener("keydown",onKey);overlay.remove();};
- const onKey=event=>{if(event.key==="Escape"){event.preventDefault();finish();}};
- close.addEventListener("click",finish);cancel.addEventListener("click",finish);overlay.addEventListener("mousedown",event=>{if(event.target===overlay)finish();});
- done.addEventListener("click",async()=>{if(!chosen.size){finish();return;}done.disabled=true;cancel.disabled=true;try{for(const contact of chosen.values()){await api("/api/chat/groups/"+encodeURIComponent(activeGroup.id)+"/members",{method:"POST",body:JSON.stringify({username:contact.username})});}finish();await openGroup(activeGroup);await refreshGroups();showNotice(chosen.size+" participante(s) adicionado(s). Eles receberão as novas mensagens, mas não o histórico anterior.");}catch(error){showNotice(error.message,true);done.disabled=false;cancel.disabled=false;}});
- document.addEventListener("keydown",onKey);draw();
-}
-function ensureGroupHeaderMenu(){
- const name=$("activeName");if(!name)return;
- const previous=document.getElementById("groupHeaderMenu");if(previous){if(previous._outsideHandler)document.removeEventListener("click",previous._outsideHandler);previous.remove();}
- if(!activeGroup)return;
- const role=activeGroupMembers.find(member=>member.id===me.id)?.role||"member";
- const canManage=role==="owner"||role==="moderator";
- const wrap=document.createElement("span");wrap.id="groupHeaderMenu";wrap.className="msn-group-menu-wrap";
- const trigger=document.createElement("button");trigger.type="button";trigger.className="msn-dialog-button msn-group-menu-trigger";trigger.textContent="⋯";trigger.title="Opções do grupo";trigger.setAttribute("aria-label","Opções do grupo");trigger.setAttribute("aria-expanded","false");
- const menu=document.createElement("div");menu.className="msn-group-menu";menu.hidden=true;menu.style.display="none";
- const add=(label,handler,allowed=true)=>{if(!allowed)return;const item=document.createElement("button");item.type="button";item.textContent=label;item.addEventListener("click",()=>{menu.hidden=true;menu.style.display="none";trigger.setAttribute("aria-expanded","false");handler();});menu.append(item);};
- add("Editar grupo",editActiveGroup,role==="owner");
- add("Convidar membros",openGroupInvitePicker,canManage);
- add("Gerenciar membros",openGroupManager,canManage);
- add("Sair",leaveActiveGroup,true);
- trigger.addEventListener("click",()=>{menu.hidden=!menu.hidden;menu.style.display=menu.hidden?"none":"block";trigger.setAttribute("aria-expanded",String(!menu.hidden));});
- wrap._outsideHandler=event=>{if(!wrap.contains(event.target)){menu.hidden=true;menu.style.display="none";trigger.setAttribute("aria-expanded","false");}};
- document.addEventListener("click",wrap._outsideHandler);
- wrap.append(trigger,menu);const header=name.closest(".conversation-head");if(header){header.style.position="relative";wrap.style.position="absolute";wrap.style.right="12px";wrap.style.top="50%";wrap.style.transform="translateY(-50%)";wrap.style.marginLeft="0";wrap.style.zIndex="5";name.parentElement.style.paddingRight="42px";header.append(wrap);}else{name.parentElement.append(wrap);}
-}
-async function editActiveGroup(){
- const values=await msnDialog("Editar grupo",{fields:[{name:"name",label:"Nome do grupo",value:activeGroup.name,required:true,maxLength:60},{name:"topic",label:"Descrição do grupo",value:activeGroup.topic||"",multiline:true,maxLength:240}],confirmLabel:"Salvar"});
- if(!values)return;
- try{await api("/api/chat/groups/"+encodeURIComponent(activeGroup.id),{method:"PUT",body:JSON.stringify(values)});await refreshGroups();await openGroup(activeGroup);showNotice("Grupo atualizado.");}catch(error){showNotice(error.message,true);}
-}
-async function leaveActiveGroup(){
- const isOwner=activeGroup.owner_id===me.id;
- const confirm=await msnDialog("Sair do grupo",{description:isOwner?"A propriedade será transferida para um moderador ou, se não houver, para o membro mais antigo. Se você for o único membro, o grupo será excluído.":"Você deixará de receber as próximas mensagens deste grupo.",confirmLabel:"Sair",danger:true});if(!confirm)return;
- try{await api("/api/chat/groups/"+encodeURIComponent(activeGroup.id)+"/membership",{method:"DELETE"});const id=activeGroup.id;activeGroup=null;activeGroupMembers=[];conversationRows=[];document.getElementById("groupHeaderMenu")?.remove();await refreshGroups();if(groups.length)await openGroup(groups[0]);else{ $("activeName").textContent="Selecione uma conversa";$("activeStatus").textContent="";$("messages").replaceChildren();}showNotice(isOwner?"Você saiu do grupo e a propriedade foi transferida ou o grupo foi encerrado.":"Você saiu do grupo.");}catch(error){showNotice(error.message,true);}
-}
-async function openGroupInvitePicker(){
- if(!activeGroup)return;
- const eligible=contacts.filter(contact=>contact.publicKey&&contact.signingPublicKey&&!activeGroupMembers.some(member=>member.id===contact.id));
- if(!eligible.length){showNotice("Não há contatos disponíveis para convidar.");return;}
- const selected=new Map();
- const overlay=document.createElement("div");overlay.className="msn-dialog-overlay";
- const dialog=document.createElement("section");dialog.className="msn-dialog";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");
- const bar=document.createElement("div");bar.className="msn-dialog-titlebar";const title=document.createElement("span");title.textContent="Convidar membros";const close=document.createElement("button");close.type="button";close.className="msn-dialog-close";close.textContent="×";bar.append(title,close);
- const body=document.createElement("div");body.className="msn-dialog-content";const hint=document.createElement("p");hint.className="msn-dialog-description";hint.textContent="Selecione até cinco contatos. Cada pessoa receberá um convite na conversa privada.";
- const search=document.createElement("input");search.className="msn-dialog-contact-search";search.placeholder="Pesquisar contatos";search.style.background="#fff";search.style.color="#111";
- const list=document.createElement("div");list.className="msn-dialog-contact-list";const chosenHost=document.createElement("div");chosenHost.className="msn-dialog-selected";
- const actions=document.createElement("div");actions.className="msn-dialog-actions";const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancelar";const send=document.createElement("button");send.type="button";send.className="msn-dialog-primary";send.textContent="Enviar convites";actions.append(cancel,send);body.append(hint,search,list,chosenHost,actions);dialog.append(bar,body);overlay.append(dialog);document.body.append(overlay);
- const draw=()=>{list.replaceChildren();const q=search.value.trim().toLowerCase();eligible.filter(x=>(x.display_name+" "+x.username).toLowerCase().includes(q)).forEach(contact=>{const item=document.createElement("button");item.type="button";item.className="msn-dialog-contact";item.disabled=selected.has(contact.id)||selected.size>=5;const img=document.createElement("img");img.src=avatarUrl(contact.profile_photo_url);const label=document.createElement("span");label.textContent=(contact.display_name||contact.username)+" @"+contact.username;item.append(img,label);item.addEventListener("click",()=>{if(selected.size>=5)return;selected.set(contact.id,contact);drawSelected();draw();});list.append(item);});};
- const drawSelected=()=>{chosenHost.replaceChildren();selected.forEach(contact=>{const chip=document.createElement("span");chip.className="msn-dialog-chip";chip.textContent="@"+contact.username;const remove=document.createElement("button");remove.type="button";remove.textContent="×";remove.addEventListener("click",()=>{selected.delete(contact.id);drawSelected();draw();});chip.append(remove);chosenHost.append(chip);});};
- let done=false;const finish=()=>{if(done)return;done=true;document.removeEventListener("keydown",key);overlay.remove();};const key=e=>{if(e.key==="Escape")finish();};close.addEventListener("click",finish);cancel.addEventListener("click",finish);overlay.addEventListener("mousedown",e=>{if(e.target===overlay)finish();});search.addEventListener("input",draw);
- send.addEventListener("click",async()=>{if(!selected.size)return;send.disabled=true;try{const invitations=[];for(const contact of selected.values()){const inviteId=crypto.randomUUID();const envelope={anitopeInvite:1,inviteId,groupId:activeGroup.id,groupName:activeGroup.name,inviterName:me.displayName||me.username,text:"Seu amigo '"+(me.displayName||me.username)+"' te convidou para participar do grupo '"+activeGroup.name+"'."};const payload=await encryptMessage(JSON.stringify(envelope),contact);invitations.push({username:contact.username,inviteId,payload});}const result=await api("/api/chat/groups/"+encodeURIComponent(activeGroup.id)+"/invitations",{method:"POST",body:JSON.stringify({invitations})});finish();showNotice("Convites enviados: "+(result.sent||[]).length+".");}catch(error){showNotice(error.message,true);send.disabled=false;}});
- draw();drawSelected();
-}
-async function openGroupManager(){
- if(!activeGroup)return;
- const groupId=activeGroup.id;
- const overlay=document.createElement("div");overlay.className="msn-dialog-overlay";
- const dialog=document.createElement("section");dialog.className="msn-dialog msn-group-manager";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");
- const bar=document.createElement("div");bar.className="msn-dialog-titlebar";const title=document.createElement("span");title.textContent="Gerenciar membros";const close=document.createElement("button");close.type="button";close.className="msn-dialog-close";close.textContent="×";bar.append(title,close);
- const body=document.createElement("div");body.className="msn-dialog-content";const hint=document.createElement("p");hint.className="msn-dialog-description";hint.textContent="Arraste contatos para a lista de membros. Você também pode remover participantes e promover MOD.";
- const columns=document.createElement("div");columns.className="msn-group-manager-columns";
- const memberPane=document.createElement("section");memberPane.className="msn-group-manager-pane";const memberTitle=document.createElement("h3");memberTitle.textContent="Membros";const memberList=document.createElement("div");memberList.className="msn-group-manager-list";memberPane.append(memberTitle,memberList);
- const contactPane=document.createElement("section");contactPane.className="msn-group-manager-pane";const contactTitle=document.createElement("h3");contactTitle.textContent="Contatos";const contactSearch=document.createElement("input");contactSearch.className="msn-dialog-contact-search";contactSearch.placeholder="Pesquisar contatos";contactSearch.style.background="#fff";contactSearch.style.color="#111";const contactList=document.createElement("div");contactList.className="msn-group-manager-list";contactPane.append(contactTitle,contactSearch,contactList);columns.append(memberPane,contactPane);
- const actions=document.createElement("div");actions.className="msn-dialog-actions";const doneBtn=document.createElement("button");doneBtn.type="button";doneBtn.className="msn-dialog-primary";doneBtn.textContent="Pronto";actions.append(doneBtn);body.append(hint,columns,actions);dialog.append(bar,body);overlay.append(dialog);document.body.append(overlay);
- const isOwner=activeGroup.owner_id===me.id;
- const pendingAdd=new Map(),pendingRemove=new Set(),pendingRoles=new Map();
- const memberById=new Map(activeGroupMembers.map(m=>[m.id,{...m}]));
- const redraw=()=>{memberList.replaceChildren();for(const member of memberById.values()){if(pendingRemove.has(member.id))continue;const row=document.createElement("div");row.className="msn-group-manager-row";const label=document.createElement("span");label.textContent=(member.display_name||member.username)+" @"+member.username+" · "+(pendingRoles.get(member.id)||member.role).toUpperCase();row.append(label);if(member.id!==me.id&&member.role!=="owner"){if(isOwner){const role=document.createElement("button");role.type="button";role.textContent=(pendingRoles.get(member.id)||member.role)==="moderator"?"Rebaixar":"Promover MOD";role.addEventListener("click",()=>{pendingRoles.set(member.id,(pendingRoles.get(member.id)||member.role)==="moderator"?"member":"moderator");redraw();});row.append(role);}if(isOwner||member.role==="member"){const remove=document.createElement("button");remove.type="button";remove.textContent="Remover";remove.addEventListener("click",()=>{pendingRemove.add(member.id);pendingAdd.delete(member.id);redraw();});row.append(remove);}}memberList.append(row);}
- pendingAdd.forEach(contact=>{const row=document.createElement("div");row.className="msn-group-manager-row";const label=document.createElement("span");label.textContent=(contact.display_name||contact.username)+" @"+contact.username+" · ENTRADA PENDENTE";const remove=document.createElement("button");remove.type="button";remove.textContent="Desfazer";remove.addEventListener("click",()=>{pendingAdd.delete(contact.id);redraw();});row.append(label,remove);memberList.append(row);});
- contactList.replaceChildren();const q=contactSearch.value.trim().toLowerCase();contacts.filter(contact=>!memberById.has(contact.id)&&!pendingAdd.has(contact.id)&&(contact.username+" "+contact.display_name).toLowerCase().includes(q)).forEach(contact=>{const row=document.createElement("button");row.type="button";row.className="msn-dialog-contact";row.draggable=true;const label=document.createElement("span");label.textContent=(contact.display_name||contact.username)+" @"+contact.username;row.append(label);row.addEventListener("click",()=>{pendingAdd.set(contact.id,contact);redraw();});row.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain",contact.id);e.dataTransfer.effectAllowed="copy";});contactList.append(row);});};
- memberPane.addEventListener("dragover",e=>{e.preventDefault();memberPane.classList.add("is-over");});memberPane.addEventListener("dragleave",e=>{if(!memberPane.contains(e.relatedTarget))memberPane.classList.remove("is-over");});memberPane.addEventListener("drop",e=>{e.preventDefault();memberPane.classList.remove("is-over");const id=e.dataTransfer.getData("text/plain");const contact=contacts.find(x=>x.id===id);if(contact){pendingAdd.set(id,contact);redraw();}});
- let closed=false;const finish=()=>{if(closed)return;closed=true;document.removeEventListener("keydown",key);overlay.remove();};const key=e=>{if(e.key==="Escape")finish();};close.addEventListener("click",finish);overlay.addEventListener("mousedown",e=>{if(e.target===overlay)finish();});contactSearch.addEventListener("input",redraw);
- doneBtn.addEventListener("click",async()=>{doneBtn.disabled=true;try{for(const id of pendingRemove)await api("/api/chat/groups/"+encodeURIComponent(groupId)+"/members/"+encodeURIComponent(id),{method:"DELETE"});for(const [id,role] of pendingRoles)if(!pendingRemove.has(id))await api("/api/chat/groups/"+encodeURIComponent(groupId)+"/members/"+encodeURIComponent(id)+"/role",{method:"PUT",body:JSON.stringify({role})});for(const contact of pendingAdd.values())await api("/api/chat/groups/"+encodeURIComponent(groupId)+"/members",{method:"POST",body:JSON.stringify({username:contact.username})});finish();await refreshGroups();await openGroup({id:groupId});showNotice("Membros atualizados.");}catch(error){showNotice(error.message,true);doneBtn.disabled=false;}});
- redraw();
-}
-
-async function openGroup(group){
- activeGlobal=false;
- try{
-  const data=await api("/api/chat/groups/"+encodeURIComponent(group.id));
-  active=null;activeGroup=data.group;activeGroupMembers=data.members||[];conversationRows=[];setMobileChatView("conversation");renderContacts();renderGroups();
-  $("activeName").textContent=data.group.name;
-  $("activeStatus").textContent=(data.members.length+" participantes")+(data.group.topic?" · "+data.group.topic:"");
-  $("activeAvatar").src="/img/as.png";$("activeAvatarWrap").dataset.presence="offline";
-  const groupReady=!!identity&&activeGroupMembers.length>=2&&activeGroupMembers.every(m=>m.public_jwk&&m.signing_jwk);$("messageInput").disabled=!groupReady;$("sendButton").disabled=!groupReady;
-  activeGroupMembers=activeGroupMembers.map(member=>{const contact=contacts.find(item=>item.username.toLowerCase()===member.username.toLowerCase());return {...member,online:member.id===me.id||!!contact?.online,presence:member.id===me.id?(me.presence||"available"):(contact?.presence||"offline")};});
-  $("activeName").textContent=data.group.name+" ("+data.members.length+")";
-  ensureGroupHeaderMenu();
-  $("activeStatus").textContent=data.members.length+" participantes";
-  $("roomTopic").textContent=data.group.topic||"Esta sala ainda não tem um tópico.";
-  $("roomTopic").hidden=false;
-  renderGroupRoster();
-  $("groupRoster").hidden=false;
-  $("activeAvatar").src="/img/as.png";$("activeAvatarWrap").dataset.presence="offline";
-  
-  $("groupMessageTools").hidden=false;
-  const host=$("messages");host.replaceChildren();
-   const notice=document.createElement("div");notice.className="message-system";notice.textContent=groupReady?"Mensagens criptografadas de ponta a ponta.":"A sala precisa que todos os participantes registrem suas chaves E2EE.";host.append(notice);if(groupReady)await refreshGroupMessages();
-  hideNotice();
- }catch(error){showNotice(error.message,true);}
-}
-async function openGlobalRoom(){
- try{
-  setMobileChatView("conversation");
-  document.getElementById("groupHeaderMenu")?.remove();
-  active=null;activeGroup=null;activeGroupMembers=[];activeGlobal=true;conversationRows=[];
-  renderContacts();renderGroups();
-  $("activeName").textContent="Sala Global";
-  $("activeStatus").textContent="Carregando participantes...";
-  $("activeAvatar").src="/img/as.png";$("activeAvatarWrap").dataset.presence="offline";
-  $("messageInput").disabled=false;$("sendButton").disabled=false;
-  $("groupMessageTools").hidden=false;
-  $("roomTopic").textContent="Uma sala para toda a comunidade ANITOPE NETWORK.";
-  $("roomTopic").hidden=false;
-  $("groupRoster").hidden=false;
-  $("messages").replaceChildren();
-  await refreshGlobalRoom();
-  hideNotice();
- }catch(error){showNotice(error.message,true);}
-}
-function renderGlobalRoster(){
- const host=$("groupRoster");host.replaceChildren();
- const visibleMembers=globalMembers.filter(member=>member.online);
- if(!visibleMembers.length){
-  const empty=document.createElement("div");empty.className="message-system";empty.textContent="Ninguém está online na Sala Global no momento.";host.append(empty);
- }
- visibleMembers.forEach(member=>{
-  const person=document.createElement("div");person.className="group-roster-person";
-  const wrap=document.createElement("span");wrap.className="group-roster-avatar-wrap";wrap.dataset.presence=member.presence||"available";
-  const photo=document.createElement("img");photo.src=avatarUrl(member.profile_photo_url);photo.alt="";photo.className="group-roster-avatar";
-  const dot=document.createElement("i");dot.className="presence-indicator";wrap.append(photo,dot);
-  const copy=document.createElement("span");copy.className="group-roster-copy";
-  const name=document.createElement("strong");name.textContent=member.display_name||member.username;
-  const status=document.createElement("small");status.textContent=({available:"Disponível",away:"Ausente",gaming:"Jogando",busy:"Indisponível",dnd:"Não perturbe",invisible:"Invisível"}[member.presence]||"Disponível");
-  copy.append(name,status);person.append(wrap,copy);host.append(person);
- });
- $("activeStatus").textContent=visibleMembers.length+" online";
-}
-function renderGlobalMessages(rows){
- const host=$("messages");host.replaceChildren();
- if(!rows.length){const empty=document.createElement("div");empty.className="message-system";empty.textContent="A Sala Global está vazia. Diga olá para a comunidade!";host.append(empty);return;}
- rows.forEach(row=>{
-  const item=document.createElement("article");item.className="message"+(row.sender_id===me.id?" own":"");
-  const meta=document.createElement("div");meta.className="message-meta";
-  const who=document.createElement("strong");const sender=globalMembers.find(m=>m.id===row.sender_id);who.textContent=row.sender_id===me.id?"Você":(sender?.display_name||sender?.username||"Usuário");
-  const style=row.style||{};if(/^#[0-9a-f]{6}$/i.test(style.nameColor||""))who.style.color=style.nameColor;
-  const stamp=new Date(row.created_at);const date=document.createElement("span");date.className="message-date";date.textContent=stamp.toLocaleDateString("pt-BR");
-  const time=document.createElement("span");time.className="message-time";time.textContent=stamp.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
-  meta.append(who,date,time);const body=document.createElement("div");body.className="message-body";body.textContent=row.content;
-  if(/^#[0-9a-f]{6}$/i.test(style.messageColor||""))body.style.color=style.messageColor;
-  if(style.bold===true)body.style.fontWeight="bold";if(style.italic===true)body.style.fontStyle="italic";
-  item.append(meta,body);host.append(item);
- });
- host.scrollTop=host.scrollHeight;
-}
-async function refreshGlobalRoom(){
- if(!activeGlobal)return;
- const data=await api("/api/chat/global");
- globalMembers=data.members||[];
- renderGlobalRoster();renderGlobalMessages(data.messages||[]);
-}
-async function sendGlobalMessage(content){
- const style=getGroupMessageStyle();
- await api("/api/chat/global/messages",{method:"POST",body:JSON.stringify({content,style})});
- await refreshGlobalRoom();
-}
-function avatarUrl(url){return url||"/img/as.png";}
-async function createGroup(){
- const result=await msnDialog("Criar grupo",{
-  fields:[
-   {name:"name",label:"Nome do grupo",required:true,maxLength:60},
-   {name:"topic",label:"Descrição do grupo",multiline:true,maxLength:240}
-  ],
-  confirmLabel:"Criar"
- });
- if(!result)return;
- try{
-  const data=await api("/api/chat/groups",{method:"POST",body:JSON.stringify({name:result.name,topic:result.topic})});
-  await refreshGroups();
-  await openGroup(data.group);
-  showNotice("Grupo criado.");
- }catch(error){showNotice(error.message,true);}
-}
-
-function renderMessages(rows){
- const host=$("messages");host.replaceChildren();
- if(!rows.length){const e=document.createElement("div");e.className="message-system";e.textContent="Esta conversa está vazia. Envie um olá!";host.append(e);return;}
- rows.forEach(row=>{
-  const item=document.createElement("article");item.className="message"+(row.sender_id===me.id?" own":"");
-  const meta=document.createElement("div");meta.className="message-meta";const who=document.createElement("strong");who.textContent=row.sender_id===me.id?"Você":active.display_name;
-  const time=document.createElement("span");time.textContent=" · "+new Date(row.created_at).toLocaleString("pt-BR",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"});meta.append(who,time);
-  const body=document.createElement("div");body.className="message-body";let invite=null;
-  try{const parsed=JSON.parse(row.clearText||"");if(parsed?.anitopeInvite===1&&typeof parsed.inviteId==="string")invite=parsed;}catch{}
-  if(invite&&row.recipient_id===me.id){
-   body.textContent=invite.text||("Seu amigo '"+invite.inviterName+"' te convidou para participar do grupo '"+invite.groupName+"'.");
-   const card=document.createElement("div");card.className="msn-group-invite-card";const label=document.createElement("strong");label.textContent=invite.groupName;card.append(label);
-   if(row.inviteStatus==="accepted"||row.inviteStatus==="declined"){const state=document.createElement("p");state.textContent=row.inviteStatus==="accepted"?"Convite aceito. O grupo foi adicionado à sua lista.":"Convite recusado.";card.append(state);}
-   else{
-    const actions=document.createElement("div");actions.className="msn-group-invite-actions";const accept=document.createElement("button");accept.type="button";accept.textContent="Aceitar";const decline=document.createElement("button");decline.type="button";decline.textContent="Recusar";
-    const respond=async(action)=>{accept.disabled=true;decline.disabled=true;try{await api("/api/chat/group-invitations/"+encodeURIComponent(invite.inviteId)+"/"+action,{method:"POST",body:JSON.stringify({})});row.inviteStatus=action==="accept"?"accepted":"declined";renderMessages(conversationRows);if(action==="accept")await refreshGroups();}catch(error){showNotice(error.message,true);accept.disabled=false;decline.disabled=false;}};
-    accept.addEventListener("click",()=>respond("accept"));decline.addEventListener("click",()=>respond("decline"));actions.append(accept,decline);card.append(actions);
-   }
-   item.append(meta,body,card);
-  }else{body.textContent=invite?(invite.text||"Convite para grupo enviado."):row.clearText||"Mensagem criptografada indisponível.";item.append(meta,body);}
-  host.append(item);
- });
- host.scrollTop=host.scrollHeight;
-}
 function readStyledGroupMessage(clearText){try{const value=JSON.parse(clearText);if(value&&value.anitopeMessage===1&&typeof value.text==="string")return {text:value.text,style:value.style||{}};}catch{}return {text:String(clearText||""),style:{}};}
 function renderGroupRoster(){
  const host=$("groupRoster");if(!host)return;host.replaceChildren();
