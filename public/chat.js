@@ -371,7 +371,7 @@ async function ensureAccountVault(saved=identity){
  const versions=data.keyVersions||[{keyVersion:data.keyVersion,recoveryWrap:data.recoveryWrap,deviceEnvelope:data.deviceEnvelope}];
  const known=new Map((saved.archiveKeys||[]).map(item=>[item.version,item.key]));
  if(saved.archiveKey&&Number.isSafeInteger(saved.archiveKeyVersion))known.set(saved.archiveKeyVersion,saved.archiveKey);
- let recoverySecret=null;
+ const recoverySecrets={legacy:null,password:null};
  for(const version of versions){
   if(known.has(version.keyVersion)){
    if(!version.deviceEnvelope)await saveVaultDeviceEnvelope(saved,version.keyVersion,await crypto.subtle.exportKey("raw",known.get(version.keyVersion)));
@@ -381,8 +381,8 @@ async function ensureAccountVault(saved=identity){
   if(version.deviceEnvelope){
    rawKey=await openVaultDeviceEnvelope(version.deviceEnvelope,saved.privateKey,me.id,version.keyVersion);
   }else{
-   if(!recoverySecret){
-    const legacy=version.recoveryWrap?.kdf==="PBKDF2-SHA256";
+   const legacy=version.recoveryWrap?.kdf==="PBKDF2-SHA256",secretType=legacy?"legacy":"password";
+   if(!recoverySecrets[secretType]){
     const response=await msnDialog(legacy?"Migrar proteção EDWARD":"Recuperar Account Vault",{
      description:legacy
       ?"Este arquivo foi criado pela versão anterior. Informe o código EDWARD antigo para abrir as épocas legadas."
@@ -391,9 +391,9 @@ async function ensureAccountVault(saved=identity){
      confirmLabel:"Recuperar"
     });
     if(!response?.secret)throw new Error("A recuperação do Account Vault foi cancelada.");
-    recoverySecret=response.secret.trim();
+    recoverySecrets[secretType]=response.secret;
    }
-   try{rawKey=await openVaultRecoveryWrap(version.recoveryWrap,recoverySecret);}
+   try{rawKey=await openVaultRecoveryWrap(version.recoveryWrap,recoverySecrets[secretType]);}
    catch{throw new Error(version.recoveryWrap?.kdf==="PBKDF2-SHA256"?"Código antigo incorreto ou arquivo legado inválido.":"Senha incorreta ou arquivo de recuperação inválido.");}
   }
   const key=await crypto.subtle.importKey("raw",rawKey,{name:"AES-GCM"},true,["encrypt","decrypt"]);
