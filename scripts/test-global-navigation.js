@@ -5,6 +5,8 @@ const server = fs.readFileSync("server.js", "utf8");
 const campaignPage = fs.readFileSync("public/campaigns.html", "utf8");
 const sharedNav = fs.readFileSync("public/global-nav.js", "utf8");
 const room = fs.readFileSync("public/room.html", "utf8");
+const messengerShell = fs.readFileSync("public/messenger-shell.html", "utf8");
+const messengerCss = fs.readFileSync("public/messenger.css", "utf8");
 const pages = ["home", "mail", "friends", "community", "profiles"];
 
 assert.match(server, /app\.get\("\/campaigns"[^\n]*public","campaigns\.html"/);
