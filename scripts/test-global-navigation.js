@@ -18,16 +18,16 @@ assert.match(campaignPage, /\/board\.html\?campaign=/);
 assert.match(campaignPage, /\/room\.html\?campaign=/);
 assert.match(sharedNav, /campaigns:"\/campaigns"/);
 assert.match(sharedNav, /\/api\/auth\/logout/);
-assert.match(sharedNav, /messenger-shell\\.html/);
-assert.match(sharedNav, /socket\\.io\\/socket\\.io\\.js/);
-assert.match(sharedNav, /chat\\.js/);
+assert.ok(sharedNav.includes("/messenger-shell.html"));
+assert.ok(sharedNav.includes("/socket.io/socket.io.js"));
+assert.ok(sharedNav.includes("/chat.js"));
 assert.match(sharedNav, /openChatHeaderButton/);
-assert.match(sharedNav, /nav\\.append\\(link\\)/);
+assert.ok(sharedNav.includes("nav.append(link)"));
 assert.match(messengerShell, /id="anitopeChatWindow"/);
 assert.match(messengerShell, /id="restoreChatWindow"/);
 assert.match(messengerShell, /id="chatWindowTitlebar"/);
-assert.match(messengerCss, /\\.anitope-chat-window/);
-assert.match(messengerCss, /#anitopeChatWindow \\.chat-shell/);
+assert.ok(messengerCss.includes(".anitope-chat-window"));
+assert.ok(messengerCss.includes("#anitopeChatWindow .chat-shell"));
 
 for (const page of pages) {
   const html = fs.readFileSync("public/" + page + ".html", "utf8");
