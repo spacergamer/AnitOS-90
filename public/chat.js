@@ -80,7 +80,7 @@ function msnDialog(title,{description="",fields=[],confirmLabel="OK",cancelLabel
   const controls=[];
   fields.forEach(field=>{
    const label=document.createElement("label");label.className="msn-dialog-field";const caption=document.createElement("span");caption.textContent=field.label;label.append(caption);
-   const control=document.createElement(field.multiline?"textarea":"input");if(!field.multiline)control.type="text";control.value=field.value||"";control.maxLength=field.maxLength||500;control.required=!!field.required;control.placeholder=field.placeholder||"";control.autocomplete="off";label.append(control);form.append(label);controls.push({name:field.name,control});
+   const control=document.createElement(field.multiline?"textarea":"input");if(!field.multiline)control.type=field.type==="password"?"password":"text";control.value=field.value||"";control.maxLength=field.maxLength||500;control.required=!!field.required;control.placeholder=field.placeholder||"";control.autocomplete="off";label.append(control);form.append(label);controls.push({name:field.name,control});
   });
   const actions=document.createElement("div");actions.className="msn-dialog-actions";const cancel=document.createElement("button");cancel.type="button";cancel.textContent=cancelLabel;const submit=document.createElement("button");submit.type="submit";submit.className="msn-dialog-primary";submit.textContent=confirmLabel;if(danger)submit.style.color="#8b0000";actions.append(cancel,submit);form.append(actions);dialog.append(bar,form);overlay.append(dialog);document.body.append(overlay);
   let settled=false;const finish=value=>{if(settled)return;settled=true;document.removeEventListener("keydown",onKey);overlay.remove();resolve(value);};
@@ -341,6 +341,9 @@ async function saveVaultDeviceEnvelope(saved,keyVersion,rawKey){
  const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},saved.signingPrivateKey,enc.encode(stableJson(document))));
  await api("/api/chat/account-vault/device-envelope",{method:"POST",body:JSON.stringify({deviceId:saved.deviceId,keyVersion,envelope,signature})});
 }
+async function verifyAccountPassword(password){
+ await api("/api/auth/verify-password",{method:"POST",body:JSON.stringify({password})});
+}
 async function ensureAccountVault(saved=identity){
  if(!saved?.deviceId||!saved.privateKey||!saved.signingPrivateKey)throw new Error("Dispositivo E2EE não está pronto para abrir o Account Vault.");
  const data=await api("/api/chat/account-vault?deviceId="+encodeURIComponent(saved.deviceId));
@@ -353,6 +356,7 @@ async function ensureAccountVault(saved=identity){
   });
   if(!credentials?.accountPassword)throw new Error("A configuração do Account Vault foi cancelada; nenhuma chave foi enviada.");
   const accountPassword=credentials.accountPassword;
+  await verifyAccountPassword(accountPassword);
   const recoveryWrap=await createVaultRecoveryWrap(rawKey,accountPassword);
   const recoveryProof=await accountVaultRecoveryProof(rawKey);
   const deviceEnvelope=await createVaultDeviceEnvelope(rawKey,saved.publicKey,me.id,1);
@@ -569,6 +573,7 @@ async function revokeAccountVaultDevice(){
   if(!answer)return;
   const target=targets.find(item=>item.device_id===answer.deviceId.trim());
   if(!target)throw new Error("O ID informado não corresponde a um dispositivo ativo desta conta.");
+  await verifyAccountPassword(answer.accountPassword);
   const recoverySecret=legacy?answer.legacyCode.trim():answer.accountPassword;
   let recovered;
   try{recovered=await openVaultRecoveryWrap(currentEpoch.recoveryWrap,recoverySecret);}
@@ -732,6 +737,7 @@ async function recoverAccountVaultDevice(saved){
  });
  if(!answer?.accountPassword)throw new Error("A recuperação da conta foi cancelada.");
  const accountPassword=answer.accountPassword,legacyCode=answer.legacyCode?.trim(),archiveKeys=[];
+ await verifyAccountPassword(accountPassword);
  for(const item of vault.keyVersions){
   const secret=item.recoveryWrap?.kdf==="PBKDF2-SHA256"?legacyCode:accountPassword;
   if(!secret)throw new Error("O código EDWARD antigo é necessário para abrir o histórico legado.");
