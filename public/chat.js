@@ -91,7 +91,7 @@ function msnDialog(title,{description="",fields=[],confirmLabel="OK",danger=fals
  });
 }
 
-async function api(url,options={}){const response=await fetch(url,{credentials:"same-origin",cache:"no-store",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Falha na comunicação com o servidor.");return data;}
+async function api(url,options={}){const headers={"Content-Type":"application/json",...(options.headers||{})};if(String(url).startsWith("/api/chat/")&&!String(url).startsWith("/api/chat/global"))headers["X-Anitope-Protocol"]="3";const response=await fetch(url,{credentials:"same-origin",cache:"no-store",...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Falha na comunicação com o servidor.");return data;}
 function openKeyStore(){return new Promise((resolve,reject)=>{const request=indexedDB.open("anitope-msn-e2ee",1);request.onupgradeneeded=()=>request.result.createObjectStore("identity");request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});}
 async function keyStore(mode,operation){const db=await openKeyStore();return new Promise((resolve,reject)=>{const tx=db.transaction("identity",mode),store=tx.objectStore("identity"),req=operation(store);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();tx.onerror=()=>reject(tx.error);});}
 async function fingerprintLegacy(jwk){const raw=new Uint8Array([...b64u.decode(jwk.x),...b64u.decode(jwk.y)]);const hash=await crypto.subtle.digest("SHA-256",raw);return [...new Uint8Array(hash)].map(v=>v.toString(16).padStart(2,"0")).join("");}
@@ -163,24 +163,31 @@ async function syncGroupHistoryToDevice(pairing,targetDeviceId){
  let saved=0,skipped=0;
  for(let index=0;index<groups.length;index++){
   const group=groups[index];
-  let details,messages;
-  try{
-   details=await api("/api/chat/groups/"+encodeURIComponent(group.id));
-   messages=await api("/api/chat/groups/"+encodeURIComponent(group.id)+"/messages");
-  }catch{skipped++;continue;}
-  const members=details.members||[],batch=[];
-  for(const row of messages.messages||[]){
-   try{
-    const rawKey=await extractGroupContentKey(row,group.id,members);
-    batch.push(await createGroupHistoryEnvelope(row,group.id,rawKey,targetDeviceId,targetPublicJwk));
-   }catch{skipped++;}
-  }
-  for(let offset=0;offset<batch.length;offset+=50){
-   const envelopes=batch.slice(offset,offset+50);
-   await api("/api/chat/device-envelopes/groups/"+encodeURIComponent(group.id),{method:"POST",body:JSON.stringify({deviceId:targetDeviceId,sourceDeviceId:identity.deviceId,envelopes})});
-   saved+=envelopes.length;
-   showNotice("Sincronizando histórico de grupos: "+saved+" mensagens preparadas. Grupo "+(index+1)+"/"+groups.length+".");
-   await new Promise(resolve=>setTimeout(resolve,3200));
+  let details;
+  try{details=await api("/api/chat/groups/"+encodeURIComponent(group.id));}catch{skipped++;continue;}
+  const members=details.members||[];
+  let cursor=null,hasMore=true;
+  while(hasMore){
+   const query=new URLSearchParams({limit:"200"});
+   if(cursor){query.set("beforeAt",cursor.beforeAt);query.set("beforeId",cursor.beforeId);}
+   let messages;
+   try{messages=await api("/api/chat/groups/"+encodeURIComponent(group.id)+"/messages?"+query.toString());}catch{skipped++;break;}
+   const batch=[];
+   for(const row of messages.messages||[]){
+    try{
+     const rawKey=await extractGroupContentKey(row,group.id,members);
+     batch.push(await createGroupHistoryEnvelope(row,group.id,rawKey,targetDeviceId,targetPublicJwk));
+    }catch{skipped++;}
+   }
+   for(let offset=0;offset<batch.length;offset+=50){
+    const envelopes=batch.slice(offset,offset+50);
+    await api("/api/chat/device-envelopes/groups/"+encodeURIComponent(group.id),{method:"POST",body:JSON.stringify({deviceId:targetDeviceId,sourceDeviceId:identity.deviceId,envelopes})});
+    saved+=envelopes.length;
+    showNotice("Sincronizando histórico de grupos: "+saved+" mensagens preparadas. Grupo "+(index+1)+"/"+groups.length+".");
+    await new Promise(resolve=>setTimeout(resolve,3200));
+   }
+   hasMore=messages.hasMore===true;cursor=messages.nextCursor||null;
+   if(hasMore&&!cursor){skipped++;break;}
   }
  }
  showNotice("Histórico de grupos preparado: "+saved+" mensagens. "+skipped+" mensagens não puderam ser reprocessadas.");
@@ -197,21 +204,28 @@ async function syncPrivateHistoryToDevice(pairing,targetDeviceId){
  for(let index=0;index<contacts.length;index++){
   const contact=contacts[index];
   if(!contact.publicKey||!contact.signingPublicKey)continue;
-  let rows=[];
-  try{const data=await api("/api/chat/messages/"+encodeURIComponent(contact.username));rows=data.messages||[];}catch{skipped++;continue;}
-  const batch=[];
-  for(const row of rows){
-   try{
-    const rawKey=await extractPrivateContentKey(row,contact);
-    batch.push(await createPrivateHistoryEnvelope(row,rawKey,targetDeviceId,targetPublicJwk));
-   }catch{skipped++;}
-  }
-  for(let offset=0;offset<batch.length;offset+=50){
-   const envelopes=batch.slice(offset,offset+50);
-   await api("/api/chat/device-envelopes/private",{method:"POST",body:JSON.stringify({deviceId:targetDeviceId,sourceDeviceId:identity.deviceId,envelopes})});
-   saved+=envelopes.length;requests++;
-   showNotice("Sincronizando histórico privado: "+saved+" mensagens preparadas. Conversa "+(index+1)+"/"+contacts.length+".");
-   await new Promise(resolve=>setTimeout(resolve,3200));
+  let cursor=null,hasMore=true;
+  while(hasMore){
+   const query=new URLSearchParams({limit:"200"});
+   if(cursor){query.set("beforeAt",cursor.beforeAt);query.set("beforeId",cursor.beforeId);}
+   let data;
+   try{data=await api("/api/chat/messages/"+encodeURIComponent(contact.username)+"?"+query.toString());}catch{skipped++;break;}
+   const batch=[];
+   for(const row of data.messages||[]){
+    try{
+     const rawKey=await extractPrivateContentKey(row,contact);
+     batch.push(await createPrivateHistoryEnvelope(row,rawKey,targetDeviceId,targetPublicJwk));
+    }catch{skipped++;}
+   }
+   for(let offset=0;offset<batch.length;offset+=50){
+    const envelopes=batch.slice(offset,offset+50);
+    await api("/api/chat/device-envelopes/private",{method:"POST",body:JSON.stringify({deviceId:targetDeviceId,sourceDeviceId:identity.deviceId,envelopes})});
+    saved+=envelopes.length;requests++;
+    showNotice("Sincronizando histórico privado: "+saved+" mensagens preparadas. Conversa "+(index+1)+"/"+contacts.length+".");
+    await new Promise(resolve=>setTimeout(resolve,3200));
+   }
+   hasMore=data.hasMore===true;cursor=data.nextCursor||null;
+   if(hasMore&&!cursor){skipped++;break;}
   }
  }
  showNotice("Histórico privado preparado: "+saved+" mensagens. "+skipped+" mensagens não puderam ser reprocessadas.");

@@ -1315,6 +1315,17 @@ function registerAuthRoutes(app, express, db) {
     }catch(err){console.error("[social] Falha ao listar relações:",err.message);sendError(res,500,"Não foi possível carregar seus relacionamentos.");}
   });
 
+  // EDWARD v3: clientes antigos não podem acessar rotas de conversas protegidas.
+  // A Sala Global continua explicitamente fora do E2EE e permanece acessível.
+  app.use("/api/chat",(req,res,next)=>{
+    const path=String(req.originalUrl||"").split("?")[0];
+    if(path==="/api/chat/global"||path.startsWith("/api/chat/global/")||path==="/api/chat/presence"||path==="/api/chat/contacts")return next();
+    const protocol=String(req.get("x-anitope-protocol")||"");
+    if(protocol!=="3")return res.status(426).json({error:"Este cliente do ANITOPE MSN está desatualizado. Atualize a página para usar o protocolo EDWARD v3.",requiredProtocol:3});
+    res.setHeader("X-Anitope-Protocol","3");
+    return next();
+  });
+
   // ANITOPE MSN: o servidor recebe e armazena somente envelopes cifrados.
   app.get("/api/chat/keys/me",requireAuth,async(req,res)=>{
     try{
@@ -1621,14 +1632,22 @@ function registerAuthRoutes(app, express, db) {
       if(target.id===req.user.id)return sendError(res,400,"Conversa inválida.");
       const relation=await getFriendship(req.user.id,target.id);
       if(!relation||relation.status!=="accepted")return sendError(res,403,"O bate-papo está disponível somente entre amigos.");
+      const limit=Number(req.query.limit||150);
+      if(!Number.isInteger(limit)||limit<1||limit>200)return sendError(res,400,"Limite de histórico inválido.");
+      const beforeAt=typeof req.query.beforeAt==="string"?req.query.beforeAt:null;
+      const beforeId=typeof req.query.beforeId==="string"?req.query.beforeId:null;
+      if((beforeAt===null)!==(beforeId===null)||beforeAt!==null&&(!Number.isFinite(Date.parse(beforeAt))||beforeId.length<1||beforeId.length>128))return sendError(res,400,"Cursor de histórico inválido.");
       const result=await db.query(
-        "SELECT id,sender_id,recipient_id,payload,created_at FROM ("+
         "SELECT id,sender_id,recipient_id,payload,created_at FROM anitos_chat_messages "+
-        "WHERE (sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1) "+
-        "ORDER BY created_at DESC LIMIT 150) conversation ORDER BY created_at ASC",
-        [req.user.id,target.id]
+        "WHERE ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)) "+
+        "AND ($3::timestamptz IS NULL OR (created_at,id)<($3::timestamptz,$4::text)) "+
+        "ORDER BY created_at DESC,id DESC LIMIT $5",
+        [req.user.id,target.id,beforeAt,beforeId,limit+1]
       );
-      return res.json({messages:result.rows});
+      const hasMore=result.rows.length>limit;
+      const page=result.rows.slice(0,limit);
+      const oldest=page[page.length-1];
+      return res.json({messages:page.reverse(),hasMore,nextCursor:hasMore&&oldest?{beforeAt:oldest.created_at,beforeId:oldest.id}:null});
     }catch(err){console.error("[chat] Falha ao carregar conversa:",err.message);return sendError(res,500,"Não foi possível carregar as mensagens.");}
   });
   app.post("/api/chat/messages",requireAuth,async(req,res)=>{
@@ -1905,11 +1924,21 @@ function registerAuthRoutes(app, express, db) {
     try{
       const member=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
       if(!member.rows.length)return sendError(res,404,"Grupo não encontrado.");
+      const limit=Number(req.query.limit||200);
+      if(!Number.isInteger(limit)||limit<1||limit>200)return sendError(res,400,"Limite de histórico inválido.");
+      const beforeAt=typeof req.query.beforeAt==="string"?req.query.beforeAt:null;
+      const beforeId=typeof req.query.beforeId==="string"?req.query.beforeId:null;
+      if((beforeAt===null)!==(beforeId===null)||beforeAt!==null&&(!Number.isFinite(Date.parse(beforeAt))||beforeId.length<1||beforeId.length>128))return sendError(res,400,"Cursor de histórico inválido.");
       const result=await db.query(
-        "SELECT id,group_id,sender_id,payload,created_at FROM (SELECT id,group_id,sender_id,payload,created_at FROM anitos_chat_group_messages WHERE group_id=$1 ORDER BY created_at DESC LIMIT 200) recent ORDER BY created_at ASC",
-        [req.params.id]
+        "SELECT id,group_id,sender_id,payload,created_at FROM anitos_chat_group_messages "+
+        "WHERE group_id=$1 AND ($2::timestamptz IS NULL OR (created_at,id)<($2::timestamptz,$3::text)) "+
+        "ORDER BY created_at DESC,id DESC LIMIT $4",
+        [req.params.id,beforeAt,beforeId,limit+1]
       );
-      return res.json({messages:result.rows});
+      const hasMore=result.rows.length>limit;
+      const page=result.rows.slice(0,limit);
+      const oldest=page[page.length-1];
+      return res.json({messages:page.reverse(),hasMore,nextCursor:hasMore&&oldest?{beforeAt:oldest.created_at,beforeId:oldest.id}:null});
     }catch(err){console.error("[chat] Falha ao carregar mensagens do grupo:",err.message);return sendError(res,500,"Não foi possível carregar as mensagens do grupo.");}
   });
   app.post("/api/chat/groups/:id/messages",requireAuth,async(req,res)=>{
