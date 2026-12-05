@@ -77,7 +77,7 @@ h1{font-size:36px;color:#fff;text-shadow:2px 2px #000;margin:12px 0}
    const actions=document.createElement("div");actions.className="campaign-actions";
    if(campaign.is_owner)actions.append(button("Abrir no ANITOPEBOARD","/board.html?campaign="+encodeURIComponent(campaign.id)));
    actions.append(button(campaign.is_owner?"Abrir sala RGN":"Entrar na sala RGN","/room.html?campaign="+encodeURIComponent(campaign.id)));
-   if(!campaign.is_owner)actions.append(button("Ver minhas fichas","/board.html?campaign="+encodeURIComponent(campaign.id)));
+   if(!campaign.is_owner)actions.append(button("Ver minhas fichas","/room.html?campaign="+encodeURIComponent(campaign.id)+"&tab=sheet"));
    card.append(actions);
    const meta=document.createElement("p");meta.className="campaign-meta";meta.textContent="Atualizada em "+(campaign.updated_at?new Date(campaign.updated_at).toLocaleDateString("pt-BR"):"data não disponível");card.append(meta);
    list.append(card);
