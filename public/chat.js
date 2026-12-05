@@ -798,7 +798,7 @@ async function getIdentity(serverKey){
     const recovery=await api("/api/chat/account-vault/recovery").catch(()=>null);
     if(recovery?.exists){
      const choice=await msnDialog("Dispositivo original revogado",{
-      description:"O dispositivo original não está mais autorizado. Você pode recuperar a conta com o código EDWARD; isso revogará os dispositivos restantes e cadastrará este navegador novamente.",
+      description:"O dispositivo original não está mais autorizado. Você pode recuperar a conta com a senha da conta; isso revogará os dispositivos restantes e cadastrará este navegador novamente.",
       confirmLabel:"Recuperar conta",cancelLabel:"Cancelar"
      });
      if(choice)return recoverAccountVaultDevice(await createLocalDeviceIdentity());
@@ -814,7 +814,7 @@ async function getIdentity(serverKey){
     const recovery=await api("/api/chat/account-vault/recovery").catch(()=>null);
     if(recovery?.exists){
      const choice=await msnDialog("Dispositivo não autorizado",{
-      description:"Este dispositivo não está mais autorizado. Você pode recuperar a conta com o código EDWARD; isso revogará todos os dispositivos restantes e cadastrará este navegador novamente.",
+      description:"Este dispositivo não está mais autorizado. Você pode recuperar a conta com a senha da conta; isso revogará todos os dispositivos restantes e cadastrará este navegador novamente.",
       confirmLabel:"Recuperar conta",cancelLabel:"Cancelar"
      });
      if(choice)return recoverAccountVaultDevice(await createLocalDeviceIdentity());
