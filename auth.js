@@ -1374,7 +1374,7 @@ function registerAuthRoutes(app, express, db) {
   app.get("/api/chat/devices/pairings/:id",requireAuth,async(req,res)=>{
     try{
       const result=await db.query(
-        "SELECT id,status,label,fingerprint,nonce,expires_at,approved_at,encrypted_transfer "+
+        "SELECT id,status,label,fingerprint,nonce,expires_at,approved_at,new_device_id,encrypted_transfer "+
         "FROM anitos_chat_device_pairings WHERE id=$1 AND user_id=$2",[req.params.id,req.user.id]
       );
       if(!result.rows.length)return sendError(res,404,"Solicitação de pareamento não encontrada.");
@@ -1414,16 +1414,18 @@ function registerAuthRoutes(app, express, db) {
         const publicKey=crypto.createPublicKey({key:approver.signing_jwk,format:"jwk"});
         const valid=crypto.verify("sha256",Buffer.from(stable(document)),{key:publicKey,dsaEncoding:"ieee-p1363"},Buffer.from(signature,"base64url"));
         if(!valid){await client.query("ROLLBACK");return sendError(res,403,"A assinatura do dispositivo aprovador é inválida.");}
+        await client.query("SELECT id FROM anitos_users WHERE id=$1 FOR UPDATE",[req.user.id]);
         const activeCount=await client.query("SELECT count(*)::int AS total FROM anitos_chat_devices WHERE user_id=$1 AND status='active'",[req.user.id]);
         if(activeCount.rows[0].total>=8){await client.query("ROLLBACK");return sendError(res,409,"Esta conta já atingiu o limite de oito dispositivos ativos.");}
+        const newDeviceId=crypto.randomUUID();
         const inserted=await client.query(
           "INSERT INTO anitos_chat_devices(user_id,device_id,label,public_jwk,signing_jwk,fingerprint) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(user_id,device_id) DO NOTHING RETURNING device_id",
-          [req.user.id,crypto.randomUUID(),pairing.label,JSON.stringify(pairing.public_jwk),JSON.stringify(pairing.signing_jwk),pairing.fingerprint]
+          [req.user.id,newDeviceId,pairing.label,JSON.stringify(pairing.public_jwk),JSON.stringify(pairing.signing_jwk),pairing.fingerprint]
         );
         if(!inserted.rows.length){await client.query("ROLLBACK");return sendError(res,409,"Este dispositivo já foi cadastrado.");}
         await client.query(
-          "UPDATE anitos_chat_device_pairings SET status='approved',approved_by_device_id=$2,approval_signature=$3,encrypted_transfer=$4,approved_at=now() WHERE id=$1",
-          [pairing.id,deviceId,signature,JSON.stringify(transfer)]
+          "UPDATE anitos_chat_device_pairings SET status='approved',approved_by_device_id=$2,new_device_id=$3,approval_signature=$4,encrypted_transfer=$5,approved_at=now() WHERE id=$1",
+          [pairing.id,deviceId,newDeviceId,signature,JSON.stringify(transfer)]
         );
         await client.query("COMMIT");
         return res.json({approved:true});
