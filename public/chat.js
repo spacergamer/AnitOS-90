@@ -1099,9 +1099,10 @@ async function openGroupManager(){
 
 async function openGroup(group){
  if(!identity?.archiveKey){const ready=await initializePrivateMessaging();if(!ready)return;}
- activeGlobal=false;
+ const token=++conversationSwitchToken;activeGlobal=false;active=null;activeGroup=group;activeGroupMembers=[];conversationRows=[];setMobileChatView("conversation");
+ $("messages").replaceChildren();const loading=document.createElement("div");loading.className="message-system";loading.textContent="Carregando mensagens do grupo...";$("messages").append(loading);
  try{
-  const data=await api("/api/chat/groups/"+encodeURIComponent(group.id));
+  const data=await api("/api/chat/groups/"+encodeURIComponent(group.id));if(token!==conversationSwitchToken)return;
   active=null;activeGroup=data.group;activeGroupMembers=data.members||[];conversationRows=[];setMobileChatView("conversation");renderContacts();renderGroups();
   $("activeName").textContent=data.group.name;
   $("activeStatus").textContent=(data.members.length+" participantes")+(data.group.topic?" · "+data.group.topic:"");
@@ -1125,6 +1126,7 @@ async function openGroup(group){
 }
 
 async function openGlobalRoom(){
+ const token=++conversationSwitchToken;
  try{
   setMobileChatView("conversation");
   document.getElementById("groupHeaderMenu")?.remove();
@@ -1140,6 +1142,7 @@ async function openGlobalRoom(){
   $("groupRoster").hidden=false;
   $("messages").replaceChildren();
   await refreshGlobalRoom();
+  if(token!==conversationSwitchToken)return;
   hideNotice();
  }catch(error){showNotice(error.message,true);}
 }
