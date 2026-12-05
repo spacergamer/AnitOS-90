@@ -207,13 +207,15 @@ async function syncGroupHistoryToDevice(pairing,targetDeviceId){
    if(cursor){query.set("beforeAt",cursor.beforeAt);query.set("beforeId",cursor.beforeId);}
    let messages;
    try{messages=await api("/api/chat/groups/"+encodeURIComponent(group.id)+"/messages?"+query.toString());}catch{skipped++;break;}
-   const batch=[];
+   const batch=[],archiveBatch=[];
    for(const row of messages.messages||[]){
     try{
      const rawKey=await extractGroupContentKey(row,group.id,members);
      batch.push(await createGroupHistoryEnvelope(row,group.id,rawKey,targetDeviceId,targetPublicJwk));
+     if(!groupArchiveEnvelopes.has(row.id))archiveBatch.push(await createAccountArchiveEnvelope(row.id,rawKey,group.id));
     }catch{skipped++;}
    }
+   if(archiveBatch.length)await persistGroupArchiveEnvelopes(group.id,archiveBatch);
    for(let offset=0;offset<batch.length;offset+=50){
     const envelopes=batch.slice(offset,offset+50);
     await api("/api/chat/device-envelopes/groups/"+encodeURIComponent(group.id),{method:"POST",body:JSON.stringify({deviceId:targetDeviceId,sourceDeviceId:identity.deviceId,envelopes})});
@@ -245,13 +247,15 @@ async function syncPrivateHistoryToDevice(pairing,targetDeviceId){
    if(cursor){query.set("beforeAt",cursor.beforeAt);query.set("beforeId",cursor.beforeId);}
    let data;
    try{data=await api("/api/chat/messages/"+encodeURIComponent(contact.username)+"?"+query.toString());}catch{skipped++;break;}
-   const batch=[];
+   const batch=[],archiveBatch=[];
    for(const row of data.messages||[]){
     try{
      const rawKey=await extractPrivateContentKey(row,contact);
      batch.push(await createPrivateHistoryEnvelope(row,rawKey,targetDeviceId,targetPublicJwk));
+     if(!privateArchiveEnvelopes.has(row.id))archiveBatch.push(await createAccountArchiveEnvelope(row.id,rawKey));
     }catch{skipped++;}
    }
+   if(archiveBatch.length)await persistPrivateArchiveEnvelopes(archiveBatch);
    for(let offset=0;offset<batch.length;offset+=50){
     const envelopes=batch.slice(offset,offset+50);
     await api("/api/chat/device-envelopes/private",{method:"POST",body:JSON.stringify({deviceId:targetDeviceId,sourceDeviceId:identity.deviceId,envelopes})});
