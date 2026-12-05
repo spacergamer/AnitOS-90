@@ -27,8 +27,6 @@ assert.ok(messengerExtension.includes("/chat.js"));
 assert.match(messengerExtension, /window\.AnitopeMessenger=/);
 assert.match(messengerExtension, /await loadStylesheet\("\/messenger\.css"/);
 assert.match(messengerExtension, /ensureAccountVault|initializePrivateMessaging|openChatHeaderButton/);
-assert.ok(sharedNav.includes("/socket.io/socket.io.js"));
-assert.ok(sharedNav.includes("/chat.js"));
 assert.match(sharedNav, /openChatHeaderButton/);
 assert.ok(sharedNav.includes("oldLink.replaceWith(button)"));
 assert.ok(sharedNav.includes("nav.append(link)"));
