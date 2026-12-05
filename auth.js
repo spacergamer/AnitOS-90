@@ -1395,7 +1395,11 @@ function registerAuthRoutes(app, express, db) {
       if(!allowed)return sendError(res,429,"Você enviou mensagens demais. Aguarde um instante.");
       const id=crypto.randomUUID();
       const result=await db.query("INSERT INTO anitos_chat_messages(id,sender_id,recipient_id,payload) VALUES($1,$2,$3,$4) RETURNING id,sender_id,recipient_id,payload,created_at",[id,req.user.id,target.id,JSON.stringify(p)]);
-      return res.status(201).json({message:result.rows[0]});
+      const message=result.rows[0];
+      const io=app.get("io");
+      const event={messageId:message.id,senderId:message.sender_id,recipientId:message.recipient_id,createdAt:message.created_at};
+      if(io){io.to("chat:user:"+req.user.id).emit("chat:private:new",event);io.to("chat:user:"+target.id).emit("chat:private:new",event);}
+      return res.status(201).json({message});
     }catch(err){console.error("[chat] Falha ao enviar mensagem:",err.message);return sendError(res,500,"Não foi possível enviar a mensagem.");}
   });
 
@@ -1670,7 +1674,9 @@ function registerAuthRoutes(app, express, db) {
       const id=crypto.randomUUID();
       const result=await db.query("INSERT INTO anitos_chat_group_messages(id,group_id,sender_id,payload) VALUES($1,$2,$3,$4) RETURNING id,group_id,sender_id,payload,created_at",[id,req.params.id,req.user.id,JSON.stringify(p)]);
       await db.query("UPDATE anitos_chat_groups SET updated_at=now() WHERE id=$1",[req.params.id]);
-      return res.status(201).json({message:result.rows[0]});
+      const message=result.rows[0],io=app.get("io");
+      if(io){const event={messageId:message.id,groupId:message.group_id,senderId:message.sender_id,createdAt:message.created_at};for(const member of members.rows)io.to("chat:user:"+member.user_id).emit("chat:group:new",event);}
+      return res.status(201).json({message});
     }catch(err){console.error("[chat] Falha ao enviar mensagem ao grupo:",err.message);return sendError(res,500,"Não foi possível enviar a mensagem ao grupo.");}
   });
   app.post("/api/blocks/:username",requireAuth,async(req,res)=>{
