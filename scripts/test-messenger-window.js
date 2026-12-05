@@ -10,16 +10,16 @@ assert.doesNotMatch(home, /position:fixed!important;z-index:10020!important;inse
 assert.match(home, /\.anitope-chat-window\{[^}]*right:28px;bottom:24px/s,
   "initial desktop position must still be defined");
 assert.match(chat, /function setupMessengerWindow\(\)/);
-assert.match(chat, /(?:async\\s+)?function\\s+renderContacts\\s*\\(/, "renderContacts must be present before Messenger startup");
-assert.match(chat, /(?:async\\s+)?function\\s+renderGroups\\s*\\(/, "renderGroups must be present before Messenger startup");
-assert.match(chat, /(?:async\\s+)?function\\s+refreshGroups\\s*\\(/, "refreshGroups must be present before Messenger startup");
-assert.match(chat, /(?:async\\s+)?function\\s+openGroup\\s*\\(/, "openGroup must be present before Messenger startup");
-assert.match(chat, /(?:async\\s+)?function\\s+openGlobalRoom\\s*\\(/, "openGlobalRoom must be present before Messenger startup");
-assert.match(chat, /(?:async\\s+)?function\\s+refreshGlobalRoom\\s*\\(/, "refreshGlobalRoom must be present before Messenger startup");
-assert.match(chat, /(?:async\\s+)?function\\s+sendGlobalMessage\\s*\\(/, "sendGlobalMessage must be present before Messenger startup");
-assert.match(chat, /(?:async\\s+)?function\\s+renderMessages\\s*\\(/, "renderMessages must be present before Messenger startup");
-assert.match(chat, /(?:async\\s+)?function\\s+contactButton\\s*\\(/, "contactButton must be present before Messenger startup");
-assert.match(chat, /(?:async\\s+)?function\\s+setMobileChatView\\s*\\(/, "setMobileChatView must be present before Messenger startup");
+assert.ok(chat.includes("function renderContacts(") || chat.includes("async function renderContacts("), "renderContacts must be present before Messenger startup");
+assert.ok(chat.includes("function renderGroups(") || chat.includes("async function renderGroups("), "renderGroups must be present before Messenger startup");
+assert.ok(chat.includes("function refreshGroups(") || chat.includes("async function refreshGroups("), "refreshGroups must be present before Messenger startup");
+assert.ok(chat.includes("function openGroup(") || chat.includes("async function openGroup("), "openGroup must be present before Messenger startup");
+assert.ok(chat.includes("function openGlobalRoom(") || chat.includes("async function openGlobalRoom("), "openGlobalRoom must be present before Messenger startup");
+assert.ok(chat.includes("function refreshGlobalRoom(") || chat.includes("async function refreshGlobalRoom("), "refreshGlobalRoom must be present before Messenger startup");
+assert.ok(chat.includes("function sendGlobalMessage(") || chat.includes("async function sendGlobalMessage("), "sendGlobalMessage must be present before Messenger startup");
+assert.ok(chat.includes("function renderMessages(") || chat.includes("async function renderMessages("), "renderMessages must be present before Messenger startup");
+assert.ok(chat.includes("function contactButton(") || chat.includes("async function contactButton("), "contactButton must be present before Messenger startup");
+assert.ok(chat.includes("function setMobileChatView(") || chat.includes("async function setMobileChatView("), "setMobileChatView must be present before Messenger startup");
 assert.match(chat, /bar\.addEventListener\("pointerdown"/);
 assert.match(chat, /bar\.addEventListener\("pointermove"/);
 assert.match(chat, /shell\.style\.left=rect\.left\+"px"/);
