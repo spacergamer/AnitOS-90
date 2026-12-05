@@ -176,3 +176,7 @@ assert.ok(client.includes('msnDialog("Importar conversas da conta?"'),"A new dev
 assert.ok(client.includes('confirmLabel:"Sim",cancelLabel:"Não"'),"The import prompt must offer explicit Yes and No choices");
 assert.ok(client.includes("if(pairing.import_history===true)historyTargets.push"),"The original device must sync history only when the new device opted in");
 assert.ok(client.includes("saved.importHistory=proof.importHistory===true"),"The paired device must verify and retain the approved import choice");
+
+assert.match(auth,/const validPayload=p=>[\s\S]*?p\.version===3[\s\S]*?p\.recipients\.every\(validRecipient\)/,"Group invitations must reject legacy single-device message envelopes");
+assert.ok(auth.includes('app.post("/api/chat/groups/:id/invitations"')&&auth.includes("verifyDeviceSignature(sender.signing_jwk,signedDocument,entry.payload.senderSignature)"),"Group invitations must verify the registered sender-device signature");
+assert.ok(auth.includes("Os destinatários EDWARD do convite não correspondem aos dispositivos ativos."),"Group invitations must validate the complete active-device recipient set");
