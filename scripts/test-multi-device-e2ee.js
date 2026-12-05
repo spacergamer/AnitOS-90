@@ -126,4 +126,44 @@ assert.match(auth,/ORDER BY created_at DESC,id DESC LIMIT \$5/,"Private history 
 assert.match(auth,/ORDER BY created_at DESC,id DESC LIMIT \$4/,"Group history must use a stable timestamp+ID cursor");
 assert.match(client,/headers\["X-Anitope-Protocol"\]="3"/,"Current client must identify EDWARD protocol v3");
 assert.ok(client.includes("while(hasMore)")&&client.includes('query.set("beforeAt",cursor.beforeAt)'),"Private/group device history sync must traverse every cursor page");
-console.log("ANITOPE MSN multi-device and EDWARD v3 checks passed.");
+
+assert.ok(auth.includes('app.get("/api/chat/keys/devices/:username"'),"Direct conversations must expose every active participant device");
+assert.ok(auth.includes('app.get("/api/chat/groups/:id/devices"'),"Groups must expose every active participant device");
+assert.match(auth,/p\.version!==3[\s\S]*?Envelope EDWARD v3 inválido/,"Private message sends must require EDWARD v3");
+assert.match(auth,/p\.version!==3[\s\S]*?Envelope EDWARD v3 de grupo inválido/,"Group message sends must require EDWARD v3");
+assert.ok(auth.includes("actual.join(\\"\\n\\")!==expected.join(\\"\\n\\")"),"Server must compare the complete device recipient set");
+assert.ok(auth.includes("verifyDeviceSignature(sender.signing_jwk,signedDocument,p.senderSignature)"),"Server must verify the sender-device signature");
+assert.ok(auth.includes("sender_signing_jwk"),"History responses must include the registered sender-device signing key");
+assert.ok(client.includes("async function deriveDeviceMessageWrapKey"),"Client must derive device-specific envelope keys");
+assert.ok(client.includes("version:3,senderDeviceId:identity.deviceId"),"Direct and group messages must use EDWARD v3");
+assert.ok(client.includes('api("/api/chat/keys/devices/"+encodeURIComponent(contact.username))'),"Direct sends must fetch the current device registry");
+assert.ok(client.includes('api("/api/chat/groups/"+encodeURIComponent(activeGroup.id)+"/devices")'),"Group sends must fetch the current device registry");
+assert.ok(client.includes("item.userId===me.id&&item.deviceId===identity.deviceId"),"A device must decrypt only its own recipient envelope");
+
+function assertPerDeviceEnvelopeIsolation(){
+ const sender=crypto.generateKeyPairSync("ec",{namedCurve:"prime256v1"});
+ const first=crypto.generateKeyPairSync("ec",{namedCurve:"prime256v1"});
+ const second=crypto.generateKeyPairSync("ec",{namedCurve:"prime256v1"});
+ const context=Buffer.from("alice:bob"),contentKey=crypto.randomBytes(32);
+ function wrap(target,userId,deviceId){
+  const shared=crypto.diffieHellman({privateKey:sender.privateKey,publicKey:target.publicKey});
+  const info=Buffer.from("ANITOPE MSN EDWARD DEVICE MESSAGE V3|"+userId+"|"+deviceId);
+  const key=Buffer.from(crypto.hkdfSync("sha256",shared,context,info,32));
+  const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv("aes-256-gcm",key,iv);
+  const ciphertext=Buffer.concat([cipher.update(contentKey),cipher.final()]);
+  return {iv,ciphertext,tag:cipher.getAuthTag()};
+ }
+ function unwrap(target,deviceId,envelope){
+  const shared=crypto.diffieHellman({privateKey:target.privateKey,publicKey:sender.publicKey});
+  const info=Buffer.from("ANITOPE MSN EDWARD DEVICE MESSAGE V3|bob|"+deviceId);
+  const key=Buffer.from(crypto.hkdfSync("sha256",shared,context,info,32));
+  const decipher=crypto.createDecipheriv("aes-256-gcm",key,envelope.iv);decipher.setAuthTag(envelope.tag);
+  return Buffer.concat([decipher.update(envelope.ciphertext),decipher.final()]);
+ }
+ const firstEnvelope=wrap(first,"bob","device-one"),secondEnvelope=wrap(second,"bob","device-two");
+ assert.deepEqual(unwrap(first,"device-one",firstEnvelope),contentKey,"Device one must open its own envelope");
+ assert.deepEqual(unwrap(second,"device-two",secondEnvelope),contentKey,"Device two must open its own envelope");
+ assert.throws(()=>unwrap(first,"device-one",secondEnvelope),"A device must not open another device's envelope");
+}
+assertPerDeviceEnvelopeIsolation();
+console.log("ANITOPE MSN multi-device and EDWARD v3 device-envelope checks passed.");
