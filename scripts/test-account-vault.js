@@ -65,7 +65,7 @@ for (const route of [
   'app.get("/api/chat/account-vault/archive/groups/:groupId/:deviceId"',
   'app.post("/api/chat/devices/:deviceId/history-import"'
 ]) assert.ok(auth.includes(route), "Missing Account Vault endpoint: " + route);
-assert.ok(auth.includes("history_import_enabled"), "Archive history access must honor per-device import consent");
+assert.ok(auth.includes("ANITOPE_ACCOUNT_VAULT_ARCHIVE_READ_PRIVATE_V1")&&auth.includes("ANITOPE_ACCOUNT_VAULT_ARCHIVE_READ_GROUP_V1"), "Archive reads must be signed by the requesting device");\nassert.ok(client.includes("ANITOPE_ACCOUNT_VAULT_ARCHIVE_READ_PRIVATE_V1")&&client.includes("ANITOPE_ACCOUNT_VAULT_ARCHIVE_READ_GROUP_V1"), "Clients must sign archive reads with their device key");\nassert.ok(auth.includes("history_import_enabled"), "Archive history access must honor per-device import consent");
 assert.ok(auth.includes("Este dispositivo recusou a importação do histórico"), "History rewrapping must enforce explicit opt-in");
 assert.ok(auth.includes("recovery_verifier"), "Recovery enrollment must validate possession of the archive key");
 assert.ok(auth.includes("verifyVaultSignature"), "Vault mutations must verify device signatures");
