@@ -1591,6 +1591,87 @@ function registerAuthRoutes(app, express, db) {
     }catch(err){console.error("[chat] Falha ao rotacionar Account Vault:",err.message);return sendError(res,500,"Não foi possível rotacionar o Account Vault.");}
   });
 
+  // Account archive envelopes: one opaque archive-key envelope per account and message.
+  app.post("/api/chat/account-vault/archive/private",requireAuth,async(req,res)=>{
+    const entries=req.body?.envelopes;
+    const validEntry=e=>isPlainObject(e)&&hasOnlyKeys(e,["messageId","keyVersion","iv","ciphertext","signature"])&&typeof e.messageId==="string"&&e.messageId.length>0&&e.messageId.length<=128&&Number.isSafeInteger(e.keyVersion)&&e.keyVersion>0&&typeof e.iv==="string"&&/^[A-Za-z0-9_-]{16}$/.test(e.iv)&&typeof e.ciphertext==="string"&&/^[A-Za-z0-9_-]{64,4096}$/.test(e.ciphertext)&&typeof e.signature==="string"&&/^[A-Za-z0-9_-]{80,100}$/.test(e.signature);
+    if(!hasOnlyKeys(req.body,["deviceId","envelopes"])||typeof req.body.deviceId!=="string"||!req.body.deviceId||req.body.deviceId.length>128||!Array.isArray(entries)||entries.length<1||entries.length>50||!entries.every(validEntry)||new Set(entries.map(e=>e.messageId)).size!==entries.length)return sendError(res,400,"Os envelopes de arquivo privados são inválidos.");
+    try{
+      const device=await db.query("SELECT signing_jwk,status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2",[req.user.id,req.body.deviceId]);
+      if(!device.rows[0]||device.rows[0].status!=="active"||!device.rows[0].signing_jwk)return sendError(res,403,"Este dispositivo não está ativo.");
+      const ids=entries.map(e=>e.messageId);
+      const accessible=await db.query("SELECT m.id FROM anitos_chat_messages m JOIN friendships f ON ((f.user_id_1=m.sender_id AND f.user_id_2=m.recipient_id) OR (f.user_id_1=m.recipient_id AND f.user_id_2=m.sender_id)) WHERE m.id=ANY($1::text[]) AND (m.sender_id=$2 OR m.recipient_id=$2) AND f.status='accepted'",[ids,req.user.id]);
+      if(accessible.rows.length!==ids.length)return sendError(res,403,"Uma ou mais mensagens não pertencem ao histórico acessível desta conta.");
+      for(const entry of entries){
+        const document={action:"ANITOPE_ACCOUNT_VAULT_PRIVATE_ARCHIVE_ENVELOPE_V1",userId:req.user.id,messageId:entry.messageId,keyVersion:entry.keyVersion,iv:entry.iv,ciphertext:entry.ciphertext};
+        if(!verifyVaultSignature(device.rows[0].signing_jwk,document,entry.signature))return sendError(res,403,"A assinatura de um envelope privado do arquivo é inválida.");
+      }
+      const client=await db.connect();
+      try{
+        await client.query("BEGIN");
+        const vault=await client.query("SELECT current_key_version FROM anitos_chat_account_vaults WHERE user_id=$1 FOR SHARE",[req.user.id]);
+        if(!vault.rows[0]||entries.some(e=>e.keyVersion!==vault.rows[0].current_key_version)){await client.query("ROLLBACK");return sendError(res,409,"A versão do Account Vault mudou.");}
+        for(const entry of entries){
+          const envelope={version:1,keyVersion:entry.keyVersion,iv:entry.iv,ciphertext:entry.ciphertext,sourceDeviceId:req.body.deviceId,signature:entry.signature};
+          await client.query("INSERT INTO anitos_chat_message_archive_envelopes(message_id,user_id,key_version,envelope) VALUES($1,$2,$3,$4) ON CONFLICT(message_id,user_id,key_version) DO UPDATE SET envelope=EXCLUDED.envelope,created_at=now()",[entry.messageId,req.user.id,entry.keyVersion,JSON.stringify(envelope)]);
+        }
+        await client.query("COMMIT");
+      }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+      return res.json({saved:entries.length});
+    }catch(err){console.error("[chat] Falha ao salvar arquivo privado:",err.message);return sendError(res,500,"Não foi possível salvar os envelopes do arquivo privado.");}
+  });
+
+  app.get("/api/chat/account-vault/archive/private/:username",requireAuth,async(req,res)=>{
+    try{
+      const target=await findSocialUser(req.params.username);
+      if(!target||target.id===req.user.id)return sendError(res,404,"Conversa não encontrada.");
+      const relation=await getFriendship(req.user.id,target.id);
+      if(!relation||relation.status!=="accepted")return sendError(res,403,"O histórico está disponível somente entre amigos.");
+      const result=await db.query("SELECT e.message_id,e.key_version,e.envelope FROM anitos_chat_message_archive_envelopes e JOIN anitos_chat_messages m ON m.id=e.message_id WHERE e.user_id=$1 AND ((m.sender_id=$1 AND m.recipient_id=$2) OR (m.sender_id=$2 AND m.recipient_id=$1)) ORDER BY m.created_at ASC",[req.user.id,target.id]);
+      return res.json({envelopes:result.rows});
+    }catch(err){console.error("[chat] Falha ao carregar arquivo privado:",err.message);return sendError(res,500,"Não foi possível carregar o arquivo privado.");}
+  });
+
+  app.post("/api/chat/account-vault/archive/groups/:groupId",requireAuth,async(req,res)=>{
+    const entries=req.body?.envelopes;
+    const validEntry=e=>isPlainObject(e)&&hasOnlyKeys(e,["messageId","keyVersion","iv","ciphertext","signature"])&&typeof e.messageId==="string"&&e.messageId.length>0&&e.messageId.length<=128&&Number.isSafeInteger(e.keyVersion)&&e.keyVersion>0&&typeof e.iv==="string"&&/^[A-Za-z0-9_-]{16}$/.test(e.iv)&&typeof e.ciphertext==="string"&&/^[A-Za-z0-9_-]{64,4096}$/.test(e.ciphertext)&&typeof e.signature==="string"&&/^[A-Za-z0-9_-]{80,100}$/.test(e.signature);
+    if(!hasOnlyKeys(req.body,["deviceId","envelopes"])||typeof req.body.deviceId!=="string"||!req.body.deviceId||req.body.deviceId.length>128||!Array.isArray(entries)||entries.length<1||entries.length>50||!entries.every(validEntry)||new Set(entries.map(e=>e.messageId)).size!==entries.length)return sendError(res,400,"Os envelopes de arquivo do grupo são inválidos.");
+    try{
+      const member=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.groupId,req.user.id]);
+      if(!member.rows.length)return sendError(res,404,"Grupo não encontrado.");
+      const device=await db.query("SELECT signing_jwk,status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2",[req.user.id,req.body.deviceId]);
+      if(!device.rows[0]||device.rows[0].status!=="active"||!device.rows[0].signing_jwk)return sendError(res,403,"Este dispositivo não está ativo.");
+      const ids=entries.map(e=>e.messageId);
+      const accessible=await db.query("SELECT id FROM anitos_chat_group_messages WHERE group_id=$1 AND id=ANY($2::text[])",[req.params.groupId,ids]);
+      if(accessible.rows.length!==ids.length)return sendError(res,403,"Uma ou mais mensagens não pertencem a este grupo.");
+      for(const entry of entries){
+        const document={action:"ANITOPE_ACCOUNT_VAULT_GROUP_ARCHIVE_ENVELOPE_V1",userId:req.user.id,groupId:req.params.groupId,messageId:entry.messageId,keyVersion:entry.keyVersion,iv:entry.iv,ciphertext:entry.ciphertext};
+        if(!verifyVaultSignature(device.rows[0].signing_jwk,document,entry.signature))return sendError(res,403,"A assinatura de um envelope do arquivo do grupo é inválida.");
+      }
+      const client=await db.connect();
+      try{
+        await client.query("BEGIN");
+        const vault=await client.query("SELECT current_key_version FROM anitos_chat_account_vaults WHERE user_id=$1 FOR SHARE",[req.user.id]);
+        if(!vault.rows[0]||entries.some(e=>e.keyVersion!==vault.rows[0].current_key_version)){await client.query("ROLLBACK");return sendError(res,409,"A versão do Account Vault mudou.");}
+        for(const entry of entries){
+          const envelope={version:1,keyVersion:entry.keyVersion,iv:entry.iv,ciphertext:entry.ciphertext,sourceDeviceId:req.body.deviceId,signature:entry.signature};
+          await client.query("INSERT INTO anitos_chat_group_message_archive_envelopes(message_id,user_id,key_version,envelope) VALUES($1,$2,$3,$4) ON CONFLICT(message_id,user_id,key_version) DO UPDATE SET envelope=EXCLUDED.envelope,created_at=now()",[entry.messageId,req.user.id,entry.keyVersion,JSON.stringify(envelope)]);
+        }
+        await client.query("COMMIT");
+      }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+      return res.json({saved:entries.length});
+    }catch(err){console.error("[chat] Falha ao salvar arquivo de grupo:",err.message);return sendError(res,500,"Não foi possível salvar os envelopes do arquivo do grupo.");}
+  });
+
+  app.get("/api/chat/account-vault/archive/groups/:groupId",requireAuth,async(req,res)=>{
+    try{
+      const member=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.groupId,req.user.id]);
+      if(!member.rows.length)return sendError(res,404,"Grupo não encontrado.");
+      const result=await db.query("SELECT e.message_id,e.key_version,e.envelope FROM anitos_chat_group_message_archive_envelopes e JOIN anitos_chat_group_messages m ON m.id=e.message_id WHERE e.user_id=$1 AND m.group_id=$2 ORDER BY m.created_at ASC",[req.user.id,req.params.groupId]);
+      return res.json({envelopes:result.rows});
+    }catch(err){console.error("[chat] Falha ao carregar arquivo de grupo:",err.message);return sendError(res,500,"Não foi possível carregar o arquivo do grupo.");}
+  });
+
   // Sidecars do histórico: envelopes assinados e cifrados para um dispositivo específico.
   app.post("/api/chat/device-envelopes/private",requireAuth,async(req,res)=>{
     const targetDeviceId=typeof req.body?.deviceId==="string"?req.body.deviceId:"";
