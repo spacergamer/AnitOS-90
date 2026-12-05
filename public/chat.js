@@ -745,6 +745,7 @@ async function decryptMessage(row){
   const historyKey=await deriveHistoryWrapKey(identity.privateKey,sidecar.ephemeralPublicKey,row.id);
   raw=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(sidecar.iv)},historyKey,b64u.decode(sidecar.ciphertext));
  }
+ await archivePrivateContentKey(row,raw);
  const contentKey=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);
  const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(p.iv)},contentKey,b64u.decode(p.ciphertext));
  return dec.decode(clear);
@@ -806,6 +807,7 @@ async function decryptGroupMessage(row){
   const historyKey=await deriveGroupHistoryWrapKey(identity.privateKey,sidecar.ephemeralPublicKey,row.id);
   raw=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(sidecar.iv)},historyKey,b64u.decode(sidecar.ciphertext));
  }
+ await archiveGroupContentKey(row,activeGroup.id,raw);
  const contentKey=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);
  const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(p.iv)},contentKey,b64u.decode(p.ciphertext));
  return dec.decode(clear);
