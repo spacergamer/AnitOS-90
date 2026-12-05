@@ -21,7 +21,7 @@ function loadStylesheet(href,attribute){
  });
 }
 async function install(){
- await loadStylesheet("https://fonts.googleapis.com/css2?family=VT323&display=swap","data-anitope-messenger-font");
+ await loadStylesheet("https://fonts.googleapis.com/css2?family=VT323&display=swap","data-anitope-messenger-font").catch(()=>{});
  await loadStylesheet("/messenger.css","data-anitope-messenger-css");
  if(!document.getElementById("anitopeChatWindow")){
   const response=await fetch("/messenger-shell.html",{credentials:"same-origin",cache:"no-store"});
