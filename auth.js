@@ -1493,14 +1493,15 @@ function registerAuthRoutes(app, express, db) {
       const device=await db.query("SELECT 1 FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 AND status='active'",[req.user.id,deviceId]);
       if(!device.rows.length)return sendError(res,403,"Este dispositivo não está ativo.");
       const result=await db.query(
-        "SELECT v.vault_version,v.current_key_version,k.recovery_wrap,e.envelope "+
+        "SELECT v.vault_version,v.current_key_version,k.key_version,k.recovery_wrap,e.envelope "+
         "FROM anitos_chat_account_vaults v "+
-        "JOIN anitos_chat_account_vault_key_versions k ON k.user_id=v.user_id AND k.key_version=v.current_key_version "+
-        "LEFT JOIN anitos_chat_account_vault_device_envelopes e ON e.user_id=v.user_id AND e.key_version=v.current_key_version AND e.device_id=$2 "+
-        "WHERE v.user_id=$1",[req.user.id,deviceId]
+        "JOIN anitos_chat_account_vault_key_versions k ON k.user_id=v.user_id "+
+        "LEFT JOIN anitos_chat_account_vault_device_envelopes e ON e.user_id=v.user_id AND e.key_version=k.key_version AND e.device_id=$2 "+
+        "WHERE v.user_id=$1 ORDER BY k.key_version ASC",[req.user.id,deviceId]
       );
       if(!result.rows.length)return res.json({exists:false});
-      return res.json({exists:true,vaultVersion:result.rows[0].vault_version,keyVersion:result.rows[0].current_key_version,recoveryWrap:result.rows[0].recovery_wrap,deviceEnvelope:result.rows[0].envelope||null});
+      const first=result.rows[0];
+      return res.json({exists:true,vaultVersion:first.vault_version,keyVersion:first.current_key_version,keyVersions:result.rows.map(row=>({keyVersion:row.key_version,recoveryWrap:row.recovery_wrap,deviceEnvelope:row.envelope||null}))});
     }catch(err){console.error("[chat] Falha ao consultar Account Vault:",err.message);return sendError(res,500,"Não foi possível consultar o Account Vault.");}
   });
 
@@ -1543,7 +1544,8 @@ function registerAuthRoutes(app, express, db) {
       try{
         await client.query("BEGIN");
         const vault=await client.query("SELECT current_key_version FROM anitos_chat_account_vaults WHERE user_id=$1 FOR UPDATE",[req.user.id]);
-        if(!vault.rows[0]||vault.rows[0].current_key_version!==keyVersion){await client.query("ROLLBACK");return sendError(res,409,"A versão atual do Vault mudou. Atualize o dispositivo.");}
+        const epoch=await client.query("SELECT 1 FROM anitos_chat_account_vault_key_versions WHERE user_id=$1 AND key_version=$2",[req.user.id,keyVersion]);
+        if(!vault.rows[0]||!epoch.rows.length){await client.query("ROLLBACK");return sendError(res,409,"A versão solicitada do Vault não existe.");}
         const device=await client.query("SELECT signing_jwk,status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 FOR UPDATE",[req.user.id,deviceId]);
         if(!device.rows[0]||device.rows[0].status!=="active"||!device.rows[0].signing_jwk){await client.query("ROLLBACK");return sendError(res,403,"Este dispositivo não está ativo.");}
         const document={action:"ANITOPE_ACCOUNT_VAULT_DEVICE_ENVELOPE_V1",userId:req.user.id,deviceId,keyVersion,envelope};
