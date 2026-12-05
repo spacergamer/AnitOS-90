@@ -65,15 +65,15 @@ assert.match(chat, /function normalizePairingPublicJwk\([\s\S]*?return \{kty:"EC
   "device pairing must send normalized public-only P-256 JWKs");
 
 
-assert.match(chat, /async function persistPrivateArchiveEnvelopes\\(envelopes\\)[\\s\\S]*?\\/api\\/chat\\/account-vault\\/archive\\/private/,
+assert.match(chat, /async function persistPrivateArchiveEnvelopes\(envelopes\)[\s\S]*?\/api\/chat\/account-vault\/archive\/private/,
   "private archive envelopes must be persisted through the Account Vault API");
-assert.match(chat, /async function persistGroupArchiveEnvelopes\\(groupId,envelopes\\)[\\s\\S]*?\\/api\\/chat\\/account-vault\\/archive\\/groups\\//,
+assert.match(chat, /async function persistGroupArchiveEnvelopes\(groupId,envelopes\)[\s\S]*?\/api\/chat\/account-vault\/archive\/groups\//,
   "group archive envelopes must be persisted through the Account Vault API");
-assert.match(chat, /let me=null[\\s\\S]*?conversationSwitchToken=0/,
+assert.match(chat, /let me=null[\s\S]*?conversationSwitchToken=0/,
   "conversation switches must have a generation token");
-assert.match(chat, /const switchToken=conversationSwitchToken[\\s\\S]*?active\\?\\.id!==contact\\.id/,
+assert.match(chat, /const switchToken=conversationSwitchToken[\s\S]*?active\?\.id!==contact\.id/,
   "stale private conversation requests must not overwrite the newly selected conversation");
-assert.match(chat, /const tasks=rows\\.map\\(async row=>[\\s\\S]*?await Promise\\.all\\(tasks\\)/,
+assert.match(chat, /const tasks=rows\.map\(async row=>[\s\S]*?await Promise\.all\(tasks\)/,
   "message decryption should run concurrently instead of serially");
 
 console.log("Messenger window and presence initialization regression tests passed.");
