@@ -409,9 +409,11 @@ async function ensureAccountVault(saved=identity){
   if(credentials?.accountPassword){
    await verifyAccountPassword(credentials.accountPassword);
    const wraps=await Promise.all(versions.map(async item=>({keyVersion:item.keyVersion,recoveryWrap:await createVaultRecoveryWrap(await crypto.subtle.exportKey("raw",known.get(item.keyVersion)),credentials.accountPassword)})));
-   const document={action:"ANITOPE_ACCOUNT_VAULT_PASSWORD_MIGRATE_V1",userId:me.id,deviceId:saved.deviceId,wraps};
+   const currentRaw=await crypto.subtle.exportKey("raw",known.get(data.keyVersion));
+   const recoveryProof=await accountVaultRecoveryProof(currentRaw);
+   const document={action:"ANITOPE_ACCOUNT_VAULT_PASSWORD_MIGRATE_V1",userId:me.id,deviceId:saved.deviceId,wraps,recoveryProof};
    const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},saved.signingPrivateKey,enc.encode(stableJson(document))));
-   await api("/api/chat/account-vault/password-wraps",{method:"POST",body:JSON.stringify({deviceId:saved.deviceId,wraps,signature})});
+   await api("/api/chat/account-vault/password-wraps",{method:"POST",body:JSON.stringify({deviceId:saved.deviceId,wraps,recoveryProof,signature})});
   }
  }
  saved.archiveKeys=[...known.entries()].sort((a,b)=>a[0]-b[0]).map(([version,key])=>({version,key}));
