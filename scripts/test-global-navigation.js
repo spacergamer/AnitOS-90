@@ -45,6 +45,7 @@ for (const page of pages) {
 
 const home = fs.readFileSync("public/home.html", "utf8");
 assert.doesNotMatch(home, /id="anitopeChatWindow"/, "Home must not embed a second copy of the extension interface");
+assert.doesNotMatch(home, /#anitopeChatWindow|\\.anitope-chat-window|#restoreChatWindow|\\.chat-mobile-back/, "Home must not retain a private copy of Messenger styles");
 assert.doesNotMatch(home, /src="\/chat\.js"/, "Home must not load a second chat engine outside the extension");
 assert.match(home, /id="openChatHeaderButton"/);
 assert.match(home, /href="\/campaigns">ver todas<\/a>/);
