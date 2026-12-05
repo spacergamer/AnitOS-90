@@ -343,7 +343,7 @@ async function getIdentity(serverKey){
    const registry=await api("/api/chat/devices");deviceRegistry=registry.devices||[];
    const device=deviceRegistry.find(d=>d.status==="active"&&d.fingerprint===fullFp);
    if(device){saved.deviceId=device.device_id;saved.accountId=me.id;await keyStore("readwrite",s=>s.put(saved,"identity"));return saved;}
-   if(saved.accountId===me.id)return beginDevicePairing(saved);
+   if(saved.accountId===me.id||saved.accountId==null)return beginDevicePairing(saved);
    throw new Error("As chaves locais não correspondem a um dispositivo autorizado desta conta. Não substituí nenhuma chave.");
   }
   if(!serverKey){
