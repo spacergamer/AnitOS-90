@@ -277,10 +277,14 @@ async function getIdentity(serverKey){
    if(saved.accountId===me.id)return beginDevicePairing(saved);
    throw new Error("As chaves locais não correspondem a um dispositivo autorizado desta conta. Não substituí nenhuma chave.");
   }
+  if(!serverKey){
+   if(saved.accountId!==me.id)throw new Error("Não foi possível confirmar a conta desta identidade local. Nenhuma chave foi alterada.");
+   saved.deviceId=saved.deviceId||"legacy-primary";
+   await api("/api/chat/keys",{method:"PUT",body:JSON.stringify({publicKey:saved.publicKey,signingPublicKey:saved.signingPublicKey})});
+   await keyStore("readwrite",s=>s.put(saved,"identity"));
+   return saved;
+  }
   if(saved.deviceId)return saved;
-  saved.deviceId="legacy-primary";
-  await keyStore("readwrite",s=>s.put(saved,"identity"));
-  return saved;
  }
  const fresh=await createLocalDeviceIdentity();
  if(serverKey)return beginDevicePairing(fresh);
