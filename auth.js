@@ -1631,7 +1631,7 @@ function registerAuthRoutes(app, express, db) {
       if(!target||target.id===req.user.id)return sendError(res,404,"Conversa não encontrada.");
       const relation=await getFriendship(req.user.id,target.id);
       if(!relation||relation.status!=="accepted")return sendError(res,403,"O histórico está disponível somente entre amigos.");
-      const result=await db.query("SELECT e.message_id,e.key_version,e.envelope FROM anitos_chat_message_archive_envelopes e JOIN anitos_chat_messages m ON m.id=e.message_id WHERE e.user_id=$1 AND ((m.sender_id=$1 AND m.recipient_id=$2) OR (m.sender_id=$2 AND m.recipient_id=$1)) ORDER BY m.created_at ASC",[req.user.id,target.id]);
+      const result=await db.query("SELECT e.message_id,e.key_version,e.envelope FROM anitos_chat_message_archive_envelopes e JOIN anitos_chat_messages m ON m.id=e.message_id WHERE e.user_id=$1 AND ((m.sender_id=$1 AND m.recipient_id=$2) OR (m.sender_id=$2 AND m.recipient_id=$1)) ORDER BY m.created_at ASC,e.key_version ASC",[req.user.id,target.id]);
       return res.json({envelopes:result.rows});
     }catch(err){console.error("[chat] Falha ao carregar arquivo privado:",err.message);return sendError(res,500,"Não foi possível carregar o arquivo privado.");}
   });
@@ -1671,7 +1671,7 @@ function registerAuthRoutes(app, express, db) {
     try{
       const member=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.groupId,req.user.id]);
       if(!member.rows.length)return sendError(res,404,"Grupo não encontrado.");
-      const result=await db.query("SELECT e.message_id,e.key_version,e.envelope FROM anitos_chat_group_message_archive_envelopes e JOIN anitos_chat_group_messages m ON m.id=e.message_id WHERE e.user_id=$1 AND m.group_id=$2 ORDER BY m.created_at ASC",[req.user.id,req.params.groupId]);
+      const result=await db.query("SELECT e.message_id,e.key_version,e.envelope FROM anitos_chat_group_message_archive_envelopes e JOIN anitos_chat_group_messages m ON m.id=e.message_id WHERE e.user_id=$1 AND m.group_id=$2 ORDER BY m.created_at ASC,e.key_version ASC",[req.user.id,req.params.groupId]);
       return res.json({envelopes:result.rows});
     }catch(err){console.error("[chat] Falha ao carregar arquivo de grupo:",err.message);return sendError(res,500,"Não foi possível carregar o arquivo do grupo.");}
   });
