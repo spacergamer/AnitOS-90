@@ -8,6 +8,11 @@ const migration=fs.readFileSync("migrations/20261204_anitope_msn_multi_device.sq
 const protocol=fs.readFileSync("docs/ANITOPE-MSN-MULTI-DEVICE-E2EE.md","utf8");
 const client=fs.readFileSync("public/chat.js","utf8");
 
+assert.ok(client.includes("function isUndecryptableMessage(row)"), "Undecryptable private and group message placeholders must be recognized");
+assert.ok(client.includes("rows=rows.filter(row=>!isUndecryptableMessage(row))") && client.split("rows=rows.filter(row=>!isUndecryptableMessage(row))").length-1>=2, "Private and group renderers must hide undecryptable message placeholders");
+assert.ok(!client.includes("A Sala Global continua disponível. Recursos de conversas privadas E2EE indisponíveis:"), "The browser key mismatch notice must not be displayed");
+assert.ok(client.includes("async function refreshMessages(){if(!active||!identity)return;") && client.includes("async function refreshGroupMessages(){if(!activeGroup||!identity)return;"), "Private and group polling must safely stop when the browser identity is unavailable");
+
 for(const route of [
   'app.get("/api/chat/devices"',
   'pendingPairings:pairings.rows',
