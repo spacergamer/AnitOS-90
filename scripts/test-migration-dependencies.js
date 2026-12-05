@@ -27,3 +27,6 @@ assert.ok(vault.includes("DEFERRABLE INITIALLY DEFERRED"),"Vault current key-ver
 
 const vaultRecovery=fs.readFileSync("migrations/20261205_anitope_account_vault_recovery.sql","utf8");
 assert.ok(vaultRecovery.includes("ADD COLUMN IF NOT EXISTS recovery_verifier text"),"Total-device-loss recovery needs a persisted verifier");
+
+const vaultHistoryScope=fs.readFileSync("migrations/20261205_anitope_account_vault_history_import_scope.sql","utf8");
+assert.ok(vaultHistoryScope.includes("ADD COLUMN IF NOT EXISTS history_import_enabled boolean NOT NULL DEFAULT true"),"Existing devices must retain their current history access during migration");
