@@ -36,6 +36,8 @@ assert.equal(isDeviceEnvelope({ ...deviceEnvelope, extra: true }), false);
 const recoveryWrap = { version: 1, kdf: "PBKDF2-SHA256", iterations: 600000,
   salt: crypto.randomBytes(16).toString("base64url"), iv, ciphertext: crypto.randomBytes(48).toString("base64url") };
 assert.equal(isRecoveryWrap(recoveryWrap), true);
+assert.equal(isRecoveryWrap({ ...recoveryWrap, kdf: "ACCOUNT-PASSWORD-PBKDF2-SHA256" }), true, "Account Vault must accept password-bound recovery wraps");
+assert.equal(isRecoveryWrap({ ...recoveryWrap, kdf: "UNSUPPORTED-KDF" }), false, "Unknown recovery KDFs must be rejected");
 assert.equal(isRecoveryWrap({ ...recoveryWrap, iterations: 1000 }), false);
 
 const document = vaultMutationDocument({
@@ -99,6 +101,9 @@ for (const flow of [
   "await ensureAccountVault(identity)"
 ]) assert.ok(client.includes(flow), "Missing client Account Vault flow: " + flow);
 assert.ok(client.includes("iterations:600000"), "Recovery key derivation must use the documented PBKDF2 work factor");
+assert.ok(client.includes("ACCOUNT-PASSWORD-PBKDF2-SHA256"), "New Account Vault wraps must be tied to the account password");
+assert.ok(client.includes("/api/auth/verify-password"), "The account password must be verified before it protects a new vault");
+assert.ok(!client.includes("Código de recuperação EDWARD"), "New vault enrollment must not generate or display a separate recovery code");
 assert.ok(client.includes("ANITOPE ACCOUNT VAULT KEY V1"), "Device envelopes must bind account and key epoch as authenticated data");
 assert.ok(client.includes("ANITOPE ACCOUNT VAULT MESSAGE KEY V1"), "Archive envelopes must bind account, message, scope and epoch");
 
