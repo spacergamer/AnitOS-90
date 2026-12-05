@@ -18,3 +18,9 @@ console.log("Database migration dependency checks passed.");
 
 const importChoice=fs.readFileSync("migrations/20261205_anitope_msn_history_import_choice.sql","utf8");
 assert.ok(importChoice.includes("ADD COLUMN IF NOT EXISTS import_history boolean NOT NULL DEFAULT false"),"History import preference migration must be idempotent");
+
+
+const vault=fs.readFileSync("migrations/20261205_anitope_account_vault.sql","utf8");
+assert.ok(vault.includes("REFERENCES anitos_chat_devices(user_id, device_id)"),"Account Vault migration must run after device registry creation");
+assert.ok(vault.includes("REFERENCES anitos_chat_group_messages(id)"),"Account Vault migration must run after group message table creation");
+assert.ok(vault.includes("DEFERRABLE INITIALLY DEFERRED"),"Vault current key-version reference must allow atomic bootstrap");
