@@ -1,0 +1,47 @@
+# ANITOPE MSN — protocolo multi-dispositivo E2EE
+
+Status: **fundação de persistência / protocolo em implementação**.
+
+## Objetivo e invariantes
+
+- Uma conta pode autorizar várias identidades criptográficas independentes.
+- Cada dispositivo gera e mantém suas próprias chaves ECDH P-256 e ECDSA P-256 no IndexedDB. Chaves privadas nunca são enviadas ao servidor.
+- O servidor armazena chaves públicas, provas de autorização, envelopes cifrados e metadados; nunca armazena texto claro nem chaves privadas.
+- As chaves e os envelopes legados permanecem válidos. Mensagens privadas v1 e grupos v2 não são reescritos.
+- Revogar um dispositivo impede novos acessos e novos envelopes para ele; não apaga retroativamente cópias que o dispositivo já recebeu.
+
+## Pareamento proposto
+
+1. O novo navegador cria sua identidade local e solicita um desafio de curta duração.
+2. O servidor registra o desafio, nonce aleatório, chaves públicas candidatas e expiração.
+3. O navegador já autorizado exibe os dados do novo dispositivo e exige confirmação explícita.
+4. O dispositivo autorizado assina, com sua chave ECDSA privada, um documento canônico que vincula nonce, conta, ID do desafio, chaves públicas, fingerprint, rótulo e hash do pacote de transferência.
+5. O servidor valida assinatura, expiração, estado pendente e dispositivo aprovador ativo; só então registra o novo dispositivo.
+6. O novo navegador recebe o pacote cifrado e o abre com sua chave privada local.
+
+Um código de pareamento isolado nunca é prova de autorização. Desafios expiram, são de uso único e não podem ser aprovados por dispositivo revogado.
+
+## Histórico
+
+O dispositivo original pagina o histórico que já consegue abrir, verifica as assinaturas legadas e cria envelopes novos destinados exclusivamente à chave pública do dispositivo autorizado. Para cada mensagem, o envelope auxiliar é vinculado ao ID da mensagem; o envelope original permanece inalterado. O mesmo procedimento se aplica a mensagens de grupo, respeitando a participação atual e o histórico que o dispositivo original consegue descriptografar.
+
+As tabelas `anitos_chat_message_device_envelopes` e `anitos_chat_group_message_device_envelopes` são sidecars cifrados, não substitutos dos payloads originais.
+
+## Mensagens futuras
+
+- Privadas: novo formato versionado com um envelope de chave de conteúdo para cada dispositivo ativo do remetente e do destinatário.
+- Grupos: novo formato versionado com envelope para cada dispositivo ativo de cada participante atual.
+- A assinatura ECDSA cobre o ciphertext, contexto da conversa/grupo, remetente e lista ordenada de destinatários/dispositivos.
+- O servidor valida que a lista de destinatários corresponde ao conjunto de dispositivos ativos no momento do envio.
+- Clientes antigos continuam lendo v1/v2; novos clientes leem os formatos legados e o novo formato.
+
+## Revogação e segurança operacional
+
+- Revogação autenticada e assinada por um dispositivo ainda ativo.
+- Limite de dispositivos por conta, rate limits, nonce de uso único, expiração curta, proteção contra replay e auditoria.
+- Operações de re-envelope idempotentes e paginadas, com retomada após falha de rede.
+- Não remover nem substituir a identidade original automaticamente. Não limpar IndexedDB como tentativa de recuperação.
+
+## Estado desta entrega
+
+A migração cria o registro de dispositivos, desafios de pareamento e sidecars para envelopes privados/de grupo. Isso **não ativa sozinho** a sincronização: ainda são necessários endpoints autenticados, fluxo de aprovação no cliente, re-envelope do histórico, novos formatos de mensagem e testes ponta a ponta. Não anunciar sincronização multi-dispositivo como concluída até essas etapas passarem.
