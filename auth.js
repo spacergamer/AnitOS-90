@@ -1769,7 +1769,6 @@ function registerAuthRoutes(app, express, db) {
       ]);
       if(!target.rows.length||!source.rows[0]?.signing_jwk)return sendError(res,403,"Os dispositivos de origem e destino precisam estar ativos na conta.");
       if(target.rows[0].history_import_enabled!==true)return sendError(res,403,"Este dispositivo recusou a importação do histórico.");
-      if(target.rows[0].history_import_enabled!==true)return sendError(res,403,"Este dispositivo recusou a importação do histórico.");
       const ids=entries.map(e=>e.messageId);
       const accessible=await db.query(
         "SELECT m.id FROM anitos_chat_messages m JOIN friendships f ON ((f.user_id_1=m.sender_id AND f.user_id_2=m.recipient_id) OR (f.user_id_1=m.recipient_id AND f.user_id_2=m.sender_id)) "+
@@ -1832,6 +1831,7 @@ function registerAuthRoutes(app, express, db) {
         db.query("SELECT signing_jwk FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 AND status='active'",[req.user.id,sourceDeviceId])
       ]);
       if(!target.rows.length||!source.rows[0]?.signing_jwk)return sendError(res,403,"Os dispositivos de origem e destino precisam estar ativos na conta.");
+      if(target.rows[0].history_import_enabled!==true)return sendError(res,403,"Este dispositivo recusou a importação do histórico.");
       const ids=entries.map(e=>e.messageId);
       const accessible=await db.query("SELECT id FROM anitos_chat_group_messages WHERE group_id=$1 AND id=ANY($2::text[])",[req.params.groupId,ids]);
       if(accessible.rows.length!==ids.length)return sendError(res,403,"Uma ou mais mensagens não pertencem a este grupo.");
