@@ -1,7 +1,7 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
 const enc=new TextEncoder(),dec=new TextDecoder();
-let me=null,contacts=[],groups=[],activeGroup=null,activeGroupMembers=[],activeGlobal=false,globalMembers=[],active=null,identity=null,privateMessagingInit=null,messengerReadyResolve=null,messengerReady=new Promise(resolve=>{messengerReadyResolve=resolve;}),deviceRegistry=[],privateHistoryEnvelopes=new Map(),groupHistoryEnvelopes=new Map(),privateArchiveEnvelopes=new Map(),groupArchiveEnvelopes=new Map(),pendingPrivateArchive=new Map(),pendingGroupArchive=new Map(),conversationRows=[],pollTimer=null,contactTimer=null,groupTimer=null,messengerSocket=null;
+let me=null,contacts=[],groups=[],activeGroup=null,activeGroupMembers=[],activeGlobal=false,globalMembers=[],active=null,conversationSwitchToken=0,identity=null,privateMessagingInit=null,messengerReadyResolve=null,messengerReady=new Promise(resolve=>{messengerReadyResolve=resolve;}),deviceRegistry=[],privateHistoryEnvelopes=new Map(),groupHistoryEnvelopes=new Map(),privateArchiveEnvelopes=new Map(),groupArchiveEnvelopes=new Map(),pendingPrivateArchive=new Map(),pendingGroupArchive=new Map(),conversationRows=[],pollTimer=null,contactTimer=null,groupTimer=null,messengerSocket=null;
 const b64u={
  encode(buffer){return btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");},
  decode(value){const s=String(value).replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));}
@@ -446,6 +446,22 @@ async function openAccountArchiveEnvelope(item,messageId,groupId=null){
  const key=archiveKeyForVersion(item.key_version);
  if(!key)throw new Error("A chave da época "+item.key_version+" do Account Vault não está disponível.");
  return crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(envelope.iv),additionalData:enc.encode(aad)},key,b64u.decode(envelope.ciphertext));
+}
+async function persistPrivateArchiveEnvelopes(envelopes){
+ if(!Array.isArray(envelopes)||!envelopes.length)return;
+ for(let offset=0;offset<envelopes.length;offset+=50){
+  const batch=envelopes.slice(offset,offset+50);
+  await api("/api/chat/account-vault/archive/private",{method:"POST",body:JSON.stringify({deviceId:identity.deviceId,envelopes:batch})});
+  for(const item of batch)privateArchiveEnvelopes.set(item.messageId,{key_version:item.keyVersion,envelope:{version:1,keyVersion:item.keyVersion,iv:item.iv,ciphertext:item.ciphertext,sourceDeviceId:identity.deviceId,signature:item.signature}});
+ }
+}
+async function persistGroupArchiveEnvelopes(groupId,envelopes){
+ if(!Array.isArray(envelopes)||!envelopes.length)return;
+ for(let offset=0;offset<envelopes.length;offset+=50){
+  const batch=envelopes.slice(offset,offset+50);
+  await api("/api/chat/account-vault/archive/groups/"+encodeURIComponent(groupId),{method:"POST",body:JSON.stringify({deviceId:identity.deviceId,envelopes:batch})});
+  for(const item of batch)groupArchiveEnvelopes.set(item.messageId,{key_version:item.keyVersion,envelope:{version:1,keyVersion:item.keyVersion,iv:item.iv,ciphertext:item.ciphertext,sourceDeviceId:identity.deviceId,signature:item.signature}});
+ }
 }
 async function archivePrivateContentKey(row,rawKey){
  if(privateArchiveEnvelopes.get(row.id)?.key_version===identity.archiveKeyVersion)return;
