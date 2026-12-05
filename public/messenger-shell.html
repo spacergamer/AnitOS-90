@@ -1,0 +1,53 @@
+<section id="anitopeChatWindow" class="anitope-chat-window" hidden aria-label="Anitope Live Messenger">
+<main class="window">
+<div class="titlebar" id="chatWindowTitlebar"><img src="/img/as.png" alt=""><span>Anitope Live Messenger</span><span class="grow"></span><div class="win-controls"><button type="button" id="minimizeChatWindow" aria-label="Minimizar">-</button><button type="button" id="maximizeChatWindow" aria-label="Tela cheia">+</button><button type="button" id="closeChatWindow" aria-label="Fechar">x</button></div></div>
+<div class="toolbar"><a href="/home">Arquivo</a><a href="/friends">Contatos</a><a href="/home">Ajuda</a></div>
+<div id="notice" class="notice" role="status" hidden></div>
+<div class="chat-shell">
+<aside class="contacts msn-sidebar">
+  <section class="msn-profile">
+    <div class="msn-profile-banner"><img id="chatProfileBanner" alt=""></div>
+    <div class="msn-profile-identity">
+      <span id="chatProfileAvatarWrap" class="msn-avatar-wrap" data-presence="available"><img id="chatProfileAvatar" class="msn-profile-avatar presence-avatar" src="/img/as.png" alt=""><i class="presence-indicator"></i></span>
+      <div class="msn-profile-copy"><strong id="chatProfileName">Carregando perfil...</strong><span id="chatProfileHandle"></span><span id="chatPresenceDisplay" class="msn-presence-current" data-presence="available">● Disponível</span>
+        <label class="msn-presence-label" for="chatPresence">Status</label>
+        <select id="chatPresence" aria-label="Status de presença">
+          <option value="available">Disponível</option><option value="away">Ausente</option><option value="gaming">Jogando</option><option value="busy">Indisponível</option><option value="dnd">Não perturbe</option><option value="invisible">Invisível</option>
+        </select>
+      </div>
+    </div>
+  </section>
+  <div class="msn-contact-actions">
+    <input id="contactSearch" type="search" placeholder="Pesquisar contatos..." aria-label="Pesquisar contatos...">
+    <button type="button" id="createChatGroup" title="Criar grupo" aria-label="Criar grupo">+</button>
+  </div>
+  <div class="msn-sidebar-sections">
+    <section class="msn-list-section msn-global-pinned-section" aria-label="Sala Global fixada">
+      <button class="msn-global-room msn-group-button" id="openGlobalRoom" type="button"><img class="msn-group-icon" src="/img/as.png" alt="" width="34" height="34"><span><strong>Sala Global</strong><small>Todos os usuários · Chat universal</small></span></button>
+    </section>
+    <section class="msn-list-section">
+      <button class="msn-section-toggle" type="button" data-section="groups" aria-expanded="true"><span class="msn-chevron">⌄</span> Grupos <span id="chatGroupCount">(1)</span></button>
+      <div class="msn-section-content" id="chatGroupsSection">
+        <div id="chatGroupList" class="contact-list" aria-label="Seus grupos"><p class="msn-empty">Carregando grupos...</p></div>
+        <a class="msn-discover-link" href="/community">Procurar comunidades...</a>
+      </div>
+    </section>
+    <section class="msn-list-section">
+      <button class="msn-section-toggle" type="button" data-section="favorites" aria-expanded="true"><span class="msn-chevron">⌄</span> Favoritos <span id="chatFavoriteCount">(0)</span></button>
+      <div class="msn-section-content" id="chatFavoritesSection"><div id="chatFavorites" class="contact-list msn-favorites-drop"><p class="msn-empty">Arraste aqui seus contatos favoritos, ou adicione-os da sua lista de contatos.</p></div></div>
+    </section>
+    <section class="msn-list-section msn-contacts-section">
+      <button class="msn-section-toggle" type="button" data-section="contacts" aria-expanded="true"><span class="msn-chevron">⌄</span> Seus Contatos <span id="chatContactCount">(0)</span></button>
+      <div class="msn-section-content" id="chatContactsSection"><div id="contactList" class="contact-list"><div class="empty">Carregando contatos...</div></div></div>
+    </section>
+  </div>
+</aside>
+<section class="conversation"><header class="conversation-head"><button type="button" id="backToChatContacts" class="chat-mobile-back" aria-label="Voltar à lista de contatos" title="Voltar">-</button><span id="activeAvatarWrap" class="conversation-avatar-wrap" data-presence="offline"><img id="activeAvatar" class="avatar presence-avatar" src="/img/as.png" alt=""><i class="presence-indicator"></i></span><div class="conversation-title"><strong id="activeName">Anitope Live Messenger</strong><small id="activeStatus">Selecione um contato para conversar.</small></div></header>
+<div id="groupRoster" class="group-roster" hidden aria-label="Participantes da sala"></div><div id="roomTopic" class="room-topic" hidden></div><div id="messages" class="messages" aria-live="polite"><div class="message-system">Suas conversas são privadas e criptografadas de ponta a ponta.</div></div>
+<form id="composer" class="composer"><div id="groupMessageTools" class="group-message-tools" hidden aria-label="Ferramentas de mensagem"><button type="button" data-emoji="😀" title="Inserir sorriso">☺</button><button type="button" data-emoji="😉" title="Inserir piscadela">;)</button><button type="button" data-emoji="😂" title="Inserir risada">:D</button><button type="button" data-emoji="❤️" title="Inserir coração">♥</button><span class="tool-divider"></span><button type="button" id="formatBold" title="Negrito" aria-pressed="false"><b>B</b></button><button type="button" id="formatItalic" title="Itálico" aria-pressed="false"><i>I</i></button><label title="Cor do nome">Nome <input id="senderNameColor" type="color" value="#000080" aria-label="Cor do nome"></label><label title="Cor da mensagem">Texto <input id="messageTextColor" type="color" value="#111111" aria-label="Cor da mensagem"></label></div><textarea id="messageInput" maxlength="4000" placeholder="Digite sua mensagem..." disabled></textarea><div class="composer-foot"><button id="sendButton" type="submit" disabled>Enviar</button></div></form></section>
+</div>
+<span id="connectionStatus" hidden aria-live="polite">Conectando ao ANITOPE NETWORK...</span>
+</main>
+
+<div id="restoreChatWindow" class="restore-bar" aria-hidden="true"><span>Amigos online (<span id="chatOnlineCount">0</span>)</span><button type="button" id="restoreChatButton" aria-label="Abrir Anitope Live Messenger" title="Abrir">+</button></div>
+</section

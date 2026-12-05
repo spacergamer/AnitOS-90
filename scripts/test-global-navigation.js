@@ -5,7 +5,9 @@ const server = fs.readFileSync("server.js", "utf8");
 const campaignPage = fs.readFileSync("public/campaigns.html", "utf8");
 const sharedNav = fs.readFileSync("public/global-nav.js", "utf8");
 const room = fs.readFileSync("public/room.html", "utf8");
-const pages = ["home", "mail", "friends", "community", "profiles"];
+const messengerShell = fs.readFileSync("public/messenger-shell.html", "utf8");
+const messengerCss = fs.readFileSync("public/messenger.css", "utf8");
+const pages = ["home", "mail", "friends", "community", "profiles", "campaigns"];
 
 assert.match(server, /app\.get\("\/campaigns"[^\n]*public","campaigns\.html"/);
 assert.match(server, /app\.get\("\/chat"[^\n]*\/home\?openChat=1/);
@@ -16,6 +18,17 @@ assert.match(campaignPage, /\/board\.html\?campaign=/);
 assert.match(campaignPage, /\/room\.html\?campaign=/);
 assert.match(sharedNav, /campaigns:"\/campaigns"/);
 assert.match(sharedNav, /\/api\/auth\/logout/);
+assert.ok(sharedNav.includes("/messenger-shell.html"));
+assert.ok(sharedNav.includes("/socket.io/socket.io.js"));
+assert.ok(sharedNav.includes("/chat.js"));
+assert.match(sharedNav, /openChatHeaderButton/);
+assert.ok(sharedNav.includes("oldLink.replaceWith(button)"));
+assert.ok(sharedNav.includes("nav.append(link)"));
+assert.match(messengerShell, /id="anitopeChatWindow"/);
+assert.match(messengerShell, /id="restoreChatWindow"/);
+assert.match(messengerShell, /id="chatWindowTitlebar"/);
+assert.ok(messengerCss.includes(".anitope-chat-window"));
+assert.ok(messengerCss.includes("#anitopeChatWindow .chat-shell"));
 
 for (const page of pages) {
   const html = fs.readFileSync("public/" + page + ".html", "utf8");
