@@ -1652,8 +1652,8 @@ function registerAuthRoutes(app, express, db) {
       const result=await db.query(
         "SELECT m.id,m.sender_id,m.recipient_id,m.payload,m.created_at,sd.signing_jwk AS sender_signing_jwk FROM anitos_chat_messages m LEFT JOIN anitos_chat_devices sd ON sd.user_id=m.sender_id AND sd.device_id=m.payload->>'senderDeviceId' "+
         "WHERE ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)) "+
-        "AND ($3::timestamptz IS NULL OR (created_at,id)<($3::timestamptz,$4::text)) "+
-        "ORDER BY created_at DESC,id DESC LIMIT $5",
+        "AND ($3::timestamptz IS NULL OR (m.created_at,m.id)<($3::timestamptz,$4::text)) "+
+        "ORDER BY m.created_at DESC,m.id DESC LIMIT $5",
         [req.user.id,target.id,beforeAt,beforeId,limit+1]
       );
       const hasMore=result.rows.length>limit;
@@ -1963,8 +1963,8 @@ function registerAuthRoutes(app, express, db) {
       if((beforeAt===null)!==(beforeId===null)||beforeAt!==null&&(!Number.isFinite(Date.parse(beforeAt))||beforeId.length<1||beforeId.length>128))return sendError(res,400,"Cursor de histórico inválido.");
       const result=await db.query(
         "SELECT m.id,m.group_id,m.sender_id,m.payload,m.created_at,sd.signing_jwk AS sender_signing_jwk FROM anitos_chat_group_messages m LEFT JOIN anitos_chat_devices sd ON sd.user_id=m.sender_id AND sd.device_id=m.payload->>'senderDeviceId' "+
-        "WHERE group_id=$1 AND ($2::timestamptz IS NULL OR (created_at,id)<($2::timestamptz,$3::text)) "+
-        "ORDER BY created_at DESC,id DESC LIMIT $4",
+        "WHERE m.group_id=$1 AND ($2::timestamptz IS NULL OR (m.created_at,m.id)<($2::timestamptz,$3::text)) "+
+        "ORDER BY m.created_at DESC,m.id DESC LIMIT $4",
         [req.params.id,beforeAt,beforeId,limit+1]
       );
       const hasMore=result.rows.length>limit;
