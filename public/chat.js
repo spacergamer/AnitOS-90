@@ -101,6 +101,15 @@ function stableJson(value){
  if(Array.isArray(value))return "["+value.map(stableJson).join(",")+"]";
  return "{"+Object.keys(value).sort().map(key=>JSON.stringify(key)+":"+stableJson(value[key])).join(",")+"}";
 }
+async function deriveDeviceMessageWrapKey(privateKey,publicJwk,conversationId,userId,deviceId){
+ const publicKey=await crypto.subtle.importKey("jwk",publicJwk,{name:"ECDH",namedCurve:"P-256"},false,[]);
+ const bits=await crypto.subtle.deriveBits({name:"ECDH",public:publicKey},privateKey,256);
+ const material=await crypto.subtle.importKey("raw",bits,"HKDF",false,["deriveKey"]);
+ const info="ANITOPE MSN EDWARD DEVICE MESSAGE V3|"+userId+"|"+deviceId;
+ return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:enc.encode(conversationId),info:enc.encode(info)},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+function deviceSignedPayload(p,senderId,recipientId){return stableJson({senderId,recipientId,version:p.version,senderDeviceId:p.senderDeviceId,ephemeralPublicKey:p.ephemeralPublicKey,iv:p.iv,ciphertext:p.ciphertext,recipients:p.recipients.slice().sort((a,b)=>(a.userId+"|"+a.deviceId).localeCompare(b.userId+"|"+b.deviceId))});}
+function groupDeviceSignedPayload(p,senderId){return stableJson({senderId,version:p.version,groupId:p.groupId,senderDeviceId:p.senderDeviceId,ephemeralPublicKey:p.ephemeralPublicKey,iv:p.iv,ciphertext:p.ciphertext,recipients:p.recipients.slice().sort((a,b)=>(a.userId+"|"+a.deviceId).localeCompare(b.userId+"|"+b.deviceId))});}
 async function deriveHistoryWrapKey(privateKey,publicJwk,messageId){
  const publicKey=await crypto.subtle.importKey("jwk",publicJwk,{name:"ECDH",namedCurve:"P-256"},false,[]);
  const bits=await crypto.subtle.deriveBits({name:"ECDH",public:publicKey},privateKey,256);
@@ -109,6 +118,17 @@ async function deriveHistoryWrapKey(privateKey,publicJwk,messageId){
 }
 async function extractPrivateContentKey(row,contact){
  const p=row.payload,own=row.sender_id===me.id;
+ if(p?.version===3){
+  const senderSigningKey=row.sender_signing_jwk||(own&&p.senderDeviceId===identity.deviceId?identity.signingPublicKey:null);
+  if(!senderSigningKey||!p.senderSignature)throw new Error("Assinatura do dispositivo remetente ausente.");
+  const verifyKey=await crypto.subtle.importKey("jwk",senderSigningKey,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
+  const valid=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},verifyKey,b64u.decode(p.senderSignature),enc.encode(deviceSignedPayload(p,row.sender_id,row.recipient_id)));
+  if(!valid)throw new Error("Assinatura EDWARD da mensagem inválida.");
+  const recipient=p.recipients.find(item=>item.userId===me.id&&item.deviceId===identity.deviceId);
+  if(!recipient)throw new Error("A mensagem não possui envelope para este dispositivo.");
+  const wrapKey=await deriveDeviceMessageWrapKey(identity.privateKey,p.ephemeralPublicKey,pairContext(me.username,contact.username),me.id,identity.deviceId);
+  return crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(recipient.wrapIv)},wrapKey,b64u.decode(recipient.wrappedKey));
+ }
  if(!p||p.version!==1)throw new Error("Formato legado não suportado.");
  const senderSigningKey=own?identity.signingPublicKey:contact.signingPublicKey;
  if(!senderSigningKey||!p.senderSignature)throw new Error("Assinatura digital ausente.");
@@ -137,6 +157,17 @@ async function deriveGroupHistoryWrapKey(privateKey,publicJwk,messageId){
 }
 async function extractGroupContentKey(row,groupId,members){
  const p=row.payload;
+ if(p?.version===3&&p.groupId===groupId){
+  const senderSigningKey=row.sender_signing_jwk||(p.senderDeviceId===identity.deviceId?identity.signingPublicKey:null);
+  if(!senderSigningKey||!p.senderSignature)throw new Error("Assinatura do dispositivo remetente ausente.");
+  const verifyKey=await crypto.subtle.importKey("jwk",senderSigningKey,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
+  const valid=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},verifyKey,b64u.decode(p.senderSignature),enc.encode(groupDeviceSignedPayload(p,row.sender_id)));
+  if(!valid)throw new Error("Assinatura EDWARD da mensagem de grupo inválida.");
+  const recipient=p.recipients.find(item=>item.userId===me.id&&item.deviceId===identity.deviceId);
+  if(!recipient)throw new Error("A mensagem de grupo não possui envelope para este dispositivo.");
+  const wrapKey=await deriveDeviceMessageWrapKey(identity.privateKey,p.ephemeralPublicKey,groupId,me.id,identity.deviceId);
+  return crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(recipient.wrapIv)},wrapKey,b64u.decode(recipient.wrappedKey));
+ }
  if(!p||p.version!==2||p.groupId!==groupId)throw new Error("Formato de grupo não suportado.");
  const sender=members.find(member=>member.id===row.sender_id);
  if(!sender?.signing_jwk||!p.senderSignature)throw new Error("Assinatura do remetente ausente.");
