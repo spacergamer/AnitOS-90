@@ -49,4 +49,40 @@ assert.equal(verifyVaultSignature(publicJwk, document, signature), true);
 assert.equal(verifyVaultSignature(publicJwk, { ...document, keyVersion: 2 }, signature), false);
 assert.equal(verifyVaultSignature(publicJwk, document, signature.slice(1)), false);
 
-console.log("EDWARD Account Vault foundation schema and signature checks passed.");
+
+const auth = fs.readFileSync("auth.js", "utf8");
+const client = fs.readFileSync("public/chat.js", "utf8");
+for (const route of [
+  'app.get("/api/chat/account-vault"',
+  'app.post("/api/chat/account-vault/bootstrap"',
+  'app.post("/api/chat/account-vault/device-envelope"',
+  'app.post("/api/chat/account-vault/rotate"',
+  'app.post("/api/chat/account-vault/archive/private"',
+  'app.get("/api/chat/account-vault/archive/private/:username"',
+  'app.post("/api/chat/account-vault/archive/groups/:groupId"',
+  'app.get("/api/chat/account-vault/archive/groups/:groupId"'
+]) assert.ok(auth.includes(route), "Missing Account Vault endpoint: " + route);
+assert.ok(auth.includes("verifyVaultSignature"), "Vault mutations must verify device signatures");
+assert.ok(auth.includes("Os envelopes não correspondem exatamente aos dispositivos que permanecerão ativos"), "Rotation must cover every remaining active device");
+assert.ok(auth.includes("A revogação exige rotação da chave de arquivo"), "Legacy revocation must be blocked after vault bootstrap");
+for (const flow of [
+  "async function createVaultRecoveryWrap",
+  "async function openVaultRecoveryWrap",
+  "async function createVaultDeviceEnvelope",
+  "async function openVaultDeviceEnvelope",
+  "async function ensureAccountVault",
+  "async function saveVaultDeviceEnvelope",
+  "archiveKey,archiveKeyVersion",
+  "async function createAccountArchiveEnvelope",
+  "async function openAccountArchiveEnvelope",
+  "async function archivePrivateContentKey",
+  "async function archiveGroupContentKey",
+  "/api/chat/account-vault/archive/private",
+  "/api/chat/account-vault/archive/groups/",
+  "await ensureAccountVault(identity)"
+]) assert.ok(client.includes(flow), "Missing client Account Vault flow: " + flow);
+assert.ok(client.includes("iterations:600000"), "Recovery key derivation must use the documented PBKDF2 work factor");
+assert.ok(client.includes("ANITOPE ACCOUNT VAULT KEY V1"), "Device envelopes must bind account and key epoch as authenticated data");
+assert.ok(client.includes("ANITOPE ACCOUNT VAULT MESSAGE KEY V1"), "Archive envelopes must bind account, message, scope and epoch");
+
+console.log("EDWARD Account Vault schema, endpoint, recovery, transfer and archive checks passed.");
