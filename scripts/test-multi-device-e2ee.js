@@ -6,6 +6,7 @@ const {stableJson,verifyDeviceSignature}=require("../lib/anitope-device-crypto")
 const auth=fs.readFileSync("auth.js","utf8");
 const migration=fs.readFileSync("migrations/20261204_anitope_msn_multi_device.sql","utf8");
 const protocol=fs.readFileSync("docs/ANITOPE-MSN-MULTI-DEVICE-E2EE.md","utf8");
+const client=fs.readFileSync("public/chat.js","utf8");
 
 for(const route of [
   'app.get("/api/chat/devices"',
@@ -20,6 +21,44 @@ for(const route of [
   'app.post("/api/chat/device-envelopes/groups/:groupId"',
   'app.get("/api/chat/device-envelopes/groups/:groupId/:deviceId"'
 ]) assert.ok(auth.includes(route), "Missing device endpoint: "+route);
+
+for(const clientFlow of [
+  "function stableJson(value)",
+  "async function deriveDeviceTransferKey",
+  "async function createLocalDeviceIdentity",
+  "async function finishDevicePairing",
+  "async function beginDevicePairing",
+  "async function approvePendingDevice",
+  "async function deriveHistoryWrapKey",
+  "async function extractPrivateContentKey",
+  "async function createPrivateHistoryEnvelope",
+  "async function syncPrivateHistoryToDevice",
+  "async function deriveGroupHistoryWrapKey",
+  "async function extractGroupContentKey",
+  "async function createGroupHistoryEnvelope",
+  "async function syncGroupHistoryToDevice",
+  "async function syncAllHistoryToDevice",
+  "async function decryptGroupMessage(row)",
+  "async function refreshGroupMessages()",
+  "groupHistoryEnvelopes",
+  "ANITOPE MSN GROUP HISTORY KEY V1",
+  "ANITOPE_MSN_GROUP_HISTORY_ENVELOPE_V1",
+  "async function manageChatDevices",
+  "Re-sincronizar histórico?",
+  "A administração e a sincronização do histórico são feitas pelo navegador original.",
+  "async function decryptMessage(row)",
+  "async function refreshMessages()",
+  "privateHistoryEnvelopes",
+  "ANITOPE MSN PRIVATE HISTORY KEY V1",
+  "ANITOPE_MSN_PRIVATE_HISTORY_ENVELOPE_V1",
+  "device-envelopes/private/",
+  "function setupDeviceControls",
+  "pendingPairingId",
+  "accountId:me.id",
+  "Recarregue o ANITOPE MSN para gerar um novo pedido",
+  "ANITOPE MSN DEVICE TRANSFER V1",
+  "setupDeviceControls();"
+]) assert.ok(client.includes(clientFlow), "Missing client multi-device flow: "+clientFlow);
 
 for(const invariant of [
   "ANITOPE_MSN_DEVICE_PAIR_V1",
@@ -55,5 +94,25 @@ assert.equal(verifyDeviceSignature(publicJwk,document,signature),true,"Valid P-2
 assert.equal(verifyDeviceSignature(publicJwk,{...document,a:2},signature),false,"Tampered approval document must fail verification");
 assert.equal(verifyDeviceSignature(publicJwk,document,signature.slice(1)),false,"Malformed signature must fail safely");
 assert.equal(stableJson({b:1,a:2}),stableJson({a:2,b:1}),"Signed JSON must be independent of object insertion order");
+
+function assertHistoryEnvelopeRoundTrip(info){
+  const recipient=crypto.generateKeyPairSync("ec",{namedCurve:"prime256v1"});
+  const ephemeral=crypto.generateKeyPairSync("ec",{namedCurve:"prime256v1"});
+  const messageId="history-message-test";
+  const salt=Buffer.from(messageId);
+  const sharedSender=crypto.diffieHellman({privateKey:ephemeral.privateKey,publicKey:recipient.publicKey});
+  const senderKey=Buffer.from(crypto.hkdfSync("sha256",sharedSender,salt,Buffer.from(info),32));
+  const contentKey=crypto.randomBytes(32),iv=crypto.randomBytes(12);
+  const cipher=crypto.createCipheriv("aes-256-gcm",senderKey,iv);
+  const ciphertext=Buffer.concat([cipher.update(contentKey),cipher.final(),cipher.getAuthTag()]);
+  const sharedReceiver=crypto.diffieHellman({privateKey:recipient.privateKey,publicKey:ephemeral.publicKey});
+  const receiverKey=Buffer.from(crypto.hkdfSync("sha256",sharedReceiver,salt,Buffer.from(info),32));
+  const decipher=crypto.createDecipheriv("aes-256-gcm",receiverKey,iv);
+  decipher.setAuthTag(ciphertext.subarray(-16));
+  const opened=Buffer.concat([decipher.update(ciphertext.subarray(0,-16)),decipher.final()]);
+  assert.deepEqual(opened,contentKey,"A history content key must only open with the paired device private key");
+}
+assertHistoryEnvelopeRoundTrip("ANITOPE MSN PRIVATE HISTORY KEY V1");
+assertHistoryEnvelopeRoundTrip("ANITOPE MSN GROUP HISTORY KEY V1");
 
 console.log("ANITOPE MSN multi-device schema, endpoint and signature checks passed.");
