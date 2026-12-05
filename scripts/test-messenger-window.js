@@ -49,12 +49,19 @@ assert.ok(setupCall !== -1 && setupCall < firstDomBinding,
   "messenger window controls must be bound before other page initialization can fail");
 
 const startIndex = chat.indexOf("async function start(){");
+const startBlockEnd = chat.indexOf('window.addEventListener("beforeunload"', startIndex);
 const sidebarIndex = chat.indexOf("setupMsnSidebar();", startIndex);
-const identityIndex = chat.indexOf("getIdentity(", startIndex);
 const heartbeatIndex = chat.indexOf("contactTimer=setInterval(refreshContacts,10000)", startIndex);
-assert.ok(startIndex !== -1 && sidebarIndex > startIndex && sidebarIndex < identityIndex,
-  "presence controls must initialize before E2EE key setup");
-assert.ok(heartbeatIndex > startIndex && heartbeatIndex < identityIndex,
-  "presence heartbeat must run independently from E2EE key setup");
+assert.ok(startIndex !== -1 && startBlockEnd > startIndex, "Messenger startup block must remain identifiable");
+assert.ok(sidebarIndex > startIndex && heartbeatIndex > sidebarIndex,
+  "presence controls and contact heartbeat must initialize during Messenger startup");
+assert.doesNotMatch(chat.slice(startIndex, startBlockEnd), /getIdentity\(|ensureAccountVault\(/,
+  "opening the site must not initialize EDWARD or show its enrollment dialog");
+assert.match(chat, /async function initializePrivateMessaging\(\)[\s\S]*?await ensureAccountVault\(identity\)/,
+  "EDWARD enrollment must run through the lazy private-messaging initializer");
+assert.match(chat, /function show\(\)\{[^}]*initializePrivateMessaging\(\)/,
+  "opening the chat window must trigger private-messaging initialization");
+assert.match(chat, /function normalizePairingPublicJwk\([\s\S]*?return \{kty:"EC",crv:"P-256",x:value.x,y:value.y\}/,
+  "device pairing must send normalized public-only P-256 JWKs");
 
 console.log("Messenger window and presence initialization regression tests passed.");

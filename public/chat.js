@@ -1,7 +1,7 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
 const enc=new TextEncoder(),dec=new TextDecoder();
-let me=null,contacts=[],groups=[],activeGroup=null,activeGroupMembers=[],activeGlobal=false,globalMembers=[],active=null,identity=null,deviceRegistry=[],privateHistoryEnvelopes=new Map(),groupHistoryEnvelopes=new Map(),privateArchiveEnvelopes=new Map(),groupArchiveEnvelopes=new Map(),pendingPrivateArchive=new Map(),pendingGroupArchive=new Map(),conversationRows=[],pollTimer=null,contactTimer=null,groupTimer=null,messengerSocket=null;
+let me=null,contacts=[],groups=[],activeGroup=null,activeGroupMembers=[],activeGlobal=false,globalMembers=[],active=null,identity=null,privateMessagingInit=null,messengerReadyResolve=null,messengerReady=new Promise(resolve=>{messengerReadyResolve=resolve;}),deviceRegistry=[],privateHistoryEnvelopes=new Map(),groupHistoryEnvelopes=new Map(),privateArchiveEnvelopes=new Map(),groupArchiveEnvelopes=new Map(),pendingPrivateArchive=new Map(),pendingGroupArchive=new Map(),conversationRows=[],pollTimer=null,contactTimer=null,groupTimer=null,messengerSocket=null;
 const b64u={
  encode(buffer){return btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");},
  decode(value){const s=String(value).replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));}
@@ -539,10 +539,15 @@ async function finishDevicePairing(saved){
  }
  delete saved.pendingPairingId;await keyStore("readwrite",s=>s.put(saved,"identity"));throw new Error("O pareamento não foi aprovado em cinco minutos. Recarregue o ANITOPE MSN para gerar um novo pedido.");
 }
+function normalizePairingPublicJwk(value,label){
+ if(!value||value.kty!=="EC"||value.crv!=="P-256"||typeof value.x!=="string"||typeof value.y!=="string"||!/^[A-Za-z0-9_-]{43}$/.test(value.x)||!/^[A-Za-z0-9_-]{43}$/.test(value.y)||value.d!==undefined)throw new Error("A chave pública "+label+" deste navegador não está em um formato P-256 válido.");
+ return {kty:"EC",crv:"P-256",x:value.x,y:value.y};
+}
 async function beginDevicePairing(saved){
  const choice=await msnDialog("Importar conversas da conta?",{description:"Ao escolher Sim, o dispositivo original preparará o histórico privado e dos grupos para este navegador. Ao escolher Não, o histórico anterior não será importado; novas mensagens continuarão disponíveis neste dispositivo.",confirmLabel:"Sim",cancelLabel:"Não"});
  saved.importHistory=!!choice;
- const created=await api("/api/chat/devices/pairings",{method:"POST",body:JSON.stringify({publicKey:saved.publicKey,signingPublicKey:saved.signingPublicKey,label:(navigator.userAgent||"Novo navegador").slice(0,70),importHistory:saved.importHistory})});
+ const publicKey=normalizePairingPublicJwk(saved.publicKey,"ECDH"),signingPublicKey=normalizePairingPublicJwk(saved.signingPublicKey,"ECDSA");
+ const created=await api("/api/chat/devices/pairings",{method:"POST",body:JSON.stringify({publicKey,signingPublicKey,label:(navigator.userAgent||"Novo navegador").slice(0,70),importHistory:saved.importHistory})});
  saved.pendingPairingId=created.pairing.id;
  await keyStore("readwrite",s=>s.put(saved,"identity"));
  return finishDevicePairing(saved);
@@ -1077,6 +1082,7 @@ async function openGroupManager(){
 }
 
 async function openGroup(group){
+ if(!identity?.archiveKey){const ready=await initializePrivateMessaging();if(!ready)return;}
  activeGlobal=false;
  try{
   const data=await api("/api/chat/groups/"+encodeURIComponent(group.id));
@@ -1243,7 +1249,7 @@ function setupGroupComposerTools(){
 function renderGroupMessages(rows){const host=$("messages");host.replaceChildren();if(!rows.length){const empty=document.createElement("div");empty.className="message-system";empty.textContent="Esta sala ainda não tem mensagens. Envie a primeira!";host.append(empty);return;}rows.forEach(row=>{const item=document.createElement("article");item.className="message"+(row.sender_id===me.id?" own":"");const meta=document.createElement("div");meta.className="message-meta";const who=document.createElement("strong");const sender=activeGroupMembers.find(m=>m.id===row.sender_id);const styled=readStyledGroupMessage(row.clearText||"Mensagem criptografada indisponível.");who.textContent=row.sender_id===me.id?"Você":(sender?.display_name||sender?.username||"Participante");if(/^#[0-9a-f]{6}$/i.test(styled.style.nameColor||""))who.style.color=styled.style.nameColor;const stamp=new Date(row.created_at);const date=document.createElement("span");date.className="message-date";date.textContent=stamp.toLocaleDateString("pt-BR");const time=document.createElement("span");time.className="message-time";time.textContent=stamp.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});meta.append(who,date,time);const body=document.createElement("div");body.className="message-body";body.textContent=styled.text;if(/^#[0-9a-f]{6}$/i.test(styled.style.messageColor||""))body.style.color=styled.style.messageColor;if(styled.style.bold===true)body.style.fontWeight="bold";if(styled.style.italic===true)body.style.fontStyle="italic";item.append(meta,body);host.append(item);});host.scrollTop=host.scrollHeight;}
 async function refreshGroupMessages(){if(!activeGroup||!identity?.deviceId)return;try{const data=await api("/api/chat/groups/"+encodeURIComponent(activeGroup.id)+"/messages");const rows=data.messages||[];if(identity.deviceId!=="legacy-primary"){const sidecars=await api("/api/chat/device-envelopes/groups/"+encodeURIComponent(activeGroup.id)+"/"+encodeURIComponent(identity.deviceId));groupHistoryEnvelopes=new Map((sidecars.envelopes||[]).map(item=>[item.message_id,item.envelope]));}else groupHistoryEnvelopes.clear();const archiveReadDocument={action:"ANITOPE_ACCOUNT_VAULT_ARCHIVE_READ_GROUP_V1",userId:me.id,deviceId:identity.deviceId,groupId:activeGroup.id};const archiveReadSignature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(stableJson(archiveReadDocument))));const archive=await api("/api/chat/account-vault/archive/groups/"+encodeURIComponent(activeGroup.id)+"/"+encodeURIComponent(identity.deviceId)+"?signature="+encodeURIComponent(archiveReadSignature));groupArchiveEnvelopes=new Map((archive.envelopes||[]).map(item=>[item.message_id,item]));const known=new Map(conversationRows.map(r=>[r.id,r]));for(const row of rows){const previous=known.get(row.id);if(!previous||(identity.deviceId!=="legacy-primary"&&previous.clearText==="[Não foi possível verificar ou descriptografar esta mensagem]"&&(groupHistoryEnvelopes.has(row.id)||groupArchiveEnvelopes.has(row.id)))){try{row.clearText=await decryptGroupMessage(row);}catch{row.clearText="[Não foi possível verificar ou descriptografar esta mensagem]";}known.set(row.id,row);}}conversationRows=rows.map(r=>known.get(r.id));renderGroupMessages(conversationRows);}catch(error){showNotice(error.message,true);}}
 async function refreshMessages(){if(!active||!identity?.deviceId)return;try{const data=await api("/api/chat/messages/"+encodeURIComponent(active.username));const rows=data.messages||[];if(identity.deviceId!=="legacy-primary"){const sidecars=await api("/api/chat/device-envelopes/private/"+encodeURIComponent(active.username)+"/"+encodeURIComponent(identity.deviceId));privateHistoryEnvelopes=new Map((sidecars.envelopes||[]).map(item=>[item.message_id,item.envelope]));}else privateHistoryEnvelopes.clear();const archiveReadDocument={action:"ANITOPE_ACCOUNT_VAULT_ARCHIVE_READ_PRIVATE_V1",userId:me.id,deviceId:identity.deviceId,conversationUserId:active.id};const archiveReadSignature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(stableJson(archiveReadDocument))));const archive=await api("/api/chat/account-vault/archive/private/"+encodeURIComponent(active.username)+"/"+encodeURIComponent(identity.deviceId)+"?signature="+encodeURIComponent(archiveReadSignature));privateArchiveEnvelopes=new Map((archive.envelopes||[]).map(item=>[item.message_id,item]));const known=new Map(conversationRows.map(r=>[r.id,r]));for(const row of rows){const previous=known.get(row.id);if(!previous||(identity.deviceId!=="legacy-primary"&&previous.clearText==="[Não foi possível descriptografar esta mensagem]"&&(privateHistoryEnvelopes.has(row.id)||privateArchiveEnvelopes.has(row.id)))){try{row.clearText=await decryptMessage(row);}catch{row.clearText="[Não foi possível descriptografar esta mensagem]";}known.set(row.id,row);}const current=known.get(row.id);if(current.recipient_id===me.id&&!current.inviteStatusChecked){try{const parsed=JSON.parse(current.clearText||"");if(parsed?.anitopeInvite===1&&parsed.inviteId){const status=await api("/api/chat/group-invitations/"+encodeURIComponent(parsed.inviteId));current.inviteStatus=status.invitation.status;}}catch{}current.inviteStatusChecked=true;}}conversationRows=rows.map(r=>known.get(r.id));renderMessages(conversationRows);}catch(err){showNotice(err.message,true);}}
-async function openConversation(contact){document.getElementById("groupHeaderMenu")?.remove();activeGlobal=false;activeGroup=null;activeGroupMembers=[];conversationRows=[];$("groupRoster").hidden=true;$("roomTopic").hidden=true;$("groupMessageTools").hidden=true;$("messageInput").disabled=false;$("sendButton").disabled=false;renderGroups();if(!contact.publicKey||!contact.signingPublicKey){showNotice("Este contato ainda não ativou o ANITOPE MSN neste navegador. Peça que entre no Bate-papo para registrar a chave E2EE.",true);return;}active=contact;setMobileChatView("conversation");conversationRows=[];renderContacts();$("activeName").textContent=contact.display_name||contact.username;const presenceLabels={available:"Disponível",away:"Ausente",gaming:"Jogando",busy:"Indisponível",dnd:"Não perturbe",invisible:"Invisível"};$("activeStatus").textContent="@"+contact.username+" · "+(contact.online?(presenceLabels[contact.presence]||"Disponível"):"Offline");$("activeAvatar").src=avatar(contact.profile_photo_url);const activeState=!contact.online||contact.presence==="busy"||contact.presence==="invisible"?"offline":(contact.presence||"available");$("activeAvatarWrap").dataset.presence=activeState;$("messageInput").disabled=false;$("sendButton").disabled=false;hideNotice();await refreshMessages();}
+async function openConversation(contact){if(!contact.publicKey||!contact.signingPublicKey){showNotice("Este contato ainda não ativou o ANITOPE MSN neste navegador. Peça que entre no Bate-papo para registrar a chave E2EE.",true);return;}if(!identity?.archiveKey){const ready=await initializePrivateMessaging();if(!ready)return;}document.getElementById("groupHeaderMenu")?.remove();activeGlobal=false;activeGroup=null;activeGroupMembers=[];conversationRows=[];$("groupRoster").hidden=true;$("roomTopic").hidden=true;$("groupMessageTools").hidden=true;$("messageInput").disabled=false;$("sendButton").disabled=false;renderGroups();active=contact;setMobileChatView("conversation");conversationRows=[];renderContacts();$("activeName").textContent=contact.display_name||contact.username;const presenceLabels={available:"Disponível",away:"Ausente",gaming:"Jogando",busy:"Indisponível",dnd:"Não perturbe",invisible:"Invisível"};$("activeStatus").textContent="@"+contact.username+" · "+(contact.online?(presenceLabels[contact.presence]||"Disponível"):"Offline");$("activeAvatar").src=avatar(contact.profile_photo_url);const activeState=!contact.online||contact.presence==="busy"||contact.presence==="invisible"?"offline":(contact.presence||"available");$("activeAvatarWrap").dataset.presence=activeState;$("messageInput").disabled=false;$("sendButton").disabled=false;hideNotice();await refreshMessages();}
 async function refreshContacts(){try{const data=await api("/api/chat/contacts");me.presence=data.presence||me.presence||"available";contacts=(data.contacts||[]).map(c=>({...c,publicKey:c.public_jwk,signingPublicKey:c.signing_jwk}));if(active){const newer=contacts.find(c=>c.id===active.id);if(newer){active={...active,...newer};const labels={available:"Disponível",away:"Ausente",gaming:"Jogando",busy:"Indisponível",dnd:"Não perturbe",invisible:"Invisível"};$("activeStatus").textContent="@"+active.username+" · "+(active.online&&active.presence!=="busy"&&active.presence!=="invisible"?(labels[active.presence]||"Disponível"):"Offline");const activeState=!active.online||active.presence==="busy"||active.presence==="invisible"?"offline":(active.presence||"available");$("activeAvatarWrap").dataset.presence=activeState;}}if(activeGroup){activeGroupMembers=activeGroupMembers.map(member=>{const contact=contacts.find(item=>item.username.toLowerCase()===member.username.toLowerCase());return {...member,online:member.id===me.id||!!contact?.online,presence:member.id===me.id?(me.presence||"available"):(contact?.presence||"offline")};});renderGroupRoster();}renderContacts();$("connectionStatus").textContent="Conectado ao ANITOPE NETWORK";const onlineCount=contacts.filter(c=>c.online).length;const onlineLabel=$("chatOnlineCount");if(onlineLabel)onlineLabel.textContent=String(onlineCount);}catch(err){$("connectionStatus").textContent="Desconectado";showNotice(err.message,true);}}
 $("contactSearch").addEventListener("input",renderContacts);
 $("backToChatContacts").addEventListener("click",()=>setMobileChatView("list"));
@@ -1259,7 +1265,7 @@ function setupMessengerWindow(){
  if(!shell||!bar)return;
  const desktop=()=>window.matchMedia("(min-width: 761px)").matches;
  let drag=null;
- function show(){shell.hidden=false;restore.classList.remove("is-visible");restore.setAttribute("aria-hidden","true");shell.classList.remove("is-minimized");if(!desktop())setMobileChatView("list");}
+ function show(){shell.hidden=false;restore.classList.remove("is-visible");restore.setAttribute("aria-hidden","true");shell.classList.remove("is-minimized");if(!desktop())setMobileChatView("list");void initializePrivateMessaging();}
  function hide(){shell.hidden=true;shell.classList.remove("is-maximized","is-minimized");restore.classList.remove("is-visible");restore.setAttribute("aria-hidden","true");drag=null;}
  function minimize(){shell.hidden=true;shell.classList.add("is-minimized");restore.classList.add("is-visible");restore.setAttribute("aria-hidden","false");drag=null;}
  function toggleMaximize(){
@@ -1304,7 +1310,47 @@ function setupMessengerWindow(){
   show();history.replaceState(null,"",location.pathname+location.hash);
  }
 }
-async function start(){try{const auth=await api("/api/auth/me");me=auth.user;if(typeof window.io==="function"){messengerSocket=window.io({withCredentials:true,transports:["websocket","polling"]});messengerSocket.on("chat:private:new",event=>{if(active&&[me.id,active.id].includes(event.senderId)&&[me.id,active.id].includes(event.recipientId))void refreshMessages();});messengerSocket.on("chat:group:new",event=>{if(activeGroup&&activeGroup.id===event.groupId)void refreshGroupMessages();});messengerSocket.on("connect_error",()=>{$("connectionStatus").textContent="Sincronização em reconexão";});messengerSocket.on("connect",()=>{$("connectionStatus").textContent="Conectado ao ANITOPE NETWORK";if(active)void refreshMessages();else if(activeGroup)void refreshGroupMessages();});}if(!me?.username)throw new Error("Entre em sua conta para usar o ANITOPE MSN.");renderOwnMsnProfile();await refreshContacts();setupMsnSidebar();setupGroupComposerTools();contactTimer=setInterval(refreshContacts,10000);await refreshGroups();groupTimer=setInterval(refreshGroups,15000);try{if(!crypto.subtle||!indexedDB)throw new Error("Este navegador não oferece os recursos necessários para criptografia segura.");const mine=await api("/api/chat/keys/me");identity=await getIdentity(mine.publicKey?{publicKey:mine.publicKey,signingPublicKey:mine.signingPublicKey,fingerprint:mine.fingerprint}:null);await ensureAccountVault(identity);setupDeviceControls();void archiveAllAccountHistory().catch(error=>showNotice("A preparação do arquivo EDWARD será retomada: "+error.message,true));if(activeGroup)await openGroup(activeGroup);}catch(keyError){identity=null;showNotice("A Sala Global continua disponível. Recursos de conversas privadas E2EE indisponíveis: "+keyError.message,true);}pollTimer=setInterval(()=>{void retryPendingArchive();if(active)refreshMessages();else if(activeGroup)refreshGroupMessages();else if(activeGlobal)refreshGlobalRoom();},2500);}catch(err){showNotice(err.message,true);$("connectionStatus").textContent="Mensagens não disponíveis";}}
+async function initializePrivateMessaging(){
+ await messengerReady;
+ if(identity?.deviceId&&identity?.archiveKey)return identity;
+ if(privateMessagingInit)return privateMessagingInit;
+ privateMessagingInit=(async()=>{
+  try{
+   if(!crypto.subtle||!indexedDB)throw new Error("Este navegador não oferece os recursos necessários para criptografia segura.");
+   const mine=await api("/api/chat/keys/me");
+   identity=await getIdentity(mine.publicKey?{publicKey:mine.publicKey,signingPublicKey:mine.signingPublicKey,fingerprint:mine.fingerprint}:null);
+   await ensureAccountVault(identity);
+   setupDeviceControls();
+   void archiveAllAccountHistory().catch(error=>showNotice("A preparação do arquivo EDWARD será retomada: "+error.message,true));
+   if(activeGroup)await openGroup(activeGroup);
+   return identity;
+  }catch(keyError){
+   identity=null;
+   showNotice("A Sala Global continua disponível. Recursos de conversas privadas E2EE indisponíveis: "+keyError.message,true);
+   return null;
+  }
+ })();
+ const result=await privateMessagingInit;
+ if(!result)privateMessagingInit=null;
+ return result;
+}
+async function start(){
+ try{
+  const auth=await api("/api/auth/me");me=auth.user;
+  if(typeof window.io==="function"){
+   messengerSocket=window.io({withCredentials:true,transports:["websocket","polling"]});
+   messengerSocket.on("chat:private:new",event=>{if(active&&[me.id,active.id].includes(event.senderId)&&[me.id,active.id].includes(event.recipientId))void refreshMessages();});
+   messengerSocket.on("chat:group:new",event=>{if(activeGroup&&activeGroup.id===event.groupId)void refreshGroupMessages();});
+   messengerSocket.on("connect_error",()=>{$("connectionStatus").textContent="Sincronização em reconexão";});
+   messengerSocket.on("connect",()=>{$("connectionStatus").textContent="Conectado ao ANITOPE NETWORK";if(active)void refreshMessages();else if(activeGroup)void refreshGroupMessages();});
+  }
+  if(!me?.username)throw new Error("Entre em sua conta para usar o ANITOPE MSN.");
+  renderOwnMsnProfile();await refreshContacts();setupMsnSidebar();setupGroupComposerTools();
+  contactTimer=setInterval(refreshContacts,10000);await refreshGroups();groupTimer=setInterval(refreshGroups,15000);
+  pollTimer=setInterval(()=>{void retryPendingArchive();if(active)refreshMessages();else if(activeGroup)refreshGroupMessages();else if(activeGlobal)refreshGlobalRoom();},2500);
+ }catch(err){showNotice(err.message,true);$("connectionStatus").textContent="Mensagens não disponíveis";}
+ finally{messengerReadyResolve?.();}
+}
 window.addEventListener("beforeunload",()=>{clearInterval(pollTimer);clearInterval(contactTimer);clearInterval(groupTimer);});
 start();
 })();
