@@ -68,7 +68,7 @@ function ensureMsnDialogStyles(){
  @media(max-width:520px){.msn-dialog-overlay{align-items:flex-end;padding:6px}.msn-dialog{width:100%;max-height:88vh}.msn-dialog-contact-list{grid-template-columns:1fr}}
  `;document.head.append(style);
 }
-function msnDialog(title,{description="",fields=[],confirmLabel="OK",danger=false}={}){
+function msnDialog(title,{description="",fields=[],confirmLabel="OK",cancelLabel="Cancelar",danger=false}={}){
  ensureMsnDialogStyles();
  return new Promise(resolve=>{
   const overlay=document.createElement("div");overlay.className="msn-dialog-overlay";
@@ -82,7 +82,7 @@ function msnDialog(title,{description="",fields=[],confirmLabel="OK",danger=fals
    const label=document.createElement("label");label.className="msn-dialog-field";const caption=document.createElement("span");caption.textContent=field.label;label.append(caption);
    const control=document.createElement(field.multiline?"textarea":"input");if(!field.multiline)control.type="text";control.value=field.value||"";control.maxLength=field.maxLength||500;control.required=!!field.required;control.placeholder=field.placeholder||"";control.autocomplete="off";label.append(control);form.append(label);controls.push({name:field.name,control});
   });
-  const actions=document.createElement("div");actions.className="msn-dialog-actions";const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancelar";const submit=document.createElement("button");submit.type="submit";submit.className="msn-dialog-primary";submit.textContent=confirmLabel;if(danger)submit.style.color="#8b0000";actions.append(cancel,submit);form.append(actions);dialog.append(bar,form);overlay.append(dialog);document.body.append(overlay);
+  const actions=document.createElement("div");actions.className="msn-dialog-actions";const cancel=document.createElement("button");cancel.type="button";cancel.textContent=cancelLabel;const submit=document.createElement("button");submit.type="submit";submit.className="msn-dialog-primary";submit.textContent=confirmLabel;if(danger)submit.style.color="#8b0000";actions.append(cancel,submit);form.append(actions);dialog.append(bar,form);overlay.append(dialog);document.body.append(overlay);
   let settled=false;const finish=value=>{if(settled)return;settled=true;document.removeEventListener("keydown",onKey);overlay.remove();resolve(value);};
   const onKey=event=>{if(event.key==="Escape"){event.preventDefault();finish(null);}else if(event.key==="Tab"){const items=[...dialog.querySelectorAll("button,input,textarea")].filter(item=>!item.disabled);if(!items.length)return;const first=items[0],last=items[items.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}};
   close.addEventListener("click",()=>finish(null));cancel.addEventListener("click",()=>finish(null));overlay.addEventListener("mousedown",event=>{if(event.target===overlay)finish(null);});
@@ -289,7 +289,8 @@ async function finishDevicePairing(saved){
    const wrapKey=await deriveDeviceTransferKey(saved.privateKey,transfer.ephemeralPublicKey,pairingId);
    const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(transfer.iv)},wrapKey,b64u.decode(transfer.ciphertext));
    const proof=JSON.parse(dec.decode(clear));
-   if(proof.version!==1||proof.pairingId!==pairingId||proof.nonce!==pairing.nonce)throw new Error("A confirmação criptográfica do pareamento não corresponde a esta solicitação.");
+   if(proof.version!==1||proof.pairingId!==pairingId||proof.nonce!==pairing.nonce||proof.importHistory!==(pairing.import_history===true))throw new Error("A confirmação criptográfica do pareamento não corresponde a esta solicitação.");
+   saved.importHistory=proof.importHistory===true;
    const expected=await fingerprint(saved.publicKey,saved.signingPublicKey);
    if(expected!==pairing.fingerprint)throw new Error("A identidade aprovada não corresponde às chaves locais deste navegador.");
    saved.deviceId=pairing.new_device_id;
@@ -305,7 +306,9 @@ async function finishDevicePairing(saved){
  delete saved.pendingPairingId;await keyStore("readwrite",s=>s.put(saved,"identity"));throw new Error("O pareamento não foi aprovado em cinco minutos. Recarregue o ANITOPE MSN para gerar um novo pedido.");
 }
 async function beginDevicePairing(saved){
- const created=await api("/api/chat/devices/pairings",{method:"POST",body:JSON.stringify({publicKey:saved.publicKey,signingPublicKey:saved.signingPublicKey,label:(navigator.userAgent||"Novo navegador").slice(0,70)})});
+ const choice=await msnDialog("Importar conversas da conta?",{description:"Ao escolher Sim, o dispositivo original preparará o histórico privado e dos grupos para este navegador. Ao escolher Não, o histórico anterior não será importado; novas mensagens continuarão disponíveis neste dispositivo.",confirmLabel:"Sim",cancelLabel:"Não"});
+ saved.importHistory=!!choice;
+ const created=await api("/api/chat/devices/pairings",{method:"POST",body:JSON.stringify({publicKey:saved.publicKey,signingPublicKey:saved.signingPublicKey,label:(navigator.userAgent||"Novo navegador").slice(0,70),importHistory:saved.importHistory})});
  saved.pendingPairingId=created.pairing.id;
  await keyStore("readwrite",s=>s.put(saved,"identity"));
  return finishDevicePairing(saved);
@@ -315,11 +318,11 @@ async function approvePendingDevice(pairing,deviceId){
  const ephemeralPublicKey=await crypto.subtle.exportKey("jwk",ephemeral.publicKey);
  const wrapKey=await deriveDeviceTransferKey(ephemeral.privateKey,pairing.public_jwk,pairing.id);
  const iv=crypto.getRandomValues(new Uint8Array(12));
- const proof={version:1,pairingId:pairing.id,nonce:pairing.nonce,approvedAt:new Date().toISOString()};
+ const proof={version:1,pairingId:pairing.id,nonce:pairing.nonce,importHistory:pairing.import_history===true,approvedAt:new Date().toISOString()};
  const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},wrapKey,enc.encode(JSON.stringify(proof)));
  const encryptedTransfer={version:1,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext)};
  const encryptedTransferHash=[...new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(stableJson(encryptedTransfer))))].map(v=>v.toString(16).padStart(2,"0")).join("");
- const document={action:"ANITOPE_MSN_DEVICE_PAIR_V1",userId:me.id,challengeId:pairing.id,nonce:pairing.nonce,publicKey:pairing.public_jwk,signingPublicKey:pairing.signing_jwk,fingerprint:pairing.fingerprint,label:pairing.label,expiresAt:new Date(pairing.expires_at).toISOString(),encryptedTransferHash};
+ const document={action:"ANITOPE_MSN_DEVICE_PAIR_V1",userId:me.id,challengeId:pairing.id,nonce:pairing.nonce,publicKey:pairing.public_jwk,signingPublicKey:pairing.signing_jwk,fingerprint:pairing.fingerprint,label:pairing.label,expiresAt:new Date(pairing.expires_at).toISOString(),importHistory:pairing.import_history===true,encryptedTransferHash};
  const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(stableJson(document))));
  await api("/api/chat/devices/pairings/"+encodeURIComponent(pairing.id)+"/approve",{method:"POST",body:JSON.stringify({deviceId,signature,encryptedTransfer})});
 }
@@ -338,19 +341,21 @@ async function manageChatDevices(){
    }
    return;
   }
-  const historyTargets=[];
+  const historyTargets=[];let declinedHistoryImport=false;
   for(const pairing of pending){
-   const answer=await msnDialog("Autorizar novo dispositivo?",{description:"Dispositivo: "+pairing.label+"\nFingerprint: "+pairing.fingerprint+"\n\nA solicitação expira em cinco minutos. Só aprove se você iniciou o pareamento no outro navegador.",confirmLabel:"Aprovar"});
+   const answer=await msnDialog("Autorizar novo dispositivo?",{description:"Dispositivo: "+pairing.label+"\nFingerprint: "+pairing.fingerprint+"\nImportar histórico: "+(pairing.import_history?"Sim":"Não")+"\n\nA solicitação expira em cinco minutos. Só aprove se você iniciou o pareamento no outro navegador.",confirmLabel:"Aprovar"});
    if(!answer)continue;
    await approvePendingDevice(pairing,identity.deviceId);
    const status=await api("/api/chat/devices/pairings/"+encodeURIComponent(pairing.id));
    showNotice("Dispositivo "+pairing.label+" autorizado. Iniciando a preparação do histórico privado...");
-   historyTargets.push({pairing,deviceId:status.pairing.new_device_id});
+   if(pairing.import_history===true)historyTargets.push({pairing,deviceId:status.pairing.new_device_id});
+   else declinedHistoryImport=true;
   }
   const refreshed=await api("/api/chat/devices");
   if(historyTargets.length){
    void (async()=>{for(const target of historyTargets)await syncAllHistoryToDevice(target.pairing,target.deviceId);})().catch(error=>showNotice("O pareamento foi concluído, mas a sincronização do histórico falhou: "+error.message,true));
-  }else if(!(refreshed.pendingPairings||[]).length)showNotice("Pareamentos pendentes concluídos.");
+  }else if(declinedHistoryImport)showNotice("Dispositivo autorizado. O histórico anterior não será importado, conforme a escolha feita no novo navegador.");
+  else if(!(refreshed.pendingPairings||[]).length)showNotice("Pareamentos pendentes concluídos.");
  }catch(error){showNotice(error.message,true);}
 }
 function setupDeviceControls(){

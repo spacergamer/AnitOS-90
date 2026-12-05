@@ -1362,7 +1362,7 @@ function registerAuthRoutes(app, express, db) {
           "FROM anitos_chat_devices WHERE user_id=$1 ORDER BY created_at ASC,device_id ASC",[req.user.id]
         ),
         db.query(
-          "SELECT id,label,fingerprint,nonce,expires_at,public_jwk,signing_jwk "+
+          "SELECT id,label,fingerprint,nonce,expires_at,public_jwk,signing_jwk,import_history "+
           "FROM anitos_chat_device_pairings WHERE user_id=$1 AND status='pending' AND expires_at>now() ORDER BY created_at ASC",[req.user.id]
         )
       ]);
@@ -1373,7 +1373,7 @@ function registerAuthRoutes(app, express, db) {
   app.post("/api/chat/devices/pairings",requireAuth,async(req,res)=>{
     const publicKey=req.body?.publicKey,signingKey=req.body?.signingPublicKey;
     const validPublicJwk=value=>isPlainObject(value)&&hasOnlyKeys(value,["kty","crv","x","y","ext","key_ops"])&&value.kty==="EC"&&value.crv==="P-256"&&typeof value.x==="string"&&typeof value.y==="string"&&value.d===undefined&&/^[A-Za-z0-9_-]{43}$/.test(value.x)&&/^[A-Za-z0-9_-]{43}$/.test(value.y);
-    if(!hasOnlyKeys(req.body,["publicKey","signingPublicKey","label"])||!validPublicJwk(publicKey)||!validPublicJwk(signingKey))return sendError(res,400,"As chaves públicas do novo dispositivo são inválidas.");
+    if(!hasOnlyKeys(req.body,["publicKey","signingPublicKey","label","importHistory"])||!validPublicJwk(publicKey)||!validPublicJwk(signingKey)||typeof req.body.importHistory!=="boolean")return sendError(res,400,"As chaves públicas do novo dispositivo são inválidas.");
     const label=typeof req.body.label==="string"?req.body.label.replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,80):"Novo dispositivo";
     try{
       const allowed=await consumeRateLimit(db,"chat:device-pair:"+req.user.id,5,60_000);
@@ -1385,8 +1385,8 @@ function registerAuthRoutes(app, express, db) {
       const id=crypto.randomUUID(),nonce=crypto.randomBytes(32).toString("base64url");
       const expiresAt=new Date(Date.now()+5*60_000);
       const saved=await db.query(
-        "INSERT INTO anitos_chat_device_pairings(id,user_id,public_jwk,signing_jwk,fingerprint,label,nonce,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,nonce,expires_at",
-        [id,req.user.id,JSON.stringify(publicKey),JSON.stringify(signingKey),fingerprint,label||"Novo dispositivo",nonce,expiresAt]
+        "INSERT INTO anitos_chat_device_pairings(id,user_id,public_jwk,signing_jwk,fingerprint,label,nonce,expires_at,import_history) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id,nonce,expires_at,import_history",
+        [id,req.user.id,JSON.stringify(publicKey),JSON.stringify(signingKey),fingerprint,label||"Novo dispositivo",nonce,expiresAt,req.body.importHistory]
       );
       return res.status(201).json({pairing:saved.rows[0],fingerprint,publicKey,signingPublicKey:signingKey});
     }catch(err){console.error("[chat] Falha ao iniciar pareamento:",err.message);return sendError(res,500,"Não foi possível iniciar o pareamento.");}
@@ -1395,7 +1395,7 @@ function registerAuthRoutes(app, express, db) {
   app.get("/api/chat/devices/pairings/:id",requireAuth,async(req,res)=>{
     try{
       const result=await db.query(
-        "SELECT id,status,label,fingerprint,nonce,expires_at,approved_at,new_device_id,encrypted_transfer,public_jwk,signing_jwk "+
+        "SELECT id,status,label,fingerprint,nonce,expires_at,approved_at,new_device_id,encrypted_transfer,public_jwk,signing_jwk,import_history "+
         "FROM anitos_chat_device_pairings WHERE id=$1 AND user_id=$2",[req.params.id,req.user.id]
       );
       if(!result.rows.length)return sendError(res,404,"Solicitação de pareamento não encontrada.");
@@ -1432,7 +1432,7 @@ function registerAuthRoutes(app, express, db) {
         const approver=approverResult.rows[0];
         if(!approver||approver.status!=="active"||!approver.signing_jwk){await client.query("ROLLBACK");return sendError(res,403,"Este dispositivo não está autorizado a aprovar pareamentos.");}
         const encryptedTransferHash=crypto.createHash("sha256").update(stableJson(transfer)).digest("hex");
-        const document={action:"ANITOPE_MSN_DEVICE_PAIR_V1",userId:req.user.id,challengeId:pairing.id,nonce:pairing.nonce,publicKey:pairing.public_jwk,signingPublicKey:pairing.signing_jwk,fingerprint:pairing.fingerprint,label:pairing.label,expiresAt:new Date(pairing.expires_at).toISOString(),encryptedTransferHash};
+        const document={action:"ANITOPE_MSN_DEVICE_PAIR_V1",userId:req.user.id,challengeId:pairing.id,nonce:pairing.nonce,publicKey:pairing.public_jwk,signingPublicKey:pairing.signing_jwk,fingerprint:pairing.fingerprint,label:pairing.label,expiresAt:new Date(pairing.expires_at).toISOString(),importHistory:pairing.import_history===true,encryptedTransferHash};
         const valid=verifyDeviceSignature(approver.signing_jwk,document,signature);
         if(!valid){await client.query("ROLLBACK");return sendError(res,403,"A assinatura do dispositivo aprovador é inválida.");}
         await client.query("SELECT id FROM anitos_users WHERE id=$1 FOR UPDATE",[req.user.id]);
@@ -1884,9 +1884,10 @@ function registerAuthRoutes(app, express, db) {
   });
   app.post("/api/chat/groups/:id/invitations",requireAuth,async(req,res)=>{
     const entries=req.body?.invitations;
-    const b64=value=>typeof value==="string"&&value.length>=16&&value.length<=30000&&/^[A-Za-z0-9_-]+$/.test(value);
+    const b64=value=>typeof value==="string"&&value.length>=16&&value.length<=100000&&/^[A-Za-z0-9_-]+$/.test(value);
     const validJwk=value=>isPlainObject(value)&&value.kty==="EC"&&value.crv==="P-256"&&typeof value.x==="string"&&typeof value.y==="string"&&value.d===undefined&&/^[A-Za-z0-9_-]{43}$/.test(value.x)&&/^[A-Za-z0-9_-]{43}$/.test(value.y);
-    const validPayload=p=>isPlainObject(p)&&hasOnlyKeys(p,["version","ephemeralPublicKey","iv","ciphertext","senderWrapIv","senderWrappedKey","recipientWrapIv","recipientWrappedKey","senderSignature"])&&p.version===1&&validJwk(p.ephemeralPublicKey)&&[p.iv,p.senderWrapIv,p.recipientWrapIv].every(v=>typeof v==="string"&&/^[A-Za-z0-9_-]{16}$/.test(v))&&[p.ciphertext,p.senderWrappedKey,p.recipientWrappedKey,p.senderSignature].every(b64);
+    const validRecipient=value=>isPlainObject(value)&&hasOnlyKeys(value,["userId","deviceId","wrapIv","wrappedKey"])&&typeof value.userId==="string"&&value.userId.length<=128&&typeof value.deviceId==="string"&&value.deviceId.length<=128&&typeof value.wrapIv==="string"&&/^[A-Za-z0-9_-]{16}$/.test(value.wrapIv)&&b64(value.wrappedKey);
+    const validPayload=p=>isPlainObject(p)&&hasOnlyKeys(p,["version","senderDeviceId","ephemeralPublicKey","iv","ciphertext","recipients","senderSignature"])&&p.version===3&&typeof p.senderDeviceId==="string"&&p.senderDeviceId.length>0&&p.senderDeviceId.length<=128&&validJwk(p.ephemeralPublicKey)&&typeof p.iv==="string"&&/^[A-Za-z0-9_-]{16}$/.test(p.iv)&&b64(p.ciphertext)&&b64(p.senderSignature)&&Array.isArray(p.recipients)&&p.recipients.length>=2&&p.recipients.length<=16&&p.recipients.every(validRecipient);
     if(!hasOnlyKeys(req.body,["invitations"])||!Array.isArray(entries)||entries.length<1||entries.length>5||!entries.every(e=>isPlainObject(e)&&hasOnlyKeys(e,["username","inviteId","payload"])&&typeof e.username==="string"&&e.username.trim().length<=32&&typeof e.inviteId==="string"&&/^[a-f0-9-]{36}$/i.test(e.inviteId)&&validPayload(e.payload)))return sendError(res,400,"Selecione até cinco contatos e envelopes criptografados válidos.");
     try{
       const groupResult=await db.query("SELECT g.id,g.name,g.owner_id,m.role FROM anitos_chat_groups g JOIN anitos_chat_group_members m ON m.group_id=g.id AND m.user_id=$2 WHERE g.id=$1",[req.params.id,req.user.id]);
@@ -1901,6 +1902,12 @@ function registerAuthRoutes(app, express, db) {
         if(!friendship||friendship.status!=="accepted")return sendError(res,403,"Só é possível convidar amigos.");
         const key=await db.query("SELECT 1 FROM anitos_chat_keys WHERE user_id=$1",[target.id]);
         if(!key.rows.length)return sendError(res,409,"Todos os convidados precisam ativar o ANITOPE MSN.");
+        const devices=await db.query("SELECT user_id,device_id,signing_jwk FROM anitos_chat_devices WHERE user_id=ANY($1::text[]) AND status='active' ORDER BY user_id,device_id",[[req.user.id,target.id]]);
+        const expected=devices.rows.map(row=>row.user_id+"|"+row.device_id).sort(),actual=entry.payload.recipients.map(row=>row.userId+"|"+row.deviceId).sort();
+        const sender=devices.rows.find(row=>row.user_id===req.user.id&&row.device_id===entry.payload.senderDeviceId);
+        if(!sender||!sender.signing_jwk||!devices.rows.some(row=>row.user_id===target.id)||new Set(actual).size!==actual.length||actual.join("\\n")!==expected.join("\\n"))return sendError(res,409,"Os destinatários EDWARD do convite não correspondem aos dispositivos ativos.");
+        const signedDocument={senderId:req.user.id,recipientId:target.id,version:entry.payload.version,senderDeviceId:entry.payload.senderDeviceId,ephemeralPublicKey:entry.payload.ephemeralPublicKey,iv:entry.payload.iv,ciphertext:entry.payload.ciphertext,recipients:entry.payload.recipients.slice().sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0))};
+        if(!verifyDeviceSignature(sender.signing_jwk,signedDocument,entry.payload.senderSignature))return sendError(res,403,"A assinatura EDWARD do convite é inválida.");
         const existing=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[group.id,target.id]);
         if(existing.rows.length)continue;
         const inviteId=entry.inviteId,messageId=crypto.randomUUID();

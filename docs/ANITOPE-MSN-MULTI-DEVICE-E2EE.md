@@ -80,3 +80,14 @@ A implementação EDWARD v3 adiciona envelopes individuais para cada dispositivo
 - O histórico anterior ao pareamento ainda depende de um dispositivo autorizado que consiga re-criptografar as chaves antigas. A chave de arquivo por conta e a importação confirmada Sim/Não ainda não foram implementadas.
 - A sincronização multi-dispositivo das novas mensagens passa a ser direta: cada mensagem v3 já inclui envelopes para todos os dispositivos ativos conhecidos no instante do envio.
 - O corpo em texto claro existe transitoriamente na memória/DOM do dispositivo enquanto o usuário escreve ou lê. O servidor recebe e persiste somente o payload cifrado.
+
+
+## EDWARD — explicit history import choice
+
+When a browser creates a new device-pairing request, it now asks **“Importar conversas da conta?”** with explicit **Sim** and **Não** choices. The preference is stored with the pairing request and included in the existing signed approval document and encrypted pairing proof, preventing the approving device from silently changing the choice.
+
+- **Sim:** after approval, the authorized original device prepares the encrypted history envelopes for that new device, including private conversations and groups.
+- **Não:** the device is authorized without importing previous history. It still receives new messages addressed to all active devices after pairing.
+- Closing or dismissing the prompt is treated as **Não**.
+
+This step uses the existing source-device-assisted history rewrapping. It does not yet provide a standalone account archive key or recovery when every authorized device is lost; those remain separate EDWARD work items.
