@@ -1520,11 +1520,11 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/chat/account-vault/password-wraps",requireAuth,async(req,res)=>{
-    const {deviceId,wraps,signature}=req.body||{};
+    const {deviceId,wraps,recoveryProof,signature}=req.body||{};
     const valid=Array.isArray(wraps)&&wraps.length>=1&&wraps.length<=MAX_RECOVERY_EPOCHS&&
       wraps.every(item=>isPlainObject(item)&&hasOnlyKeys(item,["keyVersion","recoveryWrap"])&&Number.isSafeInteger(item.keyVersion)&&item.keyVersion>0&&isRecoveryWrap(item.recoveryWrap)&&item.recoveryWrap.kdf==="ACCOUNT-PASSWORD-PBKDF2-SHA256")&&
       new Set(wraps.map(item=>item.keyVersion)).size===wraps.length;
-    if(!hasOnlyKeys(req.body,["deviceId","wraps","signature"])||typeof deviceId!=="string"||!deviceId||deviceId.length>128||!valid||typeof signature!=="string"||!/^([A-Za-z0-9_-]{80,100})$/.test(signature))
+    if(!hasOnlyKeys(req.body,["deviceId","wraps","recoveryProof","signature"])||typeof deviceId!=="string"||!deviceId||deviceId.length>128||!valid||typeof recoveryProof!=="string"||! /^[A-Za-z0-9_-]{43}$/.test(recoveryProof)||typeof signature!=="string"||!/^([A-Za-z0-9_-]{80,100})$/.test(signature))
       return sendError(res,400,"Os novos envelopes de senha do Account Vault são inválidos.");
     try{
       const client=await db.connect();
@@ -1533,10 +1533,13 @@ function registerAuthRoutes(app, express, db) {
         await client.query("SELECT id FROM anitos_users WHERE id=$1 FOR UPDATE",[req.user.id]);
         const signer=await client.query("SELECT signing_jwk,status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 FOR SHARE",[req.user.id,deviceId]);
         if(!signer.rows[0]||signer.rows[0].status!=="active"||!signer.rows[0].signing_jwk){await client.query("ROLLBACK");return sendError(res,403,"O dispositivo solicitante não está ativo.");}
+        const vault=await client.query("SELECT recovery_verifier FROM anitos_chat_account_vaults WHERE user_id=$1 FOR UPDATE",[req.user.id]);
+        const storedProof=Buffer.from(vault.rows[0]?.recovery_verifier||"","base64url"),providedProof=Buffer.from(recoveryProof,"base64url");
+        if(!storedProof.length||storedProof.length!==providedProof.length||!crypto.timingSafeEqual(storedProof,providedProof)){await client.query("ROLLBACK");return sendError(res,403,"A prova da chave atual do Vault é inválida.");}
         const existing=await client.query("SELECT key_version FROM anitos_chat_account_vault_key_versions WHERE user_id=$1 ORDER BY key_version FOR UPDATE",[req.user.id]);
         const expected=existing.rows.map(row=>row.key_version),provided=wraps.map(item=>item.keyVersion).sort((a,b)=>a-b);
         if(expected.length!==provided.length||expected.some((value,index)=>value!==provided[index])){await client.query("ROLLBACK");return sendError(res,409,"A migração precisa incluir todas as épocas existentes do Vault.");}
-        const document={action:"ANITOPE_ACCOUNT_VAULT_PASSWORD_MIGRATE_V1",userId:req.user.id,deviceId,wraps:wraps.slice().sort((a,b)=>a.keyVersion-b.keyVersion)};
+        const document={action:"ANITOPE_ACCOUNT_VAULT_PASSWORD_MIGRATE_V1",userId:req.user.id,deviceId,wraps:wraps.slice().sort((a,b)=>a.keyVersion-b.keyVersion),recoveryProof};
         if(!verifyVaultSignature(signer.rows[0].signing_jwk,document,signature)){await client.query("ROLLBACK");return sendError(res,403,"A assinatura da migração de recuperação é inválida.");}
         for(const item of wraps)await client.query("UPDATE anitos_chat_account_vault_key_versions SET recovery_wrap=$3 WHERE user_id=$1 AND key_version=$2",[req.user.id,item.keyVersion,JSON.stringify(item.recoveryWrap)]);
         await client.query("COMMIT");
