@@ -6,6 +6,7 @@ const {stableJson,verifyDeviceSignature}=require("../lib/anitope-device-crypto")
 const auth=fs.readFileSync("auth.js","utf8");
 const migration=fs.readFileSync("migrations/20261204_anitope_msn_multi_device.sql","utf8");
 const protocol=fs.readFileSync("docs/ANITOPE-MSN-MULTI-DEVICE-E2EE.md","utf8");
+const client=fs.readFileSync("public/chat.js","utf8");
 
 for(const route of [
   'app.get("/api/chat/devices"',
@@ -20,6 +21,20 @@ for(const route of [
   'app.post("/api/chat/device-envelopes/groups/:groupId"',
   'app.get("/api/chat/device-envelopes/groups/:groupId/:deviceId"'
 ]) assert.ok(auth.includes(route), "Missing device endpoint: "+route);
+
+for(const clientFlow of [
+  "function stableJson(value)",
+  "async function deriveDeviceTransferKey",
+  "async function createLocalDeviceIdentity",
+  "async function finishDevicePairing",
+  "async function beginDevicePairing",
+  "async function approvePendingDevice",
+  "async function manageChatDevices",
+  "function setupDeviceControls",
+  "pendingPairingId",
+  "ANITOPE MSN DEVICE TRANSFER V1",
+  "setupDeviceControls();"
+]) assert.ok(client.includes(clientFlow), "Missing client multi-device flow: "+clientFlow);
 
 for(const invariant of [
   "ANITOPE_MSN_DEVICE_PAIR_V1",
