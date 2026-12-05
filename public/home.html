@@ -2256,7 +2256,7 @@ function renderAboutMe(){
   if(visibleRows.length)host.append(table);else{const p=document.createElement("p");p.className="about-empty";p.textContent="Preencha as informações do seu perfil.";host.append(p);}
   $("aboutBio").innerHTML=d.biography||"Nenhuma biografia adicionada.";
   const extra=[d.country?"Nacionalidade: "+d.country:"",d.gender&&d.gender!=="Não exibir"?"Gênero: "+d.gender:"",d.profession?"Profissão: "+d.profession:d.sector?"Setor: "+d.sector:""].filter(Boolean);
-  $("profileExtra").textContent=extra.join("\\n");
+  $("profileExtra").textContent=extra.join("\n");
 }
 function updateConditionalProfileFields(){
   $("profileChildrenCountRow").hidden=$("profileChildrenVisibility").value!=="visible";
