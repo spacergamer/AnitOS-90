@@ -33,6 +33,6 @@ assert.match(server, /app\.get\("\/notifications"[^\n]*\/mailbox/);
 assert.match(campaignPage, /tab=sheet/);
 assert.match(room, /get\("tab"\)==="sheet"\?"sheet":"data"/);
 assert.match(campaignPage, /class="mobile-app-nav"/);
-assert.match(campaignPage, /href="\\/chat" aria-label="Abrir bate-papo"/);
+assert.ok(campaignPage.includes('href="/chat" aria-label="Abrir bate-papo"'));
 
 console.log("Global navigation and campaigns page tests passed.");
