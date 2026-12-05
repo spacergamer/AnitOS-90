@@ -1,0 +1,17 @@
+"use strict";
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const auth=fs.readFileSync("auth.js","utf8");
+const legacyGroups=fs.readFileSync("migrations/20261118_anitope_msn_groups.sql","utf8");
+const multiDevice=fs.readFileSync("migrations/20261204_anitope_msn_multi_device.sql","utf8");
+const repair=fs.readFileSync("migrations/20261205_anitope_msn_group_messages_repair.sql","utf8");
+
+const createGroupMessages="CREATE TABLE IF NOT EXISTS anitos_chat_group_messages";
+const groupEnvelopeReference="REFERENCES anitos_chat_group_messages(id)";
+assert.ok(legacyGroups.includes(createGroupMessages),"The original group migration must create the group-message table");
+assert.ok(multiDevice.includes(createGroupMessages),"The multi-device migration must repair the prerequisite table before adding its FK");
+assert.ok(multiDevice.indexOf(createGroupMessages)<multiDevice.indexOf(groupEnvelopeReference),"The group-message table must be created before the envelope FK");
+assert.ok(repair.includes(createGroupMessages),"A later repair migration must heal databases with a stale migration ledger");
+assert.ok(repair.includes("anitos_chat_group_messages_history_idx"),"The repair migration must restore the history index");
+assert.ok(auth.includes('filter(name=>/^\\d+_.+\\.sql$/.test(name)).sort()'),"Startup must apply numbered migrations in lexical order");
+console.log("Database migration dependency checks passed.");
