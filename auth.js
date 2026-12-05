@@ -1,6 +1,6 @@
 const crypto = require("node:crypto");
 const {stableJson,verifyDeviceSignature} = require("./lib/anitope-device-crypto");
-const {isDeviceEnvelope,isRecoveryWrap,isP256PublicJwk,verifyVaultSignature,vaultMutationDocument} = require("./lib/anitope-account-vault");
+const {MAX_RECOVERY_EPOCHS,isDeviceEnvelope,isRecoveryWrap,isP256PublicJwk,verifyVaultSignature,vaultMutationDocument} = require("./lib/anitope-account-vault");
 const sanitizeHtml = require("sanitize-html");
 const {promisify} = require("node:util");
 const {createSecurityAuditor} = require("./security-audit");
@@ -1544,7 +1544,7 @@ function registerAuthRoutes(app, express, db) {
   app.post("/api/chat/account-vault/recover-device",requireAuth,async(req,res)=>{
     const {deviceId,publicKey,signingPublicKey,label,fingerprint,expectedKeyVersion,keyVersion,recoveryProof,nextRecoveryProof,recoveryWrap,deviceEnvelopes,signature}=req.body||{};
     const validLabel=typeof label==="string"&&label.length>=1&&label.length<=80;
-    const validEntries=Array.isArray(deviceEnvelopes)&&deviceEnvelopes.length>=1&&deviceEnvelopes.length<=128&&deviceEnvelopes.every(item=>isPlainObject(item)&&hasOnlyKeys(item,["keyVersion","envelope"])&&Number.isSafeInteger(item.keyVersion)&&item.keyVersion>0&&isDeviceEnvelope(item.envelope))&&new Set(deviceEnvelopes.map(item=>item.keyVersion)).size===deviceEnvelopes.length;
+    const validEntries=Array.isArray(deviceEnvelopes)&&deviceEnvelopes.length>=1&&deviceEnvelopes.length<=MAX_RECOVERY_EPOCHS&&deviceEnvelopes.every(item=>isPlainObject(item)&&hasOnlyKeys(item,["keyVersion","envelope"])&&Number.isSafeInteger(item.keyVersion)&&item.keyVersion>0&&isDeviceEnvelope(item.envelope))&&new Set(deviceEnvelopes.map(item=>item.keyVersion)).size===deviceEnvelopes.length;
     if(!hasOnlyKeys(req.body,["deviceId","publicKey","signingPublicKey","label","fingerprint","expectedKeyVersion","keyVersion","recoveryProof","nextRecoveryProof","recoveryWrap","deviceEnvelopes","signature"])||
       typeof deviceId!=="string"||!deviceId||deviceId.length>128||!isP256PublicJwk(publicKey)||!isP256PublicJwk(signingPublicKey)||
       !validLabel||typeof fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(fingerprint)||
@@ -1568,6 +1568,7 @@ function registerAuthRoutes(app, express, db) {
         const stored=Buffer.from(vault.rows[0].recovery_verifier,"base64url"),provided=Buffer.from(recoveryProof,"base64url");
         if(stored.length!==provided.length||!crypto.timingSafeEqual(stored,provided)){await client.query("ROLLBACK");return sendError(res,403,"O código de recuperação não foi validado.");}
         const versions=await client.query("SELECT key_version FROM anitos_chat_account_vault_key_versions WHERE user_id=$1 ORDER BY key_version",[req.user.id]);
+        if(versions.rows.length>=MAX_RECOVERY_EPOCHS){await client.query("ROLLBACK");return sendError(res,409,"O Vault atingiu o limite seguro de épocas recuperáveis. É necessária uma migração de formato antes de novas rotações.");}
         const expectedVersions=[...versions.rows.map(row=>row.key_version),keyVersion].sort((a,b)=>a-b);
         const suppliedVersions=deviceEnvelopes.map(item=>item.keyVersion).sort((a,b)=>a-b);
         if(expectedVersions.length!==suppliedVersions.length||expectedVersions.some((value,index)=>value!==suppliedVersions[index])){await client.query("ROLLBACK");return sendError(res,409,"A recuperação precisa incluir envelopes para todas as épocas do arquivo.");}
@@ -1633,6 +1634,8 @@ function registerAuthRoutes(app, express, db) {
         if(!vault.rows[0]||vault.rows[0].current_key_version!==expectedKeyVersion){await client.query("ROLLBACK");return sendError(res,409,"A versão do Vault mudou. Recarregue e tente novamente.");}
         const storedRecovery=Buffer.from(vault.rows[0].recovery_verifier||"","base64url"),providedRecovery=Buffer.from(previousRecoveryProof,"base64url");
         if(!storedRecovery.length||storedRecovery.length!==providedRecovery.length||!crypto.timingSafeEqual(storedRecovery,providedRecovery)){await client.query("ROLLBACK");return sendError(res,403,"A prova da chave de recuperação atual é inválida.");}
+        const epochCount=await client.query("SELECT COUNT(*)::int AS count FROM anitos_chat_account_vault_key_versions WHERE user_id=$1",[req.user.id]);
+        if(Number(epochCount.rows[0]?.count||0)>=MAX_RECOVERY_EPOCHS){await client.query("ROLLBACK");return sendError(res,409,"O Vault atingiu o limite seguro de épocas recuperáveis. É necessária uma migração de formato antes de novas rotações.");}
         const signer=await client.query("SELECT signing_jwk,status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 FOR SHARE",[req.user.id,deviceId]);
         if(!signer.rows[0]||signer.rows[0].status!=="active"||!signer.rows[0].signing_jwk){await client.query("ROLLBACK");return sendError(res,403,"O dispositivo solicitante não está ativo.");}
         const active=await client.query("SELECT device_id FROM anitos_chat_devices WHERE user_id=$1 AND status='active' ORDER BY device_id",[req.user.id]);
@@ -1695,8 +1698,14 @@ function registerAuthRoutes(app, express, db) {
       const signature=typeof req.query.signature==="string"?req.query.signature:"";
       const readDocument={action:"ANITOPE_ACCOUNT_VAULT_ARCHIVE_READ_PRIVATE_V1",userId:req.user.id,deviceId:req.params.deviceId,conversationUserId:target.id};
       if(!verifyDeviceSignature(device.rows[0].signing_jwk,readDocument,signature))return sendError(res,403,"A assinatura de leitura do arquivo privado é inválida.");
-      const result=await db.query("SELECT e.message_id,e.key_version,e.envelope FROM anitos_chat_message_archive_envelopes e JOIN anitos_chat_messages m ON m.id=e.message_id WHERE e.user_id=$1 AND ((m.sender_id=$1 AND m.recipient_id=$2) OR (m.sender_id=$2 AND m.recipient_id=$1)) AND ($4::boolean=true OR m.created_at>=$3) ORDER BY m.created_at ASC,e.key_version ASC",[req.user.id,target.id,device.rows[0].created_at,device.rows[0].history_import_enabled]);
-      return res.json({envelopes:result.rows});
+      const limit=Math.min(500,Math.max(1,Number.parseInt(req.query.limit,10)||200));
+      const beforeAt=typeof req.query.beforeAt==="string"?req.query.beforeAt:null;
+      const beforeId=typeof req.query.beforeId==="string"?req.query.beforeId:null;
+      const beforeVersion=Number.parseInt(req.query.beforeVersion,10)||0;
+      if((beforeAt&&!Number.isFinite(Date.parse(beforeAt)))||(beforeAt&&(!beforeId||beforeId.length>128||beforeVersion<1))||(!beforeAt&&(beforeId||beforeVersion)))return sendError(res,400,"O cursor do arquivo privado é inválido.");
+      const result=await db.query("SELECT e.message_id,e.key_version,e.envelope,m.created_at FROM anitos_chat_message_archive_envelopes e JOIN anitos_chat_messages m ON m.id=e.message_id WHERE e.user_id=$1 AND ((m.sender_id=$1 AND m.recipient_id=$2) OR (m.sender_id=$2 AND m.recipient_id=$1)) AND ($4::boolean=true OR m.created_at>=$3) AND ($5::timestamptz IS NULL OR (m.created_at,e.message_id,e.key_version)>($5::timestamptz,$6::text,$7::int)) ORDER BY m.created_at ASC,e.message_id ASC,e.key_version ASC LIMIT $8",[req.user.id,target.id,device.rows[0].created_at,device.rows[0].history_import_enabled,beforeAt,beforeId,beforeVersion,limit+1]);
+      const hasMore=result.rows.length>limit,rows=hasMore?result.rows.slice(0,limit):result.rows,last=rows[rows.length-1];
+      return res.json({envelopes:rows.map(({message_id,key_version,envelope})=>({message_id,key_version,envelope})),hasMore,nextCursor:hasMore&&last?{beforeAt:last.created_at,beforeId:last.message_id,beforeVersion:last.key_version}:null});
     }catch(err){console.error("[chat] Falha ao carregar arquivo privado:",err.message);return sendError(res,500,"Não foi possível carregar o arquivo privado.");}
   });
 
@@ -1742,8 +1751,14 @@ function registerAuthRoutes(app, express, db) {
       const signature=typeof req.query.signature==="string"?req.query.signature:"";
       const readDocument={action:"ANITOPE_ACCOUNT_VAULT_ARCHIVE_READ_GROUP_V1",userId:req.user.id,deviceId:req.params.deviceId,groupId:req.params.groupId};
       if(!verifyDeviceSignature(device.rows[0].signing_jwk,readDocument,signature))return sendError(res,403,"A assinatura de leitura do arquivo do grupo é inválida.");
-      const result=await db.query("SELECT e.message_id,e.key_version,e.envelope FROM anitos_chat_group_message_archive_envelopes e JOIN anitos_chat_group_messages m ON m.id=e.message_id WHERE e.user_id=$1 AND m.group_id=$2 AND ($4::boolean=true OR m.created_at>=$3) ORDER BY m.created_at ASC,e.key_version ASC",[req.user.id,req.params.groupId,device.rows[0].created_at,device.rows[0].history_import_enabled]);
-      return res.json({envelopes:result.rows});
+      const limit=Math.min(500,Math.max(1,Number.parseInt(req.query.limit,10)||200));
+      const beforeAt=typeof req.query.beforeAt==="string"?req.query.beforeAt:null;
+      const beforeId=typeof req.query.beforeId==="string"?req.query.beforeId:null;
+      const beforeVersion=Number.parseInt(req.query.beforeVersion,10)||0;
+      if((beforeAt&&!Number.isFinite(Date.parse(beforeAt)))||(beforeAt&&(!beforeId||beforeId.length>128||beforeVersion<1))||(!beforeAt&&(beforeId||beforeVersion)))return sendError(res,400,"O cursor do arquivo de grupo é inválido.");
+      const result=await db.query("SELECT e.message_id,e.key_version,e.envelope,m.created_at FROM anitos_chat_group_message_archive_envelopes e JOIN anitos_chat_group_messages m ON m.id=e.message_id WHERE e.user_id=$1 AND m.group_id=$2 AND ($4::boolean=true OR m.created_at>=$3) AND ($5::timestamptz IS NULL OR (m.created_at,e.message_id,e.key_version)>($5::timestamptz,$6::text,$7::int)) ORDER BY m.created_at ASC,e.message_id ASC,e.key_version ASC LIMIT $8",[req.user.id,req.params.groupId,device.rows[0].created_at,device.rows[0].history_import_enabled,beforeAt,beforeId,beforeVersion,limit+1]);
+      const hasMore=result.rows.length>limit,rows=hasMore?result.rows.slice(0,limit):result.rows,last=rows[rows.length-1];
+      return res.json({envelopes:rows.map(({message_id,key_version,envelope})=>({message_id,key_version,envelope})),hasMore,nextCursor:hasMore&&last?{beforeAt:last.created_at,beforeId:last.message_id,beforeVersion:last.key_version}:null});
     }catch(err){console.error("[chat] Falha ao carregar arquivo de grupo:",err.message);return sendError(res,500,"Não foi possível carregar o arquivo do grupo.");}
   });
 

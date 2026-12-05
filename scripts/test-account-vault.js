@@ -4,9 +4,10 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const {
   stableJson, isP256PublicJwk, isDeviceEnvelope, isRecoveryWrap,
-  verifyVaultSignature, vaultMutationDocument
+  verifyVaultSignature, vaultMutationDocument, MAX_RECOVERY_EPOCHS
 } = require("../lib/anitope-account-vault");
 
+assert.equal(MAX_RECOVERY_EPOCHS, 512, "Recovery must support a bounded, documented epoch ceiling");
 const migration = fs.readFileSync("migrations/20261205_anitope_account_vault.sql", "utf8");
 for (const table of [
   "anitos_chat_account_vaults",
@@ -69,6 +70,9 @@ assert.ok(auth.includes("ANITOPE_ACCOUNT_VAULT_ARCHIVE_READ_PRIVATE_V1")&&auth.i
 assert.ok(client.includes("ANITOPE_ACCOUNT_VAULT_ARCHIVE_READ_PRIVATE_V1")&&client.includes("ANITOPE_ACCOUNT_VAULT_ARCHIVE_READ_GROUP_V1"), "Clients must sign archive reads with their device key");
 assert.ok(auth.includes("history_import_enabled"), "Archive history access must honor per-device import consent");
 assert.ok(auth.includes("Este dispositivo recusou a importação do histórico"), "History rewrapping must enforce explicit opt-in");
+assert.ok(auth.includes("MAX_RECOVERY_EPOCHS") && auth.includes("atingiu o limite seguro de épocas recuperáveis"), "Rotation must stop before recovery becomes impossible");
+assert.ok(auth.includes("beforeVersion") && auth.includes("nextCursor") && auth.includes("LIMIT $8"), "Archive reads must use stable keyset pagination");
+assert.ok(client.includes("async function fetchAccountArchivePages") && client.includes("beforeVersion"), "Clients must consume every archive page");
 assert.ok(auth.includes("recovery_verifier"), "Recovery enrollment must validate possession of the archive key");
 assert.ok(auth.includes("verifyVaultSignature"), "Vault mutations must verify device signatures");
 assert.ok(auth.includes("Os envelopes não correspondem exatamente aos dispositivos que permanecerão ativos"), "Rotation must cover every remaining active device");
