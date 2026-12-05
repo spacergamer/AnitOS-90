@@ -1,6 +1,6 @@
 const crypto = require("node:crypto");
 const {stableJson,verifyDeviceSignature} = require("./lib/anitope-device-crypto");
-const {isDeviceEnvelope,isRecoveryWrap,verifyVaultSignature,vaultMutationDocument} = require("./lib/anitope-account-vault");
+const {isDeviceEnvelope,isRecoveryWrap,isP256PublicJwk,verifyVaultSignature,vaultMutationDocument} = require("./lib/anitope-account-vault");
 const sanitizeHtml = require("sanitize-html");
 const {promisify} = require("node:util");
 const {createSecurityAuditor} = require("./security-audit");
@@ -1506,10 +1506,11 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/chat/account-vault/bootstrap",requireAuth,async(req,res)=>{
-    const {deviceId,keyVersion,recoveryWrap,deviceEnvelope,signature}=req.body||{};
-    if(!hasOnlyKeys(req.body,["deviceId","keyVersion","recoveryWrap","deviceEnvelope","signature"])||
+    const {deviceId,keyVersion,recoveryWrap,deviceEnvelope,recoveryProof,signature}=req.body||{};
+    if(!hasOnlyKeys(req.body,["deviceId","keyVersion","recoveryWrap","deviceEnvelope","recoveryProof","signature"])||
       typeof deviceId!=="string"||!deviceId||deviceId.length>128||keyVersion!==1||
       !isRecoveryWrap(recoveryWrap)||!isDeviceEnvelope(deviceEnvelope)||
+      typeof recoveryProof!=="string"||! /^[A-Za-z0-9_-]{43}$/.test(recoveryProof)||
       typeof signature!=="string"||!/^([A-Za-z0-9_-]{80,100})$/.test(signature))
       return sendError(res,400,"Os dados de inicialização do Account Vault são inválidos.");
     try{
@@ -1521,15 +1522,65 @@ function registerAuthRoutes(app, express, db) {
         if(!device.rows[0]||device.rows[0].status!=="active"||!device.rows[0].signing_jwk){await client.query("ROLLBACK");return sendError(res,403,"O dispositivo não está autorizado para inicializar o Vault.");}
         const exists=await client.query("SELECT current_key_version FROM anitos_chat_account_vaults WHERE user_id=$1 FOR UPDATE",[req.user.id]);
         if(exists.rows.length){await client.query("ROLLBACK");return sendError(res,409,"O Account Vault já foi inicializado.");}
-        const document={action:"ANITOPE_ACCOUNT_VAULT_BOOTSTRAP_V1",userId:req.user.id,deviceId,keyVersion,recoveryWrap,deviceEnvelope};
+        const document={action:"ANITOPE_ACCOUNT_VAULT_BOOTSTRAP_V1",userId:req.user.id,deviceId,keyVersion,recoveryWrap,deviceEnvelope,recoveryProof};
         if(!verifyVaultSignature(device.rows[0].signing_jwk,document,signature)){await client.query("ROLLBACK");return sendError(res,403,"A assinatura de inicialização do Vault é inválida.");}
-        await client.query("INSERT INTO anitos_chat_account_vaults(user_id,vault_version,current_key_version) VALUES($1,1,1)",[req.user.id]);
+        await client.query("INSERT INTO anitos_chat_account_vaults(user_id,vault_version,current_key_version,recovery_verifier) VALUES($1,1,1,$2)",[req.user.id,recoveryProof]);
         await client.query("INSERT INTO anitos_chat_account_vault_key_versions(user_id,key_version,recovery_wrap) VALUES($1,1,$2)",[req.user.id,JSON.stringify(recoveryWrap)]);
         await client.query("INSERT INTO anitos_chat_account_vault_device_envelopes(user_id,device_id,key_version,envelope) VALUES($1,$2,1,$3)",[req.user.id,deviceId,JSON.stringify(deviceEnvelope)]);
         await client.query("COMMIT");
         return res.json({created:true,keyVersion:1});
       }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
     }catch(err){console.error("[chat] Falha ao inicializar Account Vault:",err.message);return sendError(res,500,"Não foi possível inicializar o Account Vault.");}
+  });
+
+  app.get("/api/chat/account-vault/recovery",requireAuth,async(req,res)=>{
+    try{
+      const vault=await db.query("SELECT v.vault_version,v.current_key_version,k.key_version,k.recovery_wrap FROM anitos_chat_account_vaults v JOIN anitos_chat_account_vault_key_versions k ON k.user_id=v.user_id WHERE v.user_id=$1 ORDER BY k.key_version ASC",[req.user.id]);
+      if(!vault.rows.length)return sendError(res,404,"O Account Vault ainda não foi inicializado nesta conta.");
+      return res.json({exists:true,keyVersion:vault.rows[0].current_key_version,keyVersions:vault.rows.map(row=>({keyVersion:row.key_version,recoveryWrap:row.recovery_wrap}))});
+    }catch(err){console.error("[chat] Falha ao consultar recuperação do Vault:",err.message);return sendError(res,500,"Não foi possível consultar a recuperação do Vault.");}
+  });
+
+  app.post("/api/chat/account-vault/recover-device",requireAuth,async(req,res)=>{
+    const {deviceId,publicKey,signingPublicKey,label,fingerprint,expectedKeyVersion,keyVersion,recoveryProof,nextRecoveryProof,recoveryWrap,deviceEnvelopes,signature}=req.body||{};
+    const validLabel=typeof label==="string"&&label.length>=1&&label.length<=80;
+    const validEntries=Array.isArray(deviceEnvelopes)&&deviceEnvelopes.length>=1&&deviceEnvelopes.length<=32&&deviceEnvelopes.every(item=>isPlainObject(item)&&hasOnlyKeys(item,["keyVersion","envelope"])&&Number.isSafeInteger(item.keyVersion)&&item.keyVersion>0&&isDeviceEnvelope(item.envelope))&&new Set(deviceEnvelopes.map(item=>item.keyVersion)).size===deviceEnvelopes.length;
+    if(!hasOnlyKeys(req.body,["deviceId","publicKey","signingPublicKey","label","fingerprint","expectedKeyVersion","keyVersion","recoveryProof","nextRecoveryProof","recoveryWrap","deviceEnvelopes","signature"])||
+      typeof deviceId!=="string"||!deviceId||deviceId.length>128||!isP256PublicJwk(publicKey)||!isP256PublicJwk(signingPublicKey)||
+      !validLabel||typeof fingerprint!=="string"||!/^[a-f0-9]{64}$/.test(fingerprint)||
+      !Number.isSafeInteger(expectedKeyVersion)||expectedKeyVersion<1||keyVersion!==expectedKeyVersion+1||
+      typeof recoveryProof!=="string"||! /^[A-Za-z0-9_-]{43}$/.test(recoveryProof)||
+      typeof nextRecoveryProof!=="string"||! /^[A-Za-z0-9_-]{43}$/.test(nextRecoveryProof)||
+      !isRecoveryWrap(recoveryWrap)||!validEntries||
+      typeof signature!=="string"||!/^([A-Za-z0-9_-]{80,100})$/.test(signature))
+      return sendError(res,400,"Os dados de recuperação e cadastro do dispositivo são inválidos.");
+    try{
+      const client=await db.connect();
+      try{
+        await client.query("BEGIN");
+        await client.query("SELECT id FROM anitos_users WHERE id=$1 FOR UPDATE",[req.user.id]);
+        const vault=await client.query("SELECT current_key_version,recovery_verifier FROM anitos_chat_account_vaults WHERE user_id=$1 FOR UPDATE",[req.user.id]);
+        if(!vault.rows[0]||vault.rows[0].current_key_version!==expectedKeyVersion||!vault.rows[0].recovery_verifier){await client.query("ROLLBACK");return sendError(res,409,"A recuperação do Vault não está disponível ou a versão mudou.");}
+        const expectedFingerprint=crypto.createHash("sha256").update(Buffer.concat([Buffer.from(publicKey.x,"base64url"),Buffer.from(publicKey.y,"base64url"),Buffer.from(signingPublicKey.x,"base64url"),Buffer.from(signingPublicKey.y,"base64url")])).digest("hex");
+        if(expectedFingerprint!==fingerprint){await client.query("ROLLBACK");return sendError(res,400,"A fingerprint do novo dispositivo é inválida.");}
+        const stored=Buffer.from(vault.rows[0].recovery_verifier,"base64url"),provided=Buffer.from(recoveryProof,"base64url");
+        if(stored.length!==provided.length||!crypto.timingSafeEqual(stored,provided)){await client.query("ROLLBACK");return sendError(res,403,"O código de recuperação não foi validado.");}
+        const versions=await client.query("SELECT key_version FROM anitos_chat_account_vault_key_versions WHERE user_id=$1 ORDER BY key_version",[req.user.id]);
+        const expectedVersions=[...versions.rows.map(row=>row.key_version),keyVersion].sort((a,b)=>a-b);
+        const suppliedVersions=deviceEnvelopes.map(item=>item.keyVersion).sort((a,b)=>a-b);
+        if(expectedVersions.length!==suppliedVersions.length||expectedVersions.some((value,index)=>value!==suppliedVersions[index])){await client.query("ROLLBACK");return sendError(res,409,"A recuperação precisa incluir envelopes para todas as épocas do arquivo.");}
+        const document={action:"ANITOPE_ACCOUNT_VAULT_RECOVER_DEVICE_V1",userId:req.user.id,deviceId,publicKey,signingPublicKey,label,fingerprint,expectedKeyVersion,keyVersion,recoveryProof,nextRecoveryProof,recoveryWrap,deviceEnvelopes};
+        if(!verifyVaultSignature(signingPublicKey,document,signature)){await client.query("ROLLBACK");return sendError(res,403,"A assinatura de recuperação do novo dispositivo é inválida.");}
+        await client.query("UPDATE anitos_chat_devices SET status='revoked',revoked_at=now() WHERE user_id=$1 AND status='active'",[req.user.id]);
+        const inserted=await client.query("INSERT INTO anitos_chat_devices(user_id,device_id,label,public_jwk,signing_jwk,fingerprint) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(user_id,device_id) DO NOTHING RETURNING device_id",[req.user.id,deviceId,label,JSON.stringify(publicKey),JSON.stringify(signingPublicKey),fingerprint]);
+        if(!inserted.rows.length){await client.query("ROLLBACK");return sendError(res,409,"O novo dispositivo já está cadastrado.");}
+        await client.query("INSERT INTO anitos_chat_account_vault_key_versions(user_id,key_version,recovery_wrap) VALUES($1,$2,$3)",[req.user.id,keyVersion,JSON.stringify(recoveryWrap)]);
+        for(const item of deviceEnvelopes)await client.query("INSERT INTO anitos_chat_account_vault_device_envelopes(user_id,device_id,key_version,envelope) VALUES($1,$2,$3,$4)",[req.user.id,deviceId,item.keyVersion,JSON.stringify(item.envelope)]);
+        await client.query("UPDATE anitos_chat_account_vaults SET current_key_version=$2,recovery_verifier=$3,updated_at=now() WHERE user_id=$1",[req.user.id,keyVersion,nextRecoveryProof]);
+        await client.query("COMMIT");
+        return res.json({recovered:true,deviceId,keyVersion,revokedPreviousDevices:true});
+      }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+    }catch(err){console.error("[chat] Falha ao recuperar dispositivos do Vault:",err.message);return sendError(res,500,"Não foi possível recuperar a conta EDWARD.");}
   });
 
   app.post("/api/chat/account-vault/device-envelope",requireAuth,async(req,res)=>{
@@ -1558,14 +1609,14 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/chat/account-vault/rotate",requireAuth,async(req,res)=>{
-    const {deviceId,expectedKeyVersion,keyVersion,recoveryWrap,deviceEnvelopes,revokedDeviceId=null,signature}=req.body||{};
+    const {deviceId,expectedKeyVersion,keyVersion,recoveryWrap,deviceEnvelopes,revokedDeviceId=null,recoveryProof,signature}=req.body||{};
     const validEntries=Array.isArray(deviceEnvelopes)&&deviceEnvelopes.length>=1&&deviceEnvelopes.length<=8&&
       deviceEnvelopes.every(item=>isPlainObject(item)&&hasOnlyKeys(item,["deviceId","envelope"])&&typeof item.deviceId==="string"&&item.deviceId.length>0&&item.deviceId.length<=128&&isDeviceEnvelope(item.envelope))&&
       new Set(deviceEnvelopes.map(item=>item.deviceId)).size===deviceEnvelopes.length;
-    if(!hasOnlyKeys(req.body,["deviceId","expectedKeyVersion","keyVersion","recoveryWrap","deviceEnvelopes","revokedDeviceId","signature"])||
+    if(!hasOnlyKeys(req.body,["deviceId","expectedKeyVersion","keyVersion","recoveryWrap","deviceEnvelopes","revokedDeviceId","recoveryProof","signature"])||
       typeof deviceId!=="string"||!deviceId||deviceId.length>128||
       !Number.isSafeInteger(expectedKeyVersion)||expectedKeyVersion<1||keyVersion!==expectedKeyVersion+1||
-      !isRecoveryWrap(recoveryWrap)||!validEntries||
+      !isRecoveryWrap(recoveryWrap)||typeof recoveryProof!=="string"||! /^[A-Za-z0-9_-]{43}$/.test(recoveryProof)||!validEntries||
       (revokedDeviceId!==null&&(typeof revokedDeviceId!=="string"||!revokedDeviceId||revokedDeviceId.length>128||revokedDeviceId===deviceId))||
       typeof signature!=="string"||!/^([A-Za-z0-9_-]{80,100})$/.test(signature))
       return sendError(res,400,"Os dados de rotação do Account Vault são inválidos.");
@@ -1583,11 +1634,11 @@ function registerAuthRoutes(app, express, db) {
         const expected=active.rows.filter(row=>row.device_id!==revokedDeviceId).map(row=>row.device_id).sort();
         const supplied=deviceEnvelopes.map(item=>item.deviceId).sort();
         if(expected.length!==supplied.length||expected.some((id,index)=>id!==supplied[index])){await client.query("ROLLBACK");return sendError(res,409,"Os envelopes não correspondem exatamente aos dispositivos que permanecerão ativos.");}
-        const document=vaultMutationDocument({action:"ANITOPE_ACCOUNT_VAULT_ROTATE_V1",userId:req.user.id,deviceId,keyVersion,recoveryWrap,deviceEnvelopes,revokedDeviceId});
+        const document=vaultMutationDocument({action:"ANITOPE_ACCOUNT_VAULT_ROTATE_V1",userId:req.user.id,deviceId,keyVersion,recoveryWrap,deviceEnvelopes,revokedDeviceId,recoveryProof});
         if(!verifyVaultSignature(signer.rows[0].signing_jwk,document,signature)){await client.query("ROLLBACK");return sendError(res,403,"A assinatura da rotação do Vault é inválida.");}
         await client.query("INSERT INTO anitos_chat_account_vault_key_versions(user_id,key_version,recovery_wrap) VALUES($1,$2,$3)",[req.user.id,keyVersion,JSON.stringify(recoveryWrap)]);
         for(const item of deviceEnvelopes)await client.query("INSERT INTO anitos_chat_account_vault_device_envelopes(user_id,device_id,key_version,envelope) VALUES($1,$2,$3,$4)",[req.user.id,item.deviceId,keyVersion,JSON.stringify(item.envelope)]);
-        await client.query("UPDATE anitos_chat_account_vaults SET current_key_version=$2,updated_at=now() WHERE user_id=$1",[req.user.id,keyVersion]);
+        await client.query("UPDATE anitos_chat_account_vaults SET current_key_version=$2,recovery_verifier=$3,updated_at=now() WHERE user_id=$1",[req.user.id,keyVersion,recoveryProof]);
         if(revokedDeviceId)await client.query("UPDATE anitos_chat_devices SET status='revoked',revoked_at=now() WHERE user_id=$1 AND device_id=$2",[req.user.id,revokedDeviceId]);
         await client.query("COMMIT");
         return res.json({rotated:true,keyVersion,revoked:!!revokedDeviceId});
