@@ -512,14 +512,14 @@ async function revokeAccountVaultDevice(){
   if(b64u.encode(recovered)!==b64u.encode(localRaw))throw new Error("O código de recuperação não corresponde à chave de arquivo deste dispositivo.");
   const nextVersion=current.keyVersion+1,rawKey=crypto.getRandomValues(new Uint8Array(32));
   const recoveryWrap=await createVaultRecoveryWrap(rawKey,answer.recoveryCode.trim());
-  const recoveryProof=await accountVaultRecoveryProof(rawKey);
+  const recoveryProof=await accountVaultRecoveryProof(rawKey),previousRecoveryProof=await accountVaultRecoveryProof(localRaw);
   const remaining=(data.devices||[]).filter(item=>item.status==="active"&&item.device_id!==target.device_id);
   const deviceEnvelopes=[];
   for(const device of remaining)deviceEnvelopes.push({deviceId:device.device_id,envelope:await createVaultDeviceEnvelope(rawKey,device.public_jwk,me.id,nextVersion)});
   deviceEnvelopes.sort((a,b)=>a.deviceId.localeCompare(b.deviceId));
-  const document={action:"ANITOPE_ACCOUNT_VAULT_ROTATE_V1",userId:me.id,deviceId:identity.deviceId,keyVersion:nextVersion,recoveryWrap,deviceEnvelopes,revokedDeviceId:target.device_id,recoveryProof};
+  const document={action:"ANITOPE_ACCOUNT_VAULT_ROTATE_V1",userId:me.id,deviceId:identity.deviceId,keyVersion:nextVersion,recoveryWrap,deviceEnvelopes,revokedDeviceId:target.device_id,recoveryProof,previousRecoveryProof};
   const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(stableJson(document))));
-  await api("/api/chat/account-vault/rotate",{method:"POST",body:JSON.stringify({deviceId:identity.deviceId,expectedKeyVersion:current.keyVersion,keyVersion:nextVersion,recoveryWrap,deviceEnvelopes,revokedDeviceId:target.device_id,recoveryProof,signature})});
+  await api("/api/chat/account-vault/rotate",{method:"POST",body:JSON.stringify({deviceId:identity.deviceId,expectedKeyVersion:current.keyVersion,keyVersion:nextVersion,recoveryWrap,deviceEnvelopes,revokedDeviceId:target.device_id,recoveryProof,previousRecoveryProof,signature})});
   const newKey=await crypto.subtle.importKey("raw",rawKey,{name:"AES-GCM"},true,["encrypt","decrypt"]);
   const archiveKeys=new Map((identity.archiveKeys||[]).map(item=>[item.version,item.key]));
   archiveKeys.set(identity.archiveKeyVersion,identity.archiveKey);
