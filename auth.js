@@ -1371,9 +1371,13 @@ function registerAuthRoutes(app, express, db) {
   // ANITOPE MSN: registro e autorização criptográfica de dispositivos adicionais.
   app.get("/api/chat/devices",requireAuth,async(req,res)=>{
     try{
+      const currentDeviceId=typeof req.query.deviceId==="string"?req.query.deviceId:"";
+      if(currentDeviceId&&currentDeviceId.length<=128){
+        await db.query("UPDATE anitos_chat_devices SET last_seen_at=now(),last_ip=$3 WHERE user_id=$1 AND device_id=$2 AND status='active'",[req.user.id,currentDeviceId,String(req.ip||req.socket?.remoteAddress||"").slice(0,64)||null]);
+      }
       const [devices,pairings]=await Promise.all([
         db.query(
-          "SELECT device_id,label,public_jwk,signing_jwk,fingerprint,status,created_at,last_seen_at,revoked_at "+
+          "SELECT device_id,label,public_jwk,signing_jwk,fingerprint,status,created_at,last_seen_at,last_ip,revoked_at "+
           "FROM anitos_chat_devices WHERE user_id=$1 ORDER BY created_at ASC,device_id ASC",[req.user.id]
         ),
         db.query(
@@ -1415,6 +1419,9 @@ function registerAuthRoutes(app, express, db) {
       );
       if(!result.rows.length)return sendError(res,404,"Solicitação de pareamento não encontrada.");
       const pairing=result.rows[0];
+      if(pairing.status==="approved"&&pairing.new_device_id){
+        await db.query("UPDATE anitos_chat_devices SET last_seen_at=now(),last_ip=$3 WHERE user_id=$1 AND device_id=$2 AND status='active'",[req.user.id,pairing.new_device_id,String(req.ip||req.socket?.remoteAddress||"").slice(0,64)||null]);
+      }
       if(pairing.status==="pending"&&new Date(pairing.expires_at).getTime()<=Date.now()){
         await db.query("UPDATE anitos_chat_device_pairings SET status='expired' WHERE id=$1 AND status='pending'",[pairing.id]);
         pairing.status="expired";
@@ -1655,15 +1662,16 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/chat/account-vault/rotate",requireAuth,async(req,res)=>{
-    const {deviceId,expectedKeyVersion,keyVersion,recoveryWrap,deviceEnvelopes,revokedDeviceId=null,recoveryProof,previousRecoveryProof,signature}=req.body||{};
+    const {deviceId,expectedKeyVersion,keyVersion,recoveryWrap,deviceEnvelopes,recoveryProof,previousRecoveryProof,signature}=req.body||{};
+    const revokedDeviceIds=Array.isArray(req.body?.revokedDeviceIds)?req.body.revokedDeviceIds:[];
+    const validRevokedIds=revokedDeviceIds.length>=1&&revokedDeviceIds.length<=7&&revokedDeviceIds.every(id=>typeof id==="string"&&id.length>0&&id.length<=128&&id!==deviceId)&&new Set(revokedDeviceIds).size===revokedDeviceIds.length;
     const validEntries=Array.isArray(deviceEnvelopes)&&deviceEnvelopes.length>=1&&deviceEnvelopes.length<=8&&
       deviceEnvelopes.every(item=>isPlainObject(item)&&hasOnlyKeys(item,["deviceId","envelope"])&&typeof item.deviceId==="string"&&item.deviceId.length>0&&item.deviceId.length<=128&&isDeviceEnvelope(item.envelope))&&
       new Set(deviceEnvelopes.map(item=>item.deviceId)).size===deviceEnvelopes.length;
-    if(!hasOnlyKeys(req.body,["deviceId","expectedKeyVersion","keyVersion","recoveryWrap","deviceEnvelopes","revokedDeviceId","recoveryProof","previousRecoveryProof","signature"])||
+    if(!hasOnlyKeys(req.body,["deviceId","expectedKeyVersion","keyVersion","recoveryWrap","deviceEnvelopes","revokedDeviceIds","recoveryProof","previousRecoveryProof","signature"])||
       typeof deviceId!=="string"||!deviceId||deviceId.length>128||
       !Number.isSafeInteger(expectedKeyVersion)||expectedKeyVersion<1||keyVersion!==expectedKeyVersion+1||
-      !isRecoveryWrap(recoveryWrap)||typeof recoveryProof!=="string"||! /^[A-Za-z0-9_-]{43}$/.test(recoveryProof)||typeof previousRecoveryProof!=="string"||! /^[A-Za-z0-9_-]{43}$/.test(previousRecoveryProof)||!validEntries||
-      (revokedDeviceId!==null&&(typeof revokedDeviceId!=="string"||!revokedDeviceId||revokedDeviceId.length>128||revokedDeviceId===deviceId))||
+      !isRecoveryWrap(recoveryWrap)||typeof recoveryProof!=="string"||! /^[A-Za-z0-9_-]{43}$/.test(recoveryProof)||typeof previousRecoveryProof!=="string"||! /^[A-Za-z0-9_-]{43}$/.test(previousRecoveryProof)||!validEntries||!validRevokedIds||
       typeof signature!=="string"||!/^([A-Za-z0-9_-]{80,100})$/.test(signature))
       return sendError(res,400,"Os dados de rotação do Account Vault são inválidos.");
     try{
@@ -1682,18 +1690,19 @@ function registerAuthRoutes(app, express, db) {
         const signer=await client.query("SELECT signing_jwk,status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 FOR SHARE",[req.user.id,deviceId]);
         if(!signer.rows[0]||signer.rows[0].status!=="active"||!signer.rows[0].signing_jwk){await client.query("ROLLBACK");return sendError(res,403,"O dispositivo solicitante não está ativo.");}
         const active=await client.query("SELECT device_id FROM anitos_chat_devices WHERE user_id=$1 AND status='active' ORDER BY device_id",[req.user.id]);
-        if(revokedDeviceId&&!active.rows.some(row=>row.device_id===revokedDeviceId)){await client.query("ROLLBACK");return sendError(res,404,"O dispositivo a revogar não está ativo.");}
-        const expected=active.rows.filter(row=>row.device_id!==revokedDeviceId).map(row=>row.device_id).sort();
+        if(revokedDeviceIds.some(id=>!active.rows.some(row=>row.device_id===id))){await client.query("ROLLBACK");return sendError(res,404,"Um dos dispositivos a revogar não está ativo.");}
+        const revokedSet=new Set(revokedDeviceIds);
+        const expected=active.rows.filter(row=>!revokedSet.has(row.device_id)).map(row=>row.device_id).sort();
         const supplied=deviceEnvelopes.map(item=>item.deviceId).sort();
         if(expected.length!==supplied.length||expected.some((id,index)=>id!==supplied[index])){await client.query("ROLLBACK");return sendError(res,409,"Os envelopes não correspondem exatamente aos dispositivos que permanecerão ativos.");}
-        const document=vaultMutationDocument({action:"ANITOPE_ACCOUNT_VAULT_ROTATE_V1",userId:req.user.id,deviceId,keyVersion,recoveryWrap,deviceEnvelopes,revokedDeviceId,recoveryProof,previousRecoveryProof});
+        const document=vaultMutationDocument({action:"ANITOPE_ACCOUNT_VAULT_ROTATE_V1",userId:req.user.id,deviceId,keyVersion,recoveryWrap,deviceEnvelopes,revokedDeviceIds,recoveryProof,previousRecoveryProof});
         if(!verifyVaultSignature(signer.rows[0].signing_jwk,document,signature)){await client.query("ROLLBACK");return sendError(res,403,"A assinatura da rotação do Vault é inválida.");}
         await client.query("INSERT INTO anitos_chat_account_vault_key_versions(user_id,key_version,recovery_wrap) VALUES($1,$2,$3)",[req.user.id,keyVersion,JSON.stringify(recoveryWrap)]);
         for(const item of deviceEnvelopes)await client.query("INSERT INTO anitos_chat_account_vault_device_envelopes(user_id,device_id,key_version,envelope) VALUES($1,$2,$3,$4)",[req.user.id,item.deviceId,keyVersion,JSON.stringify(item.envelope)]);
         await client.query("UPDATE anitos_chat_account_vaults SET current_key_version=$2,recovery_verifier=$3,updated_at=now() WHERE user_id=$1",[req.user.id,keyVersion,recoveryProof]);
-        if(revokedDeviceId)await client.query("UPDATE anitos_chat_devices SET status='revoked',revoked_at=now() WHERE user_id=$1 AND device_id=$2",[req.user.id,revokedDeviceId]);
+        await client.query("UPDATE anitos_chat_devices SET status='revoked',revoked_at=now() WHERE user_id=$1 AND device_id=ANY($2::text[])",[req.user.id,revokedDeviceIds]);
         await client.query("COMMIT");
-        return res.json({rotated:true,keyVersion,revoked:!!revokedDeviceId});
+        return res.json({rotated:true,keyVersion,revoked:true,revokedDeviceIds});
       }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
     }catch(err){console.error("[chat] Falha ao rotacionar Account Vault:",err.message);return sendError(res,500,"Não foi possível rotacionar o Account Vault.");}
   });
