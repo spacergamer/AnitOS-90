@@ -108,8 +108,8 @@ async function deriveDeviceMessageWrapKey(privateKey,publicJwk,conversationId,us
  const info="ANITOPE MSN EDWARD DEVICE MESSAGE V3|"+userId+"|"+deviceId;
  return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:enc.encode(conversationId),info:enc.encode(info)},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
 }
-function deviceSignedPayload(p,senderId,recipientId){return stableJson({senderId,recipientId,version:p.version,senderDeviceId:p.senderDeviceId,ephemeralPublicKey:p.ephemeralPublicKey,iv:p.iv,ciphertext:p.ciphertext,recipients:p.recipients.slice().sort((a,b)=>(a.userId+"|"+a.deviceId).localeCompare(b.userId+"|"+b.deviceId))});}
-function groupDeviceSignedPayload(p,senderId){return stableJson({senderId,version:p.version,groupId:p.groupId,senderDeviceId:p.senderDeviceId,ephemeralPublicKey:p.ephemeralPublicKey,iv:p.iv,ciphertext:p.ciphertext,recipients:p.recipients.slice().sort((a,b)=>(a.userId+"|"+a.deviceId).localeCompare(b.userId+"|"+b.deviceId))});}
+function deviceSignedPayload(p,senderId,recipientId){return stableJson({senderId,recipientId,version:p.version,senderDeviceId:p.senderDeviceId,ephemeralPublicKey:p.ephemeralPublicKey,iv:p.iv,ciphertext:p.ciphertext,recipients:p.recipients.slice().sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0))});}
+function groupDeviceSignedPayload(p,senderId){return stableJson({senderId,version:p.version,groupId:p.groupId,senderDeviceId:p.senderDeviceId,ephemeralPublicKey:p.ephemeralPublicKey,iv:p.iv,ciphertext:p.ciphertext,recipients:p.recipients.slice().sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0))});}
 async function deriveHistoryWrapKey(privateKey,publicJwk,messageId){
  const publicKey=await crypto.subtle.importKey("jwk",publicJwk,{name:"ECDH",namedCurve:"P-256"},false,[]);
  const bits=await crypto.subtle.deriveBits({name:"ECDH",public:publicKey},privateKey,256);
@@ -432,7 +432,7 @@ async function encryptMessage(text,contact){
   const wrappedKey=await crypto.subtle.encrypt({name:"AES-GCM",iv:wrapIv},wrapKey,rawKey);
   recipients.push({userId:device.user_id,deviceId:device.device_id,wrapIv:b64u.encode(wrapIv),wrappedKey:b64u.encode(wrappedKey)});
  }
- recipients.sort((a,b)=>(a.userId+"|"+a.deviceId).localeCompare(b.userId+"|"+b.deviceId));
+ recipients.sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0));
  const payload={version:3,senderDeviceId:identity.deviceId,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext),recipients};
  payload.senderSignature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(deviceSignedPayload(payload,me.id,contact.id))));
  return payload;
@@ -491,7 +491,7 @@ async function encryptGroupMessage(text){
   const wrappedKey=await crypto.subtle.encrypt({name:"AES-GCM",iv:wrapIv},wrapKey,rawKey);
   recipients.push({userId:device.user_id,deviceId:device.device_id,wrapIv:b64u.encode(wrapIv),wrappedKey:b64u.encode(wrappedKey)});
  }
- recipients.sort((a,b)=>(a.userId+"|"+a.deviceId).localeCompare(b.userId+"|"+b.deviceId));
+ recipients.sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0));
  const payload={version:3,groupId:activeGroup.id,senderDeviceId:identity.deviceId,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext),recipients};
  payload.senderSignature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(groupDeviceSignedPayload(payload,me.id))));
  return payload;
