@@ -137,7 +137,7 @@ Real two-browser interoperability tests, PostgreSQL migration/transaction testin
 
 ## EDWARD Account Vault — recuperação vinculada à conta
 
-Novos Account Vaults protegem a Archive Key com uma chave derivada localmente da senha atual da conta usando PBKDF2-HMAC-SHA-256 (600.000 iterações) e salt aleatório por época. O servidor recebe apenas o envelope AES-GCM cifrado e seus metadados; a senha e a chave derivada nunca são enviadas.
+Novos Account Vaults protegem a Archive Key com uma chave derivada localmente da senha atual da conta usando PBKDF2-HMAC-SHA-256 (600.000 iterações) e salt aleatório por época. A senha é enviada somente ao endpoint autenticado de verificação de credenciais, que a valida sem armazená-la nem usá-la como chave do Vault. A chave derivada nunca é enviada; a API do Vault recebe apenas o envelope AES-GCM cifrado e seus metadados.
 
 - Não há mais código aleatório de recuperação para novos Vaults.
 - A recuperação em um novo navegador solicita a senha atual da conta e registra o novo dispositivo com assinatura local.
