@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS anitos_chat_device_pairings (
   nonce text NOT NULL,
   status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected','expired')),
   approved_by_device_id text,
+  new_device_id text,
   approval_signature text,
   encrypted_transfer jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -43,9 +44,12 @@ CREATE TABLE IF NOT EXISTS anitos_chat_device_pairings (
   approved_at timestamptz,
   FOREIGN KEY (user_id,approved_by_device_id)
     REFERENCES anitos_chat_devices(user_id,device_id) ON DELETE RESTRICT,
+  FOREIGN KEY (user_id,new_device_id)
+    REFERENCES anitos_chat_devices(user_id,device_id) ON DELETE RESTRICT,
   CHECK (expires_at > created_at),
   CHECK ((status='approved') = (approved_at IS NOT NULL)),
   CHECK ((status='approved') = (approved_by_device_id IS NOT NULL)),
+  CHECK ((status='approved') = (new_device_id IS NOT NULL)),
   CHECK (status<>'approved' OR (approval_signature IS NOT NULL AND encrypted_transfer IS NOT NULL))
 );
 
