@@ -1939,6 +1939,14 @@ function registerAuthRoutes(app, express, db) {
     }catch(err){try{await client.query("ROLLBACK")}catch{}console.error("[chat] Falha ao responder convite:",err.message);return sendError(res,500,"Não foi possível responder ao convite.");}
     finally{client.release();}
   });
+  app.get("/api/chat/groups/:id/devices",requireAuth,async(req,res)=>{
+    try{
+      const member=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+      if(!member.rows.length)return sendError(res,404,"Grupo não encontrado.");
+      const result=await db.query("SELECT d.user_id,d.device_id,d.public_jwk,d.signing_jwk,d.fingerprint FROM anitos_chat_group_members m JOIN anitos_chat_devices d ON d.user_id=m.user_id AND d.status='active' WHERE m.group_id=$1 ORDER BY d.user_id,d.device_id",[req.params.id]);
+      return res.json({devices:result.rows});
+    }catch(err){console.error("[chat] Falha ao listar dispositivos do grupo:",err.message);return sendError(res,500,"Não foi possível consultar os dispositivos do grupo.");}
+  });
   app.get("/api/chat/groups/:id/messages",requireAuth,async(req,res)=>{
     try{
       const member=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
@@ -1949,7 +1957,7 @@ function registerAuthRoutes(app, express, db) {
       const beforeId=typeof req.query.beforeId==="string"?req.query.beforeId:null;
       if((beforeAt===null)!==(beforeId===null)||beforeAt!==null&&(!Number.isFinite(Date.parse(beforeAt))||beforeId.length<1||beforeId.length>128))return sendError(res,400,"Cursor de histórico inválido.");
       const result=await db.query(
-        "SELECT id,group_id,sender_id,payload,created_at FROM anitos_chat_group_messages "+
+        "SELECT m.id,m.group_id,m.sender_id,m.payload,m.created_at,sd.signing_jwk AS sender_signing_jwk FROM anitos_chat_group_messages m LEFT JOIN anitos_chat_devices sd ON sd.user_id=m.sender_id AND sd.device_id=m.payload->>'senderDeviceId' "+
         "WHERE group_id=$1 AND ($2::timestamptz IS NULL OR (created_at,id)<($2::timestamptz,$3::text)) "+
         "ORDER BY created_at DESC,id DESC LIMIT $4",
         [req.params.id,beforeAt,beforeId,limit+1]
