@@ -587,7 +587,7 @@ async function recoverAccountVaultDevice(saved){
  if(!current)throw new Error("A chave atual do arquivo não foi encontrada.");
  const nextVersion=vault.keyVersion+1,nextRaw=crypto.getRandomValues(new Uint8Array(32));
  const recoveryWrap=await createVaultRecoveryWrap(nextRaw,recoveryCode);
- const deviceId=crypto.randomUUID(),label=(navigator.userAgent||"Dispositivo recuperado").replace(/[\\x00-\\x1f\\x7f]/g," ").slice(0,80)||"Dispositivo recuperado";
+ const deviceId=crypto.randomUUID(),label=(navigator.userAgent||"Dispositivo recuperado").replace(/[\x00-\x1f\x7f]/g," ").slice(0,80)||"Dispositivo recuperado";
  const allKeys=[...archiveKeys,{version:nextVersion,raw:nextRaw}],deviceEnvelopes=[];
  for(const item of allKeys)deviceEnvelopes.push({keyVersion:item.version,envelope:await createVaultDeviceEnvelope(item.raw,saved.publicKey,me.id,item.version)});
  const fingerprintValue=await fingerprint(saved.publicKey,saved.signingPublicKey);
