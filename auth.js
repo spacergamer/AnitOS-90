@@ -1414,7 +1414,7 @@ function registerAuthRoutes(app, express, db) {
         const approverResult=await client.query("SELECT signing_jwk,status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 FOR SHARE",[req.user.id,deviceId]);
         const approver=approverResult.rows[0];
         if(!approver||approver.status!=="active"||!approver.signing_jwk){await client.query("ROLLBACK");return sendError(res,403,"Este dispositivo não está autorizado a aprovar pareamentos.");}
-        const encryptedTransferHash=crypto.createHash("sha256").update(stable(transfer)).digest("hex");
+        const encryptedTransferHash=crypto.createHash("sha256").update(stableJson(transfer)).digest("hex");
         const document={action:"ANITOPE_MSN_DEVICE_PAIR_V1",userId:req.user.id,challengeId:pairing.id,nonce:pairing.nonce,publicKey:pairing.public_jwk,signingPublicKey:pairing.signing_jwk,fingerprint:pairing.fingerprint,label:pairing.label,expiresAt:new Date(pairing.expires_at).toISOString(),encryptedTransferHash};
         const valid=verifyDeviceSignature(approver.signing_jwk,document,signature);
         if(!valid){await client.query("ROLLBACK");return sendError(res,403,"A assinatura do dispositivo aprovador é inválida.");}
