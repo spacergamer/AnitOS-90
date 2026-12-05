@@ -868,6 +868,28 @@ async function decryptMessage(row){
  return dec.decode(clear);
 }
 
+async function encryptGroupMessage(text){
+ if(!activeGroup||!identity)throw new Error("Abra um grupo válido.");
+ const registry=await api("/api/chat/groups/"+encodeURIComponent(activeGroup.id)+"/devices"),devices=registry.devices||[];
+ if(!devices.some(device=>device.user_id===me.id&&device.device_id===identity.deviceId))throw new Error("Este dispositivo não está autorizado neste grupo.");
+ if(devices.length<2||devices.length>400)throw new Error("O grupo precisa ter entre dois e quatrocentos dispositivos E2EE ativos.");
+ const contentKey=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt","decrypt"]);
+ const rawKey=await crypto.subtle.exportKey("raw",contentKey),iv=crypto.getRandomValues(new Uint8Array(12));
+ const style=getGroupMessageStyle(),messageEnvelope=JSON.stringify({anitopeMessage:1,text,style});
+ const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},contentKey,enc.encode(messageEnvelope));
+ const ephemeral=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
+ const ephemeralPublicKey=await crypto.subtle.exportKey("jwk",ephemeral.publicKey),recipients=[];
+ for(const device of devices){
+  const wrapKey=await deriveDeviceMessageWrapKey(ephemeral.privateKey,device.public_jwk,activeGroup.id,device.user_id,device.device_id);
+  const wrapIv=crypto.getRandomValues(new Uint8Array(12));
+  const wrappedKey=await crypto.subtle.encrypt({name:"AES-GCM",iv:wrapIv},wrapKey,rawKey);
+  recipients.push({userId:device.user_id,deviceId:device.device_id,wrapIv:b64u.encode(wrapIv),wrappedKey:b64u.encode(wrappedKey)});
+ }
+ recipients.sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0));
+ const payload={version:3,groupId:activeGroup.id,senderDeviceId:identity.deviceId,ephemeralPublicKey,iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext),recipients};
+ payload.senderSignature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},identity.signingPrivateKey,enc.encode(groupDeviceSignedPayload(payload,me.id))));
+ return payload;
+}
 async function decryptGroupMessage(row){
  const raw=await extractGroupContentKey(row,activeGroup.id,activeGroupMembers);
  await archiveGroupContentKey(row,activeGroup.id,raw);
