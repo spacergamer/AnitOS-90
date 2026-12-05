@@ -30,3 +30,6 @@ assert.ok(vaultRecovery.includes("ADD COLUMN IF NOT EXISTS recovery_verifier tex
 
 const vaultHistoryScope=fs.readFileSync("migrations/20261205_anitope_account_vault_history_import_scope.sql","utf8");
 assert.ok(vaultHistoryScope.includes("ADD COLUMN IF NOT EXISTS history_import_enabled boolean NOT NULL DEFAULT true"),"Existing devices must retain their current history access during migration");
+
+const deviceIp=fs.readFileSync("migrations/20261205_anitope_msn_device_last_ip.sql","utf8");
+assert.ok(deviceIp.includes("ADD COLUMN IF NOT EXISTS last_ip text"),"Device IP metadata migration must be idempotent");

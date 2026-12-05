@@ -16,6 +16,7 @@ for(const route of [
   'app.post("/api/chat/devices/pairings"',
   'app.get("/api/chat/devices/pairings/:id"',
   'app.post("/api/chat/devices/pairings/:id/approve"',
+  'app.post("/api/chat/devices/revoke-others"',
   'app.post("/api/chat/devices/:deviceId/revoke"',
   'app.post("/api/chat/device-envelopes/private"',
   'app.get("/api/chat/device-envelopes/private/:username/:deviceId"',
@@ -70,7 +71,12 @@ for(const invariant of [
   "status='active'",
   "status='revoked'",
   "FOR UPDATE",
-  "expires_at"
+  "expires_at",
+  "ANITOPE_MSN_DEVICE_REVOKE_OTHERS_V1",
+  "last_ip",
+  "DELETE FROM anitos_chat_account_vault_device_envelopes",
+  "DELETE FROM anitos_chat_message_device_envelopes",
+  "DELETE FROM anitos_chat_group_message_device_envelopes"
 ]) assert.ok(auth.includes(invariant), "Missing server-side security invariant: "+invariant);
 
 for(const table of [
@@ -179,3 +185,12 @@ assert.ok(client.includes("saved.importHistory=proof.importHistory===true"),"The
 assert.match(auth,/const validPayload=p=>[\s\S]*?p\.version===3[\s\S]*?p\.recipients\.every\(validRecipient\)/,"Group invitations must reject legacy single-device message envelopes");
 assert.ok(auth.includes('app.post("/api/chat/groups/:id/invitations"')&&auth.includes("verifyDeviceSignature(sender.signing_jwk,signedDocument,entry.payload.senderSignature)"),"Group invitations must verify the registered sender-device signature");
 assert.ok(auth.includes("Os destinatários EDWARD do convite não correspondem aos dispositivos ativos."),"Group invitations must validate the complete active-device recipient set");
+
+const deviceIpMigration=fs.readFileSync("migrations/20261205_anitope_msn_device_last_ip.sql","utf8");
+assert.ok(deviceIpMigration.includes("ADD COLUMN IF NOT EXISTS last_ip text"),"Device registry must store the last observed IP address");
+assert.ok(auth.includes("last_seen_at,last_ip"),"Device listing must return last activity and IP metadata");
+assert.ok(auth.includes("req.ip||req.socket?.remoteAddress"),"Device IP must be captured from the server request, not client input");
+assert.match(client,/function deviceBrowserName\([\s\S]*?async function revokeAccountVaultDevice\([\s\S]*?last_ip\|\|"Não registrado"/,"Revocation preview must show browser name and IP");
+assert.match(client,/description:listing\+"\\n\\nTem certeza\?"[\s\S]*?confirmLabel:"Sim",cancelLabel:"Não"/,"Revocation must require only a yes/no confirmation");
+assert.ok(client.includes('api("/api/chat/devices/revoke-others"'),"Confirmation must submit the signed bulk-revocation request");
+assert.ok(client.includes("ANITOPE_MSN_DEVICE_REVOKE_OTHERS_V1"),"Bulk revocation must be signed by the current device");

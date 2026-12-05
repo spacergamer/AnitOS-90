@@ -1371,9 +1371,13 @@ function registerAuthRoutes(app, express, db) {
   // ANITOPE MSN: registro e autorização criptográfica de dispositivos adicionais.
   app.get("/api/chat/devices",requireAuth,async(req,res)=>{
     try{
+      const currentDeviceId=typeof req.query.deviceId==="string"?req.query.deviceId:"";
+      if(currentDeviceId&&currentDeviceId.length<=128){
+        await db.query("UPDATE anitos_chat_devices SET last_seen_at=now(),last_ip=$3 WHERE user_id=$1 AND device_id=$2 AND status='active'",[req.user.id,currentDeviceId,String(req.ip||req.socket?.remoteAddress||"").slice(0,64)||null]);
+      }
       const [devices,pairings]=await Promise.all([
         db.query(
-          "SELECT device_id,label,public_jwk,signing_jwk,fingerprint,status,created_at,last_seen_at,revoked_at "+
+          "SELECT device_id,label,public_jwk,signing_jwk,fingerprint,status,created_at,last_seen_at,last_ip,revoked_at "+
           "FROM anitos_chat_devices WHERE user_id=$1 ORDER BY created_at ASC,device_id ASC",[req.user.id]
         ),
         db.query(
@@ -1415,6 +1419,9 @@ function registerAuthRoutes(app, express, db) {
       );
       if(!result.rows.length)return sendError(res,404,"Solicitação de pareamento não encontrada.");
       const pairing=result.rows[0];
+      if(pairing.status==="approved"&&pairing.new_device_id){
+        await db.query("UPDATE anitos_chat_devices SET last_seen_at=now(),last_ip=$3 WHERE user_id=$1 AND device_id=$2 AND status='active'",[req.user.id,pairing.new_device_id,String(req.ip||req.socket?.remoteAddress||"").slice(0,64)||null]);
+      }
       if(pairing.status==="pending"&&new Date(pairing.expires_at).getTime()<=Date.now()){
         await db.query("UPDATE anitos_chat_device_pairings SET status='expired' WHERE id=$1 AND status='pending'",[pairing.id]);
         pairing.status="expired";
@@ -1467,6 +1474,35 @@ function registerAuthRoutes(app, express, db) {
         return res.json({approved:true});
       }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
     }catch(err){console.error("[chat] Falha ao aprovar dispositivo:",err.message);return sendError(res,500,"Não foi possível aprovar o dispositivo.");}
+  });
+
+  app.post("/api/chat/devices/revoke-others",requireAuth,async(req,res)=>{
+    const {deviceId,deviceIds,signature}=req.body||{};
+    const validIds=Array.isArray(deviceIds)&&deviceIds.length>=1&&deviceIds.length<=7&&deviceIds.every(id=>typeof id==="string"&&id.length>0&&id.length<=128&&id!==deviceId)&&new Set(deviceIds).size===deviceIds.length;
+    if(!hasOnlyKeys(req.body,["deviceId","deviceIds","signature"])||typeof deviceId!=="string"||!deviceId||deviceId.length>128||!validIds||typeof signature!=="string"||!/^[A-Za-z0-9_-]{80,100}$/.test(signature))return sendError(res,400,"A solicitação de revogação é inválida.");
+    try{
+      const allowed=await consumeRateLimit(db,"chat:device-revoke-all:"+req.user.id,5,60_000);
+      if(!allowed)return sendError(res,429,"Muitas revogações de dispositivos. Aguarde um minuto.");
+      const client=await db.connect();
+      try{
+        await client.query("BEGIN");
+        await client.query("SELECT id FROM anitos_users WHERE id=$1 FOR UPDATE",[req.user.id]);
+        const signer=await client.query("SELECT signing_jwk,status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 FOR UPDATE",[req.user.id,deviceId]);
+        if(!signer.rows[0]||signer.rows[0].status!=="active"||!signer.rows[0].signing_jwk){await client.query("ROLLBACK");return sendError(res,403,"Este navegador não está autorizado a revogar dispositivos.");}
+        const active=await client.query("SELECT device_id FROM anitos_chat_devices WHERE user_id=$1 AND status='active' ORDER BY device_id FOR UPDATE",[req.user.id]);
+        const activeIds=new Set(active.rows.map(row=>row.device_id));
+        if(deviceIds.some(id=>!activeIds.has(id))){await client.query("ROLLBACK");return sendError(res,404,"Um dos dispositivos selecionados não está ativo.");}
+        if(deviceIds.length!==active.rows.length-1||activeIds.size<2||deviceIds.includes(deviceId)){await client.query("ROLLBACK");return sendError(res,409,"A lista de revogação não corresponde a todos os outros dispositivos ativos.");}
+        const document={action:"ANITOPE_MSN_DEVICE_REVOKE_OTHERS_V1",userId:req.user.id,deviceId,deviceIds:deviceIds.slice().sort()};
+        if(!verifyDeviceSignature(signer.rows[0].signing_jwk,document,signature)){await client.query("ROLLBACK");return sendError(res,403,"A assinatura da revogação é inválida.");}
+        await client.query("UPDATE anitos_chat_devices SET status='revoked',revoked_at=now() WHERE user_id=$1 AND device_id=ANY($2::text[])",[req.user.id,deviceIds]);
+        await client.query("DELETE FROM anitos_chat_account_vault_device_envelopes WHERE user_id=$1 AND device_id=ANY($2::text[])",[req.user.id,deviceIds]);
+        await client.query("DELETE FROM anitos_chat_message_device_envelopes WHERE user_id=$1 AND device_id=ANY($2::text[])",[req.user.id,deviceIds]);
+        await client.query("DELETE FROM anitos_chat_group_message_device_envelopes WHERE user_id=$1 AND device_id=ANY($2::text[])",[req.user.id,deviceIds]);
+        await client.query("COMMIT");
+        return res.json({revoked:true,revokedDeviceIds:deviceIds});
+      }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+    }catch(err){console.error("[chat] Falha ao revogar outros dispositivos:",err.message);return sendError(res,500,"Não foi possível revogar os outros dispositivos.");}
   });
 
   app.post("/api/chat/devices/:deviceId/revoke",requireAuth,async(req,res)=>{
