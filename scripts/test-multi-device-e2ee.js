@@ -9,6 +9,8 @@ const protocol=fs.readFileSync("docs/ANITOPE-MSN-MULTI-DEVICE-E2EE.md","utf8");
 
 for(const route of [
   'app.get("/api/chat/devices"',
+  'pendingPairings:pairings.rows',
+  'public_jwk,signing_jwk FROM anitos_chat_device_pairings',
   'app.post("/api/chat/devices/pairings"',
   'app.get("/api/chat/devices/pairings/:id"',
   'app.post("/api/chat/devices/pairings/:id/approve"',
