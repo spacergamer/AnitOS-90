@@ -114,7 +114,7 @@ async function createLocalDeviceIdentity(){
  const signingPair=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
  const signingPublicKey=await crypto.subtle.exportKey("jwk",signingPair.publicKey),signingPrivateJwk=await crypto.subtle.exportKey("jwk",signingPair.privateKey);
  const signingPrivateKey=await crypto.subtle.importKey("jwk",signingPrivateJwk,{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
- return {publicKey,privateKey,signingPublicKey,signingPrivateKey};
+ return {publicKey,privateKey,signingPublicKey,signingPrivateKey,accountId:me.id};
 }
 async function finishDevicePairing(saved){
  const pairingId=saved.pendingPairingId;
@@ -138,10 +138,10 @@ async function finishDevicePairing(saved){
    hideNotice();
    return saved;
   }
-  if(pairing.status==="expired"||pairing.status==="rejected")throw new Error("A solicitação de pareamento expirou ou foi recusada. Inicie novamente quando o navegador original estiver disponível.");
+  if(pairing.status==="expired"||pairing.status==="rejected"){delete saved.pendingPairingId;await keyStore("readwrite",s=>s.put(saved,"identity"));throw new Error("A solicitação expirou ou foi recusada. Recarregue o ANITOPE MSN para gerar um novo pedido.");}
   await new Promise(resolve=>setTimeout(resolve,1800));
  }
- throw new Error("O pareamento não foi aprovado em cinco minutos. A solicitação expirou; tente novamente.");
+ delete saved.pendingPairingId;await keyStore("readwrite",s=>s.put(saved,"identity"));throw new Error("O pareamento não foi aprovado em cinco minutos. Recarregue o ANITOPE MSN para gerar um novo pedido.");
 }
 async function beginDevicePairing(saved){
  const created=await api("/api/chat/devices/pairings",{method:"POST",body:JSON.stringify({publicKey:saved.publicKey,signingPublicKey:saved.signingPublicKey,label:(navigator.userAgent||"Novo navegador").slice(0,70)})});
@@ -197,6 +197,7 @@ async function getIdentity(serverKey){
    saved.signingPublicKey=signingPublicKey;
    await keyStore("readwrite",s=>s.put(saved,"identity"));
   }
+  if(saved.accountId&&saved.accountId!==me.id)throw new Error("A identidade E2EE local pertence a outra conta. Ela foi preservada e não será reutilizada.");
   if(saved.pendingPairingId)return finishDevicePairing(saved);
   if(saved.deviceId&&saved.deviceId!=="legacy-primary"){
    const registry=await api("/api/chat/devices");
@@ -208,14 +209,15 @@ async function getIdentity(serverKey){
    const legacyFp=await fingerprintLegacy(saved.publicKey);
    const fullFp=await fingerprint(saved.publicKey,saved.signingPublicKey);
    if(legacyFp===serverKey.fingerprint||fullFp===serverKey.fingerprint){
-    saved.deviceId="legacy-primary";
+    saved.deviceId="legacy-primary";saved.accountId=me.id;
     if(!serverKey.signingPublicKey)await api("/api/chat/keys",{method:"PUT",body:JSON.stringify({publicKey:saved.publicKey,signingPublicKey:saved.signingPublicKey})});
     await keyStore("readwrite",s=>s.put(saved,"identity"));
     return saved;
    }
    const registry=await api("/api/chat/devices");
    const device=(registry.devices||[]).find(d=>d.status==="active"&&d.fingerprint===fullFp);
-   if(device){saved.deviceId=device.device_id;await keyStore("readwrite",s=>s.put(saved,"identity"));return saved;}
+   if(device){saved.deviceId=device.device_id;saved.accountId=me.id;await keyStore("readwrite",s=>s.put(saved,"identity"));return saved;}
+   if(saved.accountId===me.id)return beginDevicePairing(saved);
    throw new Error("As chaves locais não correspondem a um dispositivo autorizado desta conta. Não substituí nenhuma chave.");
   }
   if(saved.deviceId)return saved;
