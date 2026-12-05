@@ -294,7 +294,7 @@ async function manageChatDevices(){
    await approvePendingDevice(pairing,identity.deviceId);
    const status=await api("/api/chat/devices/pairings/"+encodeURIComponent(pairing.id));
    showNotice("Dispositivo "+pairing.label+" autorizado. Iniciando a preparação do histórico privado...");
-   void syncPrivateHistoryToDevice(pairing,status.pairing.new_device_id).catch(error=>showNotice("O pareamento foi concluído, mas a sincronização do histórico falhou: "+error.message,true));
+   void syncAllHistoryToDevice(pairing,status.pairing.new_device_id).catch(error=>showNotice("O pareamento foi concluído, mas a sincronização do histórico falhou: "+error.message,true));
   }
   const refreshed=await api("/api/chat/devices");
   if(!(refreshed.pendingPairings||[]).length)showNotice("Pareamentos pendentes concluídos.");
