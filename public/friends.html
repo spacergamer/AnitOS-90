@@ -118,7 +118,7 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
   <div class="site-header">
     <a class="brand-home-link" href="/home" aria-label="Ir para Início"><img class="brand-logo" src="/anitopeboard/img/as.png" alt="Anitope Science"></a>
     <div class="brand-copy"><a class="brand-home-link" href="/home" aria-label="Ir para Início"><img class="brand-title-logo" src="/img/ANET_LOGO.png" alt="Anitope Network"></a><div class="brand-subtitle">A Ciência Salvando Vidas desde 1972.</div></div>
-    <div class="mobile-header-actions" aria-label="Atalhos"><a href="/notifications" aria-label="Notificações" title="Notificações"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg></a><a href="/search" aria-label="Pesquisar" title="Pesquisar"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg></a></div>
+    <div class="mobile-header-actions" aria-label="Atalhos"><a href="/chat" aria-label="Abrir bate-papo" title="Bate-papo"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg></a><a href="/notifications" aria-label="Notificações" title="Notificações"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg></a><a href="/search" aria-label="Pesquisar" title="Pesquisar"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg></a></div>
   </div>
   <nav class="site-nav" aria-label="Navegação principal">
     <div class="site-nav-group site-nav-left">
@@ -126,9 +126,9 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
       <a class="site-tab" href="/profiles">Perfil</a>
       <a class="site-tab" href="/mailbox">Correio</a>
       <a class="site-tab active" href="/friends" aria-current="page">Amigos</a>
-      <a class="site-tab" href="/community">Comunidades</a>
-      <button class="site-tab" type="button">Campanhas</button>
-      <button class="site-tab" type="button">Notificações</button>
+      <a class="site-tab" href="/community">Comunidades</a><a class="site-tab" href="/chat">Bate-papo</a>
+      <a class="site-tab" href="/campaigns">Campanhas</a>
+      <a class="site-tab" href="/home?view=notifications">Notificações</a>
     </div>
     <div class="site-nav-group site-nav-right">
       <a class="site-tab" href="/home?open=membership">Seja Membro</a>
@@ -295,5 +295,5 @@ document.getElementById("navLogout").addEventListener("click",async e=>{e.curren
 <a href="/friends" aria-current="page"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12.496 5a4 4 0 1 1 8 0 4 4 0 0 1-8 0zm4-2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-9 2.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm-2 4a2 2 0 1 1 4 0 2 2 0 0 1-4 0zM5.5 15a5 5 0 0 0-5 5 3 3 0 0 0 3 3h8.006a3 3 0 0 0 3-3 5 5 0 0 0-5-5H5.5zm-3 5a3 3 0 0 1 3-3h4.006a3 3 0 0 1 3 3 1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1zm12-9.5a5.04 5.04 0 0 0-.37.014 1 1 0 0 0 .146 1.994c.074-.005.149-.008.224-.008h4.006a3 3 0 0 1 3 3 1 1 0 0 1-1 1h-3.398a1 1 0 1 0 0 2h3.398a3 3 0 0 0 3-3 5 5 0 0 0-5-5H14.5z"/></svg><span>amigos</span></a>
 <a href="/community"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M.5 12c0 6.351 5.149 11.5 11.5 11.5S23.5 18.351 23.5 12 18.351.5 12 .5.5 5.649.5 12zm2 0c0-.682.072-1.348.209-1.99a2 2 0 0 1 0 3.98A9.539 9.539 0 0 1 2.5 12zm.84-3.912A9.502 9.502 0 0 1 12 2.5a9.502 9.502 0 0 1 8.66 5.588 4.001 4.001 0 0 0 0 7.824 9.514 9.514 0 0 1-1.755 2.613A5.002 5.002 0 0 0 14 14.5h-4a5.002 5.002 0 0 0-4.905 4.025 9.515 9.515 0 0 1-1.755-2.613 4.001 4.001 0 0 1 0-7.824zM12 5a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm-2 4a2 2 0 1 0 4 0 2 2 0 0 0-4 0zm11.291 1.01a9.538 9.538 0 0 1 0 3.98 2 2 0 0 1 0-3.98zM16.99 20.087A9.455 9.455 0 0 1 12 21.5c-1.83 0-3.54-.517-4.99-1.414a1.004 1.004 0 0 1-.01-.148V19.5a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v.438a1 1 0 0 1-.01.148z"/></svg><span>comunidades</span></a>
 <a href="/profiles"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M20 2H4a2 2 0 00-2 2v16a2 2 0 002 2h16a2 2 0 002-2V4a2 2 0 00-2-2ZM4 20V4h16v16h-1.293a7 7 0 00-13.414 0H4Zm8-14a4 4 0 100 8 4 4 0 000-8Zm0 2a2 2 0 110 4 2 2 0 010-4Zm-.1 9.001h-.002A5 5 0 0116.581 20H7.417a5 5 0 014.483-2.999Z"/></svg><span>perfil</span></a></nav>
-</body>
+<script src="/global-nav.js" defer></script>\n</body>
 </html>
