@@ -1943,7 +1943,12 @@ function registerAuthRoutes(app, express, db) {
     try{
       const member=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
       if(!member.rows.length)return sendError(res,404,"Grupo não encontrado.");
-      const result=await db.query("SELECT d.user_id,d.device_id,d.public_jwk,d.signing_jwk,d.fingerprint FROM anitos_chat_group_members m JOIN anitos_chat_devices d ON d.user_id=m.user_id AND d.status='active' WHERE m.group_id=$1 ORDER BY d.user_id,d.device_id",[req.params.id]);
+      const [memberRows,result]=await Promise.all([
+        db.query("SELECT user_id FROM anitos_chat_group_members WHERE group_id=$1",[req.params.id]),
+        db.query("SELECT d.user_id,d.device_id,d.public_jwk,d.signing_jwk,d.fingerprint FROM anitos_chat_group_members m JOIN anitos_chat_devices d ON d.user_id=m.user_id AND d.status='active' WHERE m.group_id=$1 ORDER BY d.user_id,d.device_id",[req.params.id])
+      ]);
+      const covered=new Set(result.rows.map(row=>row.user_id));
+      if(memberRows.rows.some(row=>!covered.has(row.user_id)))return sendError(res,409,"Todos os participantes precisam ter ao menos um dispositivo E2EE ativo.");
       return res.json({devices:result.rows});
     }catch(err){console.error("[chat] Falha ao listar dispositivos do grupo:",err.message);return sendError(res,500,"Não foi possível consultar os dispositivos do grupo.");}
   });
@@ -1977,7 +1982,12 @@ function registerAuthRoutes(app, express, db) {
     try{
       const membership=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
       if(!membership.rows.length)return sendError(res,404,"Grupo não encontrado.");
-      const members=await db.query("SELECT d.user_id,d.device_id,d.signing_jwk FROM anitos_chat_group_members m JOIN anitos_chat_devices d ON d.user_id=m.user_id AND d.status='active' WHERE m.group_id=$1 ORDER BY d.user_id,d.device_id",[req.params.id]);
+      const [memberRows,members]=await Promise.all([
+        db.query("SELECT user_id FROM anitos_chat_group_members WHERE group_id=$1",[req.params.id]),
+        db.query("SELECT d.user_id,d.device_id,d.signing_jwk FROM anitos_chat_group_members m JOIN anitos_chat_devices d ON d.user_id=m.user_id AND d.status='active' WHERE m.group_id=$1 ORDER BY d.user_id,d.device_id",[req.params.id])
+      ]);
+      const covered=new Set(members.rows.map(row=>row.user_id));
+      if(memberRows.rows.some(row=>!covered.has(row.user_id)))return sendError(res,409,"Todos os participantes precisam ter ao menos um dispositivo E2EE ativo.");
       const expected=members.rows.map(row=>row.user_id+"|"+row.device_id).sort();
       const actual=p.recipients.map(row=>row.userId+"|"+row.deviceId).sort();
       const sender=members.rows.find(row=>row.user_id===req.user.id&&row.device_id===p.senderDeviceId);
