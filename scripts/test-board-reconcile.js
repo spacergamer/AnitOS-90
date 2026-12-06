@@ -12,6 +12,7 @@ async function main() {
     id: "campaign-1",
     owner_id: "master-1",
     data: {
+      acts: [{id: "act-1", name: "Ato I"}],
       chapters: [
         {id: "chapterA", actId: "act-1", name: "A"},
         {id: "chapterB", actId: "act-1", name: "B"}
