@@ -978,7 +978,11 @@
                     }
                 });
             }
-            chars.forEach(c => { c.assignedHandle = boardAssignments[boardAssignmentKey(activeChap, c.id)] || c.assignedHandle || ''; });
+            chars.forEach(c => {
+                c.assignedHandle = remoteCampaignId && activeChap
+                    ? (boardAssignments[boardAssignmentKey(activeChap, c.id)] || '')
+                    : (c.assignedHandle || '');
+            });
             let html = `<button onclick="document.getElementById('add-char-modal').classList.remove('hidden')" style="margin-bottom:10px;">+ ADICIONAR EMPREGADO</button>`;
 
             chars.forEach((c, i) => {
