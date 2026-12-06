@@ -59,7 +59,7 @@ assert.match(campaignPage, /openAssignedSheets\(campaign\)/);
 assert.match(campaignPage, /setInterval\(\(\)=>\{if\(token===assignedSheetViewToken/);
 assert.match(room, /get\("tab"\)==="sheet"\?"sheet":"data"/);
 assert.match(campaignPage, /class="mobile-app-nav"/);
-assert.ok(campaignPage.includes('href="/chat" aria-label="Abrir bate-papo"'));
+assert.match(campaignPage, /id="openChatHeaderButton"/, "Campaigns must use the shared AnitOS Messenger header button");
 
 const chatEngine = fs.readFileSync("public/chat.js", "utf8");
 assert.match(chatEngine, /async function initializePrivateMessaging\(\)[\s\S]*?await ensureAccountVault\(identity\)/, "The extension must retain the original lazy EDWARD Account Vault initialization");
