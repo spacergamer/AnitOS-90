@@ -107,6 +107,8 @@ assert.match(auth, /anitos_characters_source_chapter_key_idx/);
 assert.match(auth, /NOT \(source_key = ANY\(\$4::text\[\]\)\)/);
 assert.match(boardApp, /function boardAssignmentKey\(chapterId, sourceKey\)/);
 assert.match(boardApp, /item\.source_chapter_id/);
+assert.match(boardApp, /c\.assignedHandle = remoteCampaignId && activeChap/);
+assert.doesNotMatch(boardApp, /boardAssignments\[boardAssignmentKey\(activeChap, c\.id\)\] \|\| c\.assignedHandle/);
 assert.match(auth, /source_chapter_id text/);
 assert.match(auth, /anitos_characters_source_chapter_key_idx/);
 assert.match(auth, /NOT \(source_key = ANY\(\$4::text\[\]\)\)/);
