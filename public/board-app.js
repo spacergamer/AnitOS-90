@@ -899,6 +899,7 @@
                     }
                 });
             } catch (error) {
+                boardAssignmentLoadedKey = '';
                 console.warn('[ANITOPEBOARD] Não foi possível carregar atribuições:', error.message);
             }
         }
