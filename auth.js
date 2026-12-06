@@ -2955,10 +2955,12 @@ function registerAuthRoutes(app, express, db) {
         return sendError(res, 404, "Campanha não encontrada ou sem permissão.");
       }
       const boardData = campaign.data && typeof campaign.data === "object" ? campaign.data : {};
-      if (!Array.isArray(boardData.chapters) || !isPlainObject(boardData.snapshots)) {
+      try {
+        validateCampaignData(boardData);
+      } catch (validationError) {
         await client.query("ROLLBACK");
         transactionStarted = false;
-        return sendError(res, 400, "Os dados de capítulos da campanha são inválidos; nenhuma ficha foi removida.");
+        return sendError(res, 400, "Os dados da campanha são inválidos; nenhuma ficha foi removida.");
       }
       const snapshots = boardData.snapshots;
       const retainedChapterIds = Array.isArray(boardData.chapters)
