@@ -2902,15 +2902,17 @@ function registerAuthRoutes(app, express, db) {
         synced++;
       }
       // Delete only Board-managed rows that disappeared from this exact chapter.
-      await client.query(
+      const cleanup = await client.query(
         `DELETE FROM anitos_characters
          WHERE campaign_id=$1 AND owner_id=$2 AND source_chapter_id=$3
-           AND source_key IS NOT NULL AND NOT (source_key = ANY($4::text[]))`,
+           AND source_key IS NOT NULL AND NOT (source_key = ANY($4::text[]))
+         RETURNING id`,
         [campaign.id, campaign.owner_id, chapterId, sourceKeys]
       );
+      const removed = Number.isInteger(cleanup.rowCount) ? cleanup.rowCount : (cleanup.rows || []).length;
       await client.query("COMMIT");
       transactionStarted = false;
-      res.json({ok: true, chapterId, synced, removed: Math.max(0, snapshot.length >= 0 ? 0 : 0)});
+      res.json({ok: true, chapterId, synced, removed});
     } catch (err) {
       if (client && transactionStarted) await client.query("ROLLBACK").catch(() => {});
       if (err instanceof TypeError) return sendError(res, 400, err.message);
