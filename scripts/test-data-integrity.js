@@ -106,6 +106,9 @@ assert.match(auth, /app\.post\("\/api\/campaigns\/:id\/reconcile-board-character
 assert.match(boardApp, /reconcile-board-characters/);
 assert.match(auth, /NOT \(source_key = ANY\(\$4::text\[\]\)\)/);
 assert.match(boardApp, /function boardAssignmentKey\(chapterId, sourceKey\)/);
+assert.match(boardApp, /const remoteDirtyChapters = new Set\(\)/);
+assert.match(boardApp, /for \(const chapterId of chaptersToSync\)/);
+assert.match(boardApp, /remoteDirtyChapters\.clear\(\)/);
 assert.match(boardApp, /item\.source_chapter_id/);
 assert.match(boardApp, /c\.assignedHandle = remoteCampaignId && activeChap/);
 assert.doesNotMatch(boardApp, /boardAssignments\[boardAssignmentKey\(activeChap, c\.id\)\] \|\| c\.assignedHandle/);
