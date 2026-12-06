@@ -273,8 +273,10 @@ async function applyLegacyAuthSchema(db) {
     CREATE INDEX IF NOT EXISTS anitos_characters_campaign_idx ON anitos_characters(campaign_id);
     CREATE INDEX IF NOT EXISTS anitos_characters_assigned_idx ON anitos_characters(assigned_player_id);
     ALTER TABLE anitos_characters ADD COLUMN IF NOT EXISTS source_key text;
-    CREATE UNIQUE INDEX IF NOT EXISTS anitos_characters_source_key_idx
-      ON anitos_characters(campaign_id, source_key) WHERE source_key IS NOT NULL;
+    ALTER TABLE anitos_characters ADD COLUMN IF NOT EXISTS source_chapter_id text;
+    CREATE UNIQUE INDEX IF NOT EXISTS anitos_characters_source_chapter_key_idx
+      ON anitos_characters(campaign_id, source_chapter_id, source_key)
+      WHERE source_key IS NOT NULL AND source_chapter_id IS NOT NULL;
     -- A campaign may assign at most one character to each player. Keep the most recently updated
     -- assignment if legacy data already contains duplicates, then enforce the rule in PostgreSQL.
     WITH ranked_assignments AS (
@@ -329,6 +331,14 @@ async function initializeAuthSchema(db) {
     await applyLegacyAuthSchema(db);
     await db.query("INSERT INTO anitos_schema_migrations(version) VALUES($1) ON CONFLICT DO NOTHING",["0001_legacy_schema"]);
   }
+  // Board character identity is scoped to a chapter. Keep legacy rows with a NULL
+  // source_chapter_id so their existing assignments can be adopted on the next sync.
+  await db.query("ALTER TABLE anitos_characters ADD COLUMN IF NOT EXISTS source_key text");
+  await db.query("ALTER TABLE anitos_characters ADD COLUMN IF NOT EXISTS source_chapter_id text");
+  await db.query("DROP INDEX IF EXISTS anitos_characters_source_key_idx");
+  await db.query(`CREATE UNIQUE INDEX IF NOT EXISTS anitos_characters_source_chapter_key_idx
+    ON anitos_characters(campaign_id, source_chapter_id, source_key)
+    WHERE source_key IS NOT NULL AND source_chapter_id IS NOT NULL`);
   await db.query("ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS recovery_code_expires_at timestamptz");
   await db.query("ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS moderation_status text NOT NULL DEFAULT 'active'");
   await db.query("ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS suspended_until timestamptz");
@@ -2824,7 +2834,7 @@ function registerAuthRoutes(app, express, db) {
   app.post("/api/campaigns/:id/sync-board-characters", requireAuth, async (req, res) => {
     if (!hasOnlyKeys(req.body, ["chapterId"]) || typeof req.body.chapterId !== "string") return sendError(res, 400, "O capítulo selecionado é inválido.");
     if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem sincronizar fichas.");
-    const chapterId = typeof req.body?.chapterId === "string" ? req.body.chapterId : "";
+    const chapterId = req.body.chapterId.trim();
     if (!chapterId || chapterId.length > 160) return sendError(res, 400, "Selecione um capítulo válido.");
     let client;
     let transactionStarted = false;
@@ -2855,25 +2865,55 @@ function registerAuthRoutes(app, express, db) {
         return sendError(res, 400, "O capítulo excede o limite de 200 personagens por sincronização.");
       }
 
+      // Validate the entire snapshot before changing any database row.
       const characters = normalizeBoardCharacters(snapshot);
+      const sourceKeys = characters.map(character => character.sourceKey);
       let synced = 0;
       for (const character of characters) {
+        // Adopt a pre-chapter-scoping legacy row once, preserving its assignment.
+        await client.query(
+          `UPDATE anitos_characters legacy
+           SET source_chapter_id=$1,updated_at=now()
+           WHERE legacy.id=(
+             SELECT old.id FROM anitos_characters old
+             WHERE old.campaign_id=$2 AND old.owner_id=$3
+               AND old.source_key=$4 AND old.source_chapter_id IS NULL
+               AND NOT EXISTS (
+                 SELECT 1 FROM anitos_characters current
+                 WHERE current.campaign_id=$2 AND current.source_chapter_id=$1
+                   AND current.source_key=$4
+               )
+             ORDER BY old.updated_at DESC,old.created_at DESC,old.id
+             LIMIT 1
+           )
+           RETURNING legacy.id`,
+          [chapterId, campaign.id, campaign.owner_id, character.sourceKey]
+        );
         await client.query(
           `INSERT INTO anitos_characters
-            (id,campaign_id,owner_id,name,data,source_key)
-           VALUES($1,$2,$3,$4,$5::jsonb,$6)
-           ON CONFLICT (campaign_id,source_key) WHERE source_key IS NOT NULL
+            (id,campaign_id,owner_id,name,data,source_key,source_chapter_id)
+           VALUES($1,$2,$3,$4,$5::jsonb,$6,$7)
+           ON CONFLICT (campaign_id,source_chapter_id,source_key)
+             WHERE source_key IS NOT NULL AND source_chapter_id IS NOT NULL
            DO UPDATE SET name=EXCLUDED.name,data=EXCLUDED.data,updated_at=now()
            RETURNING id`,
-          [crypto.randomUUID(), campaign.id, campaign.owner_id, character.name, JSON.stringify(character.data), character.sourceKey]
+          [crypto.randomUUID(), campaign.id, campaign.owner_id, character.name, JSON.stringify(character.data), character.sourceKey, chapterId]
         );
         synced++;
       }
+      // Delete only Board-managed rows that disappeared from this exact chapter.
+      await client.query(
+        `DELETE FROM anitos_characters
+         WHERE campaign_id=$1 AND owner_id=$2 AND source_chapter_id=$3
+           AND source_key IS NOT NULL AND NOT (source_key = ANY($4::text[]))`,
+        [campaign.id, campaign.owner_id, chapterId, sourceKeys]
+      );
       await client.query("COMMIT");
       transactionStarted = false;
-      res.json({ok: true, chapterId, synced});
+      res.json({ok: true, chapterId, synced, removed: Math.max(0, snapshot.length >= 0 ? 0 : 0)});
     } catch (err) {
       if (client && transactionStarted) await client.query("ROLLBACK").catch(() => {});
+      if (err instanceof TypeError) return sendError(res, 400, err.message);
       console.error("[characters] Falha ao sincronizar ANITOPEBOARD:", err.message);
       sendError(res, 500, "Não foi possível sincronizar as fichas do capítulo.");
     } finally {
@@ -2892,10 +2932,10 @@ function registerAuthRoutes(app, express, db) {
       if (!campaign.rows[0]) return sendError(res, 404, "Campanha não encontrada ou sem permissão.");
       const owner = campaign.rows[0].owner_id === req.user.id;
       const result = owner
-        ? await db.query(`SELECT ch.id,ch.campaign_id,ch.name,ch.data,ch.assigned_player_id,u.username AS assigned_player_handle,ch.source_key,ch.created_at,ch.updated_at
+        ? await db.query(`SELECT ch.id,ch.campaign_id,ch.name,ch.data,ch.assigned_player_id,u.username AS assigned_player_handle,ch.source_key,ch.source_chapter_id,ch.created_at,ch.updated_at
            FROM anitos_characters ch LEFT JOIN anitos_users u ON u.id=ch.assigned_player_id
            WHERE ch.campaign_id=$1 ORDER BY ch.created_at`, [req.params.id])
-        : await db.query(`SELECT ch.id,ch.campaign_id,ch.name,ch.data,ch.assigned_player_id,u.username AS assigned_player_handle,ch.created_at,ch.updated_at
+        : await db.query(`SELECT ch.id,ch.campaign_id,ch.name,ch.data,ch.assigned_player_id,u.username AS assigned_player_handle,ch.source_chapter_id,ch.created_at,ch.updated_at
            FROM anitos_characters ch LEFT JOIN anitos_users u ON u.id=ch.assigned_player_id
            WHERE ch.campaign_id=$1 AND ch.assigned_player_id=$2 ORDER BY ch.created_at`, [req.params.id, req.user.id]);
       res.json({characters: result.rows, readOnly: !owner});
@@ -3329,13 +3369,18 @@ function generateCommunitySearchKeywords(name, description) {
 function normalizeBoardCharacters(snapshot) {
   if (!Array.isArray(snapshot) || snapshot.length > 200) throw new TypeError("Snapshot must contain at most 200 characters.");
   validateJsonTree(snapshot, {maxDepth: 20, maxNodes: 12000, maxArrayLength: 1000, maxObjectKeys: 500, maxStringLength: 20000});
-  return snapshot.flatMap(character => {
-    if (!isPlainObject(character)) return [];
-    const sourceKey = typeof character.id === "string" ? character.id.trim().slice(0, 160) : "";
+  const seen = new Set();
+  return snapshot.map((character, index) => {
+    if (!isPlainObject(character)) throw new TypeError(`Character at index ${index} is invalid.`);
+    const sourceKey = typeof character.id === "string" ? character.id.trim() : "";
     const rawName = typeof character.nome === "string" ? character.nome : typeof character.name === "string" ? character.name : sourceKey;
-    const name = rawName.trim().slice(0, 100);
-    if (!sourceKey || !name) return [];
-    return [{sourceKey, name, data: character}];
+    const name = rawName.trim();
+    if (!sourceKey || sourceKey.length > 160 || !name || name.length > 100) {
+      throw new TypeError(`Character at index ${index} must have a valid id and name.`);
+    }
+    if (seen.has(sourceKey)) throw new TypeError("The chapter contains duplicate character IDs.");
+    seen.add(sourceKey);
+    return {sourceKey, name, data: character};
   });
 }
 
