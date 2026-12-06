@@ -15,13 +15,13 @@ body:before{z-index:10005;animation:scroll-lines 8s linear infinite}body:after{z
 @keyframes scroll-lines{to{background-position:0 100%}}@media(prefers-reduced-motion:reduce){body:before{animation:none}}
 button,input,textarea{font:inherit}a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
 .site-window{position:sticky;top:0;z-index:2;width:100%;background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);padding:4px;margin:0 0 14px}
-.site-header{display:flex;align-items:center;gap:8px;padding:4px 8px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff}
-.brand-logo{display:block;width:38px;height:38px;object-fit:contain;background:#fff;border:1px solid #777;padding:1px}
+.brand-home-link{display:flex;align-items:center;color:inherit;text-decoration:none;flex:0 0 auto}.brand-title-home-link{align-self:flex-start}.site-header{display:flex;align-items:center;gap:8px;padding:4px 8px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff}
+.brand-logo{display:block;width:38px;height:38px;object-fit:contain;background:#fff;border:1px solid #777;padding:1px;flex:0 0 38px}.brand-title-logo{display:block;height:29px;width:auto;max-width:260px;object-fit:contain;object-position:left center}
 .brand-copy{min-width:0;display:flex;flex-direction:column}.brand-title{font-size:30px;color:#fff}.brand-subtitle{font-size:18px;line-height:1;color:#ddd}
-.site-nav{display:flex;align-items:flex-end;gap:3px;flex-wrap:wrap;padding:7px 5px 0;border-top:2px groove #fff}
-.site-tab{min-width:78px;text-align:center;padding:5px 13px 4px;background:var(--win);color:#111;border:2px outset #fff;border-bottom:0;font:21px 'VT323',monospace;cursor:pointer;text-decoration:none}
-.site-tab.active{position:relative;top:1px;background:#e5e5e5;border-bottom:2px solid #e5e5e5;font-weight:bold}
-.mobile-header-actions{display:none;margin-left:auto}
+.site-nav{display:flex;align-items:flex-end;justify-content:space-between;gap:3px;flex-wrap:wrap;padding:7px 5px 0;background:var(--win);border-top:2px groove #fff;border-left:0;border-right:0;border-bottom:0}.site-nav-group{display:flex;align-items:flex-end;gap:3px;flex-wrap:wrap}.site-nav-right{margin-left:auto;margin-right:14px;justify-content:flex-end}.site-search-input{box-sizing:border-box;width:174px;min-width:130px;height:31px;padding:4px 8px;background:#fff;color:#111;border:2px inset #808080;border-radius:0;font:19px VT323,monospace;outline-offset:1px}.site-search-input::placeholder{color:#666;opacity:1}
+.site-tab{flex:0 1 auto;min-width:78px;text-align:center;padding:5px 13px 4px;background:#c0c0c0;color:#111;border:2px outset #fff;border-bottom:0;font-size:21px;line-height:1;cursor:pointer;text-decoration:none}.site-tab:hover{background:#dedede;text-decoration:none}.site-tab:active{border-style:inset}.site-tab.exit{color:#8b0000}
+.site-tab.active{position:relative;top:1px;background:#e5e5e5;border-style:outset;border-bottom:2px solid #e5e5e5;font-weight:bold}
+.mobile-header-actions{display:none;margin-left:auto}.nav-message{display:none;margin:8px 0 0;padding:7px 9px;background:#111;color:var(--cyan);border:2px inset var(--dark);font-size:19px}.nav-message.visible{display:block}
 main{width:min(1600px,100%);margin:0 auto;padding:0 18px 30px;position:relative;z-index:1}
 .page-heading{font-size:34px;color:#fff;text-shadow:2px 2px #000;margin:12px 0}
 .orkut-box{background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);padding:4px;margin-bottom:12px}
@@ -56,16 +56,36 @@ button:hover{background:#dedede}button:disabled{opacity:.6;cursor:wait}
 .char-json{min-height:130px;font:18px monospace}
 .mobile-app-nav{display:none}
 [hidden]{display:none!important}
-@media(max-width:760px){body{padding-bottom:72px}.site-window{margin-bottom:10px}.site-header{padding:4px 6px}.brand-logo{width:35px;height:35px}.brand-title{font-size:25px}.site-nav{display:none}.mobile-header-actions{display:flex}.mobile-header-actions a{display:grid;place-items:center;width:30px;height:32px;color:#fff}.mobile-header-actions svg{width:23px;height:23px}main{padding:0 10px 20px}.forms-grid{grid-template-columns:1fr}.campaign-grid{grid-template-columns:1fr}.mobile-app-nav{display:grid;position:fixed;left:0;right:0;bottom:0;z-index:10020;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:6px 4px max(6px,env(safe-area-inset-bottom));background:#e5e5e5;border-top:2px solid #fff;box-shadow:0 -2px 5px #0003}.mobile-app-nav a{display:flex;min-width:0;min-height:48px;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px 1px;color:var(--blue);font:16px/1 VT323,monospace;text-decoration:none;white-space:nowrap}.mobile-app-nav a[aria-current=page]{color:#d00070;background:#d8e8f8}}
+@media(max-width:760px){body{padding-bottom:72px}.site-window{margin-bottom:10px}.site-header{padding:4px 6px}.brand-logo{width:35px;height:35px}.brand-title{font-size:25px}.site-nav{display:none}.mobile-header-actions{display:flex}.mobile-header-actions a{display:grid;place-items:center;width:30px;height:32px;color:#fff}.mobile-header-actions svg{width:23px;height:23px}main{padding:0 10px 20px}.forms-grid{grid-template-columns:1fr}.campaign-grid{grid-template-columns:1fr}.mobile-app-nav{display:grid;position:fixed;left:0;right:0;bottom:0;z-index:10020;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:6px 4px max(6px,env(safe-area-inset-bottom));background:#e5e5e5;border-top:2px solid #fff;box-shadow:0 -2px 5px #0003}.mobile-app-nav a{display:flex;min-width:0;min-height:48px;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px 1px;color:var(--blue);font:16px/1 VT323,monospace;text-decoration:none;white-space:nowrap}.mobile-app-nav a svg{display:block;width:23px;height:23px;flex:0 0 23px;color:currentColor;fill:currentColor}.mobile-app-nav a[aria-current="page"]{color:#d00070;background:#d8e8f8}}
 </style>
 </head>
 <body>
 <header class="site-window">
- <div class="site-header"><img class="brand-logo" src="/anitopeboard/img/as.png" alt="Anitope Science"><div class="brand-copy"><a class="brand-title" href="/home">AnitOS '90</a><div class="brand-subtitle">A Ciência Salvando Vidas desde 1972.</div></div><div class="mobile-header-actions"><a href="/chat" aria-label="Abrir bate-papo" title="Bate-papo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></a></div></div>
- <nav class="site-nav" aria-label="Navegação principal">
-  <a class="site-tab" href="/home">Início</a><a class="site-tab" href="/profiles">Perfil</a><a class="site-tab" href="/mailbox">Correio</a><a class="site-tab" href="/friends">Amigos</a><a class="site-tab" href="/community">Comunidades</a><a class="site-tab active" href="/campaigns" aria-current="page">Campanhas</a><a class="site-tab" href="/chat">Bate-papo</a><a class="site-tab" href="/home?open=membership">Seja Membro</a><button class="site-tab" id="navLogout" type="button">Sair</button>
- </nav>
+  <div class="site-header">
+    <a class="brand-home-link" href="/home" aria-label="Ir para Início"><img class="brand-logo" src="/anitopeboard/img/as.png" alt="Anitope Science"></a>
+    <div class="brand-copy"><a class="brand-home-link brand-title-home-link" href="/home" aria-label="Ir para Início"><img class="brand-title-logo" src="/img/ANET_LOGO.png" alt="Anitope Network"></a><div class="brand-subtitle">A Ciência Salvando Vidas desde 1972.</div></div>
+    <div class="mobile-header-actions" aria-label="Atalhos"><button type="button" id="openChatHeaderButton" aria-label="Abrir Anitope Live Messenger" title="Chat"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-message-circle"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg></button><a href="/notifications" aria-label="Notificações" title="Notificações"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bell"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg></a><a href="/search" aria-label="Pesquisar" title="Pesquisar"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg></a></div>
+  </div>
+  <nav class="site-nav" aria-label="Navegação principal">
+    <div class="site-nav-group site-nav-left">
+      <a class="site-tab" id="navHomeTab" href="/home">Inicio</a>
+      <a class="site-tab" id="navProfileTab" href="/profiles">Perfil</a>
+      <a class="site-tab" href="/mailbox">Correio</a>
+      <a class="site-tab" id="navFriendsTab" href="/friends">Amigos</a>
+      <a class="site-tab" href="/community">Comunidades</a>
+      <a class="site-tab" href="/chat">Bate-papo</a>
+      <a class="site-tab" href="/campaigns">Campanhas</a>
+      <a class="site-tab" href="/notifications">Notificações</a>
+    </div>
+    <div class="site-nav-group site-nav-right">
+      <a class="site-tab" href="/home?open=membership">Seja Membro</a>
+      <button class="site-tab exit" type="button" id="navLogout">Sair</button>
+      <input class="site-search-input" id="siteSearchInput" type="search" placeholder="Pesquisar..." aria-label="Pesquisar">
+    </div>
+  </nav>
+  <div id="navMessage" class="nav-message" role="status" aria-live="polite"></div>
 </header>
+<div id="navMessage" class="nav-message" role="status" aria-live="polite"></div>
 <main>
  <h1 class="page-heading">Campanhas</h1>
  <section class="orkut-box">
@@ -113,7 +133,12 @@ button:hover{background:#dedede}button:disabled{opacity:.6;cursor:wait}
  </section>
 </main>
 <nav class="mobile-app-nav" aria-label="Navegação mobile">
-<a href="/home">⌂<span>início</span></a><a href="/mailbox">✉<span>correio</span></a><a href="/friends">♙<span>amigos</span></a><a href="/community">◉<span>comunidades</span></a><a href="/profiles">▣<span>perfil</span></a><a href="/campaigns" aria-current="page">▱<span>campanhas</span></a>
+  <a href="/home"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="m11.485 2.143-8 4.8-2 1.2a1 1 0 001.03 1.714L3 9.567V20a2 2 0 002 2h6v-7h2v7h6a2 2 0 002-2V9.567l.485.29a1 1 0 001.03-1.714l-2-1.2-8-4.8a1 1 0 00-1.03 0ZM5 8.366l7-4.2 7 4.2V20h-4v-5.5a1.5 1.5 0 00-1.5-1.5h-3A1.5 1.5 0 009 14.5V20H5V8.366Z"/></svg><span>início</span></a>
+  <a href="/mailbox"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M1.7 4.627 8 8.064l6.3-3.437V3.7H1.7zm12.6 1.937L8 10 1.7 6.564V12.3h12.6zM0 2h16v12H0z"/></svg><span>correio</span></a>
+  <a href="/friends"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12.496 5a4 4 0 1 1 8 0 4 4 0 0 1-8 0zm4-2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-9 2.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm-2 4a2 2 0 1 1 4 0 2 2 0 0 1-4 0zM5.5 15a5 5 0 0 0-5 5 3 3 0 0 0 3 3h8.006a3 3 0 0 0 3-3 5 5 0 0 0-5-5H5.5zm-3 5a3 3 0 0 1 3-3h4.006a3 3 0 0 1 3 3 1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1zm12-9.5a5.04 5.04 0 0 0-.37.014 1 1 0 0 0 .146 1.994c.074-.005.149-.008.224-.008h4.006a3 3 0 0 1 3 3 1 1 0 0 1-1 1h-3.398a1 1 0 1 0 0 2h3.398a3 3 0 0 0 3-3 5 5 0 0 0-5-5H14.5z"/></svg><span>amigos</span></a>
+  <a href="/community"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M.5 12c0 6.351 5.149 11.5 11.5 11.5S23.5 18.351 23.5 12 18.351.5 12 .5.5 5.649.5 12zm2 0c0-.682.072-1.348.209-1.99a2 2 0 0 1 0 3.98A9.539 9.539 0 0 1 2.5 12zm.84-3.912A9.502 9.502 0 0 1 12 2.5a9.502 9.502 0 0 1 8.66 5.588 4.001 4.001 0 0 0 0 7.824 9.514 9.514 0 0 1-1.755 2.613A5.002 5.002 0 0 0 14 14.5h-4a5.002 5.002 0 0 0-4.905 4.025 9.515 9.515 0 0 1-1.755-2.613 4.001 4.001 0 0 1 0-7.824zM12 5a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm-2 4a2 2 0 1 0 4 0 2 2 0 0 0-4 0zm11.291 1.01a9.538 9.538 0 0 1 0 3.98 2 2 0 0 1 0-3.98zM16.99 20.087A9.455 9.455 0 0 1 12 21.5c-1.83 0-3.54-.517-4.99-1.414a1.004 1.004 0 0 1-.01-.148V19.5a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v.438a1 1 0 0 1-.01.148z"/></svg><span>comunidades</span></a>
+  <a href="/profiles"><svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true" style="pointer-events: none; display: inherit; width: 100%; height: 100%;"><path fill="currentColor" d="M20 2H4a2 2 0 00-2 2v16a2 2 0 002 2h16a2 2 0 002-2V4a2 2 0 00-2-2ZM4 20V4h16v16h-1.293a7 7 0 00-13.414 0H4Zm8-14a4 4 0 100 8 4 4 0 000-8Zm0 2a2 2 0 110 4 2 2 0 010-4Zm-.1 9.001h-.002A5 5 0 0116.581 20H7.417a5 5 0 014.483-2.999Z"/></svg><span>perfil</span></a>
+<a href="/campaigns" aria-current="page" aria-label="campanhas"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M3 4h7l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 4v10h18V8h-9.83l-2-2H3z"/></svg><span>campanhas</span></a>
 </nav>
 <script>
 "use strict";
@@ -276,16 +301,19 @@ async function refreshMasterCharacters(){
   for(const character of characters){
    const card=document.createElement("article");card.className="campaign-card";
    const heading=document.createElement("h2");heading.textContent=character.name||"Personagem sem nome";
-   const label=document.createElement("label");label.textContent="@nome do jogador responsável";
-   const handle=document.createElement("input");handle.type="text";handle.maxLength=33;handle.autocomplete="off";handle.placeholder="@nome_do_jogador";
-   const assigned=managedMembers.find(member=>member.id===character.assigned_player_id);handle.value=assigned?.display_name?"@"+assigned.display_name:"";
-   const hint=document.createElement("p");hint.className="campaign-meta";hint.textContent="Digite o @nome único de um jogador que já participa desta campanha.";
-   const status=document.createElement("p");status.className="campaign-meta";status.textContent=assigned?.display_name?"Atribuído a @"+assigned.display_name:"Ficha sem atribuição";
+   const label=document.createElement("label");label.textContent="Jogador responsável";
+   const handle=document.createElement("select");handle.style.width="100%";handle.style.padding="6px";handle.style.border="2px inset #808080";handle.style.borderRadius="0";handle.style.background="#fff";handle.style.font="20px 'VT323',monospace";
+   const assigned=managedMembers.find(member=>member.id===character.assigned_player_id);
+   const emptyOption=document.createElement("option");emptyOption.value="";emptyOption.textContent="Sem atribuição";handle.append(emptyOption);
+   managedMembers.filter(member=>member.role==="player").forEach(member=>{const option=document.createElement("option");option.value=member.id;option.textContent=(member.display_name||member.username)+" (@"+member.username+")";handle.append(option);});
+   handle.value=assigned?.id||"";
+   const hint=document.createElement("p");hint.className="campaign-meta";hint.textContent="Selecione um jogador que já participa desta campanha.";
+   const status=document.createElement("p");status.className="campaign-meta";status.textContent=assigned?.display_name?"Atribuído a "+assigned.display_name+" (@"+assigned.username+")":"Ficha sem atribuição";
    const controls=document.createElement("div");controls.className="campaign-actions";
    const assign=document.createElement("button");assign.type="button";assign.textContent="Atribuir ficha";
    assign.addEventListener("click",async()=>{
-    const value=handle.value.trim().replace(/^@/,"");if(value&&!/^[a-z0-9_.-]{2,32}$/i.test(value)){message("masterMessage","Informe um @nome válido.","error");handle.focus();return;}
-    assign.disabled=true;try{await api("/api/characters/"+encodeURIComponent(character.id)+"/assign",{method:"POST",body:JSON.stringify({playerHandle:value})});message("masterMessage",value?"Ficha atribuída a @"+value+".":"Atribuição removida.","success");await refreshMasterCharacters();}
+    const value=handle.value;
+    assign.disabled=true;try{await api("/api/characters/"+encodeURIComponent(character.id)+"/assign",{method:"POST",body:JSON.stringify({playerId:value})});message("masterMessage",value?"Ficha atribuída ao jogador selecionado.":"Atribuição removida.","success");await refreshMasterCharacters();}
     catch(error){message("masterMessage",error.message,"error");}finally{assign.disabled=false;}
    });
    const unassign=document.createElement("button");unassign.type="button";unassign.textContent="Retirar atribuição";unassign.disabled=!assigned;
