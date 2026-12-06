@@ -20,7 +20,8 @@ assert.match(campaigns, /Abrir no ANITOPEBOARD","\/anitopeboard\/\?campaign="/);
 assert.match(originalBoard, /ANITOPEBOARD\.EXE/);
 
 // The DADOS tab and campaign card must preserve the campaign context in RGN.
-assert.match(boardApp, /href="\/room\.html\?campaign=\$\{encodeURIComponent\(remoteCampaignId\)\}"/);
+assert.match(boardApp, /const url = '\\/room\\.html' \\+ \\(remoteCampaignId \\? '\\?campaign=' \\+ encodeURIComponent\\(remoteCampaignId\\) : ''\\)/);
+assert.match(boardApp, /window\\.open\\(url, '_blank'/);
 assert.doesNotMatch(board, /vinculação automática da sala ao código desta campanha não faz parte desta etapa/i);
 assert.match(campaigns, /"\/room\.html\?campaign="\+encodeURIComponent\(campaign\.id\)/);
 
