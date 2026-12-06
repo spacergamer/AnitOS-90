@@ -1,24 +1,27 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
-// Campaign creation and membership forms remain on the preserved legacy page.
-const home = fs.readFileSync("public/home_old.html", "utf8");
+// Campaign creation, membership and ANITOPEBOARD launch live in the current Campanhas page.
+const campaigns = fs.readFileSync("public/campaigns.html", "utf8");
 const board = fs.readFileSync("public/board.html", "utf8");
+const originalBoard = fs.readFileSync("AnitOS '89/lightfade.html", "utf8");
 const room = fs.readFileSync("public/room.html", "utf8");
 const server = fs.readFileSync("server.js", "utf8");
 const auth = fs.readFileSync("auth.js", "utf8");
 
-// Both role-specific forms must have real submit buttons. The Master handler
-// queries this exact selector before entering its try/finally block.
-assert.match(home, /<button type="submit" style="margin-top:10px">Criar campanha<\/button>/);
-assert.match(home, /<button type="submit" style="margin-top:10px">Entrar<\/button>/);
-assert.doesNotMatch(home, /type="submit style=/);
-assert.match(home, /querySelector\('button\[type="submit"\]'\)/);
+// Both role-specific forms must remain functional in the current page.
+assert.match(campaigns, /id="createCampaign"/);
+assert.match(campaigns, /id="joinCampaign"/);
+assert.match(campaigns, /<button class="primary-button" type="submit">Criar campanha<\/button>/);
+assert.match(campaigns, /<button type="submit">Entrar na campanha<\/button>/);
+assert.match(campaigns, /querySelector\('button\[type="submit"\]'\)/);
+assert.match(campaigns, /Abrir no ANITOPEBOARD","\/anitopeboard\/\?campaign="/);
+assert.match(originalBoard, /ANITOPEBOARD\.EXE/);
 
-// The DADOS tab must open RGN in another tab without losing campaign context.
+// The DADOS tab and campaign card must preserve the campaign context in RGN.
 assert.match(board, /href="\/room\.html\?campaign=\$\{encodeURIComponent\(remoteCampaignId\)\}"/);
 assert.doesNotMatch(board, /vinculação automática da sala ao código desta campanha não faz parte desta etapa/i);
-assert.match(home, /href="\/room\.html\?campaign="\+encodeURIComponent\(campaign\.id\)/);
+assert.match(campaigns, /"\/room\.html\?campaign="\+encodeURIComponent\(campaign\.id\)/);
 assert.match(room, /\.\.\.\(campaignId\?\{campaignId\}:\{\}\)/);
 assert.match(room, /setInterval\(\(\)=>\{if\(room\)refreshCampaignSheet\(\)\},100\)/);
 assert.match(room, /id="roomTabs"/);
@@ -100,6 +103,8 @@ assert.match(server, /app\.get\("\/",\(_q,r\)=>r\.redirect\(302,"\/home"\)\)/);
 assert.match(server, /app\.get\("\/account",\(_q,r\)=>r\.redirect\(302,"\/login\.html"\)\)/);
 assert.match(server, /app\.get\("\/board\.html",\(_q,r\)=>r\.sendFile\(path\.join\(__dirname,"public","board\.html"\)\)\)/);
 assert.match(server, /app\.get\("\/anitopeboard\/",\(_q,r\)=>r\.sendFile\(path\.join\(__dirname,"public","board\.html"\)\)\)/);
+assert.match(server, /const boardDir=path\.join\(__dirname,"AnitOS '89"\)/);
+assert.match(server, /app\.use\("\/anitopeboard",express\.static\(boardDir\)\)/);
 
 // Campaign-scoped rooms must remain scoped after a server restart.
 assert.match(server, /code:r\.code,title:r\.title,campaignId:r\.campaignId\|\|null,rolls:/);
@@ -114,5 +119,9 @@ assert.match(board, /async function refreshBoardFromServer\(\)/);
 assert.match(board, /<base href=/);
 assert.match(board, /href="img\/as\.ico"/);
 assert.match(board, /ANITOPEBOARD/);
+assert.match(board, /window\.location\.replace\('\/campaigns\?reason=select-campaign'\)/);
+assert.match(board, /window\.location\.replace\('\/campaigns\?reason=desktop'\)/);
+assert.match(board, /window\.location\.href = '\/campaigns'/);
+assert.match(board, /status\.title = 'Campanhas'/);
 
 console.log("Integration wiring regression tests passed.");
