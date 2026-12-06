@@ -102,7 +102,10 @@ assert.match(server, /app\.get\("\/mail\.html",\(_q,r\)=>r\.redirect\(302,"\/mai
 assert.match(server, /app\.get\("\/",\(_q,r\)=>r\.redirect\(302,"\/home"\)\)/);
 assert.match(server, /app\.get\("\/account",\(_q,r\)=>r\.redirect\(302,"\/login\.html"\)\)/);
 assert.match(server, /app\.get\("\/board\.html",\(_q,r\)=>r\.sendFile\(path\.join\(__dirname,"public","board\.html"\)\)\)/);
-assert.match(server, /app\.get\("\/anitopeboard\/",\(_q,r\)=>r\.sendFile\(path\.join\(__dirname,"public","board\.html"\)\)\)/);
+assert.match(server, /const sendAnitopeBoard=\(_q,r\)=>\{/);
+assert.match(server, /app\.get\("\/anitopeboard",sendAnitopeBoard\)/);
+assert.match(server, /app\.get\("\/anitopeboard\/",sendAnitopeBoard\)/);
+assert.match(server, /r\.setHeader\("Cache-Control","no-store, no-cache, must-revalidate, private"\)/);
 assert.match(server, /const boardDir=path\.join\(__dirname,"AnitOS '89"\)/);
 assert.match(server, /app\.use\("\/anitopeboard",express\.static\(boardDir\)\)/);
 
