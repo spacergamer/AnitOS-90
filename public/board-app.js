@@ -882,7 +882,7 @@
         const boardAssignments = Object.create(null);
         let boardAssignmentLoadedKey = '';
         function boardAssignmentKey(chapterId, sourceKey) {
-            return String(chapterId || '') + ':' + String(sourceKey || '');
+            return JSON.stringify([String(chapterId || ''), String(sourceKey || '')]);
         }
         async function loadBoardAssignments(force = false) {
             if (!remoteCampaignId || !activeChap) return;
