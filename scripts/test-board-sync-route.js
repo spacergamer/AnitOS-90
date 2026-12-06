@@ -10,7 +10,10 @@ async function main() {
   const campaign = {
     id: "campaign-1",
     owner_id: "master-1",
-    data: {snapshots: {
+    data: {acts: [{id: "act-1", name: "Ato I"}], chapters: [
+      {id: "chapterA", actId: "act-1", name: "Capítulo A"},
+      {id: "chapterB", actId: "act-1", name: "Capítulo B"}
+    ], snapshots: {
       chapterA: [{id: "char-1", nome: "Aline", hp: 12}, {id: "char-2", name: "Breno", hp: 9}],
       chapterB: [{id: "char-1", nome: "Aline - outro capítulo", hp: 20}]
     }}
