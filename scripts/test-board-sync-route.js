@@ -98,6 +98,20 @@ async function main() {
     assert.deepEqual(batchInserts.map(call => call.params[6]), ["chapterA", "chapterA", "chapterB"]);
 
     calls.length = 0;
+    campaign.data.snapshots.chapterB = [{id: "duplicate", nome: "Um"}, {id: "duplicate", nome: "Dois"}];
+    const invalidBatch = await fetch(base + "/api/campaigns/campaign-1/sync-board-characters", {
+      method: "POST",
+      headers: {cookie: "anitos_session=" + token, "content-type": "application/json"},
+      body: JSON.stringify({chapterIds: ["chapterA", "chapterB"]})
+    });
+    assert.equal(invalidBatch.status, 400);
+    assert.equal(calls.some(call => call.sql.startsWith("INSERT INTO anitos_characters")), false,
+      "an invalid chapter prevents writes to every chapter in the batch");
+    assert.equal(calls.some(call => call.sql.includes("DELETE FROM anitos_characters")), false);
+    assert.equal(calls.at(-2).sql, "ROLLBACK");
+    campaign.data.snapshots.chapterB = [{id: "char-1", nome: "Aline - outro capítulo", hp: 20}];
+
+    calls.length = 0;
     campaign.data.snapshots.chapterA = [{id: "duplicate", nome: "Um"}, {id: "duplicate", nome: "Dois"}];
     const invalid = await fetch(base + "/api/campaigns/campaign-1/sync-board-characters", {
       method: "POST",
