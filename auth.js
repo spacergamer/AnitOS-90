@@ -2832,10 +2832,19 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/campaigns/:id/sync-board-characters", requireAuth, async (req, res) => {
-    if (!hasOnlyKeys(req.body, ["chapterId"]) || typeof req.body.chapterId !== "string") return sendError(res, 400, "O capítulo selecionado é inválido.");
+    const singleRequest = hasOnlyKeys(req.body, ["chapterId"]) && typeof req.body.chapterId === "string";
+    const batchRequest = hasOnlyKeys(req.body, ["chapterIds"]) && Array.isArray(req.body.chapterIds);
+    if (!singleRequest && !batchRequest) return sendError(res, 400, "Informe um capítulo ou uma lista válida de capítulos para sincronizar.");
     if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem sincronizar fichas.");
-    const chapterId = req.body.chapterId.trim();
-    if (!chapterId || chapterId.length > 160) return sendError(res, 400, "Selecione um capítulo válido.");
+
+    const requestedChapterIds = (singleRequest ? [req.body.chapterId] : req.body.chapterIds)
+      .map(chapterId => typeof chapterId === "string" ? chapterId.trim() : "");
+    if (!requestedChapterIds.length || requestedChapterIds.length > 300 ||
+        requestedChapterIds.some(chapterId => !chapterId || chapterId.length > 160) ||
+        new Set(requestedChapterIds).size !== requestedChapterIds.length) {
+      return sendError(res, 400, "A lista de capítulos selecionada é inválida.");
+    }
+
     let client;
     let transactionStarted = false;
     try {
@@ -2853,83 +2862,102 @@ function registerAuthRoutes(app, express, db) {
         return sendError(res, 404, "Campanha não encontrada ou sem permissão.");
       }
       const boardData = campaign.data && typeof campaign.data === "object" ? campaign.data : {};
-      const snapshot = boardData.snapshots && boardData.snapshots[chapterId];
-      if (!Array.isArray(snapshot)) {
-        await client.query("ROLLBACK");
-        transactionStarted = false;
-        return sendError(res, 400, "O capítulo não possui uma lista de personagens sincronizável.");
-      }
-      if (snapshot.length > 200) {
-        await client.query("ROLLBACK");
-        transactionStarted = false;
-        return sendError(res, 400, "O capítulo excede o limite de 200 personagens por sincronização.");
-      }
-      if (!Array.isArray(boardData.chapters) || !boardData.chapters.some(chapter => isPlainObject(chapter) && chapter.id === chapterId)) {
-        await client.query("ROLLBACK");
-        transactionStarted = false;
-        return sendError(res, 400, "O capítulo selecionado não pertence a esta campanha.");
+      const snapshots = boardData.snapshots && typeof boardData.snapshots === "object" ? boardData.snapshots : {};
+      const preparedChapters = [];
+
+      // Validate every requested chapter before writing any row, so a bad chapter
+      // cannot leave a partially synchronized batch.
+      for (const chapterId of requestedChapterIds) {
+        const snapshot = snapshots[chapterId];
+        if (!Array.isArray(snapshot)) {
+          await client.query("ROLLBACK");
+          transactionStarted = false;
+          return sendError(res, 400, "O capítulo " + chapterId + " não possui uma lista de personagens sincronizável.");
+        }
+        if (snapshot.length > 200) {
+          await client.query("ROLLBACK");
+          transactionStarted = false;
+          return sendError(res, 400, "O capítulo " + chapterId + " excede o limite de 200 personagens por sincronização.");
+        }
+        if (!Array.isArray(boardData.chapters) || !boardData.chapters.some(chapter => isPlainObject(chapter) && chapter.id === chapterId)) {
+          await client.query("ROLLBACK");
+          transactionStarted = false;
+          return sendError(res, 400, "O capítulo " + chapterId + " não pertence a esta campanha.");
+        }
+        const characters = normalizeBoardCharacters(snapshot);
+        preparedChapters.push({
+          chapterId,
+          characters,
+          sourceKeys: characters.map(character => character.sourceKey)
+        });
       }
 
-      // Validate the entire snapshot before changing any database row.
-      const characters = normalizeBoardCharacters(snapshot);
-      const sourceKeys = characters.map(character => character.sourceKey);
       let synced = 0;
-      for (const character of characters) {
-        // Adopt a legacy row only when its chapter is unambiguous or its stored
-        // data exactly matches this snapshot. This avoids moving an old assignment
-        // to the wrong chapter when IDs were reused across chapters.
-        const matchingChapters = Object.entries(boardData.snapshots || {}).filter(([, rows]) =>
-          Array.isArray(rows) && rows.some(row => isPlainObject(row) && row.id === character.sourceKey)
-        );
-        const sourceKeyIsChapterUnique = matchingChapters.length <= 1;
-        await client.query(
-          `UPDATE anitos_characters legacy
-           SET source_chapter_id=$1,updated_at=now()
-           WHERE legacy.id=(
-             SELECT old.id FROM anitos_characters old
-             WHERE old.campaign_id=$2 AND old.owner_id=$3
-               AND old.source_key=$4 AND old.source_chapter_id IS NULL
-               AND ($5::boolean OR old.data=$6::jsonb)
-               AND NOT EXISTS (
-                 SELECT 1 FROM anitos_characters current
-                 WHERE current.campaign_id=$2 AND current.source_chapter_id=$1
-                   AND current.source_key=$4
-               )
-             ORDER BY old.updated_at DESC,old.created_at DESC,old.id
-             LIMIT 1
-           )
-           RETURNING legacy.id`,
-          [chapterId, campaign.id, campaign.owner_id, character.sourceKey, sourceKeyIsChapterUnique, JSON.stringify(character.data)]
-        );
-        await client.query(
-          `INSERT INTO anitos_characters
-            (id,campaign_id,owner_id,name,data,source_key,source_chapter_id)
-           VALUES($1,$2,$3,$4,$5::jsonb,$6,$7)
-           ON CONFLICT (campaign_id,source_chapter_id,source_key)
-             WHERE source_key IS NOT NULL AND source_chapter_id IS NOT NULL
-           DO UPDATE SET name=EXCLUDED.name,data=EXCLUDED.data,updated_at=now()
+      let removed = 0;
+      for (const prepared of preparedChapters) {
+        const {chapterId, characters, sourceKeys} = prepared;
+        for (const character of characters) {
+          // Adopt a legacy row only when its chapter is unambiguous or its stored
+          // data exactly matches this snapshot. This avoids moving an old assignment
+          // to the wrong chapter when IDs were reused across chapters.
+          const matchingChapters = Object.entries(snapshots).filter(([, rows]) =>
+            Array.isArray(rows) && rows.some(row => isPlainObject(row) && row.id === character.sourceKey)
+          );
+          const sourceKeyIsChapterUnique = matchingChapters.length <= 1;
+          await client.query(
+            `UPDATE anitos_characters legacy
+             SET source_chapter_id=$1,updated_at=now()
+             WHERE legacy.id=(
+               SELECT old.id FROM anitos_characters old
+               WHERE old.campaign_id=$2 AND old.owner_id=$3
+                 AND old.source_key=$4 AND old.source_chapter_id IS NULL
+                 AND ($5::boolean OR old.data=$6::jsonb)
+                 AND NOT EXISTS (
+                   SELECT 1 FROM anitos_characters current
+                   WHERE current.campaign_id=$2 AND current.source_chapter_id=$1
+                     AND current.source_key=$4
+                 )
+               ORDER BY old.updated_at DESC,old.created_at DESC,old.id
+               LIMIT 1
+             )
+             RETURNING legacy.id`,
+            [chapterId, campaign.id, campaign.owner_id, character.sourceKey, sourceKeyIsChapterUnique, JSON.stringify(character.data)]
+          );
+          await client.query(
+            `INSERT INTO anitos_characters
+              (id,campaign_id,owner_id,name,data,source_key,source_chapter_id)
+             VALUES($1,$2,$3,$4,$5::jsonb,$6,$7)
+             ON CONFLICT (campaign_id,source_chapter_id,source_key)
+               WHERE source_key IS NOT NULL AND source_chapter_id IS NOT NULL
+             DO UPDATE SET name=EXCLUDED.name,data=EXCLUDED.data,updated_at=now()
+             RETURNING id`,
+            [crypto.randomUUID(), campaign.id, campaign.owner_id, character.name, JSON.stringify(character.data), character.sourceKey, chapterId]
+          );
+          synced++;
+        }
+        // Delete only Board-managed rows that disappeared from this exact chapter.
+        const cleanup = await client.query(
+          `DELETE FROM anitos_characters
+           WHERE campaign_id=$1 AND owner_id=$2 AND source_chapter_id=$3
+             AND source_key IS NOT NULL AND NOT (source_key = ANY($4::text[]))
            RETURNING id`,
-          [crypto.randomUUID(), campaign.id, campaign.owner_id, character.name, JSON.stringify(character.data), character.sourceKey, chapterId]
+          [campaign.id, campaign.owner_id, chapterId, sourceKeys]
         );
-        synced++;
+        removed += Number.isInteger(cleanup.rowCount) ? cleanup.rowCount : (cleanup.rows || []).length;
       }
-      // Delete only Board-managed rows that disappeared from this exact chapter.
-      const cleanup = await client.query(
-        `DELETE FROM anitos_characters
-         WHERE campaign_id=$1 AND owner_id=$2 AND source_chapter_id=$3
-           AND source_key IS NOT NULL AND NOT (source_key = ANY($4::text[]))
-         RETURNING id`,
-        [campaign.id, campaign.owner_id, chapterId, sourceKeys]
-      );
-      const removed = Number.isInteger(cleanup.rowCount) ? cleanup.rowCount : (cleanup.rows || []).length;
+
       await client.query("COMMIT");
       transactionStarted = false;
-      res.json({ok: true, chapterId, synced, removed});
+      if (singleRequest) {
+        res.json({ok: true, chapterId: requestedChapterIds[0], synced, removed});
+      } else {
+        res.json({ok: true, chapters: requestedChapterIds, synced, removed});
+      }
     } catch (err) {
       if (client && transactionStarted) await client.query("ROLLBACK").catch(() => {});
       if (err instanceof TypeError) return sendError(res, 400, err.message);
       console.error("[characters] Falha ao sincronizar ANITOPEBOARD:", err.message);
-      sendError(res, 500, "Não foi possível sincronizar as fichas do capítulo.");
+      sendError(res, 500, "Não foi possível sincronizar as fichas da campanha.");
     } finally {
       if (client) client.release();
     }
