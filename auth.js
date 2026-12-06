@@ -2870,7 +2870,13 @@ function registerAuthRoutes(app, express, db) {
       const sourceKeys = characters.map(character => character.sourceKey);
       let synced = 0;
       for (const character of characters) {
-        // Adopt a pre-chapter-scoping legacy row once, preserving its assignment.
+        // Adopt a legacy row only when its chapter is unambiguous or its stored
+        // data exactly matches this snapshot. This avoids moving an old assignment
+        // to the wrong chapter when IDs were reused across chapters.
+        const matchingChapters = Object.entries(boardData.snapshots || {}).filter(([, rows]) =>
+          Array.isArray(rows) && rows.some(row => isPlainObject(row) && row.id === character.sourceKey)
+        );
+        const sourceKeyIsChapterUnique = matchingChapters.length <= 1;
         await client.query(
           `UPDATE anitos_characters legacy
            SET source_chapter_id=$1,updated_at=now()
@@ -2878,6 +2884,7 @@ function registerAuthRoutes(app, express, db) {
              SELECT old.id FROM anitos_characters old
              WHERE old.campaign_id=$2 AND old.owner_id=$3
                AND old.source_key=$4 AND old.source_chapter_id IS NULL
+               AND ($5::boolean OR old.data=$6::jsonb)
                AND NOT EXISTS (
                  SELECT 1 FROM anitos_characters current
                  WHERE current.campaign_id=$2 AND current.source_chapter_id=$1
@@ -2887,7 +2894,7 @@ function registerAuthRoutes(app, express, db) {
              LIMIT 1
            )
            RETURNING legacy.id`,
-          [chapterId, campaign.id, campaign.owner_id, character.sourceKey]
+          [chapterId, campaign.id, campaign.owner_id, character.sourceKey, sourceKeyIsChapterUnique, JSON.stringify(character.data)]
         );
         await client.query(
           `INSERT INTO anitos_characters
