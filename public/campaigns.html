@@ -5,38 +5,58 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Campanhas | AnitOS '90</title>
 <link rel="icon" href="/anitopeboard/img/as.ico">
-<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
 <style>
+@import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
 :root{--win:#c0c0c0;--light:#fff;--dark:#808080;--black:#000;--blue:#000080;--cyan:#05ffa1;--teal:#008080}
 *{box-sizing:border-box}html{min-height:100%;background:var(--teal)}
-body{margin:0;min-height:100vh;background:linear-gradient(180deg,var(--teal),#000033);font:22px 'VT323',monospace;color:#111}
+body{margin:0;min-height:100vh;overflow-x:hidden;background:linear-gradient(180deg,var(--teal),#000033);font:22px 'VT323',monospace;color:#111;padding:0}
 body:before,body:after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.25) 50%);background-size:100% 4px}
 body:before{z-index:10005;animation:scroll-lines 8s linear infinite}body:after{z-index:10004}
-@keyframes scroll-lines{to{background-position:0 100%}}
-@media(prefers-reduced-motion:reduce){body:before{animation:none}}
-a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
-.site-window{position:sticky;top:0;z-index:2;background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);padding:4px;margin:0 auto 14px;width:min(1600px,100%)}
+@keyframes scroll-lines{to{background-position:0 100%}}@media(prefers-reduced-motion:reduce){body:before{animation:none}}
+button,input,textarea{font:inherit}a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.site-window{position:sticky;top:0;z-index:2;width:100%;background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);padding:4px;margin:0 0 14px}
 .site-header{display:flex;align-items:center;gap:8px;padding:4px 8px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff}
-.brand-logo{width:38px;height:38px;object-fit:contain;background:#fff;border:1px solid #777}
-.brand-title{font-size:30px;color:#fff}.brand-subtitle{font-size:18px;color:#ddd}.mobile-header-actions{display:none;margin-left:auto}.mobile-header-actions a{display:grid;place-items:center;width:30px;height:32px;color:#fff}.mobile-header-actions svg{width:23px;height:23px}
-.site-nav{display:flex;flex-wrap:wrap;gap:4px;padding:7px 5px 0;border-top:2px groove #fff}
-.site-tab{min-width:75px;padding:5px 12px;background:var(--win);border:2px outset #fff;border-bottom:0;color:#111;text-align:center;font:21px 'VT323',monospace}
-.site-tab.active{background:#e5e5e5;font-weight:bold}
-main{width:min(1200px,100%);margin:0 auto;padding:0 16px 30px;position:relative;z-index:1}
-h1{font-size:36px;color:#fff;text-shadow:2px 2px #000;margin:12px 0}
-.panel{background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);padding:4px;margin-bottom:14px}
-.panel-title{padding:5px 9px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;font-size:24px}
-.panel-content{padding:12px;background:#e5e5e5;border:2px inset #777;margin-top:4px}
-.campaign-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.brand-logo{display:block;width:38px;height:38px;object-fit:contain;background:#fff;border:1px solid #777;padding:1px}
+.brand-copy{min-width:0;display:flex;flex-direction:column}.brand-title{font-size:30px;color:#fff}.brand-subtitle{font-size:18px;line-height:1;color:#ddd}
+.site-nav{display:flex;align-items:flex-end;gap:3px;flex-wrap:wrap;padding:7px 5px 0;border-top:2px groove #fff}
+.site-tab{min-width:78px;text-align:center;padding:5px 13px 4px;background:var(--win);color:#111;border:2px outset #fff;border-bottom:0;font:21px 'VT323',monospace;cursor:pointer;text-decoration:none}
+.site-tab.active{position:relative;top:1px;background:#e5e5e5;border-bottom:2px solid #e5e5e5;font-weight:bold}
+.mobile-header-actions{display:none;margin-left:auto}
+main{width:min(1600px,100%);margin:0 auto;padding:0 18px 30px;position:relative;z-index:1}
+.page-heading{font-size:34px;color:#fff;text-shadow:2px 2px #000;margin:12px 0}
+.orkut-box{background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);padding:4px;margin-bottom:12px}
+.orkut-box-title{background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;font-weight:bold;padding:4px 8px;font-size:22px}
+.orkut-box-content{padding:12px;background:#e5e5e5;border:2px inset #777;margin-top:4px}
+h2{font-size:27px;color:var(--blue);margin:0 0 10px}
+label{display:block;font-weight:bold;margin:9px 0 4px}
+input,textarea{width:100%;padding:6px;border:2px inset var(--dark);border-radius:0;background:#fff;color:#111;font:20px 'VT323',monospace}
+button{padding:6px 11px;background:var(--win);border:2px outset #fff;border-right-color:#000;border-bottom-color:#000;border-radius:0;color:#111;cursor:pointer;font:20px 'VT323',monospace}
+button:hover{background:#dedede}button:disabled{opacity:.6;cursor:wait}
+.primary-button{background:var(--blue);color:#fff;font-weight:bold}
+.forms-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.card{min-width:0;background:#fff;border:2px inset var(--dark);padding:12px}
+.card h2{margin:0 0 7px}.muted,.status{font-size:19px;color:#444}.status{min-height:24px;margin:8px 0}
+.filter-tabs{display:flex;gap:5px;flex-wrap:wrap;margin:9px 0 12px}
+.filter-tab{padding:5px 12px;background:#c0c0c0;border:2px outset #fff;font:20px 'VT323',monospace}
+.filter-tab[aria-pressed="true"]{background:#000080;color:#fff;border-style:inset}
+.campaign-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px}
 .campaign-card{min-width:0;padding:12px;background:#fff;border:2px inset #888}
-.campaign-card h2{margin:0 0 7px;color:var(--blue);font-size:27px;overflow-wrap:anywhere}
-.campaign-meta{margin:4px 0;color:#444;font-size:19px}
+.campaign-card h2{overflow-wrap:anywhere}.campaign-meta{margin:5px 0;color:#444;font-size:19px}
 .campaign-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
 .campaign-actions a,.campaign-actions button{display:inline-block;padding:6px 10px;background:var(--win);border:2px outset #fff;border-right-color:#000;border-bottom-color:#000;color:#111;font:20px 'VT323',monospace;cursor:pointer}
 .code{display:inline-block;padding:3px 8px;background:#111;color:var(--cyan);letter-spacing:2px;font-size:25px}
 .empty{padding:20px;text-align:center;color:#444;background:#fff;border:1px dashed #888}
-.status{min-height:24px;margin:8px 0;color:#333}
-@media(max-width:760px){body{padding-bottom:72px}.site-window{margin-bottom:10px}.site-header{padding:4px 6px}.brand-logo{width:35px;height:35px}.mobile-header-actions{display:flex}.brand-copy{min-width:0}.brand-title{font-size:25px}main{padding:0 10px 20px}.site-nav{display:none}.campaign-grid{grid-template-columns:1fr}.mobile-app-nav{display:grid;position:fixed;left:0;right:0;bottom:0;z-index:10020;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:6px 4px max(6px,env(safe-area-inset-bottom));background:#e5e5e5;border-top:2px solid #fff;box-shadow:0 -2px 5px #0003}.mobile-app-nav a{display:flex;min-width:0;min-height:48px;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px 1px;color:var(--blue);font:16px/1 VT323,monospace;text-decoration:none;white-space:nowrap}.mobile-app-nav svg{width:23px;height:23px}.mobile-app-nav a[aria-current=page]{color:#d00070;background:#d8e8f8}}
+.window-overlay{position:relative;z-index:5;background:var(--win);border:3px solid;border-color:#fff #000 #000 #fff;padding:4px;margin:10px 0}
+.window-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 9px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff}
+.window-content{padding:12px;background:#e5e5e5;margin-top:4px}
+.sheet-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.sheet-field{padding:8px;background:#fff;border:1px solid #aaa;min-width:0;overflow-wrap:anywhere}
+.sheet-field strong{display:block;color:var(--blue);margin-bottom:4px}
+.sheet-group{grid-column:1/-1}.sheet-value{white-space:pre-wrap}.sheet-empty{color:#555}
+.char-json{min-height:130px;font:18px monospace}
+.mobile-app-nav{display:none}
+[hidden]{display:none!important}
+@media(max-width:760px){body{padding-bottom:72px}.site-window{margin-bottom:10px}.site-header{padding:4px 6px}.brand-logo{width:35px;height:35px}.brand-title{font-size:25px}.site-nav{display:none}.mobile-header-actions{display:flex}.mobile-header-actions a{display:grid;place-items:center;width:30px;height:32px;color:#fff}.mobile-header-actions svg{width:23px;height:23px}main{padding:0 10px 20px}.forms-grid{grid-template-columns:1fr}.campaign-grid{grid-template-columns:1fr}.mobile-app-nav{display:grid;position:fixed;left:0;right:0;bottom:0;z-index:10020;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:6px 4px max(6px,env(safe-area-inset-bottom));background:#e5e5e5;border-top:2px solid #fff;box-shadow:0 -2px 5px #0003}.mobile-app-nav a{display:flex;min-width:0;min-height:48px;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px 1px;color:var(--blue);font:16px/1 VT323,monospace;text-decoration:none;white-space:nowrap}.mobile-app-nav a[aria-current=page]{color:#d00070;background:#d8e8f8}}
 </style>
 </head>
 <body>
@@ -47,42 +67,256 @@ h1{font-size:36px;color:#fff;text-shadow:2px 2px #000;margin:12px 0}
  </nav>
 </header>
 <main>
- <h1>Campanhas</h1>
- <section class="panel"><div class="panel-title">Todas as campanhas das quais você participa</div><div class="panel-content">
-  <p>Campanhas em que você é Mestre ou Jogador, organizadas pela última atualização.</p>
-  <p class="status" id="campaignStatus" role="status" aria-live="polite">Carregando campanhas...</p>
-  <div class="campaign-grid" id="campaignList"></div>
- </div></section>
+ <h1 class="page-heading">Campanhas</h1>
+ <section class="orkut-box">
+  <div class="orkut-box-title">Minhas mesas</div>
+  <div class="orkut-box-content">
+   <div class="forms-grid">
+    <form class="card" id="createCampaign" hidden>
+     <h2>Nova campanha</h2>
+     <label for="campaignTitle">Nome da campanha</label><input id="campaignTitle" maxlength="100" required placeholder="Ex.: Light Fade − Ato I">
+     <label for="campaignPassword">Senha da campanha (mín. 8 caracteres)</label><input id="campaignPassword" type="password" minlength="8" maxlength="128" required autocomplete="new-password" placeholder="Compartilhe com os jogadores">
+     <button class="primary-button" type="submit" style="margin-top:10px">Criar campanha</button>
+    </form>
+    <form class="card" id="joinCampaign" hidden>
+     <h2>Entrar em campanha</h2>
+     <label for="joinCode">Código da campanha</label><input id="joinCode" maxlength="8" required placeholder="8 caracteres" autocomplete="off">
+     <label for="joinPassword">Senha da campanha</label><input id="joinPassword" type="password" maxlength="128" required autocomplete="current-password" placeholder="Senha compartilhada pelo Mestre">
+     <button type="submit" style="margin-top:10px">Entrar</button>
+    </form>
+   </div>
+   <h2>Minhas mesas (<span id="campaignCount">0</span>)</h2>
+   <div class="filter-tabs" role="group" aria-label="Filtrar campanhas">
+    <button class="filter-tab" type="button" data-filter="all" aria-pressed="true">Todas</button>
+    <button class="filter-tab" type="button" data-filter="owned" aria-pressed="false">Mestradas por mim</button>
+    <button class="filter-tab" type="button" data-filter="played" aria-pressed="false">Jogadas por mim</button>
+   </div>
+   <p class="status" id="campaignMessage" role="status" aria-live="polite">Carregando campanhas...</p>
+   <div class="campaign-grid" id="campaignList"></div>
+  </div>
+ </section>
+ <section class="window-overlay" id="sheetWindow" hidden>
+  <div class="window-bar"><span id="sheetTitle">FICHAS ATRIBUÍDAS</span><button id="closeSheets" type="button">Voltar</button></div>
+  <div class="window-content"><p id="sheetMessage" class="muted">Carregando fichas...</p><p id="sheetUpdated" class="muted">Atualização automática a cada 1 segundo.</p><div id="sheetList" class="campaign-grid"></div></div>
+ </section>
+ <section class="window-overlay" id="masterWindow" hidden>
+  <div class="window-bar"><span id="masterTitle">ADMINISTRAÇÃO DE FICHAS</span><button id="closeMaster" type="button">Voltar</button></div>
+  <div class="window-content">
+   <p id="masterMessage" class="muted">Painel do Mestre: crie fichas e atribua cada uma a um jogador da campanha.</p>
+   <form class="card" id="createCharacterForm">
+    <h2>Nova ficha</h2><label for="newCharacterName">Nome do personagem</label><input id="newCharacterName" maxlength="100" required placeholder="Nome do personagem">
+    <label for="newCharacterData">Dados iniciais em JSON</label><textarea id="newCharacterData" class="char-json" spellcheck="false">{}</textarea>
+    <button type="submit" style="margin-top:10px">Criar ficha</button>
+   </form>
+   <h2 style="margin-top:22px">Fichas da campanha</h2><div id="masterCharacterList" class="campaign-grid"></div>
+  </div>
+ </section>
 </main>
 <nav class="mobile-app-nav" aria-label="Navegação mobile">
 <a href="/home">⌂<span>início</span></a><a href="/mailbox">✉<span>correio</span></a><a href="/friends">♙<span>amigos</span></a><a href="/community">◉<span>comunidades</span></a><a href="/profiles">▣<span>perfil</span></a><a href="/campaigns" aria-current="page">▱<span>campanhas</span></a>
 </nav>
 <script>
-(async()=>{
- const list=document.getElementById("campaignList"),status=document.getElementById("campaignStatus");
- const button=(label,href)=>{const a=document.createElement("a");a.textContent=label;a.href=href;return a;};
+"use strict";
+const $=id=>document.getElementById(id);
+let currentUser=null,campaigns=[],activeFilter="all";
+async function api(url,options={}){
+ const response=await fetch(url,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});
+ const payload=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(payload.error||"O servidor não conseguiu concluir a operação.");
+ return payload;
+}
+function message(id,text,type=""){const node=$(id);node.textContent=text;node.className=type||"muted";}
+function visibleCampaigns(){
+ if(activeFilter==="owned")return campaigns.filter(c=>c.is_owner);
+ if(activeFilter==="played")return campaigns.filter(c=>!c.is_owner);
+ return campaigns;
+}
+function renderCampaigns(){
+ const list=$("campaignList"),visible=visibleCampaigns();
+ $("campaignCount").textContent=String(campaigns.length);
+ list.replaceChildren();
+ if(!visible.length){
+  const empty=document.createElement("div");empty.className="empty";
+  empty.textContent=campaigns.length?"Nenhuma mesa nesta categoria.":"Você ainda não participa de campanhas.";
+  list.append(empty);return;
+ }
+ visible.forEach(campaign=>list.append(campaignCard(campaign)));
+}
+function campaignCard(campaign){
+ const card=document.createElement("article");card.className="campaign-card";
+ const title=document.createElement("h2");title.textContent=campaign.title||"Campanha";
+ const role=document.createElement("p");role.className="campaign-meta";role.textContent=campaign.is_owner?"Você é o Mestre":"Você participa como Jogador";
+ card.append(title,role);
+ if(campaign.is_owner&&campaign.join_code){
+  const label=document.createElement("p");label.className="campaign-meta";label.textContent="Código para jogadores:";
+  const code=document.createElement("span");code.className="code";code.textContent=campaign.join_code;card.append(label,code);
+ }
+ const actions=document.createElement("div");actions.className="campaign-actions";
+ const link=(label,href)=>{const a=document.createElement("a");a.textContent=label;a.href=href;return a;};
+ if(campaign.is_owner){
+  actions.append(link("Abrir no ANITOPEBOARD","/board.html?campaign="+encodeURIComponent(campaign.id)));
+  actions.append(link("Abrir sala RGN","/room.html?campaign="+encodeURIComponent(campaign.id)));
+  const password=document.createElement("button");password.type="button";password.textContent="Alterar senha";
+  password.addEventListener("click",async()=>{
+   const value=window.prompt("Nova senha da campanha (mínimo 8 caracteres):");if(value===null)return;
+   try{await api("/api/campaigns/"+encodeURIComponent(campaign.id)+"/password",{method:"PATCH",body:JSON.stringify({campaignPassword:value})});message("campaignMessage","Senha atualizada. Compartilhe a nova senha com os jogadores.","success");}
+   catch(error){message("campaignMessage",error.message,"error");}
+  });actions.append(password);
+  const manage=document.createElement("button");manage.type="button";manage.textContent="Gerenciar fichas e jogadores";manage.addEventListener("click",()=>openMasterManager(campaign));actions.append(manage);
+  const remove=document.createElement("button");remove.type="button";remove.textContent="Excluir campanha";
+  remove.addEventListener("click",async()=>{
+   const confirmation=window.prompt("EXCLUSÃO PERMANENTE\nIsso apagará a campanha, os vínculos com jogadores e todas as fichas remotas. O backup local MGR_DATA não será apagado.\n\nDigite exatamente o nome da campanha para confirmar:","");
+   if(confirmation!==campaign.title){if(confirmation!==null)message("campaignMessage","Exclusão cancelada: o nome não corresponde.");return;}
+   remove.disabled=true;try{await api("/api/campaigns/"+encodeURIComponent(campaign.id),{method:"DELETE"});message("campaignMessage","Campanha excluída. O backup local MGR_DATA permanece neste navegador.","success");await loadCampaigns();}
+   catch(error){message("campaignMessage",error.message,"error");}finally{remove.disabled=false;}
+  });actions.append(remove);
+ }else{
+  actions.append(link("Entrar / criar sala RGN","/room.html?campaign="+encodeURIComponent(campaign.id)));
+  const view=document.createElement("button");view.type="button";view.textContent="Ver minhas fichas";view.addEventListener("click",()=>openAssignedSheets(campaign));actions.append(view);
+ }
+ card.append(actions);
+ const meta=document.createElement("p");meta.className="campaign-meta";meta.textContent="Atualizada em "+(campaign.updated_at?new Date(campaign.updated_at).toLocaleDateString("pt-BR"):"data não disponível");
+ card.append(meta);
+ const id=document.createElement("p");id.className="campaign-meta";id.textContent="ID: "+String(campaign.id||"");card.append(id);
+ return card;
+}
+async function loadCampaigns(){
  try{
-  const response=await fetch("/api/campaigns",{credentials:"same-origin",cache:"no-store"});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok){if(response.status===401){location.replace("/login.html");return;}throw new Error(data.error||"Não foi possível carregar as campanhas.");}
-  const campaigns=Array.isArray(data.campaigns)?data.campaigns:[];
-  status.textContent=campaigns.length+" campanha(s) encontrada(s).";
-  if(!campaigns.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="Você ainda não participa de campanhas.";list.append(empty);return;}
-  campaigns.forEach(campaign=>{
+  const result=await api("/api/campaigns");campaigns=Array.isArray(result.campaigns)?result.campaigns:[];
+  campaigns.sort((a,b)=>new Date(b.updated_at||0)-new Date(a.updated_at||0));
+  message("campaignMessage",campaigns.length+" campanha(s) encontrada(s).");renderCampaigns();
+ }catch(error){message("campaignMessage",error.message,"error");}
+}
+document.querySelectorAll("[data-filter]").forEach(button=>button.addEventListener("click",()=>{
+ activeFilter=button.dataset.filter;
+ document.querySelectorAll("[data-filter]").forEach(item=>item.setAttribute("aria-pressed",String(item===button)));
+ renderCampaigns();
+}));
+$("createCampaign").addEventListener("submit",async event=>{
+ event.preventDefault();const submit=$("createCampaign").querySelector('button[type="submit"]');submit.disabled=true;
+ message("campaignMessage","Criando campanha...");
+ try{await api("/api/campaigns",{method:"POST",body:JSON.stringify({title:$("campaignTitle").value,campaignPassword:$("campaignPassword").value})});
+  $("campaignTitle").value="";$("campaignPassword").value="";await loadCampaigns();message("campaignMessage","Campanha criada! Abra-a pelo cartão para entrar no ANITOPEBOARD.","success");
+ }catch(error){message("campaignMessage",error.message,"error");}finally{submit.disabled=false;}
+});
+$("joinCampaign").addEventListener("submit",async event=>{
+ event.preventDefault();const submit=$("joinCampaign").querySelector('button[type="submit"]');submit.disabled=true;
+ try{await api("/api/campaigns/join",{method:"POST",body:JSON.stringify({joinCode:$("joinCode").value,campaignPassword:$("joinPassword").value})});
+  $("joinCode").value="";$("joinPassword").value="";await loadCampaigns();message("campaignMessage","Você entrou na campanha.","success");
+ }catch(error){message("campaignMessage",error.message,"error");}finally{submit.disabled=false;}
+});
+let assignedSheetTimer=null,assignedSheetCampaign=null,assignedSheetViewToken=0;
+$("closeSheets").addEventListener("click",()=>{
+ assignedSheetViewToken++;if(assignedSheetTimer)clearInterval(assignedSheetTimer);assignedSheetTimer=null;assignedSheetCampaign=null;$("sheetWindow").hidden=true;
+});
+function renderSheetData(value){
+ const root=document.createElement("div");root.className="sheet-fields";
+ const appendValue=(parent,label,item,depth)=>{
+  const field=document.createElement("div");field.className="sheet-field";
+  const title=document.createElement("strong");title.textContent=label;field.append(title);
+  if(item===null||item===undefined){const text=document.createElement("div");text.className="sheet-value";text.textContent="—";field.append(text);}
+  else if(typeof item==="object"&&depth<7){
+   const entries=Array.isArray(item)?item.map((entry,index)=>[String(index+1),entry]):Object.entries(item);
+   if(!entries.length){const empty=document.createElement("div");empty.className="sheet-empty";empty.textContent=Array.isArray(item)?"Lista vazia":"Sem dados";field.append(empty);}
+   else{field.classList.add("sheet-group");const nested=document.createElement("div");nested.className="sheet-fields";for(const [key,child] of entries.slice(0,100))appendValue(nested,key,child,depth+1);field.append(nested);}
+  }else{const text=document.createElement("div");text.className="sheet-value";text.textContent=typeof item==="string"?item:String(item);field.append(text);}
+  parent.append(field);
+ };
+ if(value&&typeof value==="object"&&!Array.isArray(value)){const entries=Object.entries(value);if(!entries.length){const empty=document.createElement("p");empty.className="sheet-empty";empty.textContent="Esta ficha ainda não tem atributos preenchidos.";root.append(empty);}else for(const [key,item] of entries.slice(0,100))appendValue(root,key,item,0);}
+ else appendValue(root,"Ficha",value,0);
+ return root;
+}
+async function openAssignedSheets(campaign){
+ const token=++assignedSheetViewToken;if(assignedSheetTimer)clearInterval(assignedSheetTimer);assignedSheetTimer=null;assignedSheetCampaign=campaign;
+ $("sheetWindow").hidden=false;$("sheetTitle").textContent="FICHAS − "+campaign.title;$("sheetList").replaceChildren();message("sheetMessage","Buscando fichas atribuídas a esta conta...");
+ await refreshAssignedSheets(true);
+ if(token!==assignedSheetViewToken||assignedSheetCampaign?.id!==campaign.id||$("sheetWindow").hidden)return;
+ assignedSheetTimer=setInterval(()=>{if(token===assignedSheetViewToken&&assignedSheetCampaign&&!$("sheetWindow").hidden)refreshAssignedSheets(false);},1000);
+}
+async function refreshAssignedSheets(showLoading){
+ const campaign=assignedSheetCampaign;if(!campaign)return;if(showLoading)message("sheetMessage","Buscando fichas atribuídas a esta conta...");
+ try{
+  const result=await api("/api/campaigns/"+encodeURIComponent(campaign.id)+"/characters");
+  if(assignedSheetCampaign?.id!==campaign.id||$("sheetWindow").hidden)return;
+  const characters=Array.isArray(result.characters)?result.characters:[];
+  if(!characters.length){$("sheetList").replaceChildren();message("sheetMessage","Nenhuma ficha foi atribuída a você nesta campanha.");$("sheetUpdated").textContent="Verificado em "+new Date().toLocaleTimeString();return;}
+  const cards=characters.map(character=>{
    const card=document.createElement("article");card.className="campaign-card";
-   const title=document.createElement("h2");title.textContent=campaign.title||"Campanha";
-   const role=document.createElement("p");role.className="campaign-meta";role.textContent=campaign.is_owner?"Você é o Mestre":"Você participa como Jogador";
-   card.append(title,role);
-   if(campaign.is_owner&&campaign.join_code){const label=document.createElement("p");label.className="campaign-meta";label.textContent="Código para jogadores:";const code=document.createElement("span");code.className="code";code.textContent=campaign.join_code;card.append(label,code);}
-   const actions=document.createElement("div");actions.className="campaign-actions";
-   if(campaign.is_owner)actions.append(button("Abrir no ANITOPEBOARD","/board.html?campaign="+encodeURIComponent(campaign.id)));
-   actions.append(button(campaign.is_owner?"Abrir sala RGN":"Entrar na sala RGN","/room.html?campaign="+encodeURIComponent(campaign.id)));
-   if(!campaign.is_owner)actions.append(button("Ver minhas fichas","/room.html?campaign="+encodeURIComponent(campaign.id)+"&tab=sheet"));
-   card.append(actions);
-   const meta=document.createElement("p");meta.className="campaign-meta";meta.textContent="Atualizada em "+(campaign.updated_at?new Date(campaign.updated_at).toLocaleDateString("pt-BR"):"data não disponível");card.append(meta);
-   list.append(card);
+   const heading=document.createElement("h2");heading.textContent=character.name||"Personagem sem nome";
+   const meta=document.createElement("p");meta.className="campaign-meta";meta.textContent="Ficha vinculada à campanha · somente leitura"+(character.updated_at?" · salva em "+new Date(character.updated_at).toLocaleString():"");
+   const data=document.createElement("div");data.append(renderSheetData(character.data));card.append(heading,meta,data);return card;
   });
- }catch(error){status.textContent=error.message;status.style.color="#8b0000";}
+  $("sheetList").replaceChildren(...cards);message("sheetMessage",characters.length+" ficha(s) disponível(is) em modo somente leitura.","success");
+  $("sheetUpdated").textContent="Última verificação: "+new Date().toLocaleTimeString()+" · atualização automática a cada 1 segundo.";
+ }catch(error){if(showLoading||!$("sheetList").children.length)message("sheetMessage",error.message,"error");$("sheetUpdated").textContent="Falha na atualização: "+new Date().toLocaleTimeString();}
+}
+let managedCampaign=null,managedMembers=[];
+$("closeMaster").addEventListener("click",()=>{$("masterWindow").hidden=true;managedCampaign=null;});
+$("createCharacterForm").addEventListener("submit",async event=>{
+ event.preventDefault();if(!managedCampaign)return;let data;
+ try{data=JSON.parse($("newCharacterData").value||"{}");if(!data||typeof data!=="object"||Array.isArray(data))throw new Error("Os dados precisam ser um objeto JSON.");}
+ catch(error){message("masterMessage","JSON inválido: "+error.message,"error");return;}
+ const submit=$("createCharacterForm").querySelector('button[type="submit"]');submit.disabled=true;
+ try{await api("/api/campaigns/"+encodeURIComponent(managedCampaign.id)+"/characters",{method:"POST",body:JSON.stringify({name:$("newCharacterName").value,data})});
+  $("newCharacterName").value="";$("newCharacterData").value="{}";message("masterMessage","Ficha criada. Agora você pode atribuí-la a um jogador.","success");await refreshMasterCharacters();
+ }catch(error){message("masterMessage",error.message,"error");}finally{submit.disabled=false;}
+});
+async function openMasterManager(campaign){
+ managedCampaign=campaign;$("masterWindow").hidden=false;$("sheetWindow").hidden=true;$("masterTitle").textContent="FICHAS − "+campaign.title;$("masterCharacterList").replaceChildren();message("masterMessage","Carregando jogadores e fichas...");
+ try{const result=await api("/api/campaigns/"+encodeURIComponent(campaign.id)+"/members");managedMembers=result.members||[];await refreshMasterCharacters();}
+ catch(error){message("masterMessage",error.message,"error");}
+}
+async function refreshMasterCharacters(){
+ if(!managedCampaign)return;
+ try{
+  const result=await api("/api/campaigns/"+encodeURIComponent(managedCampaign.id)+"/characters"),list=$("masterCharacterList");list.replaceChildren();
+  const characters=result.characters||[];
+  if(!characters.length){message("masterMessage","Nenhuma ficha cadastrada ainda. Crie a primeira no formulário acima.");return;}
+  message("masterMessage",characters.length+" ficha(s) cadastrada(s). Atribuições são salvas no servidor.","success");
+  for(const character of characters){
+   const card=document.createElement("article");card.className="campaign-card";
+   const heading=document.createElement("h2");heading.textContent=character.name||"Personagem sem nome";
+   const label=document.createElement("label");label.textContent="@nome do jogador responsável";
+   const handle=document.createElement("input");handle.type="text";handle.maxLength=33;handle.autocomplete="off";handle.placeholder="@nome_do_jogador";
+   const assigned=managedMembers.find(member=>member.id===character.assigned_player_id);handle.value=assigned?.display_name?"@"+assigned.display_name:"";
+   const hint=document.createElement("p");hint.className="campaign-meta";hint.textContent="Digite o @nome único de um jogador que já participa desta campanha.";
+   const status=document.createElement("p");status.className="campaign-meta";status.textContent=assigned?.display_name?"Atribuído a @"+assigned.display_name:"Ficha sem atribuição";
+   const controls=document.createElement("div");controls.className="campaign-actions";
+   const assign=document.createElement("button");assign.type="button";assign.textContent="Atribuir ficha";
+   assign.addEventListener("click",async()=>{
+    const value=handle.value.trim().replace(/^@/,"");if(value&&!/^[a-z0-9_.-]{2,32}$/i.test(value)){message("masterMessage","Informe um @nome válido.","error");handle.focus();return;}
+    assign.disabled=true;try{await api("/api/characters/"+encodeURIComponent(character.id)+"/assign",{method:"POST",body:JSON.stringify({playerHandle:value})});message("masterMessage",value?"Ficha atribuída a @"+value+".":"Atribuição removida.","success");await refreshMasterCharacters();}
+    catch(error){message("masterMessage",error.message,"error");}finally{assign.disabled=false;}
+   });
+   const unassign=document.createElement("button");unassign.type="button";unassign.textContent="Retirar atribuição";unassign.disabled=!assigned;
+   unassign.addEventListener("click",async()=>{unassign.disabled=true;try{await api("/api/characters/"+encodeURIComponent(character.id)+"/assign",{method:"POST",body:JSON.stringify({playerHandle:""})});message("masterMessage","Atribuição removida.","success");await refreshMasterCharacters();}catch(error){message("masterMessage",error.message,"error");}finally{unassign.disabled=false;}});
+   controls.append(assign,unassign);
+   const jsonLabel=document.createElement("label");jsonLabel.textContent="Dados da ficha (JSON)";
+   const json=document.createElement("textarea");json.className="char-json";json.spellcheck=false;json.value=JSON.stringify(character.data??{},null,2);
+   const save=document.createElement("button");save.type="button";save.textContent="Salvar ficha";
+   save.addEventListener("click",async()=>{let value;try{value=JSON.parse(json.value||"{}");if(!value||typeof value!=="object"||Array.isArray(value))throw new Error("Use um objeto JSON.");}catch(error){message("masterMessage","JSON inválido: "+error.message,"error");return;}
+    save.disabled=true;try{await api("/api/characters/"+encodeURIComponent(character.id),{method:"PATCH",body:JSON.stringify({data:value})});message("masterMessage","Ficha de "+heading.textContent+" salva.","success");}
+    catch(error){message("masterMessage",error.message,"error");}finally{save.disabled=false;}
+   });
+   card.append(heading,label,handle,hint,status,controls,jsonLabel,json,save);list.append(card);
+  }
+ }catch(error){message("masterMessage",error.message,"error");}
+}
+document.addEventListener("keydown",event=>{
+ const target=event.target,typing=target&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+ if(event.key!=="'"||typing||event.ctrlKey||event.altKey||event.metaKey)return;event.preventDefault();
+ if(!$("masterWindow").hidden&&managedCampaign)refreshMasterCharacters();
+ else if(!$("sheetWindow").hidden&&assignedSheetCampaign)refreshAssignedSheets(true);
+ else loadCampaigns();
+});
+(async function boot(){
+ try{const result=await api("/api/auth/me");currentUser=result.user;
+  $("createCampaign").hidden=currentUser.role!=="master";$("joinCampaign").hidden=currentUser.role!=="player";
+  await loadCampaigns();
+  const reason=new URLSearchParams(location.search).get("reason");
+  if(reason==="desktop")message("campaignMessage","O ANITOPEBOARD é destinado a computadores. Abra a campanha em uma tela de desktop.","error");
+  else if(reason==="select-campaign")message("campaignMessage","Escolha uma campanha existente ou crie uma nova antes de abrir o ANITOPEBOARD.","error");
+ }catch(error){location.replace("/login.html?reason=session");}
 })();
 </script>
 <script src="/global-nav.js" defer></script>
