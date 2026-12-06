@@ -90,7 +90,7 @@ assert.match(room, /A conexão parou de responder\. Tentando recuperar a sessão
 const saveDataStart = boardApp.indexOf("function saveData()");
 const saveChapterStart = boardApp.indexOf("async function saveCampaignNow", saveDataStart);
 assert.ok(saveDataStart >= 0 && saveChapterStart > saveDataStart);
-assert.match(boardApp.slice(saveDataStart, saveChapterStart), /sync-boardApp-characters/);
+assert.match(boardApp.slice(saveDataStart, saveChapterStart), /sync-board-characters/);
 assert.match(boardApp.slice(saveDataStart, saveChapterStart), /SALVO \+ FICHAS SINCRONIZADAS/);
 assert.match(boardApp, /Abrir um capítulo também sincroniza suas fichas existentes com o servidor/);
 
