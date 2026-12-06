@@ -45,6 +45,7 @@ async function main() {
           calls.push({sql: sql.replace(/\s+/g, " ").trim(), params});
           if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return {rows: []};
           if (sql.includes("SELECT id,owner_id,data FROM anitos_campaigns")) return {rows: [campaign]};
+          if (sql.includes("DELETE FROM anitos_characters") && sql.includes("source_chapter_id IS NULL")) return {rows: [], rowCount: 1};
           if (sql.includes("DELETE FROM anitos_characters")) return {rows: [], rowCount: 2};
           throw new Error("Unexpected client query: " + sql);
         },
@@ -72,10 +73,13 @@ async function main() {
 
     const response = await reconcile(masterToken);
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), {ok: true, removed: 2});
+    assert.deepEqual(await response.json(), {ok: true, removed: 3});
     const cleanup = calls.find(call => call.sql.includes("DELETE FROM anitos_characters"));
     assert.deepEqual(cleanup.params, ["campaign-1", "master-1", ["chapterA"]],
       "deleted chapters and empty snapshots are removed; populated chapters are retained");
+    const legacyCleanup = calls.find(call => call.sql.includes("source_chapter_id IS NULL"));
+    assert.deepEqual(legacyCleanup.params, ["campaign-1", "master-1", ["char-1"]],
+      "unscoped legacy rows are deleted only when their character ID no longer exists in a retained chapter");
     assert.equal(calls.at(-2).sql, "COMMIT");
     assert.equal(calls.at(-1).sql, "RELEASE");
 
