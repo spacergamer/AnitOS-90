@@ -22,6 +22,11 @@ assert.match(originalBoard, /ANITOPEBOARD\.EXE/);
 assert.match(board, /href="\/room\.html\?campaign=\$\{encodeURIComponent\(remoteCampaignId\)\}"/);
 assert.doesNotMatch(board, /vinculação automática da sala ao código desta campanha não faz parte desta etapa/i);
 assert.match(campaigns, /"\/room\.html\?campaign="\+encodeURIComponent\(campaign\.id\)/);
+
+// ANITOPEBOARD assignment handles must be @usernames, not display names.
+assert.match(auth, /u\.username AS assigned_player_handle/);
+assert.doesNotMatch(auth, /u\.display_name AS assigned_player_handle/);
+assert.match(auth, /assignedPlayerHandle = member\.rows\[0\]\.username/);
 assert.match(room, /\.\.\.\(campaignId\?\{campaignId\}:\{\}\)/);
 assert.match(room, /setInterval\(\(\)=>\{if\(room\)refreshCampaignSheet\(\)\},100\)/);
 assert.match(room, /id="roomTabs"/);
