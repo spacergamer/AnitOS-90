@@ -45,6 +45,8 @@ assert.equal(normalizeBoardCharacters(validCampaign.snapshots.c0).length, 1);
 assert.throws(() => normalizeBoardCharacters(Array(201).fill({id: "x", nome: "Personagem"})), /at most 200/i);
 assert.throws(() => normalizeBoardCharacters([{id: "same", nome: "Um"}, {id: "same", nome: "Dois"}]), /duplicate character IDs/i);
 assert.throws(() => normalizeBoardCharacters([{id: "", nome: "Sem ID"}]), /valid id and name/i);
+assert.throws(() => normalizeBoardCharacters([{id: "same", nome: "Um"}, {id: "same", nome: "Dois"}]), /duplicate character IDs/i);
+assert.throws(() => normalizeBoardCharacters([{id: "", nome: "Sem ID"}]), /valid id and name/i);
 
 const auth = fs.readFileSync("auth.js", "utf8");
 const server = fs.readFileSync("server.js", "utf8");
@@ -100,6 +102,11 @@ assert.match(auth, /c\.visibility IN \('public','secret'\) OR c\.owner_id=\$1 OR
 assert.match(auth, /WHERE id=\$3 AND owner_id=\$4 RETURNING id,campaign_id,name,data/);
 assert.match(auth, /WHERE id=\$3 AND owner_id=\$4 RETURNING id,owner_id,title,join_code,data,updated_at/);
 assert.ok(board.includes("src=\"/board-app.js\""));
+assert.match(auth, /source_chapter_id text/);
+assert.match(auth, /anitos_characters_source_chapter_key_idx/);
+assert.match(auth, /NOT \(source_key = ANY\(\$4::text\[\]\)\)/);
+assert.match(boardApp, /function boardAssignmentKey\(chapterId, sourceKey\)/);
+assert.match(boardApp, /item\.source_chapter_id/);
 assert.match(auth, /source_chapter_id text/);
 assert.match(auth, /anitos_characters_source_chapter_key_idx/);
 assert.match(auth, /NOT \(source_key = ANY\(\$4::text\[\]\)\)/);
