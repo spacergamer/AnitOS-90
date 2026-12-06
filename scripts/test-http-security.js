@@ -12,6 +12,7 @@ const {
 
 const htmlFiles = [
   "public/home.html",
+  "public/campaigns.html",
   "public/friends.html",
   "public/profiles.html",
   "public/board.html",
@@ -44,7 +45,7 @@ assert.match(normalPolicy, /object-src 'none'/);
 assert.match(normalPolicy, /frame-ancestors 'none'/);
 assert.match(normalPolicy, /base-uri 'self'/);
 assert.match(normalPolicy, /frame-src https:\/\/www\.youtube-nocookie\.com/);
-assert.equal(SCRIPT_HASHES.length, 29);
+assert.equal(SCRIPT_HASHES.length, 31);
 
 async function main() {
   const app = express();
