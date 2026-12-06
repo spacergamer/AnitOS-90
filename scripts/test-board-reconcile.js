@@ -41,7 +41,7 @@ async function main() {
       connectCount++;
       return {
         async query(sql, params) {
-          calls.push({sql: sql.replace(/\\s+/g, " ").trim(), params});
+          calls.push({sql: sql.replace(/\s+/g, " ").trim(), params});
           if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return {rows: []};
           if (sql.includes("SELECT id,owner_id,data FROM anitos_campaigns")) return {rows: [campaign]};
           if (sql.includes("DELETE FROM anitos_characters")) return {rows: [], rowCount: 2};
