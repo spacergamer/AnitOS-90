@@ -7,8 +7,8 @@ async function main() {
   const masterToken = "a".repeat(64);
   const playerToken = "b".repeat(64);
   const hashes = new Map([
-    [crypto.createHash("sha256").update(masterToken).digest("hex"), {id:"master-1",username:"mestre",employee_name:"Mestre",display_name:"Mestre",role:"master"}],
-    [crypto.createHash("sha256").update(playerToken).digest("hex"), {id:"player-1",username:"jogador",employee_name:"Jogador",display_name:"Jogador",role:"player"}]
+    [crypto.createHash("sha256").update(masterToken).digest("hex"), {id:"master-1",username:"mestre",employee_name:"Mestre",display_name:"Nome de Exibição Mestre",role:"master"}],
+    [crypto.createHash("sha256").update(playerToken).digest("hex"), {id:"player-1",username:"jogador",employee_name:"Jogador",display_name:"Nome de Exibição Jogador",role:"player"}]
   ]);
   const calls = [];
   const db = {
@@ -24,11 +24,11 @@ async function main() {
         assert.equal(params[1],"master-1");
         return {rows:[{id:params[0],campaign_id:"campaign-1"}]};
       }
-      if (sql.includes("SELECT u.id,u.display_name FROM anitos_users u") && sql.includes("lower(u.username)=$2")) {
+      if (sql.includes("SELECT u.id,u.display_name,u.username FROM anitos_users u") && sql.includes("lower(u.username)=$2")) {
         assert.equal(params[0],"campaign-1");
-        if (params[1] === "mestre") return {rows:[{id:"master-1",display_name:"Mestre"}]};
+        if (params[1] === "mestre") return {rows:[{id:"master-1",display_name:"Nome de Exibição Mestre",username:"mestre"}]};
         assert.equal(params[1],"jogador");
-        return {rows:[{id:"player-1",display_name:"Jogador"}]};
+        return {rows:[{id:"player-1",display_name:"Nome de Exibição Jogador",username:"jogador"}]};
       }
       if (sql.includes("SELECT u.id,u.display_name FROM anitos_users u") && sql.includes("u.id=$2")) {
         if (params[1] === "master-1") return {rows:[{id:"master-1",display_name:"Mestre"}]};
@@ -61,7 +61,7 @@ async function main() {
     assert.equal(selfAssigned.status,200,"A master should be able to assign a character to themselves");
     const selfBody=await selfAssigned.json();
     assert.equal(selfBody.character.assigned_player_id,"master-1");
-    assert.equal(selfBody.character.assigned_player_handle,"Mestre");
+    assert.equal(selfBody.character.assigned_player_handle,"mestre","Assignment handles must expose the actual @username, not the display name");
     assert.ok(calls.some(call=>call.sql.includes("UPDATE anitos_characters SET assigned_player_id=NULL")&&call.params[3]==="character-2"),
       "Reassignment must clear the player's previous character in the campaign");
     const removed=await post("/api/characters/character-2/assign",masterToken,{playerUsername:""});
