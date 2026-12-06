@@ -242,6 +242,7 @@
         let remoteSaveFailed = false;
         let remoteSyncFailed = false;
         let remoteSaveRevision = 0;
+        const remoteDirtyChapters = new Set();
 
         if (Object.keys(appData.snapshots).length === 0) {
             appData.snapshots['c0'] = JSON.parse(JSON.stringify(defaultChars));
@@ -254,12 +255,12 @@
         // Remote campaign state is initialized above the first possible save.
 
         function saveData() {
-            // Atualiza o cache local imediatamente e envia as edições ao servidor em fila.
             localStorage.setItem(campaignLocalKey, JSON.stringify(appData));
             if (!remoteCampaignId || !remoteCampaignReady) return;
             const snapshot = JSON.stringify(appData);
             const revision = ++remoteSaveRevision;
-            const chapterToSync = activeChap && Array.isArray(appData.snapshots[activeChap]) ? activeChap : null;
+            const activeChapterId = activeChap && Array.isArray(appData.snapshots[activeChap]) ? String(activeChap) : null;
+            if (activeChapterId) remoteDirtyChapters.add(activeChapterId);
             const statusLabel = document.getElementById('remote-save-label');
             if (statusLabel) statusLabel.textContent = 'SALVANDO ALTERAÇÕES…';
             const campaignFeedback = document.getElementById('campaign-save-feedback');
@@ -276,63 +277,60 @@
                     const result = await response.json().catch(() => ({}));
                     throw new Error(result.error || 'Falha ao salvar a campanha remota.');
                 }
-                if (revision === remoteSaveRevision) {
-                    remoteSyncFailed = false;
-                    const savedAt = new Date().toLocaleTimeString('pt-BR');
-                    const label = document.getElementById('remote-save-label');
-                    const feedback = document.getElementById('campaign-save-feedback');
-                    if (chapterToSync) {
-                        try {
-                            const syncResponse = await fetch('/api/campaigns/' + encodeURIComponent(remoteCampaignId) + '/sync-board-characters', {
-                                method: 'POST',
-                                credentials: 'same-origin',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ chapterId: chapterToSync })
-                            });
-                            const syncResult = await syncResponse.json().catch(() => ({}));
-                            if (!syncResponse.ok) throw new Error(syncResult.error || 'Falha ao sincronizar as fichas.');
-                            if (revision === remoteSaveRevision) {
-                                const syncedAt = new Date().toLocaleTimeString('pt-BR');
-                                if (label) label.textContent = 'SALVO + FICHAS SINCRONIZADAS • ' + syncedAt;
-                                if (feedback) feedback.textContent = 'Campanha salva e ' + syncResult.synced + ' ficha(s) sincronizada(s) às ' + syncedAt + '.';
-                            }
-                        } catch (syncError) {
-                            remoteSyncFailed = true;
-                            console.error('[ANITOPEBOARD] Campanha salva, mas a sincronização das fichas falhou:', syncError);
-                            if (revision === remoteSaveRevision) {
-                                if (label) label.textContent = 'CAMPANHA SALVA • FALHA AO SINCRONIZAR FICHAS';
-                                if (feedback) feedback.textContent = 'As alterações da campanha foram salvas, mas as fichas não sincronizaram. Confira a conexão e tente novamente.';
-                                if (label) label.title = syncError.message || 'Falha ao sincronizar fichas';
-                            }
-                        }
-                    } else {
-                        try {
-                            const reconcileResponse = await fetch('/api/campaigns/' + encodeURIComponent(remoteCampaignId) + '/reconcile-board-characters', {
-                                method: 'POST',
-                                credentials: 'same-origin',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: '{}'
-                            });
-                            const reconcileResult = await reconcileResponse.json().catch(() => ({}));
-                            if (!reconcileResponse.ok) throw new Error(reconcileResult.error || 'Falha ao reconciliar fichas de capítulos excluídos.');
-                            if (revision === remoteSaveRevision) {
-                                if (label) label.textContent = 'CAMPANHA SALVA • FICHAS RECONCILIADAS';
-                                if (feedback) feedback.textContent = 'Campanha salva. ' + reconcileResult.removed + ' ficha(s) de capítulos excluídos foram removidas do servidor.';
-                            }
-                        } catch (reconcileError) {
-                            remoteSyncFailed = true;
-                            console.error('[ANITOPEBOARD] Campanha salva, mas a reconciliação das fichas falhou:', reconcileError);
-                            if (revision === remoteSaveRevision) {
-                                if (label) label.textContent = 'CAMPANHA SALVA • FALHA AO RECONCILIAR FICHAS';
-                                if (feedback) feedback.textContent = 'A campanha foi salva, mas as fichas de capítulos excluídos não foram reconciliadas.';
-                                if (label) label.title = reconcileError.message || 'Falha ao reconciliar fichas';
-                            }
-                        }
+                if (revision !== remoteSaveRevision) return;
+
+                remoteSyncFailed = false;
+                try {
+                    const savedData = JSON.parse(snapshot);
+                    const chaptersToSync = [...remoteDirtyChapters].filter(chapterId =>
+                        Array.isArray(savedData.snapshots?.[chapterId]) &&
+                        Array.isArray(savedData.chapters) &&
+                        savedData.chapters.some(chapter => chapter.id === chapterId)
+                    );
+                    let totalSynced = 0;
+                    for (const chapterId of chaptersToSync) {
+                        const syncResponse = await fetch('/api/campaigns/' + encodeURIComponent(remoteCampaignId) + '/sync-board-characters', {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ chapterId })
+                        });
+                        const syncResult = await syncResponse.json().catch(() => ({}));
+                        if (!syncResponse.ok) throw new Error(syncResult.error || 'Falha ao sincronizar as fichas do capítulo ' + chapterId + '.');
+                        totalSynced += Number(syncResult.synced) || 0;
+                    }
+
+                    const reconcileResponse = await fetch('/api/campaigns/' + encodeURIComponent(remoteCampaignId) + '/reconcile-board-characters', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: '{}'
+                    });
+                    const reconcileResult = await reconcileResponse.json().catch(() => ({}));
+                    if (!reconcileResponse.ok) throw new Error(reconcileResult.error || 'Falha ao reconciliar fichas de capítulos excluídos.');
+
+                    if (revision === remoteSaveRevision) {
+                        remoteDirtyChapters.clear();
+                        const savedAt = new Date().toLocaleTimeString('pt-BR');
+                        const label = document.getElementById('remote-save-label');
+                        const feedback = document.getElementById('campaign-save-feedback');
+                        if (label) label.textContent = 'SALVO + FICHAS SINCRONIZADAS • ' + savedAt;
+                        if (feedback) feedback.textContent = 'Campanha salva: ' + totalSynced + ' ficha(s) sincronizada(s) e ' + reconcileResult.removed + ' ficha(s) obsoleta(s) removida(s).';
+                    }
+                } catch (syncError) {
+                    remoteSyncFailed = true;
+                    console.error('[ANITOPEBOARD] Campanha salva, mas a sincronização das fichas falhou:', syncError);
+                    if (revision === remoteSaveRevision) {
+                        const label = document.getElementById('remote-save-label');
+                        const feedback = document.getElementById('campaign-save-feedback');
+                        if (label) label.textContent = 'CAMPANHA SALVA • FALHA AO SINCRONIZAR FICHAS';
+                        if (feedback) feedback.textContent = 'A campanha foi salva, mas nem todas as fichas foram sincronizadas. As alterações pendentes serão tentadas novamente no próximo salvamento.';
+                        if (label) label.title = syncError.message || 'Falha de sincronização';
                     }
                 }
             }).catch(error => {
                 remoteSaveFailed = true;
-                console.error('[ANITOPEBOARD] Falha ao sincronizar campanha:', error);
+                console.error('[ANITOPEBOARD] Falha ao salvar campanha:', error);
                 const label = document.getElementById('remote-save-label');
                 if (revision === remoteSaveRevision) {
                     if (label) label.textContent = 'ERRO AO SALVAR − exporte um backup e confira sua conexão.';
@@ -430,6 +428,9 @@
                     importedData.extraPets = normalizeExtraList(importedData.extraPets || [], 'Pet');
                     importedData.shops = importedData.shops || [];
                     appData = importedData;
+                    Object.keys(appData.snapshots || {}).forEach(chapterId => {
+                        if (Array.isArray(appData.snapshots[chapterId])) remoteDirtyChapters.add(chapterId);
+                    });
                     activeAct = appData.acts[0] ? appData.acts[0].id : null;
                     activeChap = null;
                     activeTab = 'resumo';
@@ -2255,9 +2256,6 @@
                     appData.extraPets = normalizeExtraList(appData.extraPets || [], 'Pet');
                     appData.shops = Array.isArray(appData.shops) ? appData.shops : [];
                     remoteCampaignReady = true;
-                    saveData();
-                    await remoteSaveQueue;
-                    if (remoteSaveFailed) throw new Error('A cópia inicial falhou. Seus dados locais foram preservados; tente novamente.');
                 }
                 const status = document.createElement('button');
                 status.id = 'remote-save-status';
@@ -2273,6 +2271,10 @@
                 if (appData.acts.some(a => a.id === savedUiState.activeAct)) activeAct = savedUiState.activeAct;
                 renderSidebar();
                 closeMainWindow();
+                Object.keys(appData.snapshots || {}).forEach(chapterId => {
+                    if (Array.isArray(appData.snapshots[chapterId])) remoteDirtyChapters.add(chapterId);
+                });
+                saveData();
             } catch (error) {
                 console.error('[ANITOPEBOARD] Não foi possível abrir a campanha:', error);
                 alert(error.message || 'Não foi possível abrir a campanha. Faça login e tente novamente.');
