@@ -2963,11 +2963,12 @@ function registerAuthRoutes(app, express, db) {
         return sendError(res, 400, "Os dados da campanha são inválidos; nenhuma ficha foi removida.");
       }
       const snapshots = boardData.snapshots;
-      const retainedChapterIds = Array.isArray(boardData.chapters)
-        ? boardData.chapters
-            .filter(chapter => isPlainObject(chapter) && typeof chapter.id === "string" && chapter.id.trim() && Array.isArray(snapshots[chapter.id]) && snapshots[chapter.id].length > 0)
-            .map(chapter => chapter.id)
-        : [];
+      const retainedChapterIds = boardData.chapters
+        .filter(chapter => isPlainObject(chapter) && typeof chapter.id === "string" && chapter.id.trim() && Array.isArray(snapshots[chapter.id]) && snapshots[chapter.id].length > 0)
+        .map(chapter => chapter.id);
+      const retainedSourceKeys = [...new Set(retainedChapterIds.flatMap(chapterId =>
+        snapshots[chapterId].filter(character => isPlainObject(character) && typeof character.id === "string").map(character => character.id)
+      ))];
       const cleanup = await client.query(
         `DELETE FROM anitos_characters
          WHERE campaign_id=$1 AND owner_id=$2 AND source_chapter_id IS NOT NULL
@@ -2975,7 +2976,15 @@ function registerAuthRoutes(app, express, db) {
          RETURNING id`,
         [campaign.id, campaign.owner_id, retainedChapterIds]
       );
-      const removed = Number.isInteger(cleanup.rowCount) ? cleanup.rowCount : (cleanup.rows || []).length;
+      const legacyCleanup = await client.query(
+        `DELETE FROM anitos_characters
+         WHERE campaign_id=$1 AND owner_id=$2 AND source_chapter_id IS NULL
+           AND source_key IS NOT NULL AND NOT (source_key = ANY($3::text[]))
+         RETURNING id`,
+        [campaign.id, campaign.owner_id, retainedSourceKeys]
+      );
+      const removed = (Number.isInteger(cleanup.rowCount) ? cleanup.rowCount : (cleanup.rows || []).length)
+        + (Number.isInteger(legacyCleanup.rowCount) ? legacyCleanup.rowCount : (legacyCleanup.rows || []).length);
       await client.query("COMMIT");
       transactionStarted = false;
       res.json({ok: true, removed});
