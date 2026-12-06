@@ -288,16 +288,16 @@
                         savedData.chapters.some(chapter => chapter.id === chapterId)
                     );
                     let totalSynced = 0;
-                    for (const chapterId of chaptersToSync) {
+                    if (chaptersToSync.length) {
                         const syncResponse = await fetch('/api/campaigns/' + encodeURIComponent(remoteCampaignId) + '/sync-board-characters', {
                             method: 'POST',
                             credentials: 'same-origin',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ chapterId })
+                            body: JSON.stringify({ chapterIds: chaptersToSync })
                         });
                         const syncResult = await syncResponse.json().catch(() => ({}));
-                        if (!syncResponse.ok) throw new Error(syncResult.error || 'Falha ao sincronizar as fichas do capítulo ' + chapterId + '.');
-                        totalSynced += Number(syncResult.synced) || 0;
+                        if (!syncResponse.ok) throw new Error(syncResult.error || 'Falha ao sincronizar as fichas da campanha.');
+                        totalSynced = Number(syncResult.synced) || 0;
                     }
 
                     const reconcileResponse = await fetch('/api/campaigns/' + encodeURIComponent(remoteCampaignId) + '/reconcile-board-characters', {
