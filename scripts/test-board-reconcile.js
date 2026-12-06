@@ -1,0 +1,93 @@
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+const express = require("express");
+const {registerAuthRoutes} = require("../auth");
+
+async function main() {
+  const masterToken = "a".repeat(64);
+  const playerToken = "b".repeat(64);
+  const calls = [];
+  let connectCount = 0;
+  const campaign = {
+    id: "campaign-1",
+    owner_id: "master-1",
+    data: {
+      chapters: [
+        {id: "chapterA", actId: "act-1", name: "A"},
+        {id: "chapterB", actId: "act-1", name: "B"},
+        {id: "chapterC", actId: "act-2", name: "C"}
+      ],
+      snapshots: {
+        chapterA: [{id: "char-1", nome: "Aline"}],
+        chapterB: [],
+        chapterC: [{id: "char-3", nome: "Caio"}]
+      }
+    }
+  };
+  const db = {
+    async query(sql, params) {
+      if (sql.includes("FROM anitos_sessions s JOIN anitos_users")) {
+        const hash = params[0];
+        if (hash === crypto.createHash("sha256").update(masterToken).digest("hex")) {
+          return {rows: [{id: "master-1", role: "master", display_name: "Mestre"}]};
+        }
+        if (hash === crypto.createHash("sha256").update(playerToken).digest("hex")) {
+          return {rows: [{id: "player-1", role: "player", display_name: "Jogador"}]};
+        }
+        return {rows: []};
+      }
+      throw new Error("Unexpected pool query: " + sql);
+    },
+    async connect() {
+      connectCount++;
+      return {
+        async query(sql, params) {
+          calls.push({sql: sql.replace(/\\s+/g, " ").trim(), params});
+          if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return {rows: []};
+          if (sql.includes("SELECT id,owner_id,data FROM anitos_campaigns")) return {rows: [campaign]};
+          if (sql.includes("DELETE FROM anitos_characters")) return {rows: [], rowCount: 2};
+          throw new Error("Unexpected client query: " + sql);
+        },
+        release() { calls.push({sql: "RELEASE", params: []}); }
+      };
+    }
+  };
+  const app = express();
+  registerAuthRoutes(app, express, db);
+  const server = await new Promise(resolve => {
+    const listener = app.listen(0, "127.0.0.1", () => resolve(listener));
+  });
+  const base = "http://127.0.0.1:" + server.address().port;
+  async function reconcile(token, body = {}) {
+    return fetch(base + "/api/campaigns/campaign-1/reconcile-board-characters", {
+      method: "POST",
+      headers: {cookie: "anitos_session=" + token, "content-type": "application/json"},
+      body: JSON.stringify(body)
+    });
+  }
+  try {
+    const denied = await reconcile(playerToken);
+    assert.equal(denied.status, 403);
+    assert.equal(connectCount, 0, "players cannot reconcile campaign sheets");
+
+    const response = await reconcile(masterToken);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {ok: true, removed: 2});
+    const cleanup = calls.find(call => call.sql.includes("DELETE FROM anitos_characters"));
+    assert.deepEqual(cleanup.params, ["campaign-1", "master-1", ["chapterA"]],
+      "deleted chapters and empty snapshots are removed; populated chapters are retained");
+    assert.equal(calls.at(-2).sql, "COMMIT");
+    assert.equal(calls.at(-1).sql, "RELEASE");
+
+    const invalid = await reconcile(masterToken, {unexpected: true});
+    assert.equal(invalid.status, 400, "the reconciliation endpoint rejects unexpected input");
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+  console.log("Board deleted-chapter reconciliation tests passed.");
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
