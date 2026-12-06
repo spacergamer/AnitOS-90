@@ -85,6 +85,12 @@ async function main() {
 
     const invalid = await reconcile(masterToken, {unexpected: true});
     assert.equal(invalid.status, 400, "the reconciliation endpoint rejects unexpected input");
+
+    campaign.data.snapshots.chapterA = [{id: "duplicate", nome: "Um"}, {id: "duplicate", nome: "Dois"}];
+    calls.length = 0;
+    const invalidSnapshot = await reconcile(masterToken);
+    assert.equal(invalidSnapshot.status, 400, "invalid chapter snapshots must prevent destructive cleanup");
+    assert.equal(calls.some(call => call.sql.includes("DELETE FROM anitos_characters")), false);
   } finally {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   }
