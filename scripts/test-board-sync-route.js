@@ -35,7 +35,7 @@ async function main() {
           if (sql.includes("INSERT INTO anitos_characters")) {
             return {rows: [{id: params[0]}]};
           }
-          if (sql.includes("DELETE FROM anitos_characters")) return {rows: [], rowCount: 0};
+          if (sql.includes("DELETE FROM anitos_characters")) return {rows: [], rowCount: campaign.data.snapshots.chapterA.length === 0 ? 2 : 0};
           throw new Error("Unexpected client query: " + sql);
         },
         release() { calls.push({sql: "RELEASE", params: []}); }
@@ -86,8 +86,21 @@ async function main() {
     assert.equal(calls.some(call => call.sql.startsWith("INSERT INTO anitos_characters")), false);
     assert.equal(calls.some(call => call.sql.includes("DELETE FROM anitos_characters")), false);
     assert.equal(calls.at(-2).sql, "ROLLBACK");
-    assert.equal(calls.at(-2).sql, "COMMIT", "successful sync commits before releasing the connection");
-    assert.equal(calls.at(-1).sql, "RELEASE", "connection is always released");
+
+    calls.length = 0;
+    campaign.data.snapshots.chapterA = [];
+    const emptySnapshot = await fetch(base + "/api/campaigns/campaign-1/sync-board-characters", {
+      method: "POST",
+      headers: {cookie: "anitos_session=" + token, "content-type": "application/json"},
+      body: JSON.stringify({chapterId: "chapterA"})
+    });
+    assert.equal(emptySnapshot.status, 200);
+    assert.deepEqual(await emptySnapshot.json(), {ok: true, chapterId: "chapterA", synced: 0, removed: 2});
+    const cleanup = calls.find(call => call.sql.includes("DELETE FROM anitos_characters"));
+    assert.deepEqual(cleanup.params, ["campaign-1", "master-1", "chapterA", []],
+      "empty chapter removes only Board-managed rows scoped to that chapter");
+    assert.equal(calls.at(-2).sql, "COMMIT");
+    assert.equal(calls.at(-1).sql, "RELEASE");
 
     calls.length = 0;
     campaignFound = false;
