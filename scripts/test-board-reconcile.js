@@ -14,8 +14,7 @@ async function main() {
     data: {
       chapters: [
         {id: "chapterA", actId: "act-1", name: "A"},
-        {id: "chapterB", actId: "act-1", name: "B"},
-        {id: "chapterC", actId: "act-2", name: "C"}
+        {id: "chapterB", actId: "act-1", name: "B"}
       ],
       snapshots: {
         chapterA: [{id: "char-1", nome: "Aline"}],
