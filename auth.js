@@ -2864,6 +2864,11 @@ function registerAuthRoutes(app, express, db) {
         transactionStarted = false;
         return sendError(res, 400, "O capítulo excede o limite de 200 personagens por sincronização.");
       }
+      if (!Array.isArray(boardData.chapters) || !boardData.chapters.some(chapter => isPlainObject(chapter) && chapter.id === chapterId)) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+        return sendError(res, 400, "O capítulo selecionado não pertence a esta campanha.");
+      }
 
       // Validate the entire snapshot before changing any database row.
       const characters = normalizeBoardCharacters(snapshot);
