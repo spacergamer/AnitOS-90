@@ -102,6 +102,8 @@ assert.match(auth, /WHERE id=\$3 AND owner_id=\$4 RETURNING id,owner_id,title,jo
 assert.ok(board.includes("src=\"/board-app.js\""));
 assert.match(auth, /source_chapter_id text/);
 assert.match(auth, /anitos_characters_source_chapter_key_idx/);
+assert.match(auth, /app\.post\("\/api\/campaigns\/:id\/reconcile-board-characters"/);
+assert.match(boardApp, /reconcile-board-characters/);
 assert.match(auth, /NOT \(source_key = ANY\(\$4::text\[\]\)\)/);
 assert.match(boardApp, /function boardAssignmentKey\(chapterId, sourceKey\)/);
 assert.match(boardApp, /item\.source_chapter_id/);
