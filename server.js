@@ -118,8 +118,13 @@ app.use("/img",express.static(path.join(__dirname,"img")));
 // Isso evita que o redirect automático de diretório do express.static interfira
 // na rota raiz do dashboard. Os arquivos de img/ e aud/ continuam estáticos.
 const boardDir=path.join(__dirname,"AnitOS '89");
-app.get("/anitopeboard",(_q,r)=>r.redirect(302,"/anitopeboard/"));
-app.get("/anitopeboard/",(_q,r)=>r.sendFile(path.join(__dirname,"public","board.html")));
+const sendAnitopeBoard=(_q,r)=>{
+ r.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");
+ r.sendFile(path.join(__dirname,"public","board.html"));
+};
+// Os dois caminhos servem o dashboard diretamente e preservam ?campaign=...
+app.get("/anitopeboard",sendAnitopeBoard);
+app.get("/anitopeboard/",sendAnitopeBoard);
 app.use("/anitopeboard",express.static(boardDir));
 
 app.get("/health",(_q,r)=>r.json({ok:true}));
