@@ -18,7 +18,7 @@ assert.match(campaignPage, /data-filter="owned"/);
 assert.match(campaignPage, /data-filter="played"/);
 assert.match(campaignPage, /function visibleCampaigns\(\)/);
 assert.doesNotMatch(campaignPage, /campaigns\.slice\(/);
-assert.match(campaignPage, /\/board\.html\?campaign=/);
+assert.match(campaignPage, /\/anitopeboard\/\?campaign=/);
 assert.match(campaignPage, /\/room\.html\?campaign=/);
 assert.match(sharedNav, /campaigns:"\/campaigns"/);
 assert.match(sharedNav, /\/api\/auth\/logout/);
