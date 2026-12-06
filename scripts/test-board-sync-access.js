@@ -59,7 +59,7 @@ async function main() {
 
     const missingSnapshot = await sync(masterToken);
     assert.equal(missingSnapshot.status, 400, "unknown chapter snapshots are rejected");
-    assert.equal((await missingSnapshot.json()).error, "O capítulo não possui uma lista de personagens sincronizável.");
+    assert.equal((await missingSnapshot.json()).error, "O capítulo chapterA não possui uma lista de personagens sincronizável.");
     assert.equal(clientCalls.some(call => call.sql === "ROLLBACK"), true, "invalid snapshot rolls back");
     assert.equal(clientCalls.some(call => call.sql.startsWith("INSERT INTO anitos_characters")), false);
     assert.equal(clientCalls.at(-1).sql, "RELEASE");
@@ -68,7 +68,7 @@ async function main() {
     snapshot = {chapterA: Array.from({length: 201}, (_, i) => ({id: "character-" + i, name: "Character " + i}))};
     const oversized = await sync(masterToken);
     assert.equal(oversized.status, 400, "snapshots above 200 entries are rejected");
-    assert.equal((await oversized.json()).error, "O capítulo excede o limite de 200 personagens por sincronização.");
+    assert.equal((await oversized.json()).error, "O capítulo chapterA excede o limite de 200 personagens por sincronização.");
     assert.equal(clientCalls.some(call => call.sql === "ROLLBACK"), true, "oversized snapshot rolls back");
     assert.equal(clientCalls.some(call => call.sql.startsWith("INSERT INTO anitos_characters")), false);
     assert.equal(clientCalls.at(-1).sql, "RELEASE");
