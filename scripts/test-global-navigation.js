@@ -11,8 +11,11 @@ const pages = ["home", "mail", "friends", "community", "profiles", "campaigns"];
 
 assert.match(server, /app\.get\("\/campaigns"[^\n]*public","campaigns\.html"/);
 assert.match(server, /app\.get\("\/chat"[^\n]*\/home\?openChat=1/);
-assert.match(campaignPage, /fetch\("\/api\/campaigns"/);
-assert.match(campaignPage, /campaigns\.forEach\(/);
+assert.match(campaignPage, /api\("\/api\/campaigns"/);
+assert.match(campaignPage, /visible\.forEach\(campaign=>list\.append\(campaignCard\(campaign\)\)\)/);
+assert.match(campaignPage, /data-filter="owned"/);
+assert.match(campaignPage, /data-filter="played"/);
+assert.match(campaignPage, /function visibleCampaigns\(\)/);
 assert.doesNotMatch(campaignPage, /campaigns\.slice\(/);
 assert.match(campaignPage, /\/board\.html\?campaign=/);
 assert.match(campaignPage, /\/room\.html\?campaign=/);
@@ -43,7 +46,8 @@ assert.match(home, /href="\/campaigns">ver todas<\/a>/);
 assert.match(home, /href="\/campaigns">campanhas<\/a>/);
 
 assert.match(server, /app\.get\("\/notifications"[^\n]*\/mailbox/);
-assert.match(campaignPage, /tab=sheet/);
+assert.match(campaignPage, /openAssignedSheets\(campaign\)/);
+assert.match(campaignPage, /setInterval\(\(\)=>\{if\(token===assignedSheetViewToken/);
 assert.match(room, /get\("tab"\)==="sheet"\?"sheet":"data"/);
 assert.match(campaignPage, /class="mobile-app-nav"/);
 assert.ok(campaignPage.includes('href="/chat" aria-label="Abrir bate-papo"'));
