@@ -880,6 +880,9 @@
 
         const boardAssignments = Object.create(null);
         let boardAssignmentLoadedKey = '';
+        function boardAssignmentKey(chapterId, sourceKey) {
+            return String(chapterId || '') + ':' + String(sourceKey || '');
+        }
         async function loadBoardAssignments(force = false) {
             if (!remoteCampaignId || !activeChap) return;
             const key = String(remoteCampaignId) + ':' + String(activeChap);
@@ -891,7 +894,9 @@
                 if (!response.ok) throw new Error(payload.error || 'Falha ao carregar atribuições.');
                 Object.keys(boardAssignments).forEach(k => delete boardAssignments[k]);
                 (payload.characters || []).forEach(item => {
-                    if (item.source_key) boardAssignments[String(item.source_key)] = item.assigned_player_handle || '';
+                    if (item.source_key && String(item.source_chapter_id || '') === String(activeChap)) {
+                        boardAssignments[boardAssignmentKey(activeChap, item.source_key)] = item.assigned_player_handle || '';
+                    }
                 });
             } catch (error) {
                 console.warn('[ANITOPEBOARD] Não foi possível carregar atribuições:', error.message);
@@ -905,7 +910,8 @@
                 alert('Abra um capítulo e selecione um personagem válido.');
                 return;
             }
-            const currentHandle = boardAssignments[String(character.id || '')] || '';
+            const assignmentKey = boardAssignmentKey(chapterId, character.id);
+            const currentHandle = boardAssignments[assignmentKey] || '';
             if (removeAssignment && !currentHandle) return;
             if (removeAssignment && !confirm('Retirar a atribuição de @' + currentHandle + '?')) return;
             const rawHandle = removeAssignment ? '' : prompt(currentHandle ? 'Atribuído a @' + currentHandle + '. Digite outro @ para transferir ou deixe vazio para retirar a atribuição:' : 'Digite o @nome do jogador desta campanha ou o seu próprio @nome para atribuir a ficha a você.', currentHandle);
@@ -924,7 +930,10 @@
                 const listResponse = await fetch('/api/campaigns/' + encodeURIComponent(remoteCampaignId) + '/characters', { credentials: 'same-origin' });
                 const listResult = await listResponse.json().catch(() => ({}));
                 if (!listResponse.ok) throw new Error(listResult.error || 'Não foi possível localizar a ficha no servidor.');
-                const remoteCharacter = (listResult.characters || []).find(item => String(item.source_key || '') === String(character.id || ''));
+                const remoteCharacter = (listResult.characters || []).find(item =>
+                    String(item.source_chapter_id || '') === String(chapterId) &&
+                    String(item.source_key || '') === String(character.id || '')
+                );
                 if (!remoteCharacter) throw new Error('A ficha ainda não apareceu no servidor. Tente novamente em alguns segundos.');
                 const assignResponse = await fetch('/api/characters/' + encodeURIComponent(remoteCharacter.id) + '/assign', {
                     method: 'POST', credentials: 'same-origin',
@@ -933,7 +942,7 @@
                 });
                 const assignResult = await assignResponse.json().catch(() => ({}));
                 if (!assignResponse.ok) throw new Error(assignResult.error || 'Não foi possível atribuir a ficha.');
-                boardAssignments[String(character.id || '')] = assignResult.character?.assigned_player_handle || (playerHandle ? playerHandle : '');
+                boardAssignments[assignmentKey] = assignResult.character?.assigned_player_handle || (playerHandle ? playerHandle : '');
                 await loadBoardAssignments(true);
                 renderTab();
                 alert(playerHandle ? 'Ficha de ' + (character.nome || 'personagem') + ' atribuída a @' + (assignResult.character?.assigned_player_handle || playerHandle) + '.' : 'Atribuição removida da ficha.');
@@ -953,12 +962,12 @@
             if (remoteCampaignId && activeChap && boardAssignmentLoadedKey !== assignmentKey) {
                 loadBoardAssignments().then(() => {
                     if (chars === appData.snapshots[activeChap]) {
-                        chars.forEach(c => { c.assignedHandle = boardAssignments[String(c.id || '')] || ''; });
+                        chars.forEach(c => { c.assignedHandle = boardAssignments[boardAssignmentKey(activeChap, c.id)] || ''; });
                         renderTab();
                     }
                 });
             }
-            chars.forEach(c => { c.assignedHandle = boardAssignments[String(c.id || '')] || c.assignedHandle || ''; });
+            chars.forEach(c => { c.assignedHandle = boardAssignments[boardAssignmentKey(activeChap, c.id)] || c.assignedHandle || ''; });
             let html = `<button onclick="document.getElementById('add-char-modal').classList.remove('hidden')" style="margin-bottom:10px;">+ ADICIONAR EMPREGADO</button>`;
 
             chars.forEach((c, i) => {
