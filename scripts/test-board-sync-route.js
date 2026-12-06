@@ -63,6 +63,10 @@ async function main() {
     const legacyAdoption = calls.filter(call => call.sql.includes("UPDATE anitos_characters legacy"));
     assert.equal(legacyAdoption.length, 2, "legacy assignments are adopted before upsert");
     assert.ok(legacyAdoption.every(call => call.params[0] === "chapterA"));
+    assert.equal(legacyAdoption.find(call => call.params[3] === "char-1").params[4], false,
+      "a reused character ID is not adopted into a chapter unless the stored data matches");
+    assert.equal(legacyAdoption.find(call => call.params[3] === "char-2").params[4], true,
+      "a unique legacy character ID can retain its old assignment automatically");
     assert.ok(calls.some(call => call.sql.includes("DELETE FROM anitos_characters") && call.params[2] === "chapterA"),
       "cleanup must be limited to the synchronized chapter");
 
