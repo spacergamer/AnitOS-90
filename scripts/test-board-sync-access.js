@@ -27,7 +27,7 @@ async function main() {
           clientCalls.push({sql: sql.replace(/\\s+/g, " ").trim(), params});
           if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return {rows: []};
           if (sql.includes("SELECT id,owner_id,data FROM anitos_campaigns")) {
-            return {rows: [{id: "campaign-1", owner_id: "master-1", data: {snapshots: snapshot}}]};
+            return {rows: [{id: "campaign-1", owner_id: "master-1", data: {acts: [{id: "act-1", name: "Ato I"}], chapters: [{id: "chapterA", actId: "act-1", name: "Capítulo A"}], snapshots: snapshot}}]};
           }
           if (sql.includes("INSERT INTO anitos_characters")) return {rows: [{id: params[0]}]};
           throw new Error("Unexpected client query: " + sql);
