@@ -166,7 +166,7 @@ button:hover{background:#dedede}button:disabled{opacity:.6;cursor:wait}
             <a class="profile-menu-item" href="/community">comunidade</a>
             <a class="profile-menu-item" href="/notifications">notificações</a>
             <a class="profile-menu-item" href="/mailbox">correio</a>
-            <a class="profile-menu-item" href="/home?view=edit">configurações</a>
+            <button class="profile-menu-item" id="campaignSettingsShortcut" type="button">configurações</button>
           </div>
         </div>
       </nav>
@@ -257,6 +257,7 @@ profileShortcutsToggle?.addEventListener("click",()=>{
  const indicator=profileShortcutsToggle.querySelector(".cel-atalhos-indicator");
  if(indicator)indicator.textContent=expanded?"+":"−";
 });
+$("campaignSettingsShortcut").addEventListener("click",()=>message("campaignMessage","Configurações ainda não está disponível. Esta área será adicionada futuramente."));
 syncCampaignProfileShortcuts();
 window.addEventListener("resize",syncCampaignProfileShortcuts);
 
