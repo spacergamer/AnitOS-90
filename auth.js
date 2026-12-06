@@ -2892,10 +2892,10 @@ function registerAuthRoutes(app, express, db) {
       if (!campaign.rows[0]) return sendError(res, 404, "Campanha não encontrada ou sem permissão.");
       const owner = campaign.rows[0].owner_id === req.user.id;
       const result = owner
-        ? await db.query(`SELECT ch.id,ch.campaign_id,ch.name,ch.data,ch.assigned_player_id,u.display_name AS assigned_player_handle,ch.source_key,ch.created_at,ch.updated_at
+        ? await db.query(`SELECT ch.id,ch.campaign_id,ch.name,ch.data,ch.assigned_player_id,u.username AS assigned_player_handle,ch.source_key,ch.created_at,ch.updated_at
            FROM anitos_characters ch LEFT JOIN anitos_users u ON u.id=ch.assigned_player_id
            WHERE ch.campaign_id=$1 ORDER BY ch.created_at`, [req.params.id])
-        : await db.query(`SELECT ch.id,ch.campaign_id,ch.name,ch.data,ch.assigned_player_id,u.display_name AS assigned_player_handle,ch.created_at,ch.updated_at
+        : await db.query(`SELECT ch.id,ch.campaign_id,ch.name,ch.data,ch.assigned_player_id,u.username AS assigned_player_handle,ch.created_at,ch.updated_at
            FROM anitos_characters ch LEFT JOIN anitos_users u ON u.id=ch.assigned_player_id
            WHERE ch.campaign_id=$1 AND ch.assigned_player_id=$2 ORDER BY ch.created_at`, [req.params.id, req.user.id]);
       res.json({characters: result.rows, readOnly: !owner});
@@ -2976,7 +2976,7 @@ function registerAuthRoutes(app, express, db) {
       let assignedPlayerHandle = null;
       if (playerUsername || playerHandle) {
         const member = await client.query(
-          `SELECT u.id,u.display_name FROM anitos_users u
+          `SELECT u.id,u.display_name,u.username FROM anitos_users u
            WHERE lower(u.username)=$2
              AND (
                (u.role='master' AND u.id=$3)
@@ -2993,11 +2993,11 @@ function registerAuthRoutes(app, express, db) {
           return sendError(res, 404, "Não existe um jogador com esse nome de usuário participando desta campanha.");
         }
         playerId = member.rows[0].id;
-        assignedPlayerHandle = member.rows[0].display_name;
+        assignedPlayerHandle = member.rows[0].username;
       }
       if (playerId) {
         const member = await client.query(
-          `SELECT u.id,u.display_name FROM anitos_users u
+          `SELECT u.id,u.display_name,u.username FROM anitos_users u
            WHERE u.id=$2 AND (
              (u.role='master' AND u.id=$3)
              OR (u.role='player' AND EXISTS (
@@ -3011,7 +3011,7 @@ function registerAuthRoutes(app, express, db) {
           if (ownsClient) await client.query("ROLLBACK");
           return sendError(res, 404, "O jogador não participa desta campanha.");
         }
-        assignedPlayerHandle = member.rows[0].display_name;
+        assignedPlayerHandle = member.rows[0].username;
         // Move the player's assignment instead of allowing a second character in the same campaign.
         await client.query(
           `UPDATE anitos_characters SET assigned_player_id=NULL,updated_at=now()
