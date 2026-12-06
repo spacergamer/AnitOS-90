@@ -554,7 +554,7 @@ function campaignCard(campaign){
  const actions=document.createElement("div");actions.className="campaign-actions";
  const link=(label,href)=>{const a=document.createElement("a");a.textContent=label;a.href=href;return a;};
  if(campaign.is_owner){
-  actions.append(link("Abrir no ANITOPEBOARD","/board.html?campaign="+encodeURIComponent(campaign.id)));
+  actions.append(link("Abrir no ANITOPEBOARD","/anitopeboard/?campaign="+encodeURIComponent(campaign.id)));
   actions.append(link("Abrir sala RGN","/room.html?campaign="+encodeURIComponent(campaign.id)));
   const password=document.createElement("button");password.type="button";password.textContent="Alterar senha";
   password.addEventListener("click",async()=>{
