@@ -86,6 +86,18 @@ async function main() {
     assert.equal(secondInsert.params[6], "chapterB", "same character ID in another chapter must get a separate row");
 
     calls.length = 0;
+    const batch = await fetch(base + "/api/campaigns/campaign-1/sync-board-characters", {
+      method: "POST",
+      headers: {cookie: "anitos_session=" + token, "content-type": "application/json"},
+      body: JSON.stringify({chapterIds: ["chapterA", "chapterB"]})
+    });
+    assert.equal(batch.status, 200);
+    assert.deepEqual(await batch.json(), {ok: true, chapters: ["chapterA", "chapterB"], synced: 3, removed: 0});
+    const batchInserts = calls.filter(call => call.sql.startsWith("INSERT INTO anitos_characters"));
+    assert.equal(batchInserts.length, 3);
+    assert.deepEqual(batchInserts.map(call => call.params[6]), ["chapterA", "chapterA", "chapterB"]);
+
+    calls.length = 0;
     campaign.data.snapshots.chapterA = [{id: "duplicate", nome: "Um"}, {id: "duplicate", nome: "Dois"}];
     const invalid = await fetch(base + "/api/campaigns/campaign-1/sync-board-characters", {
       method: "POST",
