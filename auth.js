@@ -2930,6 +2930,52 @@ function registerAuthRoutes(app, express, db) {
     }
   });
 
+  app.post("/api/campaigns/:id/reconcile-board-characters", requireAuth, async (req, res) => {
+    if (!hasOnlyKeys(req.body, [])) return sendError(res, 400, "A solicitação de reconciliação é inválida.");
+    if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem reconciliar fichas.");
+    let client;
+    let transactionStarted = false;
+    try {
+      client = await db.connect();
+      await client.query("BEGIN");
+      transactionStarted = true;
+      const result = await client.query(
+        "SELECT id,owner_id,data FROM anitos_campaigns WHERE id=$1 AND owner_id=$2 FOR UPDATE",
+        [req.params.id, req.user.id]
+      );
+      const campaign = result.rows[0];
+      if (!campaign) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+        return sendError(res, 404, "Campanha não encontrada ou sem permissão.");
+      }
+      const boardData = campaign.data && typeof campaign.data === "object" ? campaign.data : {};
+      const snapshots = boardData.snapshots && typeof boardData.snapshots === "object" ? boardData.snapshots : {};
+      const retainedChapterIds = Array.isArray(boardData.chapters)
+        ? boardData.chapters
+            .filter(chapter => isPlainObject(chapter) && typeof chapter.id === "string" && chapter.id.trim() && Array.isArray(snapshots[chapter.id]) && snapshots[chapter.id].length > 0)
+            .map(chapter => chapter.id)
+        : [];
+      const cleanup = await client.query(
+        `DELETE FROM anitos_characters
+         WHERE campaign_id=$1 AND owner_id=$2 AND source_chapter_id IS NOT NULL
+           AND NOT (source_chapter_id = ANY($3::text[]))
+         RETURNING id`,
+        [campaign.id, campaign.owner_id, retainedChapterIds]
+      );
+      const removed = Number.isInteger(cleanup.rowCount) ? cleanup.rowCount : (cleanup.rows || []).length;
+      await client.query("COMMIT");
+      transactionStarted = false;
+      res.json({ok: true, removed});
+    } catch (err) {
+      if (client && transactionStarted) await client.query("ROLLBACK").catch(() => {});
+      console.error("[characters] Falha ao reconciliar fichas do ANITOPEBOARD:", err.message);
+      sendError(res, 500, "Não foi possível reconciliar as fichas da campanha.");
+    } finally {
+      if (client) client.release();
+    }
+  });
+
   app.get("/api/campaigns/:id/characters", requireAuth, async (req, res) => {
     try {
       const campaign = await db.query(
