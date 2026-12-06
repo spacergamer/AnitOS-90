@@ -786,6 +786,7 @@
                 openMainWindow();
                 // Abrir um capítulo também sincroniza suas fichas existentes com o servidor.
                 saveData();
+                refreshChapterAssignmentsAfterSync(id);
             }
         }
 
@@ -885,7 +886,8 @@
         }
         async function loadBoardAssignments(force = false) {
             if (!remoteCampaignId || !activeChap) return;
-            const key = String(remoteCampaignId) + ':' + String(activeChap);
+            const chapterId = String(activeChap);
+            const key = String(remoteCampaignId) + ':' + chapterId;
             if (!force && boardAssignmentLoadedKey === key) return;
             boardAssignmentLoadedKey = key;
             try {
@@ -894,14 +896,22 @@
                 if (!response.ok) throw new Error(payload.error || 'Falha ao carregar atribuições.');
                 Object.keys(boardAssignments).forEach(k => delete boardAssignments[k]);
                 (payload.characters || []).forEach(item => {
-                    if (item.source_key && String(item.source_chapter_id || '') === String(activeChap)) {
-                        boardAssignments[boardAssignmentKey(activeChap, item.source_key)] = item.assigned_player_handle || '';
+                    if (item.source_key && String(item.source_chapter_id || '') === chapterId) {
+                        boardAssignments[boardAssignmentKey(chapterId, item.source_key)] = item.assigned_player_handle || '';
                     }
                 });
             } catch (error) {
                 boardAssignmentLoadedKey = '';
                 console.warn('[ANITOPEBOARD] Não foi possível carregar atribuições:', error.message);
             }
+        }
+
+        function refreshChapterAssignmentsAfterSync(chapterId) {
+            remoteSaveQueue.then(async () => {
+                if (activeChap !== chapterId || remoteSaveFailed || remoteSyncFailed) return;
+                await loadBoardAssignments(true);
+                if (activeChap === chapterId) renderTab();
+            });
         }
 
         async function assignBoardCharacter(index, removeAssignment = false) {
