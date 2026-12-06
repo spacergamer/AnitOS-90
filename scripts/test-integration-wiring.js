@@ -20,7 +20,7 @@ assert.match(campaigns, /Abrir no ANITOPEBOARD","\/anitopeboard\/\?campaign="/);
 assert.match(originalBoard, /ANITOPEBOARD\.EXE/);
 
 // The DADOS tab and campaign card must preserve the campaign context in RGN.
-assert.match(board, /href="\/room\.html\?campaign=\$\{encodeURIComponent\(remoteCampaignId\)\}"/);
+assert.match(boardApp, /href="\/room\.html\?campaign=\$\{encodeURIComponent\(remoteCampaignId\)\}"/);
 assert.doesNotMatch(board, /vinculação automática da sala ao código desta campanha não faz parte desta etapa/i);
 assert.match(campaigns, /"\/room\.html\?campaign="\+encodeURIComponent\(campaign\.id\)/);
 
@@ -90,9 +90,9 @@ assert.match(room, /A conexão parou de responder\. Tentando recuperar a sessão
 const saveDataStart = boardApp.indexOf("function saveData()");
 const saveChapterStart = boardApp.indexOf("async function saveCampaignNow", saveDataStart);
 assert.ok(saveDataStart >= 0 && saveChapterStart > saveDataStart);
-assert.match(board.slice(saveDataStart, saveChapterStart), /sync-board-characters/);
-assert.match(board.slice(saveDataStart, saveChapterStart), /SALVO \+ FICHAS SINCRONIZADAS/);
-assert.match(board, /Abrir um capítulo também sincroniza suas fichas existentes com o servidor/);
+assert.match(boardApp.slice(saveDataStart, saveChapterStart), /sync-boardApp-characters/);
+assert.match(boardApp.slice(saveDataStart, saveChapterStart), /SALVO \+ FICHAS SINCRONIZADAS/);
+assert.match(boardApp, /Abrir um capítulo também sincroniza suas fichas existentes com o servidor/);
 
 // Campaign listing must not multiply rows when a user is both owner and member.
 assert.match(auth, /OR EXISTS \(\s*SELECT 1 FROM anitos_campaign_members m/);
@@ -121,16 +121,16 @@ assert.match(server, /campaignId:typeof data\.campaignId==="string"\?data\.campa
 
 
 // ANITOPEBOARD markup lives in board.html; its application logic lives in board-app.js.
-assert.match(board, /assignBoardCharacter\(\$\{i\}\)/);
+assert.match(boardApp, /assignBoardCharacter\(\$\{i\}\)/);
 assert.match(boardApp, /PRESSIONE.*PARA ATUALIZAR/);
-assert.match(board, /e\.key === "\x27"/);
+assert.match(boardApp, /e\.key === "\x27"/);
 assert.match(boardApp, /async function refreshBoardFromServer\(\)/);
 assert.match(board, /<base href=/);
 assert.match(board, /href="img\/as\.ico"/);
 assert.match(board, /ANITOPEBOARD/);
-assert.match(board, /window\.location\.replace\('\/campaigns\?reason=select-campaign'\)/);
-assert.match(board, /window\.location\.replace\('\/campaigns\?reason=desktop'\)/);
-assert.match(board, /window\.location\.href = '\/campaigns'/);
-assert.match(board, /status\.title = 'Campanhas'/);
+assert.match(boardApp, /window\.location\.replace\('\/campaigns\?reason=select-campaign'\)/);
+assert.match(boardApp, /window\.location\.replace\('\/campaigns\?reason=desktop'\)/);
+assert.match(boardApp, /window\.location\.href = '\/campaigns'/);
+assert.match(boardApp, /status\.title = 'Campanhas'/);
 
 console.log("Integration wiring regression tests passed.");
