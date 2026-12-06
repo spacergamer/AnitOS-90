@@ -2939,7 +2939,9 @@ function registerAuthRoutes(app, express, db) {
            WHERE ch.campaign_id=$1 ORDER BY ch.created_at`, [req.params.id])
         : await db.query(`SELECT ch.id,ch.campaign_id,ch.name,ch.data,ch.assigned_player_id,u.username AS assigned_player_handle,ch.source_chapter_id,ch.created_at,ch.updated_at
            FROM anitos_characters ch LEFT JOIN anitos_users u ON u.id=ch.assigned_player_id
-           WHERE ch.campaign_id=$1 AND ch.assigned_player_id=$2 ORDER BY ch.created_at`, [req.params.id, req.user.id]);
+           WHERE ch.campaign_id=$1 AND ch.assigned_player_id=$2
+             AND (ch.source_chapter_id IS NOT NULL OR ch.source_key IS NULL)
+           ORDER BY ch.created_at`, [req.params.id, req.user.id]);
       res.json({characters: result.rows, readOnly: !owner});
     } catch (err) {
       console.error("[characters] Falha ao listar:", err.message);
