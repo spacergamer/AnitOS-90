@@ -21,51 +21,6 @@
             { value: 'char-style-14', label: 'Estilo 14 (Monocromático)', className: 'char-style-14' }
         ];
 
-        const defaultChars = [
-            {
-                id: 'Ash', nome: 'Ash', classFont: 'char-Ash', color: '#cc0000',
-                resumo: { hp: 46, hpMax: 100, sta: 20, staMax: 60, atk: 10, def: 7, agi: 13, iq: 152, extraAtk: 0, extraDef: 0 },
-                status: { cond: 'Ansiedade, Sensível', neu: 85, neuMax: 100, o2: 100, o2Max: 100, temp: 0 },
-                inv: { cabeca: '', torso: '', pernas: '', maoe: '', maod: 'MANOPLA PRATEADA', itens: 'Martelo, Kit Médico (x2), Esparadrapo', peso: 50, amizade: 'LAN', dinheiro: 0 },
-                skills: { s: 2025, o: 0, c: 500, p: 0, nat: 'INTELIGENTE\nJOVEM\nCARISMA\nMEDICINA\nRESISTENTE\nFURTIVA', apr: 'PISTOLEIRO', apd: 'OLHAR DE SARGENTO' }
-            },
-            {
-                id: 'George', nome: 'George', classFont: 'char-George', color: '#00aa00',
-                resumo: { hp: 90, hpMax: 90, sta: 20, staMax: 120, atk: 14, def: 9, agi: 16, iq: 120, extraAtk: 0, extraDef: 0 },
-                status: { cond: 'Ganância, Rancor, Envenenado', neu: 100, neuMax: 100, o2: 100, o2Max: 100, temp: 5 },
-                inv: { cabeca: 'CAPACETE DE FERRO', torso: 'PEITORAL DE FERRO', pernas: 'CALÇAS DE FERRO', maoe: '', maod: 'MANOPLA DOURADA', itens: 'AT-02, Chave Phillips, Cartucho AT-02 (x5)', peso: 40, amizade: 'RAM', dinheiro: 200 },
-                skills: { s: 1000, o: 100, c: 100, p: 0, nat: 'PERCEPTIVO\nRESISTENTE\nÁGIL\nPERSUASIVO\nPISTOLEIRO\nENGENHEIRO', apr: 'TRYHARDER\nSOBREVIVENTE FINAL', apd: '' }
-            },
-            {
-                id: 'Charles', nome: 'Charles', classFont: 'char-Charles', color: 'darkblue',
-                resumo: { hp: 90, hpMax: 100, sta: 30, staMax: 40, atk: 13, def: 18, agi: 10, iq: 150, extraAtk: 0, extraDef: 0 },
-                status: { cond: 'Traumas, Irá, Depressão', neu: 75, neuMax: 100, o2: 100, o2Max: 100, temp: 5 },
-                inv: { cabeca: 'CAPACETE DE FERRO', torso: 'PEITORAL DE FERRO', pernas: 'CALÇAS DE FERRO', maoe: '', maod: 'MANOPLA PRATEADA', itens: '', peso: 25, amizade: 'DIAVOLO', dinheiro: 25 },
-                skills: { s: 500, o: 0, c: 0, p: 0, nat: 'FORTE\nVELHO\nCARISMA\nINTIMIDADOR\nHACKER\nVETERANO', apr: '', apd: '' }
-            },
-            {
-                id: 'Alan', nome: 'Alan', classFont: 'char-Alan', color: '#3399ff',
-                resumo: { hp: 65, hpMax: 100, sta: 30, staMax: 60, atk: 9, def: 11, agi: 13, iq: 130, extraAtk: 0, extraDef: 0 },
-                status: { cond: 'Canhoto, Impulso, Envenenado', neu: 75, neuMax: 100, o2: 100, o2Max: 100, temp: 5 },
-                inv: { cabeca: '', torso: '', pernas: '', maoe: 'Rifle Sul', maod: 'MANOPLA PRATEADA', itens: 'AP-55, Cartucho de Pistola (x4)', peso: 30, amizade: 'BOB', dinheiro: 0 },
-                skills: { s: 0, o: 0, c: 8, p: 0, nat: 'CRIATIVO\nPERCEPTIVO\nPISTOLEIRO\nÁGIL\nCARISMA\nJOVEM', apr: 'MAFIOSO', apd: '' }
-            },
-            {
-                id: 'Tony', nome: 'Tony', classFont: 'char-Tony', color: '#d4af37',
-                resumo: { hp: 59, hpMax: 100, sta: 40, staMax: 40, atk: 20, def: 11, agi: 12, iq: 133, extraAtk: 0, extraDef: 0 },
-                status: { cond: 'Hiperatividade, Sedentário', neu: 100, neuMax: 100, o2: 100, o2Max: 100, temp: 0 },
-                inv: { cabeca: '', torso: '', pernas: '', maoe: '', maod: 'MANOPLA PRATEADA', itens: 'Chave Quebrada, Torretas (x5), Gosh (x3), SSL-90, Cartucho SSL (X16)', peso: 65, amizade: 'N11', dinheiro: 0 },
-                skills: { s: 1, o: 1005, c: 0, p: 0, nat: 'AMBIVERSO\nNERD\nOUSADO\nMECÂNICO\nJOVEM\nCRIATIVO', apr: 'CASCA GROSSA', apd: '' }
-            },
-            {
-                id: 'Evan', nome: 'EVAN', classFont: 'char-Evan', color: '#ff6600',
-                resumo: { hp: 90, hpMax: 100, sta: 50, staMax: 80, atk: 7, def: 18, agi: 14, iq: 85, extraAtk: 0, extraDef: 0 },
-                status: { cond: 'Hipersensível, Autoironia', neu: 35, neuMax: 100, o2: 100, o2Max: 100, temp: 0 },
-                inv: { cabeca: '', torso: '', pernas: '', maoe: '', maod: 'MANOPLA PRATEADA', itens: 'Pilha AAA, Traje Anti-radiação, Laser, Chave de Fenda', peso: 7, amizade: 'No', dinheiro: 0 },
-                skills: { s: 1, o: 0, c: 0, p: 0, nat: 'ESQUENTADINHO\nMANIPULADOR\nDETETIVE\nANÁLISTA\nPSICÓLOGO\nCASCA GROSSA', apr: '', apd: '' }
-            }
-        ];
-
         const skillShop = {
             fisico: [
                 { nome: 'Servente', req: { s: 1000, o: 0, c: 0, p: 0 } }, { nome: 'Pulo duplo?', req: { s: 1000, o: 0, c: 0, p: 0 } },
@@ -104,16 +59,8 @@
         const remoteCampaignId = new URLSearchParams(window.location.search).get('campaign');
         const campaignLocalKey = remoteCampaignId ? 'MGR_DATA_CAMPAIGN_' + remoteCampaignId : 'MGR_DATA';
         let appData = JSON.parse(localStorage.getItem(campaignLocalKey)) || {
-            acts: [{ id: 'Ato I', name: 'Ato I' }, { id: 'Ato II', name: 'Ato II' }],
-            chapters: [
-                { id: 'c0', actId: 'Ato I', name: '0 - Teste de Negligência' },
-                { id: 'c1', actId: 'Ato I', name: '1 - Tiro Silvestre' },
-                { id: 'c2', actId: 'Ato I', name: '2 - A Voz' },
-                { id: 'c3', actId: 'Ato I', name: '3 - Teste de Resistência' },
-                { id: 'c4', actId: 'Ato I', name: '4 - Cognição' },
-                { id: 'c5', actId: 'Ato I', name: '5 - Rosa dos Ventos' },
-                { id: 'c6', actId: 'Ato II', name: '6 - Anticlímax' }
-            ],
+            acts: [],
+            chapters: [],
             snapshots: {},
             extraFriends: [],
             extraEnemies: [],
@@ -243,11 +190,6 @@
         let remoteSyncFailed = false;
         let remoteSaveRevision = 0;
         const remoteDirtyChapters = new Set();
-
-        if (Object.keys(appData.snapshots).length === 0) {
-            appData.snapshots['c0'] = JSON.parse(JSON.stringify(defaultChars));
-            saveData();
-        }
 
         // =========================================================
         // CORE & UI UPDATE
@@ -817,7 +759,7 @@
         }
 
         function skipImport() {
-            appData.snapshots[activeChap] = JSON.parse(JSON.stringify(defaultChars));
+            appData.snapshots[activeChap] = [];
             saveData(); saveUiState(); document.getElementById('import-modal').classList.add('hidden'); openMainWindow();
         }
 
