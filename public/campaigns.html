@@ -73,6 +73,38 @@ button:hover{background:#dedede}button:disabled{opacity:.6;cursor:wait}
 .campaigns-main{display:grid;gap:12px;align-content:start}
 [hidden]{display:none!important}
 @media(max-width:760px){body{padding-bottom:66px}.campaigns-layout{grid-template-columns:minmax(0,1fr);gap:10px}.profile-sidebar{grid-template-columns:minmax(0,1fr)}.profile-avatar{max-width:180px}.profile-panel{width:100%}.site-window{z-index:10020;margin-bottom:10px;padding:3px}.site-header{padding:4px 6px;background:#000080;gap:7px;min-width:0}.brand-logo{width:35px;height:35px;flex-basis:35px}.brand-copy{flex:1;min-width:0}.brand-title-logo{height:25px;max-width:100%;object-position:left center}.brand-subtitle{display:none}.site-nav{display:none}.mobile-header-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex:0 0 auto;margin-left:auto}.mobile-header-actions a,.mobile-header-actions button{display:grid;place-items:center;width:28px;height:32px;flex:0 0 28px;padding:0;color:#fff;text-decoration:none;background:transparent;border:0;box-shadow:none;cursor:pointer}.mobile-header-actions button:hover,.mobile-header-actions button:active{background:transparent;color:#fff;border:0;box-shadow:none}.mobile-header-actions svg{display:block;width:23px;height:23px;stroke:currentColor}main{padding:0 10px 20px}.forms-grid{grid-template-columns:1fr}.campaign-grid{grid-template-columns:1fr}.mobile-app-nav{display:grid;position:fixed;left:0;right:0;bottom:0;z-index:10020;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:6px 4px max(6px,env(safe-area-inset-bottom));background:#e5e5e5;border-top:2px solid #fff;box-shadow:0 -2px 5px #0003}.mobile-app-nav a{display:flex;min-width:0;min-height:48px;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px 1px;color:var(--blue);font:16px/1 VT323,monospace;text-decoration:none;white-space:nowrap}.mobile-app-nav a svg{display:block;width:23px;height:23px;flex:0 0 23px;color:currentColor;fill:currentColor}.mobile-app-nav a[aria-current="page"]{color:#d00070;background:#d8e8f8}}
+
+/* Perfil importado da Home: mesma estrutura, identidade e comportamento. */
+.profile-sidebar{display:grid;gap:12px;align-content:start;min-width:0}
+.profile-panel{min-width:0;padding:4px;margin:0 0 12px}
+.profile-panel-content{background:#e5e5e5;border:2px inset var(--dark);margin-top:4px;padding:9px}
+.profile-panel-identity{text-align:left;padding:0 3px 8px}
+.profile-avatar{display:block;width:93.75%;max-width:262.5px;aspect-ratio:1/1;height:auto;margin:0 auto 9px;position:relative;object-fit:cover;background:#e6eaf0;border:3px solid #fff;box-shadow:1px 1px 2px #000}
+.profile-name-section{display:grid;gap:3px;padding:8px 5px 5px;border-top:2px groove #fff;text-align:left}
+.profile-display-name{font-size:27px;line-height:1.05;font-weight:bold;color:#000;overflow-wrap:anywhere}
+.profile-handle{font-size:19px;color:#444;margin-top:3px;overflow-wrap:anywhere}
+.profile-extra{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.25;color:#111;border-top:1px solid #aaa;padding:8px 3px 2px;text-align:left;font-size:19px}
+.profile-menu{display:grid;gap:9px;margin-top:12px;padding-top:10px;border-top:2px groove #fff}
+.profile-menu-section{display:grid;gap:3px;padding-top:9px;border-top:2px groove #fff}
+.profile-menu-section:first-child{padding-top:0;border-top:0}
+#campaignProfileShortcuts{display:grid;gap:10px}
+.profile-menu-item{text-transform:none;display:block;width:100%;padding:5px 9px;text-align:left;background:#e5e5e5;border:1px solid #999;color:var(--blue);font:20px 'VT323',monospace;cursor:pointer;text-decoration:none}
+.profile-menu-item:hover{background:#fff;color:#000080;text-decoration:underline}
+.profile-menu-item.active{font-weight:normal;border-left:1px solid #999;background:#e5e5e5;color:var(--blue);text-decoration:none}
+.cel-atalhos-alternar{display:none;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:5px 2px 7px;background:transparent;border:0;border-bottom:1px solid #aaa;color:var(--blue);font:21px "VT323",monospace;text-align:left;text-transform:lowercase}
+.cel-atalhos-alternar:hover{background:transparent;color:#0000cc}
+.cel-atalhos-indicator{display:grid;place-items:center;flex:0 0 24px;width:24px;height:22px;background:var(--win);border:2px outset #fff;color:var(--blue);font:bold 22px/1 "VT323",monospace}
+#campaignProfileShortcuts[hidden]{display:none!important}
+@media(max-width:760px){
+ .campaigns-layout{grid-template-columns:minmax(0,1fr)}
+ .profile-sidebar{grid-template-columns:minmax(0,1fr)}
+ .profile-panel{width:100%;margin:0}
+ .cel-atalhos-alternar{display:flex;grid-column:1/-1;align-items:center;padding:5px 9px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;border:0;font-size:21px;font-weight:bold;text-shadow:1px 1px #000}
+ .cel-atalhos-indicator{background:#c0c0c0;color:#000080;text-shadow:none}
+ #campaignProfileShortcuts:not([hidden]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:7px 3px 3px}
+ .profile-menu-section{display:contents}
+ .profile-menu-item{min-width:0;width:100%;padding:5px 6px;font-size:18px;text-align:left}
+}
 </style>
 </head>
 <body>
@@ -105,19 +137,40 @@ button:hover{background:#dedede}button:disabled{opacity:.6;cursor:wait}
 <main>
  <div class="campaigns-layout">
   <aside class="profile-sidebar">
-   <section class="profile-panel orkut-box" aria-label="Perfil">
-    <div class="orkut-box-title">Perfil</div>
-    <div class="profile-panel-content">
-     <img class="profile-avatar" id="campaignProfileAvatar" alt="Foto de perfil">
-     <div class="profile-name-section"><div class="profile-display-name" id="campaignProfileName">Carregando perfil...</div><div class="profile-handle" id="campaignProfileHandle"></div></div>
-     <div class="profile-extra" id="campaignProfileExtra"></div>
-    </div>
-    <nav class="profile-menu" aria-label="Menu do perfil">
-     <div class="profile-menu-section"><a class="profile-menu-item" href="/profiles?view=edit">editar perfil</a></div>
-     <div class="profile-menu-section"><a class="profile-menu-item" href="/profiles">perfil</a><a class="profile-menu-item" href="/profiles?view=posts">postagens</a><a class="profile-menu-item" href="/profiles#scraps">depoimentos</a><a class="profile-menu-item" href="/profiles#campaignsPanel">campanhas</a></div>
-     <div class="profile-menu-section"><a class="profile-menu-item" href="/chat">bate-papo</a><a class="profile-menu-item" href="/community">comunidade</a><a class="profile-menu-item" href="/notifications">notificações</a><a class="profile-menu-item" href="/mailbox">correio</a><a class="profile-menu-item" href="/home?open=settings">configurações</a></div>
-    </nav>
-   </section>
+      <aside class="profile-panel orkut-box">
+      <div class="orkut-box-title">Perfil</div>
+      <div class="profile-panel-content">
+        <div class="profile-panel-identity">
+          <img class="profile-avatar" id="campaignProfileAvatar" alt="Foto de perfil">
+          <section class="profile-name-section" aria-label="Identificação do usuário">
+            <div class="profile-display-name" id="campaignProfileName"></div>
+            <div class="profile-handle" id="campaignProfileHandle"></div>
+          </section>
+        </div>
+        <div class="profile-extra" id="campaignProfileExtra">Informações extras ainda não adicionadas.</div>
+      </div>
+      <nav class="profile-menu" aria-label="Menu do perfil">
+        <button type="button" class="cel-atalhos-alternar" aria-expanded="false" aria-controls="campaignProfileShortcuts"><span>atalhos</span><span class="cel-atalhos-indicator" aria-hidden="true">+</span></button>
+        <div id="campaignProfileShortcuts">
+          <div class="profile-menu-section">
+            <a class="profile-menu-item" id="campaignOpenProfileEditor" href="/profiles?view=edit">editar perfil</a>
+          </div>
+          <div class="profile-menu-section">
+            <a class="profile-menu-item active" id="campaignProfileHomeButton" href="/profiles">perfil</a>
+            <button class="profile-menu-item" type="button" href="/profiles?view=posts">postagens</button>
+            <button class="profile-menu-item" type="button" href="/profiles?view=profile#profileTestimonials">depoimentos</button>
+            <a class="profile-menu-item" href="/campaigns">campanhas</a>
+          </div>
+          <div class="profile-menu-section">
+            <a class="profile-menu-item" id="campaignOpenChatButton" href="/chat">bate-papo</a>
+            <button class="profile-menu-item" type="button" href="/community">comunidade</button>
+            <button class="profile-menu-item" type="button" href="/notifications">notificações</button>
+            <a class="profile-menu-item" href="/mailbox">correio</a>
+            <button class="profile-menu-item" type="button" href="/home?open=settings">configurações</button>
+          </div>
+        </div>
+      </nav>
+      </aside>
   </aside>
   <div class="campaigns-main">
  <section class="orkut-box">
@@ -178,21 +231,36 @@ button:hover{background:#dedede}button:disabled{opacity:.6;cursor:wait}
 "use strict";
 const $=id=>document.getElementById(id);
 let currentUser=null,campaigns=[],activeFilter="all";
-async function loadCampaignProfile(){
- try{
-  const result=await api("/api/auth/me",{cache:"no-store"}),user=result.user||{},details=user.profileDetails||{};
-  $("campaignProfileName").textContent=user.displayName||user.username||"Usuário";
-  $("campaignProfileHandle").textContent=user.username?"@"+user.username:"";
-  $("campaignProfileAvatar").src=user.profilePhoto||"data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#008080"/><circle cx="48" cy="34" r="17" fill="#000080"/><path d="M15 90c3-23 15-35 33-35s30 12 33 35" fill="#000080"/></svg>');
-  const extra=[details.country?"Nacionalidade: "+details.country:"",details.gender&&details.gender!=="Não exibir"?"Gênero: "+details.gender:"",details.profession?"Profissão: "+details.profession:details.sector?"Setor: "+details.sector:""].filter(Boolean);
-  $("campaignProfileExtra").textContent=extra.join("\n")||"Informações extras ainda não adicionadas.";
- }catch(error){
-  if(error.status===401){location.replace("/login.html");return;}
-  $("campaignProfileName").textContent="Perfil indisponível";
-  $("campaignProfileExtra").textContent="Não foi possível carregar as informações do perfil.";
- }
+function renderCampaignProfile(user){
+ const details=user?.profileDetails||{};
+ $("campaignProfileName").textContent=user?.displayName||user?.username||"Usuário";
+ $("campaignProfileHandle").textContent=(user?.username||"")+(user?.publicCode?"  #"+user.publicCode:"");
+ $("campaignProfileAvatar").src=user?.profilePhoto||"data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#008080"/><circle cx="48" cy="34" r="17" fill="#000080"/><path d="M15 90c3-23 15-35 33-35s30 12 33 35" fill="#000080"/></svg>');
+ const extra=[details.country?"Nacionalidade: "+details.country:"",details.gender&&details.gender!=="Não exibir"?"Gênero: "+details.gender:"",details.profession?"Profissão: "+details.profession:details.sector?"Setor: "+details.sector:""].filter(Boolean);
+ $("campaignProfileExtra").textContent=extra.join("\\n")||"Informações extras ainda não adicionadas.";
 }
-loadCampaignProfile();
+const profileShortcutsToggle=document.querySelector(".cel-atalhos-alternar");
+const profileShortcutsPanel=$("campaignProfileShortcuts");
+function syncCampaignProfileShortcuts(){
+ const mobile=window.matchMedia("(max-width: 760px)").matches;
+ if(!profileShortcutsToggle||!profileShortcutsPanel)return;
+ profileShortcutsToggle.hidden=!mobile;
+ profileShortcutsPanel.hidden=mobile;
+ profileShortcutsToggle.setAttribute("aria-expanded",String(!mobile));
+ const indicator=profileShortcutsToggle.querySelector(".cel-atalhos-indicator");
+ if(indicator)indicator.textContent=mobile?"+":"−";
+}
+profileShortcutsToggle?.addEventListener("click",()=>{
+ const expanded=profileShortcutsToggle.getAttribute("aria-expanded")==="true";
+ profileShortcutsToggle.setAttribute("aria-expanded",String(!expanded));
+ profileShortcutsPanel.hidden=expanded;
+ const indicator=profileShortcutsToggle.querySelector(".cel-atalhos-indicator");
+ if(indicator)indicator.textContent=expanded?"+":"−";
+});
+syncCampaignProfileShortcuts();
+window.addEventListener("resize",syncCampaignProfileShortcuts);
+
+
 
 async function api(url,options={}){
  const response=await fetch(url,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});
@@ -388,7 +456,7 @@ document.addEventListener("keydown",event=>{
  else loadCampaigns();
 });
 (async function boot(){
- try{const result=await api("/api/auth/me");currentUser=result.user;
+ try{const result=await api("/api/auth/me");currentUser=result.user;renderCampaignProfile(currentUser);
   $("createCampaign").hidden=currentUser.role!=="master";$("joinCampaign").hidden=currentUser.role!=="player";
   await loadCampaigns();
   const reason=new URLSearchParams(location.search).get("reason");
