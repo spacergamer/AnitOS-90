@@ -4,6 +4,7 @@ const fs = require("node:fs");
 // Campaign creation, membership and ANITOPEBOARD launch live in the current Campanhas page.
 const campaigns = fs.readFileSync("public/campaigns.html", "utf8");
 const board = fs.readFileSync("public/board.html", "utf8");
+const boardApp = fs.readFileSync("public/board-app.js", "utf8");
 const originalBoard = fs.readFileSync("AnitOS '89/lightfade.html", "utf8");
 const room = fs.readFileSync("public/room.html", "utf8");
 const server = fs.readFileSync("server.js", "utf8");
@@ -86,8 +87,8 @@ assert.match(room, /socket\.disconnect\(\);\s*socket\.connect\(\);/);
 assert.match(room, /A conexão parou de responder\. Tentando recuperar a sessão/);
 
 // Saving or opening a chapter in ANITOPEBOARD must synchronize its character sheets.
-const saveDataStart = board.indexOf("function saveData()");
-const saveChapterStart = board.indexOf("async function saveCampaignNow", saveDataStart);
+const saveDataStart = boardApp.indexOf("function saveData()");
+const saveChapterStart = boardApp.indexOf("async function saveCampaignNow", saveDataStart);
 assert.ok(saveDataStart >= 0 && saveChapterStart > saveDataStart);
 assert.match(board.slice(saveDataStart, saveChapterStart), /sync-board-characters/);
 assert.match(board.slice(saveDataStart, saveChapterStart), /SALVO \+ FICHAS SINCRONIZADAS/);
@@ -119,11 +120,11 @@ assert.match(server, /code:r\.code,title:r\.title,campaignId:r\.campaignId\|\|nu
 assert.match(server, /campaignId:typeof data\.campaignId==="string"\?data\.campaignId:null,players:new Map\(\)/);
 
 
-// ANITOPEBOARD content lives in board.html and serves legacy relative assets from /anitopeboard/.
+// ANITOPEBOARD markup lives in board.html; its application logic lives in board-app.js.
 assert.match(board, /assignBoardCharacter\(\$\{i\}\)/);
-assert.match(board, /PRESSIONE.*PARA ATUALIZAR/);
+assert.match(boardApp, /PRESSIONE.*PARA ATUALIZAR/);
 assert.match(board, /e\.key === "\x27"/);
-assert.match(board, /async function refreshBoardFromServer\(\)/);
+assert.match(boardApp, /async function refreshBoardFromServer\(\)/);
 assert.match(board, /<base href=/);
 assert.match(board, /href="img\/as\.ico"/);
 assert.match(board, /ANITOPEBOARD/);
