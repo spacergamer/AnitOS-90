@@ -217,15 +217,66 @@ button:hover{background:#dedede}button:disabled{opacity:.6;cursor:wait}
   display: none !important;
 }
 
-/* Formulários só ocupam espaço quando estão disponíveis ao usuário. */
+/* Área de criação/entrada: um único formulário amplo, sem coluna vazia. */
 .forms-grid {
   display: none;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-  margin-bottom: 18px;
+  margin: 0 0 22px;
 }
 .forms-grid:has(> form:not([hidden])) {
   display: grid;
+}
+.campaign-form-card {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  background: #f1f1f1;
+  border: 2px groove #fff;
+}
+.campaign-form-heading {
+  padding-bottom: 9px;
+  border-bottom: 2px groove #fff;
+}
+.campaign-form-heading h2 {
+  margin: 0;
+  color: var(--blue);
+}
+.campaign-form-intro {
+  margin: 4px 0 0;
+  color: #444;
+  font-size: 19px;
+}
+.campaign-form-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.campaign-form-field {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+.campaign-form-field label {
+  margin: 0;
+}
+.campaign-form-field input {
+  min-width: 0;
+}
+.campaign-form-hint {
+  color: #555;
+  font-size: 17px;
+  line-height: 1.15;
+}
+.campaign-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+  border-top: 1px solid #aaa;
+}
+.campaign-form-actions button {
+  min-width: 160px;
 }
 
 /* Ajustes de composição para telas menores. */
@@ -275,6 +326,13 @@ button:hover{background:#dedede}button:disabled{opacity:.6;cursor:wait}
   }
   .forms-grid:has(> form:not([hidden])) {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .campaign-form-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .campaign-form-actions button {
+    width: 100%;
   }
 }
 </style>
@@ -348,17 +406,44 @@ button:hover{background:#dedede}button:disabled{opacity:.6;cursor:wait}
   <div class="orkut-box-title">Campanhas</div>
   <div class="orkut-box-content">
    <div class="forms-grid">
-    <form class="card" id="createCampaign" hidden>
-     <h2>Nova campanha</h2>
-     <label for="campaignTitle">Nome da campanha</label><input id="campaignTitle" maxlength="100" required placeholder="Ex.: Light Fade − Ato I">
-     <label for="campaignPassword">Senha da campanha (mín. 8 caracteres)</label><input id="campaignPassword" type="password" minlength="8" maxlength="128" required autocomplete="new-password" placeholder="Compartilhe com os jogadores">
-     <button class="primary-button" type="submit" style="margin-top:10px">Criar campanha</button>
+    <form class="card campaign-form-card" id="createCampaign" hidden>
+     <div class="campaign-form-heading">
+      <h2>Nova campanha</h2>
+      <p class="campaign-form-intro">Crie uma mesa e compartilhe o acesso com os jogadores.</p>
+     </div>
+     <div class="campaign-form-fields">
+      <div class="campaign-form-field">
+       <label for="campaignTitle">Nome da campanha</label>
+       <input id="campaignTitle" maxlength="100" required placeholder="Ex.: Light Fade − Ato I">
+      </div>
+      <div class="campaign-form-field">
+       <label for="campaignPassword">Senha da campanha</label>
+       <input id="campaignPassword" type="password" minlength="8" maxlength="128" required autocomplete="new-password" placeholder="Mínimo de 8 caracteres">
+       <small class="campaign-form-hint">Use pelo menos 8 caracteres e compartilhe com os jogadores.</small>
+      </div>
+     </div>
+     <div class="campaign-form-actions">
+      <button class="primary-button" type="submit">Criar campanha</button>
+     </div>
     </form>
-    <form class="card" id="joinCampaign" hidden>
-     <h2>Entrar em campanha</h2>
-     <label for="joinCode">Código da campanha</label><input id="joinCode" maxlength="8" required placeholder="8 caracteres" autocomplete="off">
-     <label for="joinPassword">Senha da campanha</label><input id="joinPassword" type="password" maxlength="128" required autocomplete="current-password" placeholder="Senha compartilhada pelo Mestre">
-     <button type="submit" style="margin-top:10px">Entrar</button>
+    <form class="card campaign-form-card" id="joinCampaign" hidden>
+     <div class="campaign-form-heading">
+      <h2>Entrar em campanha</h2>
+      <p class="campaign-form-intro">Informe o código e a senha recebidos do Mestre.</p>
+     </div>
+     <div class="campaign-form-fields">
+      <div class="campaign-form-field">
+       <label for="joinCode">Código da campanha</label>
+       <input id="joinCode" maxlength="8" required placeholder="8 caracteres" autocomplete="off">
+      </div>
+      <div class="campaign-form-field">
+       <label for="joinPassword">Senha da campanha</label>
+       <input id="joinPassword" type="password" maxlength="128" required autocomplete="current-password" placeholder="Senha compartilhada pelo Mestre">
+      </div>
+     </div>
+     <div class="campaign-form-actions">
+      <button type="submit">Entrar na campanha</button>
+     </div>
     </form>
    </div>
    <h2>Minhas mesas (<span id="campaignCount">0</span>)</h2>
