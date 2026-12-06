@@ -47,6 +47,7 @@ assert.throws(() => normalizeBoardCharacters(Array(201).fill({id: "x", nome: "Pe
 const auth = fs.readFileSync("auth.js", "utf8");
 const server = fs.readFileSync("server.js", "utf8");
 const board = fs.readFileSync("public/board.html", "utf8");
+const boardApp = fs.readFileSync("public/board-app.js", "utf8");
 const moderationPopup = fs.readFileSync("public/moderation.js", "utf8");
 const mailbox = fs.readFileSync("public/mail.html", "utf8");
 assert.match(auth, /express\.json\(\{limit, strict: true, verify:/);
@@ -96,13 +97,14 @@ assert.ok(auth.includes("dev_moderation_alert"));
 assert.match(auth, /c\.visibility IN \('public','secret'\) OR c\.owner_id=\$1 OR EXISTS\(SELECT 1 FROM anitos_community_members access_member/);
 assert.match(auth, /WHERE id=\$3 AND owner_id=\$4 RETURNING id,campaign_id,name,data/);
 assert.match(auth, /WHERE id=\$3 AND owner_id=\$4 RETURNING id,owner_id,title,join_code,data,updated_at/);
-assert.match(board, /function escapeHtml\(value\)/);
-assert.match(board, /data-act-id=/);
-assert.match(board, /data-chapter-id=/);
+assert.ok(board.includes("src=\"/board-app.js\""));
+assert.match(boardApp, /function escapeHtml\(value\)/);
+assert.match(boardApp, /data-act-id=/);
+assert.match(boardApp, /data-chapter-id=/);
 assert.doesNotMatch(board, /onclick="selectAct\('/);
 assert.doesNotMatch(board, /onclick="selectChapter\('/);
-assert.match(board, /escapeHtml\(safeBoardClass\(c\.classFont\)\)/);
-assert.match(board, /escapeHtml\(safeBoardColor\(friend\.color\)\)/);
-assert.match(board, /escapeHtml\(shop\.nome \|\| ''\)/);
+assert.match(boardApp, /escapeHtml\(safeBoardClass\(c\.classFont\)\)/);
+assert.match(boardApp, /escapeHtml\(safeBoardColor\(friend\.color\)\)/);
+assert.match(boardApp, /escapeHtml\(shop\.nome \|\| ''\)/);
 
 console.log("P1 data integrity regression tests passed.");
