@@ -60,6 +60,9 @@ async function main() {
     const firstInserts = calls.filter(call => call.sql.startsWith("INSERT INTO anitos_characters"));
     assert.equal(firstInserts.length, 2);
     assert.ok(firstInserts.every(call => call.params[6] === "chapterA"), "source identity must include the chapter");
+    const legacyAdoption = calls.filter(call => call.sql.includes("UPDATE anitos_characters legacy"));
+    assert.equal(legacyAdoption.length, 2, "legacy assignments are adopted before upsert");
+    assert.ok(legacyAdoption.every(call => call.params[0] === "chapterA"));
     assert.ok(calls.some(call => call.sql.includes("DELETE FROM anitos_characters") && call.params[2] === "chapterA"),
       "cleanup must be limited to the synchronized chapter");
 
