@@ -306,8 +306,28 @@
                             }
                         }
                     } else {
-                        if (label) label.textContent = 'SALVO NO SERVIDOR • ' + savedAt;
-                        if (feedback) feedback.textContent = 'Último salvamento: ' + savedAt;
+                        try {
+                            const reconcileResponse = await fetch('/api/campaigns/' + encodeURIComponent(remoteCampaignId) + '/reconcile-board-characters', {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: '{}'
+                            });
+                            const reconcileResult = await reconcileResponse.json().catch(() => ({}));
+                            if (!reconcileResponse.ok) throw new Error(reconcileResult.error || 'Falha ao reconciliar fichas de capítulos excluídos.');
+                            if (revision === remoteSaveRevision) {
+                                if (label) label.textContent = 'CAMPANHA SALVA • FICHAS RECONCILIADAS';
+                                if (feedback) feedback.textContent = 'Campanha salva. ' + reconcileResult.removed + ' ficha(s) de capítulos excluídos foram removidas do servidor.';
+                            }
+                        } catch (reconcileError) {
+                            remoteSyncFailed = true;
+                            console.error('[ANITOPEBOARD] Campanha salva, mas a reconciliação das fichas falhou:', reconcileError);
+                            if (revision === remoteSaveRevision) {
+                                if (label) label.textContent = 'CAMPANHA SALVA • FALHA AO RECONCILIAR FICHAS';
+                                if (feedback) feedback.textContent = 'A campanha foi salva, mas as fichas de capítulos excluídos não foram reconciliadas.';
+                                if (label) label.title = reconcileError.message || 'Falha ao reconciliar fichas';
+                            }
+                        }
                     }
                 }
             }).catch(error => {
