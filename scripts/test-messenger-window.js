@@ -2,12 +2,14 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
 const home = fs.readFileSync("public/home.html", "utf8");
+const shell = fs.readFileSync("public/messenger-shell.html", "utf8");
+const styles = fs.readFileSync("public/messenger.css", "utf8");
 const chat = fs.readFileSync("public/chat.js", "utf8");
 
 // An !important inset overrides the drag handler's inline left/top updates.
-assert.doesNotMatch(home, /position:fixed!important;z-index:10020!important;inset:[^;]*!important/,
+assert.doesNotMatch(styles, /position:fixed!important;z-index:10020!important;inset:[^;]*!important/,
   "desktop !important inset must not lock the window position");
-assert.match(home, /\.anitope-chat-window\{[^}]*right:28px;bottom:24px/s,
+assert.match(styles, /\.anitope-chat-window\s*\{[^}]*right:28px;bottom:24px/s,
   "initial desktop position must still be defined");
 assert.match(chat, /function setupMessengerWindow\(\)/);
 assert.ok(chat.includes("function renderContacts(") || chat.includes("async function renderContacts("), "renderContacts must be present before Messenger startup");
@@ -25,22 +27,22 @@ assert.match(chat, /bar\.addEventListener\("pointermove"/);
 assert.match(chat, /shell\.style\.left=rect\.left\+"px"/);
 assert.match(chat, /shell\.style\.top=rect\.top\+"px"/);
 assert.match(chat, /setupMessengerWindow\(\);/);
-assert.match(home, /id="backToChatContacts"/, "mobile conversation must have a back control");
-assert.match(home, /mobile-list-view \.conversation\{display:none!important\}/, "list view must hide the conversation");
-assert.match(home, /mobile-conversation-view \.msn-sidebar\{display:none!important\}/, "conversation view must hide contacts");
+assert.match(shell, /id="backToChatContacts"/, "mobile conversation must have a back control");
+assert.match(styles, /mobile-list-view\s+\.conversation\s*\{\s*display:none!important\s*\}/, "list view must hide the conversation");
+assert.match(styles, /mobile-conversation-view\s+\.msn-sidebar\s*\{\s*display:none!important\s*\}/, "conversation view must hide contacts");
 assert.match(chat, /setMobileChatView\("conversation"\)/, "opening a conversation must switch views");
 assert.match(chat, /backToChatContacts.*setMobileChatView\("list"\)/, "back control must restore the contact list");
 
-assert.match(home, /id="backToChatContacts"/, "mobile conversation must have a back control");
+assert.match(shell, /id="backToChatContacts"/, "mobile conversation must have a back control");
 assert.match(chat, /setMobileChatView\("conversation"\)/, "opening a conversation must switch views");
 assert.match(chat, /backToChatContacts.*setMobileChatView\("list"\)/, "back control must restore the contact list");
 assert.match(chat, /function minimize\(\)\{[^}]*restore\.classList\.add\("is-visible"\)/s,
   "minimizing must explicitly show the restore bar");
 assert.match(chat, /function show\(\)\{[^}]*restore\.classList\.remove\("is-visible"\)/s,
   "restoring must hide the restore bar");
-assert.match(home, /#restoreChatWindow\.restore-bar\.is-visible\{display:flex!important\}/,
+assert.match(styles, /#restoreChatWindow\.restore-bar\.is-visible\{display:flex!important\}/,
   "restore bar visibility must have an explicit CSS state");
-assert.match(home, /id="restoreChatWindow" class="restore-bar" aria-hidden="true"/,
+assert.match(shell, /id="restoreChatWindow" class="restore-bar" aria-hidden="true"/,
   "restore bar must start hidden without relying on the HTML hidden attribute");
 
 const setupCall = chat.indexOf("setupMessengerWindow();");

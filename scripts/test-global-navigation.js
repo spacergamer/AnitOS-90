@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const server = fs.readFileSync("server.js", "utf8");
 const campaignPage = fs.readFileSync("public/campaigns.html", "utf8");
 const sharedNav = fs.readFileSync("public/global-nav.js", "utf8");
+const messengerExtension = fs.readFileSync("public/anitope-messenger.js", "utf8");
 const room = fs.readFileSync("public/room.html", "utf8");
 const messengerShell = fs.readFileSync("public/messenger-shell.html", "utf8");
 const messengerCss = fs.readFileSync("public/messenger.css", "utf8");
@@ -21,9 +22,14 @@ assert.match(campaignPage, /\/board\.html\?campaign=/);
 assert.match(campaignPage, /\/room\.html\?campaign=/);
 assert.match(sharedNav, /campaigns:"\/campaigns"/);
 assert.match(sharedNav, /\/api\/auth\/logout/);
-assert.ok(sharedNav.includes("/messenger-shell.html"));
-assert.ok(sharedNav.includes("/socket.io/socket.io.js"));
-assert.ok(sharedNav.includes("/chat.js"));
+assert.ok(sharedNav.includes("/anitope-messenger.js"), "Every page must install the Messenger extension through shared navigation");
+assert.ok(messengerExtension.includes("/messenger-shell.html"));
+assert.ok(messengerExtension.includes("/messenger.css"));
+assert.ok(messengerExtension.includes("/socket.io/socket.io.js"));
+assert.ok(messengerExtension.includes("/chat.js"));
+assert.match(messengerExtension, /window\.AnitopeMessenger=/);
+assert.match(messengerExtension, /await loadStylesheet\("\/messenger\.css"/);
+assert.match(messengerExtension, /ensureAccountVault|initializePrivateMessaging|openChatHeaderButton/);
 assert.match(sharedNav, /openChatHeaderButton/);
 assert.ok(sharedNav.includes("oldLink.replaceWith(button)"));
 assert.ok(sharedNav.includes("nav.append(link)"));
@@ -41,6 +47,9 @@ for (const page of pages) {
 }
 
 const home = fs.readFileSync("public/home.html", "utf8");
+assert.doesNotMatch(home, /id="anitopeChatWindow"/, "Home must not embed a second copy of the extension interface");
+assert.doesNotMatch(home, /#anitopeChatWindow|\.anitope-chat-window|#restoreChatWindow|\.chat-mobile-back/, "Home must not retain a private copy of Messenger styles");
+assert.doesNotMatch(home, /src="\/chat\.js"/, "Home must not load a second chat engine outside the extension");
 assert.match(home, /id="openChatHeaderButton"/);
 assert.match(home, /href="\/campaigns">ver todas<\/a>/);
 assert.match(home, /href="\/campaigns">campanhas<\/a>/);
@@ -52,4 +61,7 @@ assert.match(room, /get\("tab"\)==="sheet"\?"sheet":"data"/);
 assert.match(campaignPage, /class="mobile-app-nav"/);
 assert.ok(campaignPage.includes('href="/chat" aria-label="Abrir bate-papo"'));
 
-console.log("Global navigation and campaigns page tests passed.");
+const chatEngine = fs.readFileSync("public/chat.js", "utf8");
+assert.match(chatEngine, /async function initializePrivateMessaging\(\)[\s\S]*?await ensureAccountVault\(identity\)/, "The extension must retain the original lazy EDWARD Account Vault initialization");
+assert.match(chatEngine, /async function start\(\)/, "The original realtime Messenger engine must remain the extension engine");
+console.log("Global navigation, Messenger extension and campaigns page tests passed.");

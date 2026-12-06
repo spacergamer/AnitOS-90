@@ -1,7 +1,8 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const html = fs.readFileSync("public/home.html", "utf8");
-const mobileCrt = html.slice(html.indexOf("/* No mobile, reutiliza o CRT global"), html.indexOf("</style>"));
+const styles = fs.readFileSync("public/messenger.css", "utf8");
+const mobileCrt = styles;
 assert.ok(mobileCrt.includes("@media(max-width:760px)"), "CRT Messenger override must be mobile-only");
 assert.ok(mobileCrt.includes("body:has(#anitopeChatWindow:not([hidden]))::before"));
 assert.ok(mobileCrt.includes("body:has(#anitopeChatWindow:not([hidden]))::after"));
