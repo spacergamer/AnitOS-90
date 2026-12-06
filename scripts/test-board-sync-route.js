@@ -10,10 +10,10 @@ async function main() {
   const campaign = {
     id: "campaign-1",
     owner_id: "master-1",
-    data: {snapshots: {chapterA: [
-      {id: "char-1", nome: "Aline", hp: 12},
-      {id: "char-2", name: "Breno", hp: 9}
-    ]}}
+    data: {snapshots: {
+      chapterA: [{id: "char-1", nome: "Aline", hp: 12}, {id: "char-2", name: "Breno", hp: 9}],
+      chapterB: [{id: "char-1", nome: "Aline - outro capítulo", hp: 20}]
+    }}
   };
   const db = {
     async query(sql, params) {
@@ -31,9 +31,11 @@ async function main() {
           if (sql.includes("SELECT id,owner_id,data FROM anitos_campaigns")) {
             return {rows: campaignFound ? [campaign] : []};
           }
+          if (sql.includes("UPDATE anitos_characters legacy")) return {rows: []};
           if (sql.includes("INSERT INTO anitos_characters")) {
             return {rows: [{id: params[0]}]};
           }
+          if (sql.includes("DELETE FROM anitos_characters")) return {rows: [], rowCount: 0};
           throw new Error("Unexpected client query: " + sql);
         },
         release() { calls.push({sql: "RELEASE", params: []}); }
@@ -54,8 +56,36 @@ async function main() {
       body: JSON.stringify({chapterId: "chapterA"})
     });
     assert.equal(ok.status, 200);
-    assert.deepEqual(await ok.json(), {ok: true, chapterId: "chapterA", synced: 2});
-    assert.equal(calls.filter(call => call.sql.startsWith("INSERT INTO anitos_characters")).length, 2);
+    assert.deepEqual(await ok.json(), {ok: true, chapterId: "chapterA", synced: 2, removed: 0});
+    const firstInserts = calls.filter(call => call.sql.startsWith("INSERT INTO anitos_characters"));
+    assert.equal(firstInserts.length, 2);
+    assert.ok(firstInserts.every(call => call.params[6] === "chapterA"), "source identity must include the chapter");
+    assert.ok(calls.some(call => call.sql.includes("DELETE FROM anitos_characters") && call.params[2] === "chapterA"),
+      "cleanup must be limited to the synchronized chapter");
+
+    calls.length = 0;
+    const secondChapter = await fetch(base + "/api/campaigns/campaign-1/sync-board-characters", {
+      method: "POST",
+      headers: {cookie: "anitos_session=" + token, "content-type": "application/json"},
+      body: JSON.stringify({chapterId: "chapterB"})
+    });
+    assert.equal(secondChapter.status, 200);
+    assert.deepEqual(await secondChapter.json(), {ok: true, chapterId: "chapterB", synced: 1, removed: 0});
+    const secondInsert = calls.find(call => call.sql.startsWith("INSERT INTO anitos_characters"));
+    assert.equal(secondInsert.params[5], "char-1");
+    assert.equal(secondInsert.params[6], "chapterB", "same character ID in another chapter must get a separate row");
+
+    calls.length = 0;
+    campaign.data.snapshots.chapterA = [{id: "duplicate", nome: "Um"}, {id: "duplicate", nome: "Dois"}];
+    const invalid = await fetch(base + "/api/campaigns/campaign-1/sync-board-characters", {
+      method: "POST",
+      headers: {cookie: "anitos_session=" + token, "content-type": "application/json"},
+      body: JSON.stringify({chapterId: "chapterA"})
+    });
+    assert.equal(invalid.status, 400, "duplicate IDs reject the whole snapshot");
+    assert.equal(calls.some(call => call.sql.startsWith("INSERT INTO anitos_characters")), false);
+    assert.equal(calls.some(call => call.sql.includes("DELETE FROM anitos_characters")), false);
+    assert.equal(calls.at(-2).sql, "ROLLBACK");
     assert.equal(calls.at(-2).sql, "COMMIT", "successful sync commits before releasing the connection");
     assert.equal(calls.at(-1).sql, "RELEASE", "connection is always released");
 
