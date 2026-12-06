@@ -30,9 +30,9 @@ async function main() {
         assert.equal(params[1],"jogador");
         return {rows:[{id:"player-1",display_name:"Nome de Exibição Jogador",username:"jogador"}]};
       }
-      if (sql.includes("SELECT u.id,u.display_name FROM anitos_users u") && sql.includes("u.id=$2")) {
-        if (params[1] === "master-1") return {rows:[{id:"master-1",display_name:"Mestre"}]};
-        if (params[1] === "player-1") return {rows:[{id:"player-1",display_name:"Jogador"}]};
+      if (sql.includes("SELECT u.id,u.display_name,u.username FROM anitos_users u") && sql.includes("u.id=$2")) {
+        if (params[1] === "master-1") return {rows:[{id:"master-1",display_name:"Nome de Exibição Mestre",username:"mestre"}]};
+        if (params[1] === "player-1") return {rows:[{id:"player-1",display_name:"Nome de Exibição Jogador",username:"jogador"}]};
       }
       if (sql.includes("UPDATE anitos_characters SET assigned_player_id=NULL")) return {rows:[]};
       if (sql.includes("UPDATE anitos_characters SET assigned_player_id=$1")) {
