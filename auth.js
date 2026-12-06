@@ -2957,6 +2957,10 @@ function registerAuthRoutes(app, express, db) {
       const boardData = campaign.data && typeof campaign.data === "object" ? campaign.data : {};
       try {
         validateCampaignData(boardData);
+        for (const chapter of boardData.chapters) {
+          const snapshot = boardData.snapshots[chapter.id];
+          if (Array.isArray(snapshot) && snapshot.length) normalizeBoardCharacters(snapshot);
+        }
       } catch (validationError) {
         await client.query("ROLLBACK");
         transactionStarted = false;
