@@ -237,7 +237,7 @@ function renderCampaignProfile(user){
  $("campaignProfileHandle").textContent=(user?.username||"")+(user?.publicCode?"  #"+user.publicCode:"");
  $("campaignProfileAvatar").src=user?.profilePhoto||"data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#008080"/><circle cx="48" cy="34" r="17" fill="#000080"/><path d="M15 90c3-23 15-35 33-35s30 12 33 35" fill="#000080"/></svg>');
  const extra=[details.country?"Nacionalidade: "+details.country:"",details.gender&&details.gender!=="Não exibir"?"Gênero: "+details.gender:"",details.profession?"Profissão: "+details.profession:details.sector?"Setor: "+details.sector:""].filter(Boolean);
- $("campaignProfileExtra").textContent=extra.join("\\n")||"Informações extras ainda não adicionadas.";
+ $("campaignProfileExtra").textContent=extra.join("\n")||"Informações extras ainda não adicionadas.";
 }
 const profileShortcutsToggle=document.querySelector(".cel-atalhos-alternar");
 const profileShortcutsPanel=$("campaignProfileShortcuts");
