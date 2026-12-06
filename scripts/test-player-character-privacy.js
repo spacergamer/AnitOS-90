@@ -69,6 +69,8 @@ async function main() {
     const playerCharacterQuery = calls.find(call => call.sql.includes("FROM anitos_characters ch LEFT JOIN anitos_users u ON u.id=ch.assigned_player_id") && call.sql.includes("assigned_player_id=$2"));
     assert.ok(playerCharacterQuery, "player character query must filter by assigned player");
     assert.equal(playerCharacterQuery.params[1], "player-1");
+    assert.match(playerCharacterQuery.sql, /source_chapter_id IS NOT NULL OR ch\.source_key IS NULL/,
+      "unscoped legacy Board rows stay hidden until the Master adopts them into a chapter");
 
     const masterResponse = await get("/api/campaigns/campaign-1/characters", masterToken);
     assert.equal(masterResponse.status, 200);
