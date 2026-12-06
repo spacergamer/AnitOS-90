@@ -11,7 +11,7 @@ const pages = ["home", "mail", "friends", "community", "profiles", "campaigns"];
 
 assert.match(server, /app\.get\("\/campaigns"[^\n]*public","campaigns\.html"/);
 assert.match(server, /app\.get\("\/chat"[^\n]*\/home\?openChat=1/);
-assert.match(campaignPage, /fetch\("\/api\/campaigns"/);
+assert.match(campaignPage, /api\("\/api\/campaigns"/);
 assert.match(campaignPage, /visible\.forEach\(campaign=>list\.append\(campaignCard\(campaign\)\)\)/);
 assert.match(campaignPage, /data-filter="owned"/);
 assert.match(campaignPage, /data-filter="played"/);
