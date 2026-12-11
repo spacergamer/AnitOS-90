@@ -24,7 +24,7 @@ assert.match(frontend,/window\.reloadMailSiteUpdates=loadSiteUpdates/);
 assert.match(frontend,/window\.showPublishedMailUpdate=update=>/);
 assert.match(frontend,/button\.dataset\.mailFolder==="site"\)loadSiteUpdates\(\)/);
 assert.match(auth,/app\.get\("\/api\/mail\/updates",\s*requireAuth/);
-assert.match(auth,/FROM anitos_mail_updates ORDER BY COALESCE\\(edited_at,created_at\\) DESC/);
+assert.match(auth,/FROM anitos_mail_updates ORDER BY COALESCE\(edited_at,created_at\) DESC/);
 assert.match(auth,/Cache-Control.*no-store/);
 assert.match(frontend,/Ainda não há atualizações publicadas no Anitope Network/);
 assert.match(auth,/category:'site',content:sanitizeProfileBiography\(update\.content\)/);
