@@ -103,7 +103,6 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
 .orkut-box-content{padding:9px;margin-top:3px;min-width:0}
 .dashboard-grid img,.dashboard-grid iframe,.dashboard-grid video{max-width:100%}
 .dashboard-grid>*{min-width:0}
-.site-footer{display:flex;flex-wrap:wrap;gap:4px 8px}
 .mobile-app-nav{display:grid!important;position:fixed;left:0;right:0;bottom:0;z-index:10020;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:6px 4px max(6px,env(safe-area-inset-bottom));background:#e5e5e5;border-top:2px solid #fff;box-shadow:0 -2px 5px rgba(0,0,0,.2)}
 .mobile-app-nav a{display:flex;min-width:0;min-height:48px;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px 1px;color:var(--blue);font:16px/1 VT323,monospace;text-decoration:none;white-space:nowrap}
 .mobile-app-nav a svg{display:block;width:23px;height:23px;flex:0 0 23px;color:currentColor;fill:currentColor;line-height:1}
@@ -111,6 +110,11 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
 }
 @media(max-width:420px){main{padding-left:7px;padding-right:7px}.site-header{gap:5px;padding:3px 5px}.brand-logo{width:32px;height:32px;flex-basis:32px}.brand-title-logo{height:23px}.mobile-header-actions{gap:7px}.mobile-header-actions a{width:25px;height:29px;flex-basis:25px}.dashboard-grid{gap:9px}}
 
+.site-footer{margin:22px 0 28px;padding:9px 12px;background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);display:flex;align-items:center;justify-content:flex-start;gap:7px 13px;flex-wrap:wrap;text-align:left;font-size:19px;line-height:1.2}
+.site-footer .footer-brand{font-weight:bold;color:#111}
+.site-footer a{color:var(--blue);white-space:nowrap}
+.site-footer .footer-separator{color:#555}
+@media(max-width:760px){.site-footer{margin:18px 0 20px;padding:9px 7px;gap:6px 9px;font-size:18px}}
 </style>
 </head>
 <body>
@@ -190,6 +194,21 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
       </section>
     </div>
   </div>
+<footer class="site-footer" aria-label="Links institucionais">
+    <span class="footer-brand">Anitope Network</span>
+    <span class="footer-separator">|</span>
+    <a href="/about.html">sobre o AnitOS</a>
+    <span class="footer-separator">|</span>
+    <a href="/updates.html">atualizações</a>
+    <span class="footer-separator">|</span>
+    <a href="/terms.html">termos</a>
+    <span class="footer-separator">|</span>
+    <a href="/privacy.html">privacidade</a>
+    <span class="footer-separator">|</span>
+    <a href="/help.html">ajuda</a>
+    <span class="footer-separator">|</span>
+    <a href="/support.html">suporte</a>
+  </footer>
 </main>
 <script>
 async function api(url,options={}){const method=String(options.method||"GET").toUpperCase(),retryable=method==="GET";let lastError;for(let attempt=0;attempt<(retryable?3:1);attempt++){try{const r=await fetch(url,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.error||"Não foi possível concluir a operação.");e.status=r.status;if(!retryable||![500,502,503,504].includes(r.status)||attempt===2)throw e;lastError=e;}else return d;}catch(e){lastError=e;if(!retryable||!(e instanceof TypeError||[500,502,503,504].includes(e.status))||attempt===2)throw e;}await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));}throw lastError}
@@ -287,21 +306,7 @@ document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventLis
 document.getElementById("navLogout").addEventListener("click",async e=>{e.currentTarget.disabled=true;try{await api("/api/auth/logout",{method:"POST",body:"{}"})}catch{}location.replace("/login.html")});
 </script>
   <script src="/moderation.js" defer></script>
-<footer class="site-footer" aria-label="Links institucionais">
-  <span class="footer-brand">Anitope Network</span>
-  <span class="footer-separator">|</span>
-  <a href="/about.html">sobre o AnitOS</a>
-  <span class="footer-separator">|</span>
-  <a href="/updates.html">atualizações</a>
-  <span class="footer-separator">|</span>
-  <a href="/terms.html">termos</a>
-  <span class="footer-separator">|</span>
-  <a href="/privacy.html">privacidade</a>
-  <span class="footer-separator">|</span>
-  <a href="/help.html">ajuda</a>
-  <span class="footer-separator">|</span>
-  <a href="/support.html">suporte</a>
-</footer>
+
 <nav class="mobile-app-nav" aria-label="Navegação mobile">
 <a href="/home"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="m11.485 2.143-8 4.8-2 1.2a1 1 0 001.03 1.714L3 9.567V20a2 2 0 002 2h6v-7h2v7h6a2 2 0 002-2V9.567l.485.29a1 1 0 001.03-1.714l-2-1.2-8-4.8a1 1 0 00-1.03 0ZM5 8.366l7-4.2 7 4.2V20h-4v-5.5a1.5 1.5 0 00-1.5-1.5h-3A1.5 1.5 0 009 14.5V20H5V8.366Z"/></svg><span>início</span></a>
 <a href="/mailbox"><svg viewBox="0 0 16 16" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M1.7 4.627 8 8.064l6.3-3.437V3.7H1.7zm12.6 1.937L8 10 1.7 6.564V12.3h12.6zM0 2h16v12H0z"/></svg><span>correio</span></a>
