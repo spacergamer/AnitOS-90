@@ -216,7 +216,8 @@
       const button=event.target.closest("button");
       if(button&&button.textContent.trim()==="Editar")selectTab("send");
     });
-    selectTab(requestedFolder==="site"?"site":"account");
+    selectTab("account");
+    if(requestedFolder==="site")selectTab("site");
     window.selectMailFolder=selectTab;
   }
   async function revealDevComposer(){
