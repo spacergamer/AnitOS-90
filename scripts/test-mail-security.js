@@ -27,7 +27,7 @@ assert.match(auth,/app\.get\("\/api\/mail\/updates",\s*requireAuth/);
 assert.match(auth,/FROM anitos_mail_updates ORDER BY COALESCE\(edited_at,created_at\) DESC/);
 assert.match(auth,/Cache-Control.*no-store/);
 assert.match(frontend,/Ainda não há atualizações publicadas no Anitope Network/);
-assert.match(auth,/category:'site',content:sanitizeProfileBiography\(update\.content\)/);
+assert.match(auth,/category:"site",content:sanitizeProfileBiography\(update\.content\)/);
 assert.match(auth,/INSERT INTO anitos_mail_updates\(id,category,title,content,author_name,created_by\)/);
 assert.match(mail,/const result=wasEditing\?await api\("\/api\/mail\/updates\//);
 assert.match(mail,/window\.showPublishedMailUpdate\?\.\(result\.update\)/);
