@@ -203,6 +203,7 @@
       });
       if(folder==="sent")loadSentMessages();
     };
+    if(new URLSearchParams(location.search).get("folder")==="site")selectTab("site");
     tabs.addEventListener("click",event=>{
       const button=event.target.closest("[data-mail-folder]");
       if(button)selectTab(button.dataset.mailFolder);
