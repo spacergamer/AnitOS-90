@@ -206,7 +206,7 @@
     const requestedFolder=new URLSearchParams(location.search).get("folder");
     tabs.addEventListener("click",event=>{
       const button=event.target.closest("[data-mail-folder]");
-      if(button)selectTab(button.dataset.mailFolder);
+      if(button){selectTab(button.dataset.mailFolder);if(button.dataset.mailFolder==="site")loadSiteUpdates();}
     });
     tabs.addEventListener("click",event=>{
       const button=event.target.closest("[data-mail-folder='send']");
@@ -252,6 +252,15 @@
     });
   }
   window.reloadMailSiteUpdates=loadSiteUpdates;
+  window.showPublishedMailUpdate=update=>{
+    if(!update||typeof update.id!=="string")return false;
+    siteUpdates=[update,...siteUpdates.filter(item=>item.id!==update.id)];
+    siteUpdates.sort((a,b)=>new Date(b.edited_at||b.created_at||0)-new Date(a.edited_at||a.created_at||0));
+    sitePage=1;
+    renderSite();
+    window.selectMailFolder?.("site");
+    return true;
+  };
   setupMainTabs();
   setupBulkSelection();
   loadSiteUpdates();
