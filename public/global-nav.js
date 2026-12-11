@@ -1,5 +1,5 @@
 (()=>{"use strict";
-const routes={friends:"/friends",community:"/community",campaigns:"/campaigns",notifications:"/notifications"};
+const routes={friends:"/friends",community:"/community",campaigns:"/campaigns"};
 let extensionPromise=null;
 function addNavigationControls(){
  const header=document.querySelector(".site-header");
