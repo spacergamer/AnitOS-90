@@ -48,6 +48,8 @@ main{width:min(1200px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
 .about-section{padding-bottom:14px;border-bottom:1px solid #aaa}
 .about-section:last-child{padding-bottom:0;border-bottom:0}
 .about-links{display:flex;flex-wrap:wrap;gap:7px 18px}
+pre{margin:8px 0;padding:10px;white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border:2px inset #888}
+code{font-family:inherit}
 .site-footer{margin:22px 0 28px;padding:9px 12px;background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);display:flex;align-items:center;justify-content:flex-start;gap:7px 13px;flex-wrap:wrap;text-align:left;font-size:19px;line-height:1.2}
 .footer-brand{font-weight:bold;color:#111}.footer-separator{color:#555}
 .mobile-app-nav{display:none}
@@ -78,6 +80,7 @@ main{width:min(1200px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
     <div class="site-nav-group site-nav-right">
       <a class="site-tab" href="/home?open=membership">Seja Membro</a>
       <button class="site-tab exit" type="button" id="navLogout">Sair</button>
+      <input class="site-search-input" id="siteSearchInput" type="search" placeholder="Pesquisar..." aria-label="Pesquisar">
     </div>
   </nav>
   <div id="navMessage" class="nav-message" role="status" aria-live="polite"></div>
