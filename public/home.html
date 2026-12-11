@@ -342,7 +342,7 @@ button:disabled{opacity:.6;cursor:wait}
   .mobile-header-actions a,.mobile-header-actions button{display:grid;place-items:center;width:28px;height:32px;flex:0 0 28px;padding:0;color:#fff;text-decoration:none;background:transparent;border:0;box-shadow:none;cursor:pointer}.mobile-header-actions button:hover,.mobile-header-actions button:active{background:transparent;color:#fff;border:0;box-shadow:none}.mobile-header-actions button svg{display:block;width:23px;height:23px;stroke:currentColor}
   .mobile-header-actions img{display:block!important;width:24px!important;height:24px!important;max-width:none!important;max-height:none!important;object-fit:contain;image-rendering:auto;opacity:1;filter:grayscale(1) brightness(0) invert(1)!important}
   .mobile-header-actions a[href="/search"] svg{width:21px;height:21px;display:block}
-  .mobile-header-actions a[href="/notifications"] svg{width:21px;height:21px;display:block}
+
   .site-nav{display:none!important}
   #navMessage{margin:4px 0 0}
   #dashboardGrid{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:none;gap:10px;align-items:start}
@@ -521,7 +521,7 @@ button:disabled{opacity:.6;cursor:wait}
   <div class="site-header">
     <a class="brand-home-link" href="/home" aria-label="Ir para Início"><img class="brand-logo" src="/anitopeboard/img/as.png" alt="Anitope Science"></a>
     <div class="brand-copy"><a class="brand-home-link brand-title-home-link" href="/home" aria-label="Ir para Início"><img class="brand-title-logo" src="/img/ANET_LOGO.png" alt="Anitope Network"></a><div class="brand-subtitle">A Ciência Salvando Vidas desde 1972.</div></div>
-    <div class="mobile-header-actions" aria-label="Atalhos"><button type="button" id="openChatHeaderButton" aria-label="Abrir Anitope Live Messenger" title="Chat"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-message-circle"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg></button><a href="/notifications" aria-label="Notificações" title="Notificações"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bell"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg></a><a href="/search" aria-label="Pesquisar" title="Pesquisar"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg></a></div>
+    <div class="mobile-header-actions" aria-label="Atalhos"><button type="button" id="openChatHeaderButton" aria-label="Abrir Anitope Live Messenger" title="Chat"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-message-circle"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg></button><a href="/search" aria-label="Pesquisar" title="Pesquisar"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg></a></div>
   </div>
   <nav class="site-nav" aria-label="Navegação principal">
     <div class="site-nav-group site-nav-left">
@@ -532,7 +532,6 @@ button:disabled{opacity:.6;cursor:wait}
       <a class="site-tab" href="/community">Comunidades</a>
       <a class="site-tab" href="/chat">Bate-papo</a>
       <a class="site-tab" href="/campaigns">Campanhas</a>
-      <a class="site-tab" href="/notifications">Notificações</a>
     </div>
     <div class="site-nav-group site-nav-right">
       <a class="site-tab" href="/home?open=membership">Seja Membro</a>
@@ -576,7 +575,6 @@ button:disabled{opacity:.6;cursor:wait}
           <div class="profile-menu-section">
             <button class="profile-menu-item" type="button" id="openChatButton">bate-papo</button>
             <button class="profile-menu-item" type="button" data-panel-nav="comunidade">comunidade</button>
-            <button class="profile-menu-item" type="button" data-panel-nav="notificações">notificações</button>
             <a class="profile-menu-item" href="/mailbox">correio</a>
             <button class="profile-menu-item" type="button" data-panel-nav="configurações">configurações</button>
           </div>
@@ -1574,7 +1572,7 @@ document.querySelectorAll("[data-nav]").forEach(button=>button.addEventListener(
   if(button.dataset.nav==="friends"){window.location.assign("/friends");return;}
   if(button.dataset.nav==="mail"){location.href="/mailbox";return;}
   if(button.dataset.nav==="community"){location.href="/community";return;}
-  const labels={mail:"Correio",friends:"Amigos",community:"Comunidade",campaigns:"Campanhas",notifications:"Notificações"};
+  const labels={mail:"Correio",friends:"Amigos",community:"Comunidade",campaigns:"Campanhas"};
   const feature=labels[button.dataset.nav]||"Esta área";
   const notice=$("navMessage");
   notice.textContent=feature+" ainda não está disponível. Esta área será adicionada futuramente.";
