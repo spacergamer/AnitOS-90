@@ -203,7 +203,7 @@
       });
       if(folder==="sent")loadSentMessages();
     };
-    if(new URLSearchParams(location.search).get("folder")==="site")selectTab("site");
+    const requestedFolder=new URLSearchParams(location.search).get("folder");
     tabs.addEventListener("click",event=>{
       const button=event.target.closest("[data-mail-folder]");
       if(button)selectTab(button.dataset.mailFolder);
@@ -216,7 +216,7 @@
       const button=event.target.closest("button");
       if(button&&button.textContent.trim()==="Editar")selectTab("send");
     });
-    selectTab("account");
+    selectTab(requestedFolder==="site"?"site":"account");
     window.selectMailFolder=selectTab;
   }
   async function revealDevComposer(){
