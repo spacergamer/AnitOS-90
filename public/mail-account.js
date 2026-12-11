@@ -139,6 +139,7 @@
   let siteUpdates=[];
   function renderSite(){
     const host=byId("mailSiteUpdates"),pager=byId("mailSitePagination");if(!host||!pager)return;
+    if(!siteUpdates.length){host.replaceChildren(node("p","empty-state","Ainda não há atualizações publicadas no Anitope Network."));pager.replaceChildren(node("span","mail-page-status","0 atualizações"));return;}
     paginate(siteUpdates,sitePage,host,pager,update=>{
       const item=node("article","mail-update");
       const head=node("div","mail-update-head");
@@ -146,7 +147,7 @@
       const date=new Date(update.edited_at||update.created_at);
       head.append(node("p","mail-update-meta","Atualização do Site · "+(update.author_name||"ANITOPE NETWORK")+" · "+(Number.isNaN(date.getTime())?"":date.toLocaleString("pt-BR"))));
       const body=node("div","mail-update-body");body.innerHTML=update.content||"";item.append(head,body);
-      if(window.currentUser?.dev||typeof currentUser!=="undefined"&&currentUser?.dev){
+      if(window.currentUser?.dev===true){
         const actions=node("div","mail-update-actions");
         const edit=node("button","","Editar");edit.type="button";edit.addEventListener("click",()=>{
           const sendTab=byId("mailMainTabs")?.querySelector('[data-mail-folder="send"]');
