@@ -328,7 +328,7 @@
     document.querySelectorAll("[data-mail-folder-panel]").forEach(panel => { panel.hidden = panel.dataset.mailFolderPanel !== folder; });
     const sending = folder === "send";
     ["mailPrivateComposer", "mailDevComposer"].forEach(id => { const composer = $(id); if (composer) composer.open = sending; });
-    if (folder === "site" && !skipUpdateLoad && state.authenticated) loadUpdates();
+    if (folder === "site" && !skipUpdateLoad) void loadUpdates(true);
     if (folder === "sent") loadSent();
   }
   function setupTabs() {
@@ -405,9 +405,10 @@
     setupComposers();
     try {
       await ensureAuthenticated(user);
-      if (state.activeFolder === "site") renderUpdates();
-      else loadInbox();
-      if (state.activeFolder === "site") loadUpdates(true);
+      if (state.activeFolder === "account") loadInbox();
+      // Always hydrate the updates feed after authentication. The tab may have
+      // been selected before session validation finished.
+      await loadUpdates(true);
     } catch (error) {
       setMessage("mailAccountMessages", "Não foi possível validar sua sessão: " + error.message, "error", () => initialize(user));
       setMessage("mailSiteUpdates", "Entre novamente para consultar as atualizações: " + error.message, "error", () => initialize(user));
