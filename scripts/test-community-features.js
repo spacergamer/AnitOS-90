@@ -55,9 +55,9 @@ async function main() {
           const normalized = sql.replace(/\s+/g, " ").trim();
           clientQueries.push({sql: normalized, params});
           if (normalized === "BEGIN" || normalized === "COMMIT" || normalized === "ROLLBACK") return {rows: []};
-          if (normalized === "SELECT id,owner_id FROM anitos_communities WHERE id=$1 FOR UPDATE") {
+          if (normalized === "SELECT c.id,c.owner_id,c.visibility,(c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AS has_access FROM anitos_communities c WHERE c.id=$1 FOR UPDATE") {
             if (params[0] === "missing") return {rows: []};
-            return {rows: [{id: params[0], owner_id: users.owner}]};
+            return {rows: [{id: params[0], owner_id: users.owner, visibility: "public", has_access: true}]};
           }
           if (normalized === "DELETE FROM anitos_communities WHERE id=$1") return {rowCount: 1, rows: []};
           throw new Error("Unexpected client query: " + normalized);
