@@ -21,7 +21,7 @@ assert.match(frontend,/\/api\/mail\/sent\//);
 assert.match(frontend,/el\("button", "", "Apagar"\)/);
 assert.doesNotMatch(frontend,/node\("button","","\[apagar\]"\)/);
 assert.match(frontend,/window\.reloadMailSiteUpdates = \(\) => loadUpdates\(true\)/);
-assert.match(frontend,/if \(!state\.authenticated\) \{[\s\S]*?api\("\/api\/auth\/me"\)/);
+assert.match(frontend,/async function ensureAuthenticated\(user\)[\s\S]*?api\("\/api\/auth\/me"\)/);
 assert.match(frontend,/const api = async \(url, options = \{\}\) =>/);
 assert.match(frontend,/credentials: "same-origin", cache: "no-store"/);
 assert.match(frontend,/typeof update === "object" && update\.id !== undefined/);
@@ -87,6 +87,6 @@ assert.ok(frontend.includes("function selectFolder(folder, skipUpdateLoad = fals
 assert.match(frontend,/selectFolder\("site", true\)/);
 
 assert.match(frontend,/updateRequest: 0/);
-assert.match(frontend,/if \(!state\.authenticated\) \{[\s\S]*?Validando sua sessão para carregar as atualizações/);
+assert.match(frontend,/await ensureAuthenticated\(\)[\s\S]*?Não foi possível validar sua sessão/);
 assert.match(frontend,/if \(folder === "site" && !skipUpdateLoad && state\.authenticated\) loadUpdates\(\)/);
 assert.match(frontend,/\$\("mailSiteUpdates"\)\?\.addEventListener\("click"/);
