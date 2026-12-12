@@ -516,8 +516,11 @@ button:disabled{opacity:.6;cursor:wait}
 }
 
 
-/* CRT scanlines must remain visible over the fixed mobile dock. */
-.mobile-app-nav{z-index:10000!important}
+
+/* Keep the dock above page overlays; reproduce CRT locally without replacing its icons. */
+.mobile-app-nav{z-index:10020!important;isolation:isolate}
+.mobile-app-nav a{position:relative;z-index:1}
+.mobile-app-nav::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:repeating-linear-gradient(to bottom,transparent 0,transparent 1px,rgba(0,0,0,.14) 1px,rgba(0,0,0,.14) 2px)}
 </style>
 </head>
 <body>
