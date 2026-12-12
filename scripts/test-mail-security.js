@@ -22,7 +22,9 @@ assert.match(frontend,/node\("button","","Apagar"\)/);
 assert.doesNotMatch(frontend,/node\("button","","\[apagar\]"\)/);
 assert.match(frontend,/window\.reloadMailSiteUpdates=loadSiteUpdates/);
 assert.match(frontend,/window\.showPublishedMailUpdate=update=>/);
-assert.match(frontend,/button\.dataset\.mailFolder==="site"\)loadSiteUpdates\(\)/);
+assert.match(frontend,/if\(folder==="site"\)loadSiteUpdates\(\)/);
+assert.match(frontend,/selectTab\(requestedFolder==="site"\?"site":"account"\)/);
+assert.doesNotMatch(frontend,/button\.dataset\.mailFolder==="site"\)loadSiteUpdates\(\)/);
 assert.match(auth,/app\.get\("\/api\/mail\/updates",\s*requireAuth/);
 assert.match(auth,/FROM anitos_mail_updates ORDER BY COALESCE\(edited_at,created_at\) DESC/);
 assert.match(auth,/Cache-Control.*no-store/);
@@ -70,4 +72,4 @@ assert.match(auth,/\? req\.user\.dev[\s\S]*?DELETE FROM anitos_reports WHERE id=
 assert.doesNotMatch(frontend,/\/api\/auth\/password\/change|\/api\/mail\/account/);
 console.log("CORREIO inbox checks passed.");
 
-assert.match(mail,/mail-account\.js\?v=20261211-iron1/);
+assert.match(mail,/mail-account\.js\?v=20261211-iron2/);
