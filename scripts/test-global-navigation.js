@@ -85,7 +85,7 @@ assert.match(profilePage, /#friendList\.friend-list-grid>\.friend-list-card:nth-
 assert.match(profilePage, /#campaignsPanel \.campaign-list>\.campaign-item:nth-child\(n\+5\)\{display:none\}/, "Mobile campaigns panel must show at most four campaigns without changing its single-column layout");
 assert.match(profilePage, /data-preview-toggle="friends" aria-expanded="false">Ver todos/, "Friends Ver todos must expand the local preview");
 assert.match(profilePage, /data-preview-toggle="campaigns" aria-expanded="false">ver todas/, "Campaigns ver todas must expand the local preview");
-assert.match(profilePage, /all\.forEach\(campaign=>list\.append\(campaignCard\(campaign\)\)\)/, "Campaign preview must retain every campaign so expansion can reveal the full list");
+assert.match(profilePage, /all\.forEach\(campaign=>\{const item=document\.createElement\("div"\);item\.className="campaign-item"/, "Campaign preview must retain every campaign so expansion can reveal the full list");
 assert.match(profilePage, /data-preview-toggle[\s\S]*?panel\.classList\.toggle\("preview-expanded"\)/, "Social panel preview controls must expand and collapse their own panels");
 assert.match(profilePage, /button\.dataset\.panelNav==="gerenciar amigos"\)\{location\.href="\/friends"/, "Friends Gerenciar must open the Amigos page");
 assert.match(profilePage, /button\.dataset\.panelNav==="gerenciar campanhas"\)\{location\.href="\/campaigns"/, "Campaigns Gerenciar must open the Campanhas page");
