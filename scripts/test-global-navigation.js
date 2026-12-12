@@ -51,11 +51,12 @@ for (const page of mobilePages) {
   const html = fs.readFileSync("public/" + page + ".html", "utf8");
   const mobileNav = html.match(/<nav class="mobile-app-nav"[\s\S]*?<\/nav>/)?.[0] || "";
   assert.ok(mobileNav, page + " must contain the mobile navigation");
-  assert.doesNotMatch(mobileNav, /href="\/profiles"/, page + " must not show Profile in mobile shortcuts");
-  assert.equal((mobileNav.match(/<a\s/g) || []).length, 5, page + " must show five mobile shortcuts");
+  assert.match(mobileNav, /href="\/profiles"/, page + " must retain Profile in the mobile footer");
+  assert.equal((mobileNav.match(/<a\s/g) || []).length, 6, page + " must show six mobile footer links");
 }
 
 const home = fs.readFileSync("public/home.html", "utf8");
+assert.doesNotMatch(home, /id="profileHomeButton"/, "Home Atalhos panel must not contain a Profile shortcut");
 assert.doesNotMatch(home, /id="anitopeChatWindow"/, "Home must not embed a second copy of the extension interface");
 assert.doesNotMatch(home, /#anitopeChatWindow|\.anitope-chat-window|#restoreChatWindow|\.chat-mobile-back/, "Home must not retain a private copy of Messenger styles");
 assert.doesNotMatch(home, /src="\/chat\.js"/, "Home must not load a second chat engine outside the extension");
