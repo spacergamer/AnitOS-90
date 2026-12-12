@@ -389,6 +389,17 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
 @media(max-width:420px){main{padding-left:7px;padding-right:7px}.site-header{gap:5px;padding:3px 5px}.brand-logo{width:32px;height:32px;flex-basis:32px}.brand-title-logo{height:23px}.mobile-header-actions{gap:7px}.mobile-header-actions a{width:25px;height:29px;flex-basis:25px}.dashboard-grid{gap:9px}}
 /* Keep the global CRT scanline overlay above the mobile dock. */
 .mobile-app-nav{z-index:10000!important}
+
+@media(max-width:760px){
+  .about-view{display:contents}
+  #bannerPanel{order:1}
+  .profile-sidebar>.profile-panel{order:2}
+  .about-view>section:nth-child(2){order:3}
+  .about-view>section:nth-child(1){order:4}
+  #friendsPanel{order:5}
+  #campaignsPanel{order:6}
+  #scraps{order:7}
+}
 </style>
 </head>
 <body>
