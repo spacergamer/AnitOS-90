@@ -181,7 +181,7 @@
   const footer=document.createElement("div");footer.className="community-post-editor-footer";
   const counter=document.createElement("span");counter.className="post-modal-hint";
   const cancel=button("Cancelar",()=>backdrop.remove()),save=button(post?"Salvar alterações":"Publicar");save.type="submit";save.className="primary-button";
-  const updateCount=()=>{const length=editor.innerText.replace(/\u00a0/g," ").trim().length;counter.textContent=length+"/500 caracteres";counter.style.color=length>500?"#8b0000":"#444";save.disabled=length>500;};
+  const updateCount=()=>{if(type.value==="poll"){counter.textContent="Enquete";counter.style.color="#444";save.disabled=false;return;}const length=editor.innerText.replace(/\u00a0/g," ").trim().length;counter.textContent=length+"/500 caracteres";counter.style.color=length>500?"#8b0000":"#444";save.disabled=length>500;};
   [["B","bold"],["I","italic"],["U","underline"],["• Lista","insertUnorderedList"],["1. Lista","insertOrderedList"],["Citação","formatBlock"]].forEach(([label,command])=>{const control=button(label,()=>{editor.focus();document.execCommand(command,false,command==="formatBlock"?"blockquote":null);updateCount();});control.addEventListener("mousedown",event=>event.preventDefault());toolbar.append(control);});
   editor.addEventListener("input",updateCount);
   if(post){typeLabel.hidden=true;type.disabled=true;}
