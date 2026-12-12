@@ -1,0 +1,63 @@
+/* Comunidades — acabamento compartilhado com os painéis do AnitOS '90. */
+#communityCollection{gap:14px}
+#communityCollection>.orkut-box{min-width:0}
+#communityCollection .orkut-box-content{padding:12px}
+#communityCollection .album-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;border:0}
+#communityCollection .album-item{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:start;gap:10px;padding:10px;background:#dedede;border:2px solid;border-color:#fff #888 #888 #fff;min-width:0}
+#communityCollection .album-item:nth-child(even){background:#d2d2d2}
+#communityCollection .album-photo{width:88px;height:88px;flex:0 0 88px;margin:0}
+#communityCollection .album-copy{min-width:0;padding:0;gap:4px}
+#communityCollection .album-name{font-size:24px;line-height:1.05}
+#communityCollection .album-details{font-size:18px;line-height:1.15}
+#communityCollection .album-actions{margin-top:5px}
+#communityCollection .section-heading{padding-bottom:7px;border-bottom:2px groove #fff}
+#communityCollection .search-row input{min-height:39px}
+.community-sidebar .orkut-box-content{padding:10px}
+.community-sidebar .category-filter{border:1px solid #999}
+.community-sidebar .category-filter a{padding:7px 9px}
+.community-profile-main>.orkut-box{min-width:0}
+.community-profile-main .orkut-box-content{padding:11px}
+.community-profile-title-row{box-shadow:inset 0 0 0 1px #fff}
+.community-profile-table td{overflow-wrap:anywhere}
+.community-profile-table td:first-child{width:29%}
+.community-profile-actions .win-button{padding:6px 9px}
+.community-detail-layout .community-sidebar .orkut-box{min-width:0}
+.community-detail-layout .community-profile-main{gap:14px}
+.community-detail-layout .community-profile-main [id]{scroll-margin-top:18px}
+.community-feature-stack{display:grid;gap:12px}
+.community-feature-card{padding:10px;background:#f2f2f2;border:2px solid;border-color:#fff #888 #888 #fff;box-shadow:1px 1px #777;min-width:0}
+.community-feature-card h3{margin:0 0 7px;color:#000080;font-size:23px;font-weight:normal;overflow-wrap:anywhere}
+.community-feature-meta{font-size:17px;color:#555;margin:0 0 8px}
+.community-feature-form{display:grid;gap:7px;padding:10px;margin:0 0 13px;background:#dedede;border:2px inset #fff}
+.community-feature-form label{display:grid;gap:3px}
+.community-feature-form input,.community-feature-form textarea{width:100%;min-width:0;padding:6px;background:#fff;border:2px inset #888;border-radius:0;color:#111;font:19px 'VT323',monospace}
+.community-feature-form textarea{min-height:72px;resize:vertical}
+.community-feature-form-actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.community-feature-options{display:grid;gap:5px}
+.community-feature-option{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px;background:#fff;border:1px solid #aaa;text-align:left;width:100%}
+.community-feature-option[aria-pressed="true"]{background:#dcecff;border-color:#000080}
+.community-feature-option small{color:#555;white-space:nowrap}
+.community-feature-progress{height:5px;background:#ccc;margin-top:4px;overflow:hidden}
+.community-feature-progress span{display:block;height:100%;background:#000080}
+.community-feature-feedback{min-height:20px;margin:3px 0;color:#800;font-size:18px}
+.community-feature-empty{padding:15px;text-align:center;background:#dedede;border:1px dashed #999;color:#555}
+.community-feature-pill{display:inline-block;padding:2px 7px;background:#d4d4d4;border:1px solid #999;font-size:17px}
+.community-feature-event-date{font-weight:bold;color:#000080}
+.community-feature-testimonial{padding:9px;background:#eee;border-left:4px solid #000080;overflow-wrap:anywhere}
+.community-feature-testimonial p{margin:0 0 6px;white-space:pre-wrap}
+.community-feature-testimonial small{color:#555}
+.community-feature-muted{color:#555;font-size:18px}
+@media(max-width:900px){#communityCollection .album-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){
+ #communityCollection .album-grid{grid-template-columns:minmax(0,1fr)}
+ #communityCollection .album-item{grid-template-columns:76px minmax(0,1fr);padding:8px}
+ #communityCollection .album-photo{width:76px;height:76px;flex-basis:76px}
+ #communityCollection .album-name{font-size:22px}
+ .community-profile-table td{display:block;width:100%!important;padding:5px 7px}
+ .community-profile-table td:first-child{padding-bottom:0;border-bottom:0;color:#555;font-size:18px}
+ .community-profile-table td:nth-child(2){padding-top:2px}
+ .community-profile-title-row{align-items:center}
+ .community-share-button{font-size:18px;padding:4px 7px}
+ .community-feature-option{grid-template-columns:minmax(0,1fr)}
+ .community-feature-option small{white-space:normal}
+}
