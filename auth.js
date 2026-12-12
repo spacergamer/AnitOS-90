@@ -2478,6 +2478,7 @@ function registerAuthRoutes(app, express, db) {
           EXISTS(SELECT 1 FROM anitos_post_reactions x WHERE x.post_id=p.id AND x.user_id=$1) AS reacted,
           CASE WHEN cp.id IS NULL THEN NULL ELSE json_build_object(
             'id',cp.id,'question',cp.question,'question_image',cp.question_image,'options',cp.options,'ends_at',cp.ends_at,
+            'can_vote',(c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members voter WHERE voter.community_id=c.id AND voter.user_id=$1)),
             'my_vote',(SELECT option_index FROM anitos_community_poll_votes v WHERE v.poll_id=cp.id AND v.user_id=$1),
             'vote_counts',COALESCE((SELECT json_agg(json_build_object('option_index',counts.option_index,'votes',counts.votes) ORDER BY counts.option_index) FROM (SELECT option_index,count(*)::int AS votes FROM anitos_community_poll_votes WHERE poll_id=cp.id GROUP BY option_index) counts),'[]'::json)
           ) END AS poll
