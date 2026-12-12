@@ -73,6 +73,12 @@ async function main() {
       if (normalized.startsWith("DELETE FROM anitos_community_requests") || normalized.startsWith("UPDATE anitos_communities SET updated_at")) {
         return {rows: []};
       }
+      if (normalized.startsWith("SELECT c.owner_id,c.visibility,") && normalized.includes("FROM anitos_communities c WHERE c.id=$1")) {
+        const community = communities[params[0]];
+        const userId = params[1];
+        const hasAccess = !!community && (community.owner_id === userId || members.has(community.id + ":" + userId));
+        return {rows: community ? [{owner_id: community.owner_id, visibility: community.visibility, has_access: hasAccess}] : []};
+      }
       if (normalized === "SELECT owner_id FROM anitos_communities WHERE id=$1") {
         const community = communities[params[0]];
         return {rows: community ? [{owner_id: community.owner_id}] : []};
