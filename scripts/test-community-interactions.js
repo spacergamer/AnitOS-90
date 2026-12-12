@@ -36,7 +36,7 @@ assert.ok(auth.includes("LEFT JOIN anitos_community_polls cp ON cp.post_id=p.id"
 assert.ok(auth.includes("question_image"), "poll question images must be returned to the feed");
 assert.ok(auth.includes("Agora, crie enquetes como publicações no Fórum da comunidade"), "legacy standalone poll creation must be retired");
 assert.ok(auth.includes("ON CONFLICT(community_id,author_id) DO UPDATE"));
-assert.match(ui, /\/polls/);
+assert.ok(social.includes("/polls/"), "community poll cards must use the community voting endpoint");
 assert.match(ui, /\/events/);
 assert.match(ui, /\/testimonials/);
 assert.ok(ui.includes("new Date(when.value).toISOString()"));
