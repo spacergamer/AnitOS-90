@@ -85,3 +85,8 @@ assert.ok(frontend.includes("if (revision !== state.updateRevision) return"));
 assert.ok(frontend.includes("function selectFolder(folder, skipUpdateLoad = false)"));
 
 assert.match(frontend,/selectFolder\("site", true\)/);
+
+assert.match(frontend,/updateRequest: 0/);
+assert.match(frontend,/if \(!state\.authenticated\) \{[\s\S]*?Validando sua sessão para carregar as atualizações/);
+assert.match(frontend,/if \(folder === "site" && !skipUpdateLoad && state\.authenticated\) loadUpdates\(\)/);
+assert.match(frontend,/\$\("mailSiteUpdates"\)\?\.addEventListener\("click"/);
