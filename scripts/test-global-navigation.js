@@ -77,7 +77,7 @@ assert.match(profilePage, /\.profile-sidebar>\.profile-panel\{order:2\}/, "Mobil
 assert.match(profilePage, /\.about-view>section:nth-child\(2\)\{order:3\}/, "Mobile profile order must place Biografia third");
 assert.match(profilePage, /\.about-view>section:nth-child\(1\)\{order:4\}/, "Mobile profile order must place Sobre mim fourth");
 assert.match(profilePage, /#friendsPanel\{order:5\}/, "Mobile profile order must place Amigos fifth");
-assert.match(profilePage, /#campaignsPanel\{order:6\}/, "Mobile profile order must place Campanhas sixth");
+assert.match(profilePage, /@media\(max-width:760px\)\{#campaignsPanel\{display:none!important\}/, "Campaigns panel must be hidden only on mobile");
 assert.match(profilePage, /#scraps\{order:7\}/, "Mobile profile order must place Depoimentos last");
 assert.match(profilePage, /#friendList\.friend-list-grid>\.friend-list-card:nth-child\(n\+13\)\{display:none\}/, "Desktop friends panel must show at most 2 columns by 6 rows");
 assert.match(profilePage, /#friendList\.friend-list-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/, "Mobile friends panel must retain two columns");
