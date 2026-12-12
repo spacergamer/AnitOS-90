@@ -20,7 +20,10 @@ assert.doesNotMatch(frontend,/selectTab\("updates"\)|MutationObserver|mailDevTab
 assert.match(frontend,/\/api\/mail\/sent\//);
 assert.match(frontend,/el\("button", "", "Apagar"\)/);
 assert.doesNotMatch(frontend,/node\("button","","\[apagar\]"\)/);
-assert.match(frontend,/window\.reloadMailSiteUpdates = \(\) => loadUpdates\(true\)/);\nassert.match(frontend,/if \(!state\.authenticated\) \{[\s\S]*?api\("\/api\/auth\/me"\)/);\nassert.match(frontend,/credentials: "same-origin", cache: "no-store"/);\nassert.match(frontend,/typeof update === "object" && update\.id !== undefined/);
+assert.match(frontend,/window\.reloadMailSiteUpdates = \(\) => loadUpdates\(true\)/);
+assert.match(frontend,/if \(!state\.authenticated\) \{[\s\S]*?api\("\/api\/auth\/me"\)/);
+assert.match(frontend,/credentials: "same-origin", cache: "no-store"/);
+assert.match(frontend,/typeof update === "object" && update\.id !== undefined/);
 assert.match(frontend,/window\.showPublishedMailUpdate = update =>/);
 assert.match(frontend,/if \(folder === "site"\) loadUpdates\(\)/);
 assert.match(frontend,/selectFolder\(requested === "site" \? "site" : "account"\)/);
