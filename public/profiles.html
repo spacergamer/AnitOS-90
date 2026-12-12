@@ -354,6 +354,11 @@ button:disabled{opacity:.6;cursor:wait}
   #openProfileEditor{display:block;width:100%;padding:5px 9px;text-align:left;background:#e5e5e5;border:1px solid #999;color:var(--blue);font:20px 'VT323',monospace;cursor:pointer}
 }
 
+
+/* Campaigns panel preview: keep the existing single-column rows and show at most four items on mobile. */
+@media(max-width:760px){
+  #campaignsPanel .campaign-list>.campaign-item:nth-child(n+5){display:none}
+}
 </style>
 <style>
 .mobile-header-actions,.mobile-app-nav{display:none!important}
@@ -399,6 +404,13 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
   #friendsPanel{order:5}
   #campaignsPanel{order:6}
   #scraps{order:7}
+}
+
+/* Friends panel preview: 2 columns x 6 rows on desktop, 2 x 2 on mobile. */
+#friendList.friend-list-grid>.friend-list-card:nth-child(n+13){display:none}
+@media(max-width:760px){
+  #friendList.friend-list-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #friendList.friend-list-grid>.friend-list-card:nth-child(n+5){display:none}
 }
 </style>
 </head>
