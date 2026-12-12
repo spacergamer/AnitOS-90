@@ -414,6 +414,9 @@
     state.page.updates = 1;
     renderUpdates();
     selectFolder("site", true);
+    // Reconcile the optimistic item with the database after POST/PATCH.
+    // This prevents a stale in-memory list from masking a successful publication.
+    void loadUpdates(true);
     return true;
   };
   window.addEventListener("focus", () => { if (!document.hidden) loadInbox(); });
