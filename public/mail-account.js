@@ -203,11 +203,12 @@
         if(composer)composer.open=sending;
       });
       if(folder==="sent")loadSentMessages();
+      if(folder==="site")loadSiteUpdates();
     };
     const requestedFolder=new URLSearchParams(location.search).get("folder");
     tabs.addEventListener("click",event=>{
       const button=event.target.closest("[data-mail-folder]");
-      if(button){selectTab(button.dataset.mailFolder);if(button.dataset.mailFolder==="site")loadSiteUpdates();}
+      if(button)selectTab(button.dataset.mailFolder);
     });
     tabs.addEventListener("click",event=>{
       const button=event.target.closest("[data-mail-folder='send']");
