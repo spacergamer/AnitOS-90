@@ -61,3 +61,21 @@
  .community-feature-option{grid-template-columns:minmax(0,1fr)}
  .community-feature-option small{white-space:normal}
 }
+/* Navegação entre os painéis da comunidade. */
+.community-detail-layout .community-view-nav .profile-menu-item[aria-current="page"]{
+ background:#fff;
+ color:#000080;
+ font-weight:bold;
+ box-shadow:inset 3px 0 #000080;
+}
+.community-detail-layout .community-view-nav .profile-menu-item:focus-visible{
+ outline:2px solid #000080;
+ outline-offset:2px;
+}
+.community-detail-layout .community-view-panel,
+.community-detail-layout #communityMembersPanel{
+ scroll-margin-top:120px;
+}
+.community-detail-layout .community-view-panel[hidden]{
+ display:none!important;
+}
