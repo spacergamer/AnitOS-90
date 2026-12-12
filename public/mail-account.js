@@ -1,272 +1,416 @@
+"use strict";
 (() => {
-  "use strict";
-  const byId = id => document.getElementById(id);
-  const labels = {mail:"CORREIO",system:"SISTEMA",moderation:"MODERAÇÃO / DEV"};
-  function node(tag,className,text){
-    const el=document.createElement(tag);
-    if(className)el.className=className;
-    if(text!==undefined)el.textContent=String(text);
-    return el;
-  }
-  function formatSentDate(value){
-    const date=new Date(value);
-    if(Number.isNaN(date.getTime()))return "data indisponível";
-    const now=new Date();
-    const dayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate());
-    const dateStart=new Date(date.getFullYear(),date.getMonth(),date.getDate());
-    const days=Math.max(0,Math.round((dayStart-dateStart)/86400000));
-    const relative=days===0?"hoje":days===1?"ontem":"há "+days+" dias";
-    return String(date.getDate()).padStart(2,"0")+"/"+String(date.getMonth()+1).padStart(2,"0")+" "+String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0")+" ("+relative+")";
-  }
-  let accountMessages=[];
-  let accountPage=1;
-  let sitePage=1;
-  const selectedMessages=new Set();
-  const pageSize=10;
-  function paginate(items,page,host,pager,render){
-    const pages=Math.max(1,Math.ceil(items.length/pageSize));
-    page=Math.min(Math.max(1,page),pages);
+  const $ = id => document.getElementById(id);
+  const state = {
+    user: null,
+    inbox: [],
+    updates: [],
+    sent: [],
+    selected: new Set(),
+    page: { inbox: 1, updates: 1 },
+    activeFolder: "account",
+    loading: new Map(),
+    pageSize: 10,
+    initialized: false
+  };
+  const labels = { mail: "CORREIO", system: "SISTEMA", moderation: "MODERAÇÃO / DEV" };
+  const el = (tag, className, value) => {
+    const item = document.createElement(tag);
+    if (className) item.className = className;
+    if (value !== undefined) item.textContent = String(value);
+    return item;
+  };
+  const api = (url, options = {}) => {
+    if (typeof window.api !== "function") throw new Error("O serviço do Correio ainda não foi inicializado.");
+    return window.api(url, { cache: "no-store", ...options });
+  };
+  const setMessage = (id, message, kind = "") => {
+    const host = $(id);
+    if (!host) return;
+    host.replaceChildren(el("p", kind || "empty-state", message));
+  };
+  const dateLabel = value => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "data indisponível" : date.toLocaleString("pt-BR");
+  };
+  const runOnce = async (key, task) => {
+    if (state.loading.has(key)) return state.loading.get(key);
+    const pending = Promise.resolve().then(task).finally(() => state.loading.delete(key));
+    state.loading.set(key, pending);
+    return pending;
+  };
+  function paginate(items, page, host, pager, render, type) {
+    if (!host || !pager) return;
+    const pages = Math.max(1, Math.ceil(items.length / state.pageSize));
+    const current = Math.min(Math.max(1, page), pages);
+    state.page[type] = current;
     host.replaceChildren();
-    const slice=items.slice((page-1)*pageSize,page*pageSize);
-    if(!slice.length)host.append(node("p","empty-state","Ainda não há correspondências nesta pasta."));
-    else slice.forEach(render);
+    const visible = items.slice((current - 1) * state.pageSize, current * state.pageSize);
+    if (!visible.length) host.append(el("p", "empty-state", type === "updates"
+      ? "Ainda não há atualizações publicadas no Anitope Network."
+      : "Ainda não há correspondências nesta pasta."));
+    else visible.forEach(render);
     pager.replaceChildren();
-    const add=(label,target,disabled)=>{const b=node("button","",label);b.type="button";b.disabled=disabled;b.addEventListener("click",()=>{if(host.id==="mailAccountMessages"){accountPage=target;renderAccount();}else{sitePage=target;renderSite();}});pager.append(b);};
-    add("<<",1,page===1);add("< anterior",page-1,page===1);
-    pager.append(node("span","mail-page-status",page+" / "+pages));
-    add("próxima >",page+1,page===pages);add(">>",pages,page===pages);
+    const add = (label, target, disabled) => {
+      const button = el("button", "", label);
+      button.type = "button";
+      button.disabled = disabled;
+      button.addEventListener("click", () => {
+        state.page[type] = target;
+        type === "updates" ? renderUpdates() : renderInbox();
+      });
+      pager.append(button);
+    };
+    add("<<", 1, current === 1);
+    add("< anterior", current - 1, current === 1);
+    pager.append(el("span", "mail-page-status", current + " / " + pages));
+    add("próxima >", current + 1, current === pages);
+    add(">>", pages, current === pages);
   }
-  function renderAccount(){
-    const host=byId("mailAccountMessages"),pager=byId("mailAccountPagination");
-    if(!host||!pager)return;
-    byId("mailAccountCount").textContent=String(accountMessages.length);
-    paginate(accountMessages,accountPage,host,pager,message=>{
-      const item=node("article","mail-update");
-      const date=new Date(message.created_at);
-      const meta=node("p","mail-update-meta",(message.message_type==="system"?"SISTEMA":message.message_type==="moderation"?"MODERAÇÃO":"CORREIO")+" · "+(Number.isNaN(date.getTime())?"":date.toLocaleString("pt-BR"))+" · "+(message.read_at?"Lida":"Não lida"));
-      const sender=node("p","mail-update-meta","Remetente: "+(message.sender_name||"@anitope.network"));
-      const heading=node("div","mail-message-heading");
-      const checkbox=node("input","mail-message-select");checkbox.type="checkbox";checkbox.value=message.id;checkbox.checked=selectedMessages.has(message.id);checkbox.disabled=message.can_delete===false;checkbox.setAttribute("aria-label","Selecionar "+message.title);checkbox.addEventListener("change",()=>{if(checkbox.disabled)return;if(checkbox.checked)selectedMessages.add(message.id);else selectedMessages.delete(message.id);updateBulkControls();});
-      heading.append(checkbox,node("h3","mail-update-title",message.title));item.append(heading,meta,sender);
-      const body=node("div","mail-update-body");body.innerHTML=message.content||"";item.append(body);
-      if(message.message_type==="report"){
-        item.append(node("p","mail-update-meta","Conta denunciada: @"+message.report_target_username));
-        item.append(node("p","mail-update-meta","Motivo: "+message.report_reason));
-        if(message.report_status==="resolved"){
-          item.append(node("p","mail-update-meta","Status: Revisada · Decisão: "+(message.report_resolution||"Revisada")));
-          if(message.report_review_note)item.append(node("p","mail-update-body","Nota da moderação: "+message.report_review_note));
-        }else{
-          const note=node("textarea","","");note.maxLength=1000;note.placeholder="Observação da moderação (opcional)";item.append(note);
-          const moderation=node("div","mail-update-actions");
-          [["ban","Banir"],["suspend","Suspender"],["warn","Avisar"],["dismiss","Arquivar"]].forEach(([action,label])=>{
-            const button=node("button","",label);button.type="button";
-            button.addEventListener("click",async()=>{
-              let days=7;
-              if(action==="ban"&&!window.confirm("Banir permanentemente @"+message.report_target_username+"?"))return;
-              if(action==="suspend"){const value=window.prompt("Duração da suspensão em dias:","7");if(value===null)return;days=Number.parseInt(value,10);if(!Number.isInteger(days)||days<1||days>365){window.alert("Informe um prazo entre 1 e 365 dias.");return;}}
-              button.disabled=true;
-              try{await api("/api/reports/"+encodeURIComponent(message.report_id)+"/review",{method:"POST",body:JSON.stringify({action,days,note:note.value})});await loadMessages();}
-              catch(error){button.disabled=false;window.alert(error.message||"Não foi possível revisar a denúncia.");}
+  function updateBulkControls() {
+    const button = $("mailDeleteSelected");
+    if (button) button.disabled = state.selected.size === 0;
+  }
+  function renderInbox() {
+    const host = $("mailAccountMessages"), pager = $("mailAccountPagination");
+    if (!host || !pager) return;
+    const count = $("mailAccountCount");
+    if (count) count.textContent = String(state.inbox.length);
+    paginate(state.inbox, state.page.inbox, host, pager, message => {
+      const item = el("article", "mail-update");
+      const heading = el("div", "mail-message-heading");
+      const checkbox = el("input", "mail-message-select");
+      checkbox.type = "checkbox";
+      checkbox.value = message.id;
+      checkbox.checked = state.selected.has(message.id);
+      checkbox.disabled = message.can_delete === false;
+      checkbox.setAttribute("aria-label", "Selecionar " + message.title);
+      checkbox.addEventListener("change", () => {
+        checkbox.checked ? state.selected.add(message.id) : state.selected.delete(message.id);
+        updateBulkControls();
+      });
+      heading.append(checkbox, el("h3", "mail-update-title", message.title));
+      item.append(heading,
+        el("p", "mail-update-meta", (labels[message.message_type] || "CORREIO") + " · " + dateLabel(message.created_at) + " · " + (message.read_at ? "Lida" : "Não lida")),
+        el("p", "mail-update-meta", "Remetente: " + (message.sender_name || "@anitope.network")));
+      const body = el("div", "mail-update-body");
+      body.innerHTML = message.content || "";
+      item.append(body);
+      if (message.message_type === "report") {
+        item.append(el("p", "mail-update-meta", "Conta denunciada: @" + (message.report_target_username || "")));
+        item.append(el("p", "mail-update-meta", "Motivo: " + (message.report_reason || "")));
+        if (message.report_status === "resolved") {
+          item.append(el("p", "mail-update-meta", "Status: Revisada · Decisão: " + (message.report_resolution || "Revisada")));
+          if (message.report_review_note) item.append(el("p", "mail-update-body", "Nota da moderação: " + message.report_review_note));
+        } else if (state.user?.dev) {
+          const note = el("textarea");
+          note.maxLength = 1000;
+          note.placeholder = "Observação da moderação (opcional)";
+          item.append(note);
+          const actions = el("div", "mail-update-actions");
+          [["ban", "Banir"], ["suspend", "Suspender"], ["warn", "Avisar"], ["dismiss", "Arquivar"]].forEach(([action, label]) => {
+            const button = el("button", "", label);
+            button.type = "button";
+            button.addEventListener("click", async () => {
+              let days = 7;
+              if (action === "ban" && !window.confirm("Banir permanentemente @" + message.report_target_username + "?")) return;
+              if (action === "suspend") {
+                const value = window.prompt("Duração da suspensão em dias:", "7");
+                if (value === null) return;
+                days = Number.parseInt(value, 10);
+                if (!Number.isInteger(days) || days < 1 || days > 365) return window.alert("Informe um prazo entre 1 e 365 dias.");
+              }
+              button.disabled = true;
+              try {
+                await api("/api/reports/" + encodeURIComponent(message.report_id) + "/review", { method: "POST", body: JSON.stringify({ action, days, note: note.value }) });
+                await loadInbox(true);
+              } catch (error) { button.disabled = false; window.alert(error.message); }
             });
-            moderation.append(button);
+            actions.append(button);
           });
-          item.append(moderation);
+          item.append(actions);
         }
       }
-      const actions=node("div","mail-update-actions");
-      if(!message.read_at){
-        const read=node("button","","Marcar como lida");read.type="button";read.addEventListener("click",async()=>{read.disabled=true;try{await api("/api/mail/messages/"+encodeURIComponent(message.id)+"/read",{method:"POST",body:"{}"});await loadMessages();}catch(error){read.disabled=false;window.alert(error.message);}});actions.append(read);
+      const actions = el("div", "mail-update-actions");
+      if (!message.read_at) {
+        const read = el("button", "", "Marcar como lida");
+        read.type = "button";
+        read.addEventListener("click", async () => {
+          read.disabled = true;
+          try { await api("/api/mail/messages/" + encodeURIComponent(message.id) + "/read", { method: "POST", body: "{}" }); await loadInbox(true); }
+          catch (error) { read.disabled = false; window.alert(error.message); }
+        });
+        actions.append(read);
       }
-      if(message.message_type!=="report"){
-        const del=node("button","","Apagar");del.type="button";del.addEventListener("click",async()=>{if(!window.confirm("Apagar esta correspondência da sua caixa?"))return;del.disabled=true;try{await api("/api/mail/messages/"+encodeURIComponent(message.id),{method:"DELETE"});await loadMessages();}catch(error){del.disabled=false;window.alert(error.message||"Não foi possível apagar.");}});actions.append(del);
-      }
-      if(actions.childNodes.length)item.append(actions);
-      host.append(item);
-    });
-    updateBulkControls();
-  }
-  function updateBulkControls(){const button=byId("mailDeleteSelected");if(button)button.disabled=selectedMessages.size===0;}
-  async function loadSummaryUnreadCount(){
-    const counter=byId("summaryMailUnreadCount");
-    if(!counter)return;
-    try{
-      const data=await api("/api/mail/messages",{cache:"no-store"});
-      const messages=Array.isArray(data.messages)?data.messages:[];
-      counter.textContent=String(Number.isFinite(Number(data.unreadCount))?Number(data.unreadCount):messages.filter(message=>!message.read_at).length);
-    }catch{
-      counter.textContent="—";
-    }
-  }
-  window.addEventListener("focus",loadSummaryUnreadCount);
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadSummaryUnreadCount();});
-  async function loadMessages(){
-    const host=byId("mailPrivateMessages");if(!host)return;
-    try{const data=await api("/api/mail/messages",{cache:"no-store"});accountMessages=Array.isArray(data.messages)?data.messages:[];accountPage=1;selectedMessages.clear();renderAccount();}
-    catch(error){byId("mailAccountMessages").replaceChildren(node("p","error","Não foi possível carregar sua correspondência: "+(error.message||"erro desconhecido")));}
-  }
-  async function loadSentMessages(){
-    const host=byId("mailSentMessages");
-    if(!host)return;
-    try{
-      const data=await api("/api/mail/sent",{cache:"no-store"});
-      const messages=Array.isArray(data.messages)?data.messages:[];
-      host.replaceChildren();
-      if(!messages.length){host.append(node("p","empty-state","Você ainda não enviou mensagens."));return;}
-      messages.forEach(message=>{
-        const item=node("article","mail-update");
-        item.dataset.createdAt=message.created_at||"";
-        const title=node("h3","mail-update-title",message.title);
-        const type=labels[message.message_type]||"CORREIO";
-        const meta=node("p","mail-update-meta",type+" · "+formatSentDate(message.created_at)+" · "+(message.read_at?"Lida pelo destinatário":"Ainda não lida"));
-        const recipient=node("p","mail-update-meta","Destinatário: @"+message.recipient_username);
-        const body=node("p","mail-update-body",message.content);
-        const actions=node("div","mail-update-actions");
-        const remove=node("button","","Apagar");remove.type="button";
-        remove.addEventListener("click",async()=>{
-          if(!window.confirm("Apagar esta mensagem da pasta Enviados? A cópia do destinatário será preservada."))return;
-          remove.disabled=true;
-          try{await api("/api/mail/sent/"+encodeURIComponent(message.id),{method:"DELETE"});await loadSentMessages();}
-          catch(error){remove.disabled=false;window.alert(error.message||"Não foi possível apagar a mensagem.");}
+      if (message.message_type !== "report") {
+        const remove = el("button", "", "Apagar");
+        remove.type = "button";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm("Apagar esta correspondência da sua caixa?")) return;
+          remove.disabled = true;
+          try { await api("/api/mail/messages/" + encodeURIComponent(message.id), { method: "DELETE" }); await loadInbox(true); }
+          catch (error) { remove.disabled = false; window.alert(error.message); }
         });
         actions.append(remove);
-        item.append(title,meta,recipient,body,actions);
-        host.append(item);
-      });
-    }catch(error){
-      host.replaceChildren(node("p","error","Não foi possível carregar as mensagens enviadas: "+(error.message||"erro desconhecido")));
+      }
+      if (actions.childNodes.length) item.append(actions);
+      host.append(item);
+    }, "inbox");
+    updateBulkControls();
+  }
+  function renderUpdates() {
+    const host = $("mailSiteUpdates"), pager = $("mailSitePagination");
+    if (!host || !pager) return;
+    paginate(state.updates, state.page.updates, host, pager, update => {
+      const item = el("article", "mail-update");
+      const head = el("div", "mail-update-head");
+      head.append(el("h3", "mail-update-title", update.title));
+      head.append(el("p", "mail-update-meta", "Atualização do Site · " + (update.author_name || "ANITOPE NETWORK") + " · " + dateLabel(update.edited_at || update.created_at)));
+      const body = el("div", "mail-update-body");
+      body.innerHTML = update.content || "";
+      item.append(head, body);
+      if (state.user?.dev) {
+        const actions = el("div", "mail-update-actions");
+        const edit = el("button", "", "Editar");
+        edit.type = "button";
+        edit.addEventListener("click", () => beginEdit(update));
+        const remove = el("button", "", "Excluir");
+        remove.type = "button";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm("Excluir esta atualização do site para todos?")) return;
+          remove.disabled = true;
+          try { await api("/api/mail/updates/" + encodeURIComponent(update.id), { method: "DELETE" }); await loadUpdates(true); }
+          catch (error) { remove.disabled = false; window.alert(error.message); }
+        });
+        actions.append(edit, remove);
+        item.append(actions);
+      }
+    }, "updates");
+  }
+  function beginEdit(update) {
+    const tab = $("mailMainTabs")?.querySelector('[data-mail-folder="send"]');
+    if (!tab) return;
+    tab.click();
+    if (typeof editingMailUpdateId !== "undefined") editingMailUpdateId = update.id;
+    $("mailComposerHeading").textContent = "Editar atualização";
+    $("mailUpdateSubmit").textContent = "Salvar edição";
+    $("mailUpdateCancel").hidden = false;
+    $("mailUpdateCategory").value = "site";
+    $("mailUpdateTitle").value = update.title || "";
+    $("mailUpdateContent").innerHTML = update.content || "";
+    $("mailUpdateFeedback").textContent = "Editando comunicado.";
+    $("mailDevComposer").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  async function loadInbox(force = false) {
+    return runOnce("inbox", async () => {
+      try {
+        const data = await api("/api/mail/messages");
+        state.inbox = Array.isArray(data.messages) ? data.messages : [];
+        state.page.inbox = force ? 1 : state.page.inbox;
+        state.selected.clear();
+        renderInbox();
+        const unread = $("summaryMailUnreadCount");
+        if (unread) unread.textContent = String(Number(data.unreadCount) || 0);
+      } catch (error) {
+        setMessage("mailAccountMessages", "Não foi possível carregar sua correspondência: " + error.message, "error");
+      }
+    });
+  }
+  async function loadUpdates(force = false) {
+    return runOnce("updates", async () => {
+      try {
+        const data = await api("/api/mail/updates");
+        if (!Array.isArray(data.updates)) throw new Error("Resposta inválida do servidor: a lista de atualizações não foi recebida.");
+        state.updates = data.updates.filter(update => update && typeof update.id === "string");
+        state.page.updates = force ? 1 : state.page.updates;
+        renderUpdates();
+      } catch (error) {
+        setMessage("mailSiteUpdates", "Não foi possível carregar as atualizações: " + error.message, "error");
+        const pager = $("mailSitePagination");
+        if (pager) pager.replaceChildren();
+      }
+    });
+  }
+  async function loadSent() {
+    return runOnce("sent", async () => {
+      const host = $("mailSentMessages");
+      if (!host) return;
+      try {
+        const data = await api("/api/mail/sent");
+        state.sent = Array.isArray(data.messages) ? data.messages : [];
+        host.replaceChildren();
+        if (!state.sent.length) { host.append(el("p", "empty-state", "Você ainda não enviou mensagens.")); return; }
+        state.sent.forEach(message => {
+          const item = el("article", "mail-update");
+          item.append(el("h3", "mail-update-title", message.title),
+            el("p", "mail-update-meta", (labels[message.message_type] || "CORREIO") + " · " + dateLabel(message.created_at) + " · " + (message.read_at ? "Lida pelo destinatário" : "Ainda não lida")),
+            el("p", "mail-update-meta", "Destinatário: @" + message.recipient_username),
+            el("p", "mail-update-body", message.content));
+          const remove = el("button", "", "Apagar");
+          remove.type = "button";
+          remove.addEventListener("click", async () => {
+            if (!window.confirm("Apagar esta mensagem da pasta Enviados? A cópia do destinatário será preservada.")) return;
+            remove.disabled = true;
+            try { await api("/api/mail/sent/" + encodeURIComponent(message.id), { method: "DELETE" }); await loadSent(); }
+            catch (error) { remove.disabled = false; window.alert(error.message); }
+          });
+          const actions = el("div", "mail-update-actions");
+          actions.append(remove);
+          item.append(actions);
+          host.append(item);
+        });
+      } catch (error) { setMessage("mailSentMessages", "Não foi possível carregar as mensagens enviadas: " + error.message, "error"); }
+    });
+  }
+  function selectFolder(folder) {
+    const tabs = $("mailMainTabs");
+    const tab = tabs?.querySelector('[data-mail-folder="' + folder + '"]');
+    if (!tab || tab.hidden) return;
+    state.activeFolder = folder;
+    tabs.querySelectorAll("[data-mail-folder]").forEach(button => {
+      const active = button === tab;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-selected", String(active));
+    });
+    document.querySelectorAll("[data-mail-folder-panel]").forEach(panel => { panel.hidden = panel.dataset.mailFolderPanel !== folder; });
+    const sending = folder === "send";
+    ["mailPrivateComposer", "mailDevComposer"].forEach(id => { const composer = $(id); if (composer) composer.open = sending; });
+    if (folder === "site") loadUpdates();
+    if (folder === "sent") loadSent();
+  }
+  function setupTabs() {
+    const tabs = $("mailMainTabs");
+    if (!tabs || tabs.dataset.bound === "true") return;
+    tabs.dataset.bound = "true";
+    tabs.addEventListener("click", event => {
+      const tab = event.target.closest("[data-mail-folder]");
+      if (tab) selectFolder(tab.dataset.mailFolder);
+    });
+    $("mailUpdatesList")?.addEventListener("click", event => {
+      if (event.target.closest("button")?.textContent.trim() === "Editar") selectFolder("send");
+    });
+    window.selectMailFolder = selectFolder;
+    const requested = new URLSearchParams(location.search).get("folder");
+    selectFolder(requested === "site" ? "site" : "account");
+  }
+  function setupBulkActions() {
+    $("mailSelectAll")?.addEventListener("click", () => {
+      state.inbox.forEach(message => { if (message.can_delete !== false) state.selected.add(message.id); });
+      renderInbox();
+    });
+    $("mailSelectNone")?.addEventListener("click", () => { state.selected.clear(); renderInbox(); });
+    $("mailDeleteSelected")?.addEventListener("click", async () => {
+      const ids = [...state.selected];
+      if (!ids.length || !window.confirm("Apagar " + ids.length + " correspondência(s) selecionada(s) da sua caixa?")) return;
+      const button = $("mailDeleteSelected");
+      button.disabled = true;
+      try {
+        for (const id of ids) await api("/api/mail/messages/" + encodeURIComponent(id), { method: "DELETE" });
+        state.selected.clear();
+        await loadInbox(true);
+      } catch (error) { window.alert(error.message || "Não foi possível apagar todas as correspondências."); await loadInbox(true); }
+      finally { updateBulkControls(); }
+    });
+  }
+  function setupComposers() {
+    const privateForm = $("mailPrivateForm");
+    privateForm?.addEventListener("submit", async event => {
+      event.preventDefault();
+      const button = privateForm.querySelector('button[type="submit"]');
+      const feedback = $("mailPrivateFeedback");
+      button.disabled = true;
+      feedback.textContent = "Enviando...";
+      try {
+        await api("/api/mail/messages", { method: "POST", body: JSON.stringify({
+          recipientUsername: $("mailPrivateRecipient").value,
+          title: $("mailPrivateTitle").value,
+          content: $("mailPrivateContent").value,
+          messageType: $("mailPrivateType").value
+        }) });
+        privateForm.reset();
+        feedback.textContent = "Mensagem enviada.";
+        await loadSent();
+      } catch (error) { feedback.textContent = error.message; }
+      finally { button.disabled = false; }
+    });
+    const updateForm = $("mailUpdateForm");
+    updateForm?.addEventListener("submit", async event => {
+      event.preventDefault();
+      const button = $("mailUpdateSubmit"), feedback = $("mailUpdateFeedback");
+      const content = $("mailUpdateContent").innerHTML.trim();
+      const plain = $("mailUpdateContent").innerText.trim();
+      const editing = typeof editingMailUpdateId !== "undefined" && Boolean(editingMailUpdateId);
+      if (!plain) { feedback.textContent = "Escreva o texto do comunicado."; return; }
+      if (Array.from(plain).length > 12000) { feedback.textContent = "O comunicado deve ter no máximo 12.000 caracteres."; return; }
+      button.disabled = true;
+      feedback.textContent = editing ? "Salvando edição..." : "Publicando...";
+      try {
+        const payload = { category: "site", title: $("mailUpdateTitle").value, content };
+        const result = editing
+          ? await api("/api/mail/updates/" + encodeURIComponent(editingMailUpdateId), { method: "PATCH", body: JSON.stringify(payload) })
+          : await api("/api/mail/updates", { method: "POST", body: JSON.stringify(payload) });
+        if (typeof resetMailEditor === "function") resetMailEditor();
+        else {
+          if (typeof editingMailUpdateId !== "undefined") editingMailUpdateId = null;
+          updateForm.reset();
+          $("mailUpdateContent").innerHTML = "";
+        }
+        feedback.textContent = editing ? "Atualização editada e publicada para todos." : "Atualização publicada para todos.";
+        await loadUpdates(true);
+        selectFolder("site");
+      } catch (error) { feedback.textContent = error.message; }
+      finally { button.disabled = false; }
+    });
+    $("mailUpdateCancel")?.addEventListener("click", () => {
+      if (typeof resetMailEditor === "function") resetMailEditor();
+      else {
+        if (typeof editingMailUpdateId !== "undefined") editingMailUpdateId = null;
+        updateForm?.reset();
+        if ($("mailUpdateContent")) $("mailUpdateContent").innerHTML = "";
+      }
+    });
+    document.querySelectorAll("[data-mail-command]").forEach(button => button.addEventListener("click", () => {
+      $("mailUpdateContent")?.focus();
+      document.execCommand(button.dataset.mailCommand, false, null);
+    }));
+  }
+  async function initialize() {
+    if (state.initialized) return;
+    state.initialized = true;
+    setupTabs();
+    setupBulkActions();
+    setupComposers();
+    try {
+      const session = await api("/api/auth/me");
+      state.user = session.user || null;
+      window.currentUser = state.user;
+      const isDev = Boolean(state.user?.dev);
+      ["mailPrivateComposer", "mailDevComposer"].forEach(id => { const composer = $(id); if (composer) composer.hidden = !isDev; });
+      ["sent", "send"].forEach(folder => { const tab = $("mailMainTabs")?.querySelector('[data-mail-folder="' + folder + '"]'); if (tab) tab.hidden = !isDev; });
+      if (isDev) {
+        const updateTab = $("mailMainTabs")?.querySelector('[data-mail-folder="site"]');
+        if (updateTab) updateTab.hidden = false;
+      }
+      if (state.activeFolder === "site") renderUpdates();
+      else loadInbox();
+      if (state.activeFolder === "site") loadUpdates(true);
+    } catch (error) {
+      setMessage("mailAccountMessages", "Não foi possível validar sua sessão: " + error.message, "error");
+      setMessage("mailSiteUpdates", "Entre novamente para consultar as atualizações: " + error.message, "error");
     }
   }
-  let siteUpdates=[];
-  function renderSite(){
-    const host=byId("mailSiteUpdates"),pager=byId("mailSitePagination");if(!host||!pager)return;
-    if(!siteUpdates.length){host.replaceChildren(node("p","empty-state","Ainda não há atualizações publicadas no Anitope Network."));pager.replaceChildren(node("span","mail-page-status","0 atualizações"));return;}
-    paginate(siteUpdates,sitePage,host,pager,update=>{
-      const item=node("article","mail-update");
-      const head=node("div","mail-update-head");
-      head.append(node("h3","mail-update-title",update.title));
-      const date=new Date(update.edited_at||update.created_at);
-      head.append(node("p","mail-update-meta","Atualização do Site · "+(update.author_name||"ANITOPE NETWORK")+" · "+(Number.isNaN(date.getTime())?"":date.toLocaleString("pt-BR"))));
-      const body=node("div","mail-update-body");body.innerHTML=update.content||"";item.append(head,body);
-      if(window.currentUser?.dev===true){
-        const actions=node("div","mail-update-actions");
-        const edit=node("button","","Editar");edit.type="button";edit.addEventListener("click",()=>{
-          const sendTab=byId("mailMainTabs")?.querySelector('[data-mail-folder="send"]');
-          if(!sendTab)return;
-          sendTab.click();
-          byId("mailComposerHeading").textContent="Editar atualização";
-          byId("mailUpdateSubmit").textContent="Salvar edição";
-          byId("mailUpdateCancel").hidden=false;
-          byId("mailUpdateCategory").value=update.category||"site";
-          byId("mailUpdateTitle").value=update.title||"";
-          byId("mailUpdateContent").innerHTML=update.content||"";
-          byId("mailUpdateFeedback").textContent="Editando comunicado.";
-          if(typeof editingMailUpdateId!=="undefined")editingMailUpdateId=update.id;
-          byId("mailDevComposer").scrollIntoView({behavior:"smooth",block:"start"});
-        });
-        const del=node("button","","Excluir");del.type="button";del.addEventListener("click",async()=>{if(!window.confirm("Excluir esta atualização do site para todos?"))return;del.disabled=true;try{await api("/api/mail/updates/"+encodeURIComponent(update.id),{method:"DELETE"});await loadSiteUpdates();}catch(error){del.disabled=false;window.alert(error.message);}});
-        actions.append(edit,del);item.append(actions);
-      }
-    });
-  }
-  async function loadSiteUpdates(){
-    try{const data=await api("/api/mail/updates",{cache:"no-store"});siteUpdates=Array.isArray(data.updates)?data.updates:[];sitePage=Math.min(sitePage,Math.max(1,Math.ceil(siteUpdates.length/pageSize)));renderSite();}
-    catch(error){byId("mailSiteUpdates").replaceChildren(node("p","error",error.message||"Não foi possível carregar as atualizações do site."));}
-  }
-  function setupBulkSelection(){
-    byId("mailSelectAll")?.addEventListener("click",()=>{accountMessages.forEach(message=>{if(message.can_delete!==false)selectedMessages.add(message.id);});renderAccount();});
-    byId("mailSelectNone")?.addEventListener("click",()=>{selectedMessages.clear();renderAccount();});
-    byId("mailDeleteSelected")?.addEventListener("click",async()=>{
-      const ids=[...selectedMessages];if(!ids.length)return;
-      if(!window.confirm("Apagar "+ids.length+" correspondência(s) selecionada(s) da sua caixa?"))return;
-      const button=byId("mailDeleteSelected");button.disabled=true;
-      try{for(const id of ids)await api("/api/mail/messages/"+encodeURIComponent(id),{method:"DELETE"});selectedMessages.clear();await loadMessages();}
-      catch(error){window.alert(error.message||"Não foi possível apagar todas as correspondências.");await loadMessages();}
-      finally{updateBulkControls();}
-    });
-  }
-  function setupMainTabs(){
-    const tabs=byId("mailMainTabs");if(!tabs||tabs.dataset.bound==="true")return;tabs.dataset.bound="true";
-    const selectTab=folder=>{
-      const tab=tabs.querySelector('[data-mail-folder="'+folder+'"]');
-      if(!tab||tab.hidden)return;
-      tabs.querySelectorAll("[data-mail-folder]").forEach(button=>{
-        const active=button===tab;
-        button.classList.toggle("active",active);
-        button.setAttribute("aria-selected",String(active));
-      });
-      document.querySelectorAll("[data-mail-folder-panel]").forEach(panel=>{
-        panel.hidden=panel.dataset.mailFolderPanel!==folder;
-      });
-      const sending=folder==="send";
-      ["mailPrivateComposer","mailDevComposer"].forEach(id=>{
-        const composer=byId(id);
-        if(composer)composer.open=sending;
-      });
-      if(folder==="sent")loadSentMessages();
-      if(folder==="site")loadSiteUpdates();
-    };
-    const requestedFolder=new URLSearchParams(location.search).get("folder");
-    tabs.addEventListener("click",event=>{
-      const button=event.target.closest("[data-mail-folder]");
-      if(button)selectTab(button.dataset.mailFolder);
-    });
-    tabs.addEventListener("click",event=>{
-      const button=event.target.closest("[data-mail-folder='send']");
-      if(button)byId("mailDevComposer")?.scrollIntoView({behavior:"smooth",block:"start"});
-    });
-    byId("mailUpdatesList")?.addEventListener("click",event=>{
-      const button=event.target.closest("button");
-      if(button&&button.textContent.trim()==="Editar")selectTab("send");
-    });
-    selectTab("account");
-    if(requestedFolder==="site")selectTab("site");
-    window.selectMailFolder=selectTab;
-  }
-  async function revealDevComposer(){
-    try{
-      const session=await api("/api/auth/me",{cache:"no-store"});
-      if(session.user?.dev){
-        if(byId("mailPrivateComposer"))byId("mailPrivateComposer").hidden=false;
-        if(byId("mailDevComposer"))byId("mailDevComposer").hidden=false;
-        ["sent","send"].forEach(folder=>{
-          const tab=byId("mailMainTabs")?.querySelector('[data-mail-folder="'+folder+'"]');
-          if(tab)tab.hidden=false;
-        });
-      }
-    }catch{}
-  }
-  const form=byId("mailPrivateForm");
-  if(form){
-    form.addEventListener("submit",async event=>{
-      event.preventDefault();
-      const button=form.querySelector('button[type="submit"]'),feedback=byId("mailPrivateFeedback");
-      button.disabled=true;feedback.textContent="Enviando...";
-      try{
-        await api("/api/mail/messages",{method:"POST",body:JSON.stringify({
-          recipientUsername:byId("mailPrivateRecipient").value,
-          title:byId("mailPrivateTitle").value,
-          content:byId("mailPrivateContent").value,
-          messageType:byId("mailPrivateType").value
-        })});
-        form.reset();feedback.textContent="Mensagem enviada.";await loadSentMessages();
-      }catch(error){feedback.textContent=error.message||"Não foi possível enviar a mensagem.";}
-      finally{button.disabled=false;}
-    });
-  }
-  window.reloadMailSiteUpdates=loadSiteUpdates;
-  window.showPublishedMailUpdate=update=>{
-    if(!update||typeof update.id!=="string")return false;
-    siteUpdates=[update,...siteUpdates.filter(item=>item.id!==update.id)];
-    siteUpdates.sort((a,b)=>new Date(b.edited_at||b.created_at||0)-new Date(a.edited_at||a.created_at||0));
-    sitePage=1;
-    renderSite();
-    window.selectMailFolder?.("site");
+  window.reloadMailSiteUpdates = () => loadUpdates(true);
+  window.showPublishedMailUpdate = update => {
+    if (!update || typeof update.id !== "string") return false;
+    state.updates = [update, ...state.updates.filter(item => item.id !== update.id)];
+    state.updates.sort((a, b) => new Date(b.edited_at || b.created_at || 0) - new Date(a.edited_at || a.created_at || 0));
+    state.page.updates = 1;
+    renderUpdates();
+    selectFolder("site");
     return true;
   };
-  setupMainTabs();
-  setupBulkSelection();
-  loadSiteUpdates();
-  revealDevComposer();
-  loadMessages();
-  loadSummaryUnreadCount();
+  window.addEventListener("focus", () => { if (!document.hidden) loadInbox(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) loadInbox(); });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initialize, { once: true });
+  else initialize();
 })();
