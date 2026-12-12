@@ -3524,7 +3524,7 @@ function registerAuthRoutes(app, express, db) {
       const result=await db.query(
         "SELECT e.id,e.title,e.description,e.starts_at,e.location,e.created_at,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS author_name,"+
         "(SELECT count(*)::int FROM anitos_community_event_attendees a WHERE a.event_id=e.id AND a.status='going') AS going_count,"+
-        "(SELECT status FROM anitos_community_event_attendees a WHERE a.event_id=e.id AND a.user_id=$2) AS my_status "+
+        "(SELECT status FROM anitos_community_event_attendees a WHERE a.event_id=e.id AND a.user_id=$2) AS my_status,(e.creator_id=$2) AS is_creator "+
         "FROM anitos_community_events e JOIN anitos_users u ON u.id=e.creator_id WHERE e.community_id=$1 ORDER BY e.starts_at ASC LIMIT 100",
         [req.params.id,req.user.id]
       );
