@@ -17,35 +17,6 @@
   function addPanelHeading(host,title,description){host.append(el("h2","section-heading",title));if(description)host.append(el("p","community-feature-muted",description));}
   function makeForm(host,title){const form=el("form","community-feature-form");form.append(el("strong","",title));host.append(form);return form;}
   function addInput(form,labelText,options={}){const label=el("label","",labelText),input=document.createElement(options.multiline?"textarea":"input");if(options.type)input.type=options.type;if(options.placeholder)input.placeholder=options.placeholder;if(options.maxLength)input.maxLength=options.maxLength;if(options.required)input.required=true;if(options.min)input.min=options.min;label.append(input);form.append(label);return input;}
-  async function loadPolls(canInteract){
-    const panel=$("communityPollsPanel"),host=panel?.querySelector(".orkut-box-content");if(!host)return;
-    host.replaceChildren();addPanelHeading(host,"Enquetes da comunidade","Crie votações e acompanhe os resultados. Cada participante pode alterar o próprio voto enquanto a enquete estiver aberta.");
-    if(canInteract){
-      const form=makeForm(host,"Criar enquete"),question=addInput(form,"Pergunta",{placeholder:"O que a comunidade deve decidir?",maxLength:300,required:true}),optionsHost=el("div","community-feature-options"),end=addInput(form,"Encerrar em (opcional)",{type:"datetime-local"});
-      const addOption=action("Adicionar opção",()=>{if(optionsHost.children.length>=20)return;const input=document.createElement("input");input.type="text";input.maxLength=100;input.placeholder="Opção "+(optionsHost.children.length+1);input.required=true;optionsHost.append(input);});
-      for(let i=0;i<2;i++){const input=document.createElement("input");input.type="text";input.maxLength=100;input.placeholder="Opção "+(i+1);input.required=true;optionsHost.append(input);}
-      const actions=el("div","community-feature-form-actions"),submit=el("button","primary-button","Publicar enquete"),feedbackNode=el("p","community-feature-feedback");submit.type="submit";actions.append(addOption,submit);form.append(optionsHost,actions,feedbackNode);
-      form.addEventListener("submit",async event=>{event.preventDefault();const values=[...optionsHost.querySelectorAll("input")].map(input=>input.value.trim()).filter(Boolean);submit.disabled=true;try{await api("/api/communities/"+encodeURIComponent(id)+"/polls",{method:"POST",body:JSON.stringify({question:question.value,options:values,endsAt:end.value?new Date(end.value).toISOString():null})});await loadPolls(canInteract);}catch(error){feedback(form,error.message);submit.disabled=false;}});
-    }
-    const list=el("div","community-feature-stack");host.append(list);
-    try{
-      const result=await api("/api/communities/"+encodeURIComponent(id)+"/polls");
-      if(!result.polls?.length)return empty(list,"Ainda não existem enquetes nesta comunidade.");
-      result.polls.forEach(poll=>{
-        const card=el("article","community-feature-card"),counts=Array.isArray(poll.vote_counts)?poll.vote_counts:[];
-        const total=counts.reduce((sum,item)=>sum+Number(item.votes||0),0),closed=poll.ends_at&&new Date(poll.ends_at)<=new Date();
-        card.append(el("h3","",poll.question),el("p","community-feature-meta",(poll.author_name||poll.username||"Membro")+" · "+dateLabel(poll.created_at)+(poll.ends_at?" · "+(closed?"encerrada":"até "+dateLabel(poll.ends_at)):"")));
-        const choices=el("div","community-feature-options");
-        (Array.isArray(poll.options)?poll.options:[]).forEach((option,index)=>{
-          const count=Number(counts.find(item=>Number(item.option_index)===index)?.votes||0),percent=total?Math.round(count/total*100):0;
-          const choice=action(option,async()=>{if(!canInteract||closed)return;choice.disabled=true;try{await api("/api/communities/"+encodeURIComponent(id)+"/polls/"+encodeURIComponent(poll.id)+"/vote",{method:"POST",body:JSON.stringify({optionIndex:index})});await loadPolls(canInteract);}catch(error){choice.title=error.message;choice.disabled=false;}});
-          choice.classList.add("community-feature-option");choice.setAttribute("aria-pressed",String(poll.my_vote!==null&&poll.my_vote!==undefined&&Number(poll.my_vote)===index));choice.append(el("small","",count+" voto(s) · "+percent+"%"));
-          const bar=el("div","community-feature-progress"),fill=el("span");fill.style.width=percent+"%";bar.append(fill);choice.append(bar);choice.disabled=!canInteract||!!closed;choices.append(choice);
-        });
-        card.append(choices,el("p","community-feature-meta",total+" voto(s) no total"));list.append(card);
-      });
-    }catch(error){empty(list,error.message);}
-  }
   async function loadEvents(canInteract,ownerId,userId){
     const panel=$("communityEventsPanel"),host=panel?.querySelector(".orkut-box-content");if(!host)return;
     host.replaceChildren();addPanelHeading(host,"Eventos da comunidade","Organize encontros, sessões e atividades com os participantes.");
@@ -90,9 +61,9 @@
     try{
       const [me,info]=await Promise.all([api("/api/auth/me"),api("/api/communities/"+encodeURIComponent(id))]);
       const community=info.community||{},userId=me.user?.id||null,canInteract=!!(community.is_member||community.is_owner);
-      await Promise.all([loadPolls(canInteract),loadEvents(canInteract,community.owner_id,userId),loadTestimonials(canInteract)]);
+      await Promise.all([loadEvents(canInteract,community.owner_id,userId),loadTestimonials(canInteract)]);
     }catch(error){
-      ["communityPollsPanel","communityEventsPanel","communityTestimonialsPanel"].forEach(id=>{const host=$(id)?.querySelector(".orkut-box-content");if(host)empty(host,error.message);});
+      ["communityEventsPanel","communityTestimonialsPanel"].forEach(id=>{const host=$(id)?.querySelector(".orkut-box-content");if(host)empty(host,error.message);});
     }
   }
   init();

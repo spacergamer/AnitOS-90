@@ -528,7 +528,8 @@ function resolveApiBodyLimit(req) {
   const method = String(req.method || "GET").toUpperCase();
   if (method === "POST" && route === "/communities") return "15mb";
   if (method === "POST" && route === "/auth/profile") return "2mb";
-  if (["POST", "PATCH"].includes(method) && route.startsWith("/posts")) return "1mb";
+  if (method === "POST" && route === "/posts") return "6mb";
+  if (method === "PATCH" && route.startsWith("/posts")) return "1mb";
   if (method === "PATCH" && /^\/campaigns\/[^/]+$/.test(route)) return "2mb";
   if (method === "POST" && /^\/campaigns\/[^/]+\/characters$/.test(route)) return "512kb";
   return "256kb";
@@ -2474,9 +2475,16 @@ function registerAuthRoutes(app, express, db) {
           (SELECT count(*)::int FROM anitos_post_reactions x WHERE x.post_id=p.id) AS reaction_count,
            coalesce((SELECT json_agg(json_build_object('reaction',g.reaction,'count',g.total) ORDER BY g.reaction) FROM (SELECT reaction,count(*)::int AS total FROM anitos_post_reactions WHERE post_id=p.id GROUP BY reaction) g),'[]'::json) AS reaction_summary,
            (SELECT x.reaction FROM anitos_post_reactions x WHERE x.post_id=p.id AND x.user_id=$1) AS user_reaction,
-          EXISTS(SELECT 1 FROM anitos_post_reactions x WHERE x.post_id=p.id AND x.user_id=$1) AS reacted
+          EXISTS(SELECT 1 FROM anitos_post_reactions x WHERE x.post_id=p.id AND x.user_id=$1) AS reacted,
+          CASE WHEN cp.id IS NULL THEN NULL ELSE json_build_object(
+            'id',cp.id,'question',cp.question,'question_image',cp.question_image,'options',cp.options,'ends_at',cp.ends_at,
+            'can_vote',(c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members voter WHERE voter.community_id=c.id AND voter.user_id=$1)),
+            'my_vote',(SELECT option_index FROM anitos_community_poll_votes v WHERE v.poll_id=cp.id AND v.user_id=$1),
+            'vote_counts',COALESCE((SELECT json_agg(json_build_object('option_index',counts.option_index,'votes',counts.votes) ORDER BY counts.option_index) FROM (SELECT option_index,count(*)::int AS votes FROM anitos_community_poll_votes WHERE poll_id=cp.id GROUP BY option_index) counts),'[]'::json)
+          ) END AS poll
          FROM anitos_posts p JOIN anitos_users u ON u.id=p.user_id
          LEFT JOIN anitos_communities c ON c.id=p.community_id
+         LEFT JOIN anitos_community_polls cp ON cp.post_id=p.id
          WHERE ${postFilter}
            AND (u.moderation_status='active' OR (u.moderation_status='suspended' AND u.suspended_until IS NOT NULL AND u.suspended_until<=now()))
            AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$1 AND f.user_id_2=p.user_id) OR (f.user_id_2=$1 AND f.user_id_1=p.user_id)))
@@ -2491,30 +2499,77 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.post("/api/posts", requireAuth, limitPostCreation(db), async (req, res) => {
-    if (!hasOnlyKeys(req.body, ["subject", "content", "visibility", "communityId"]) || typeof req.body.content !== "string" || (req.body.subject !== undefined && (typeof req.body.subject !== "string" || req.body.subject.length > 50)) || (req.body.visibility !== undefined && !["public", "private"].includes(req.body.visibility)) || (req.body.communityId !== undefined && (typeof req.body.communityId !== "string" || req.body.communityId.length > 100))) return sendError(res, 400, "Os campos enviados para a publicação são inválidos.");
-    const subject = typeof req.body?.subject === "string" ? req.body.subject.trim().slice(0,50) : "";
-    const rawContent = typeof req.body?.content === "string" ? req.body.content.trim() : "";
-    const content = sanitizeProfileBiography(rawContent).trim();
-    const visibleText = getPostVisibleText(content);
-    if (!visibleText && !/<(img|audio|iframe)\b/i.test(content)) return sendError(res, 400, "Escreva algo ou adicione uma mídia antes de postar.");
-    if (Array.from(visibleText).length > 500) return sendError(res, 400, "A publicação deve ter no máximo 500 caracteres.");
-    const visibility = req.body?.visibility === "private" ? "private" : "public";
-    const communityId=typeof req.body?.communityId==="string"?req.body.communityId.trim():"";
-    try {
+    if (!hasOnlyKeys(req.body, ["subject", "content", "visibility", "communityId", "postType", "poll"]) ||
+      (req.body.subject !== undefined && (typeof req.body.subject !== "string" || req.body.subject.length > 50)) ||
+      (req.body.visibility !== undefined && !["public", "private"].includes(req.body.visibility)) ||
+      (req.body.communityId !== undefined && (typeof req.body.communityId !== "string" || req.body.communityId.length > 100)) ||
+      (req.body.postType !== undefined && !["text", "poll"].includes(req.body.postType))) {
+      return sendError(res, 400, "Os campos enviados para a publicação são inválidos.");
+    }
+    const postType=req.body.postType==="poll"?"poll":"text";
+    const subject=typeof req.body.subject==="string"?req.body.subject.trim().slice(0,50):"";
+    const communityId=typeof req.body.communityId==="string"?req.body.communityId.trim():"";
+    const visibility=req.body.visibility==="private"?"private":"public";
+    let content="";
+    let pollData=null;
+    if(postType==="poll"){
+      if(!communityId)return sendError(res,400,"Enquetes precisam pertencer a uma comunidade.");
+      if(!isPlainObject(req.body.poll)||!hasOnlyKeys(req.body.poll,["question","questionImage","options","endsAt"]))return sendError(res,400,"Os dados da enquete são inválidos.");
+      const question=typeof req.body.poll.question==="string"?req.body.poll.question.trim():"";
+      const imageIsValid=value=>value===undefined||value===null||value===""||(typeof value==="string"&&value.length<=220000&&/^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(value));
+      const questionImage=req.body.poll.questionImage||null;
+      const rawOptions=Array.isArray(req.body.poll.options)?req.body.poll.options:[];
+      const options=rawOptions.map(option=>isPlainObject(option)&&hasOnlyKeys(option,["text","image"])?{text:typeof option.text==="string"?option.text.trim():"",image:option.image||null}:null);
+      if(question.length<3||question.length>300||!imageIsValid(questionImage)||options.length<2||options.length>20||
+        options.some(option=>!option||option.text.length<1||option.text.length>100||!imageIsValid(option.image))||
+        new Set(options.map(option=>option.text.toLocaleLowerCase("pt-BR"))).size!==options.length) {
+        return sendError(res,400,"Informe uma pergunta e de 2 a 20 opções diferentes e válidas. Cada imagem deve ter até 150 KB.");
+      }
+      let endsAt=null;
+      if(req.body.poll.endsAt!==undefined&&req.body.poll.endsAt!==null&&req.body.poll.endsAt!==""){
+        const parsed=new Date(req.body.poll.endsAt);
+        if(Number.isNaN(parsed.getTime())||parsed.getTime()<=Date.now())return sendError(res,400,"O encerramento precisa ser uma data futura válida.");
+        endsAt=parsed.toISOString();
+      }
+      pollData={question,questionImage,options,endsAt};
+      content=" ";
+    }else{
+      if(req.body.poll!==undefined||typeof req.body.content!=="string")return sendError(res,400,"Os campos enviados para a publicação são inválidos.");
+      const rawContent=req.body.content.trim();
+      content=sanitizeProfileBiography(rawContent).trim();
+      const visibleText=getPostVisibleText(content);
+      if(!visibleText&&!/<(img|audio|iframe)\b/i.test(content))return sendError(res,400,"Escreva algo ou adicione uma mídia antes de postar.");
+      if(Array.from(visibleText).length>500)return sendError(res,400,"A publicação deve ter no máximo 500 caracteres.");
+    }
+    let client;
+    try{
       if(communityId){
         const access=await db.query("SELECT c.id FROM anitos_communities c WHERE c.id=$1 AND (c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2))",[communityId,req.user.id]);
         if(!access.rows[0])return sendError(res,403,"Você precisa participar da comunidade para publicar nela.");
       }
-      const id = crypto.randomUUID();
-      const result = await db.query(
+      const id=crypto.randomUUID();
+      client=await db.connect();
+      await client.query("BEGIN");
+      const postResult=await client.query(
         "INSERT INTO anitos_posts(id,user_id,subject,content,visibility,community_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,subject,content,created_at,visibility,community_id",
-        [id, req.user.id, subject, content, visibility, communityId||null]
+        [id,req.user.id,postType==="poll"?"Enquete":subject,content,visibility,communityId||null]
       );
-      res.status(201).json({post: {...result.rows[0],user_id:req.user.id,display_name:req.user.displayName,short_name:req.user.shortName,username:req.user.username,profile_photo_url:req.user.profilePhoto}});
-    } catch (err) {
-      console.error("[posts] Falha ao criar:", err.message);
-      sendError(res, 500, "Não foi possível publicar sua postagem.");
-    }
+      let poll=null;
+      if(pollData){
+        const pollId=crypto.randomUUID();
+        const result=await client.query(
+          "INSERT INTO anitos_community_polls(id,community_id,author_id,question,question_image,options,ends_at,post_id) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8) RETURNING id,question,question_image,options,ends_at,created_at",
+          [pollId,communityId,req.user.id,pollData.question,pollData.questionImage,JSON.stringify(pollData.options),pollData.endsAt,id]
+        );
+        poll=result.rows[0];
+      }
+      await client.query("COMMIT");
+      res.status(201).json({post:{...postResult.rows[0],user_id:req.user.id,display_name:req.user.displayName,short_name:req.user.shortName,username:req.user.username,profile_photo_url:req.user.profilePhoto,poll}});
+    }catch(err){
+      if(client){try{await client.query("ROLLBACK");}catch{}}
+      console.error("[posts] Falha ao criar:",err.message);
+      sendError(res,500,"Não foi possível publicar sua postagem.");
+    }finally{client?.release();}
   });
 
   app.patch("/api/posts/:id", requireAuth, async (req,res) => {
@@ -3478,23 +3533,8 @@ function registerAuthRoutes(app, express, db) {
     }catch(error){console.error("[communities] Falha ao listar enquetes:",error.message);sendError(res,500,"Não foi possível carregar as enquetes.");}
   });
 
-  app.post("/api/communities/:id/polls",requireAuth,async(req,res)=>{
-    if(!hasOnlyKeys(req.body,["question","options","endsAt"]))return sendError(res,400,"A enquete contém campos inválidos.");
-    const question=typeof req.body.question==="string"?req.body.question.trim():"";
-    const options=Array.isArray(req.body.options)?req.body.options.map(value=>typeof value==="string"?value.trim():""):[];
-    if(question.length<3||question.length>300||options.length<2||options.length>20||options.some(value=>value.length<1||value.length>100)||new Set(options.map(value=>value.toLocaleLowerCase("pt-BR"))).size!==options.length)return sendError(res,400,"Informe uma pergunta e de 2 a 20 opções diferentes.");
-    let endsAt=null;
-    if(req.body.endsAt!==undefined&&req.body.endsAt!==null&&req.body.endsAt!==""){
-      const parsed=new Date(req.body.endsAt);
-      if(Number.isNaN(parsed.getTime())||parsed.getTime()<=Date.now())return sendError(res,400,"O encerramento precisa ser uma data futura válida.");
-      endsAt=parsed.toISOString();
-    }
-    try{
-      const community=await requireCommunityMember(req,res);if(!community)return;
-      const id=crypto.randomUUID();
-      const result=await db.query("INSERT INTO anitos_community_polls(id,community_id,author_id,question,options,ends_at) VALUES($1,$2,$3,$4,$5::jsonb,$6) RETURNING id,question,options,ends_at,created_at",[id,req.params.id,req.user.id,question,JSON.stringify(options),endsAt]);
-      res.status(201).json({poll:result.rows[0]});
-    }catch(error){console.error("[communities] Falha ao criar enquete:",error.message);sendError(res,500,"Não foi possível criar a enquete.");}
+  app.post("/api/communities/:id/polls",requireAuth,async(_req,res)=>{
+    return sendError(res,410,"Agora, crie enquetes como publicações no Fórum da comunidade.");
   });
 
   app.post("/api/communities/:id/polls/:pollId/vote",requireAuth,async(req,res)=>{
@@ -3505,7 +3545,8 @@ function registerAuthRoutes(app, express, db) {
       if(!poll.rows[0])return sendError(res,404,"Enquete não encontrada.");
       if(poll.rows[0].ends_at&&new Date(poll.rows[0].ends_at)<=new Date())return sendError(res,409,"Esta enquete já foi encerrada.");
       if(req.body.optionIndex>=poll.rows[0].options.length)return sendError(res,400,"A opção selecionada não existe.");
-      await db.query("INSERT INTO anitos_community_poll_votes(poll_id,user_id,option_index) VALUES($1,$2,$3) ON CONFLICT(poll_id,user_id) DO UPDATE SET option_index=EXCLUDED.option_index,updated_at=now()",[req.params.pollId,req.user.id,req.body.optionIndex]);
+      const vote=await db.query("INSERT INTO anitos_community_poll_votes(poll_id,user_id,option_index) VALUES($1,$2,$3) ON CONFLICT(poll_id,user_id) DO NOTHING RETURNING poll_id",[req.params.pollId,req.user.id,req.body.optionIndex]);
+      if(!vote.rowCount)return sendError(res,409,"Você já registrou seu voto nesta enquete.");
       res.json({voted:true,optionIndex:req.body.optionIndex});
     }catch(error){console.error("[communities] Falha ao votar:",error.message);sendError(res,500,"Não foi possível registrar seu voto.");}
   });

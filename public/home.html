@@ -960,16 +960,40 @@ function enhancePostVideos(root){
 }
 document.addEventListener("keydown",event=>{if(event.key==="Escape"&&activeImmersiveVideo)closeImmersiveVideo();});
 document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&activeImmersiveVideo)closeImmersiveVideo();});
+function renderHomePoll(poll,communityId){
+  if(!poll)return null;
+  const card=document.createElement("section");card.className="post-poll-card";card.style.cssText="display:grid;gap:9px;margin:10px 0;padding:11px;background:#dedede;border:1px solid #999";
+  const question=document.createElement("strong");question.textContent=poll.question||"Enquete";question.style.cssText="font-size:24px;line-height:1.15;overflow-wrap:anywhere";card.append(question);
+  if(poll.question_image){const image=document.createElement("img");image.src=poll.question_image;image.alt="Imagem da pergunta";image.style.cssText="display:block;max-width:min(100%,520px);max-height:320px;object-fit:contain;border:1px solid #aaa;background:#fff";card.append(image);}
+  const counts=Array.isArray(poll.vote_counts)?poll.vote_counts:[],total=counts.reduce((sum,item)=>sum+Number(item.votes||0),0);
+  const voted=poll.my_vote!==null&&poll.my_vote!==undefined,closed=!!(poll.ends_at&&new Date(poll.ends_at)<=new Date());
+  const options=document.createElement("div");options.style.cssText="display:grid;gap:6px";
+  (Array.isArray(poll.options)?poll.options:[]).forEach((raw,index)=>{
+    const option=typeof raw==="string"?{text:raw,image:null}:raw||{text:"",image:null};
+    const count=Number(counts.find(item=>Number(item.option_index)===index)?.votes||0),percent=total?Math.round(count/total*100):0;
+    const choice=document.createElement("button");choice.type="button";choice.setAttribute("aria-pressed",String(voted&&Number(poll.my_vote)===index));choice.style.cssText="display:grid;gap:5px;width:100%;padding:7px;text-align:left;background:#f4f4f4;border:1px solid #999";
+    const label=document.createElement("span");label.textContent=option.text||("Opção "+(index+1));choice.append(label);
+    if(option.image){const image=document.createElement("img");image.src=option.image;image.alt="Imagem da opção "+(index+1);image.style.cssText="display:block;max-width:100%;max-height:180px;object-fit:contain";choice.append(image);}
+    const stat=document.createElement("small");stat.textContent=count+" voto(s) · "+percent+"%";choice.append(stat);
+    const progress=document.createElement("div");progress.style.cssText="height:8px;background:#c4c4c4;border:1px solid #999;overflow:hidden";const fill=document.createElement("span");fill.style.cssText="display:block;height:100%;width:"+percent+"%;background:#008080";progress.append(fill);choice.append(progress);
+    choice.disabled=closed||voted||!communityId||poll.can_vote===false;
+    choice.addEventListener("click",async()=>{choice.disabled=true;try{await api("/api/communities/"+encodeURIComponent(communityId)+"/polls/"+encodeURIComponent(poll.id)+"/vote",{method:"POST",body:JSON.stringify({optionIndex:index})});await loadPosts();}catch(error){choice.title=error.message;choice.disabled=false;}});
+    options.append(choice);
+  });
+  card.append(options);
+  const meta=document.createElement("small");meta.style.color="#555";meta.textContent=total+" voto(s) no total"+(closed?" · encerrada":poll.ends_at?" · até "+new Date(poll.ends_at).toLocaleString("pt-BR"):"")+(voted?" · voto registrado":"");card.append(meta);
+  return card;
+}
 function renderPosts(posts,ownOnly=false){
   const feed=$(ownOnly?"postFeed":"homePostFeed");if(!feed)return;feed.replaceChildren();
   if(!Array.isArray(posts)||!posts.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent=ownOnly?"Você ainda não publicou nada.":"Ainda não há postagens. Seja o primeiro a publicar!";feed.append(empty);return;}
   posts.forEach(post=>{
     const card=document.createElement("article");card.className="post-card";card.dataset.postId=post.id;card.dataset.subject=post.subject||"";
     const titlebar=document.createElement("div");titlebar.className="post-card-titlebar";
-    const title=document.createElement("span");title.className="post-card-title";title.textContent=post.subject||"Publicação";
+    const title=document.createElement("span");title.className="post-card-title";title.textContent=post.poll?"Enquete":post.subject||"Publicação";
     const controls=document.createElement("div");controls.className="post-card-controls";
     const makeControl=(label,action,titleText)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.action=action;b.title=titleText;b.setAttribute("aria-label",titleText);controls.append(b);return b;};
-    if(post.user_id===currentUser?.id)makeControl("−","edit","Editar postagem");
+    if(post.user_id===currentUser?.id&&!post.poll)makeControl("−","edit","Editar postagem");
     makeControl("+","expand","Expandir ou recolher respostas");
     if(post.user_id===currentUser?.id)makeControl("×","delete","Excluir postagem");
     titlebar.append(title,controls);
@@ -984,7 +1008,7 @@ function renderPosts(posts,ownOnly=false){
     identity.append(author,time);
     if(post.community_id&&post.community_name){const community=document.createElement("a");community.className="post-card-community";community.href="/community/"+encodeURIComponent(post.community_id);community.textContent="em "+post.community_name;identity.append(community);}
     head.append(avatar,identity);
-    const content=document.createElement("div");content.className="post-card-content";content.innerHTML=post.content||"";
+    const content=document.createElement("div");content.className="post-card-content";content.innerHTML=post.poll?"":post.content||"";if(post.poll)content.hidden=true;
     const reactionBar=document.createElement("div");reactionBar.className="post-reaction-bar";
      (post.reaction_summary||[]).forEach(item=>{const entry=document.createElement("span");entry.className="post-reaction-item";const image=makeAnitopeEmoji(item.reaction);image.alt=item.reaction;const count=document.createElement("span");count.textContent=String(item.count);entry.append(image,count);reactionBar.append(entry);});
      const actions=document.createElement("div");actions.className="post-card-actions";
@@ -993,7 +1017,7 @@ function renderPosts(posts,ownOnly=false){
      const react=document.createElement("button");react.type="button";react.dataset.action="react";react.textContent="Reagir";
      actions.append(reply,ownReaction,react);
     if(content.querySelector("video, iframe[src*='youtube-nocookie.com/embed/']")){const immersive=document.createElement("button");immersive.type="button";immersive.className="post-immersive-action";immersive.textContent="Modo imersão";immersive.addEventListener("click",()=>{const wrapper=content.querySelector(".post-media-align");if(wrapper)openImmersiveVideo(wrapper);});actions.append(immersive);}
-    body.append(head,content);if(reactionBar.childElementCount)body.append(reactionBar);body.append(actions);card.append(titlebar,body);feed.append(card);enhancePostVideos(content);
+    body.append(head,content);if(post.poll){const pollCard=renderHomePoll(post.poll,post.community_id);if(pollCard)body.append(pollCard);}if(reactionBar.childElementCount)body.append(reactionBar);body.append(actions);card.append(titlebar,body);feed.append(card);enhancePostVideos(content);
   });
 }
 const POST_REACTIONS=["smile","heart","LMAO","wub","cool","cry","shocked","wassat","VERY-ANGRY"];
