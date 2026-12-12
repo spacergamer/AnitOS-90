@@ -567,7 +567,6 @@ button:disabled{opacity:.6;cursor:wait}
             <button class="profile-menu-item" type="button" id="openProfileEditor">editar perfil</button>
           </div>
           <div class="profile-menu-section">
-            <button class="profile-menu-item active" type="button" id="profileHomeButton">perfil</button>
             <button class="profile-menu-item" type="button" data-panel-nav="postagens">postagens</button>
             <button class="profile-menu-item" type="button" data-panel-nav="depoimentos">depoimentos</button>
             <a class="profile-menu-item" href="/campaigns">campanhas</a>
@@ -1158,7 +1157,6 @@ async function loadPublicProfilePage(username){
   document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=true);
   $("aboutView").hidden=false;
   $("summaryPanel").hidden=true;$("requestsStack").hidden=true;$("postComposerOpen").hidden=true;$("postFeedback").hidden=true;$("homePostFeed").hidden=true;$("postFeed").hidden=true;$("ownPostsPanel").hidden=true;$("editProfilePanel").hidden=true;
-  $("profileHomeButton").classList.add("active");
   $("navHomeTab").classList.remove("active");$("navProfileTab").classList.add("active");
   history.replaceState(null,"","/profiles/"+encodeURIComponent(p.username));
   renderAboutMe();
@@ -1334,7 +1332,6 @@ function showDashboardView(view){
   $("dashboardGrid").classList.toggle("home-mode",home);
   $("dashboardGrid").classList.toggle("friends-mode",friends);
   $("dashboardGrid").classList.toggle("profile-mode",profile);
-  $("profileHomeButton").classList.toggle("active",profile);
   $("openProfileEditor").classList.toggle("active",editing);
   document.querySelector('[data-panel-nav="postagens"]')?.classList.toggle("active",posts);
   $("navHomeTab").classList.toggle("active",home);
@@ -1344,7 +1341,6 @@ function showDashboardView(view){
   if(!friends&&!profile&&!posts&&!editing)history.replaceState(null,"","/home");
   if(posts)loadPosts(true);
 }
-$("profileHomeButton").addEventListener("click",()=>{window.location.assign("/profiles");});
 $("navHomeTab").addEventListener("click",event=>{event.preventDefault();showDashboardView("home");renderDemoFriends();loadOwnCampaigns();});
 
 window.addEventListener("pageshow",event=>{
