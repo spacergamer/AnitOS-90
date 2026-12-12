@@ -59,7 +59,7 @@ for (const page of mobilePages) {
   assert.ok(!html.includes(".mobile-app-nav::after{"), page + " mobile dock must not create a competing local CRT layer");
   const campaignsLink = mobileNav.split('<a href="/campaigns"')[1]?.split("</a>")[0] || "";
   assert.equal((campaignsLink.match(/<circle/g) || []).length, 5, page + " campaigns must use a five-pip dice icon");
-  assert.ok(html.includes("@media(max-width:760px){.site-footer{display:none!important}}"), page + " institutional footer must be hidden on mobile");
+  assert.match(html, /@media\(max-width:760px\)\{[^]*?\.site-footer\{display:none!important\}/, page + " institutional footer must be hidden on mobile");
 }
 
 const home = fs.readFileSync("public/home.html", "utf8");
