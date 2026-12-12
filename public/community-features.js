@@ -25,7 +25,7 @@
       const addOption=action("Adicionar opção",()=>{if(optionsHost.children.length>=20)return;const input=document.createElement("input");input.type="text";input.maxLength=100;input.placeholder="Opção "+(optionsHost.children.length+1);input.required=true;optionsHost.append(input);});
       for(let i=0;i<2;i++){const input=document.createElement("input");input.type="text";input.maxLength=100;input.placeholder="Opção "+(i+1);input.required=true;optionsHost.append(input);}
       const actions=el("div","community-feature-form-actions"),submit=el("button","primary-button","Publicar enquete"),feedbackNode=el("p","community-feature-feedback");submit.type="submit";actions.append(addOption,submit);form.append(optionsHost,actions,feedbackNode);
-      form.addEventListener("submit",async event=>{event.preventDefault();const values=[...optionsHost.querySelectorAll("input")].map(input=>input.value.trim()).filter(Boolean);submit.disabled=true;try{await api("/api/communities/"+encodeURIComponent(id)+"/polls",{method:"POST",body:JSON.stringify({question:question.value,options:values,endsAt:end.value||null})});await loadPolls(canInteract);}catch(error){feedback(form,error.message);submit.disabled=false;}});
+      form.addEventListener("submit",async event=>{event.preventDefault();const values=[...optionsHost.querySelectorAll("input")].map(input=>input.value.trim()).filter(Boolean);submit.disabled=true;try{await api("/api/communities/"+encodeURIComponent(id)+"/polls",{method:"POST",body:JSON.stringify({question:question.value,options:values,endsAt:end.value?new Date(end.value).toISOString():null})});await loadPolls(canInteract);}catch(error){feedback(form,error.message);submit.disabled=false;}});
     }
     const list=el("div","community-feature-stack");host.append(list);
     try{
@@ -52,7 +52,7 @@
     if(canInteract){
       const form=makeForm(host,"Criar evento"),title=addInput(form,"Nome do evento",{placeholder:"Ex.: Encontro da comunidade",maxLength:120,required:true}),when=addInput(form,"Data e horário",{type:"datetime-local",required:true}),place=addInput(form,"Local ou plataforma",{placeholder:"Opcional",maxLength:180}),description=addInput(form,"Descrição",{multiline:true,placeholder:"Informações sobre o evento",maxLength:2000});
       const submit=el("button","primary-button","Criar evento"),feedbackNode=el("p","community-feature-feedback");submit.type="submit";form.append(submit,feedbackNode);
-      form.addEventListener("submit",async event=>{event.preventDefault();submit.disabled=true;try{await api("/api/communities/"+encodeURIComponent(id)+"/events",{method:"POST",body:JSON.stringify({title:title.value,startsAt:when.value,location:place.value,description:description.value})});await loadEvents(canInteract,ownerId,userId);}catch(error){feedback(form,error.message);submit.disabled=false;}});
+      form.addEventListener("submit",async event=>{event.preventDefault();submit.disabled=true;try{await api("/api/communities/"+encodeURIComponent(id)+"/events",{method:"POST",body:JSON.stringify({title:title.value,startsAt:new Date(when.value).toISOString(),location:place.value,description:description.value})});await loadEvents(canInteract,ownerId,userId);}catch(error){feedback(form,error.message);submit.disabled=false;}});
     }
     const list=el("div","community-feature-stack");host.append(list);
     try{
