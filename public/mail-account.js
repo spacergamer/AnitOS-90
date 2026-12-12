@@ -353,13 +353,23 @@
   }
   async function initialize(user) {
     if (state.initialized) {
-      if (user && state.user?.id !== user.id) {
-        state.user = user;
-        state.authenticated = true;
-      }
-      if (state.authenticated) {
+      try {
+        if (!state.authenticated) {
+          const session = await api("/api/auth/me");
+          state.user = session.user || user || null;
+          if (!state.user?.id) throw new Error("A sessão autenticada não retornou um usuário válido.");
+          state.authenticated = true;
+          const isDev = Boolean(state.user.dev);
+          ["mailPrivateComposer", "mailDevComposer"].forEach(id => { const composer = $(id); if (composer) composer.hidden = !isDev; });
+          ["sent", "send"].forEach(folder => {
+            const tab = $("mailMainTabs")?.querySelector('[data-mail-folder="' + folder + '"]');
+            if (tab) tab.hidden = !isDev;
+          });
+        }
         if (state.activeFolder === "site") await loadUpdates(true);
         else if (state.activeFolder === "account") await loadInbox(true);
+      } catch (error) {
+        setMessage("mailSiteUpdates", "Não foi possível validar sua sessão: " + error.message, "error", () => initialize());
       }
       return;
     }
