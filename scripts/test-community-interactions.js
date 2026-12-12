@@ -33,6 +33,8 @@ assert.match(ui, /\/polls/);
 assert.match(ui, /\/events/);
 assert.match(ui, /\/testimonials/);
 assert.ok(ui.includes("new Date(when.value).toISOString()"));
+assert.ok(ui.includes("poll.my_vote!==null&&poll.my_vote!==undefined"), "an uncast poll must not visually preselect its first option");
+assert.ok(ui.includes("new Date(end.value).toISOString()"), "poll deadlines must preserve the browser local time zone");
 assert.ok(page.includes("community-refresh.css"));
 assert.ok(page.includes("community-features.js"));
 assert.ok(css.includes("@media(max-width:650px)"));
