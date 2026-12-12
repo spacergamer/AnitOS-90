@@ -55,7 +55,8 @@ for (const page of mobilePages) {
   assert.equal((mobileNav.match(/<a\s/g) || []).length, 6, page + " must show six mobile footer links");
   const mobileOrder = [...mobileNav.matchAll(/<a href="([^"]+)"/g)].map(match => match[1]);
   assert.deepEqual(mobileOrder, ["/home", "/campaigns", "/mailbox", "/friends", "/community", "/profiles"], page + " must preserve the requested mobile navigation order");
-  assert.ok(html.includes(".mobile-app-nav{z-index:10000!important}"), page + " mobile dock must sit below the CRT scanline overlay");
+  assert.ok(html.includes(".mobile-app-nav{z-index:10020!important;isolation:isolate}"), page + " mobile dock must preserve its original stacking level");
+  assert.ok(html.includes(".mobile-app-nav::after{content:\"\";position:absolute;inset:0;z-index:2;pointer-events:none;"), page + " mobile dock must have its own CRT scanlines");
   const campaignsLink = mobileNav.split('<a href="/campaigns"')[1]?.split("</a>")[0] || "";
   assert.equal((campaignsLink.match(/<circle/g) || []).length, 5, page + " campaigns must use a five-pip dice icon");
 }
