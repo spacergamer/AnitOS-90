@@ -354,6 +354,12 @@ button:disabled{opacity:.6;cursor:wait}
   #openProfileEditor{display:block;width:100%;padding:5px 9px;text-align:left;background:#e5e5e5;border:1px solid #999;color:var(--blue);font:20px 'VT323',monospace;cursor:pointer}
 }
 
+
+/* Campaigns panel preview: keep at most two columns by two rows on mobile. */
+@media(max-width:760px){
+  #campaignsPanel .campaign-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #campaignsPanel .campaign-list>.campaign-item:nth-child(n+5){display:none}
+}
 </style>
 <style>
 .mobile-header-actions,.mobile-app-nav{display:none!important}
