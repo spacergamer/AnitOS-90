@@ -48,6 +48,10 @@ assert.ok(!page.includes('data-community-anchor="polls"'), "polls must not remai
 assert.ok(social.includes('postType:"poll"'), "the community composer must expose polls as a post type");
 assert.ok(social.includes("renderCommunityPoll"), "community forum must render poll cards");
 assert.ok(home.includes("renderHomePoll"), "the main feed must render poll cards");
+assert.ok(social.includes('typeof raw==="string"?{text:raw,image:null}:raw'), "legacy string options must remain readable in the forum");
+assert.ok(home.includes('typeof raw==="string"?{text:raw,image:null}:raw'), "legacy string options must remain readable in the home feed");
+assert.ok(!pollMigration.includes("DELETE FROM anitos_community_poll_votes"), "legacy votes must be preserved during conversion");
+
 assert.ok(pollMigration.includes("ADD COLUMN IF NOT EXISTS post_id text"));
 assert.ok(pollMigration.includes("ADD COLUMN IF NOT EXISTS question_image text"));
 assert.ok(pollMigration.includes("UPDATE anitos_community_polls p"));
