@@ -56,8 +56,11 @@ code{font-family:inherit}
 @media(max-width:760px){main{padding:0 10px 14px}.site-tab{min-width:0;flex:1 1 30%;padding:6px 5px}.site-nav-right{margin-left:0}.site-search-input{width:100%;min-width:100%}.site-header{gap:6px}.brand-title-logo{max-width:220px}.about-content .orkut-box-content{padding:10px}}
 @media(max-width:460px){.brand-logo{width:34px;height:34px;flex-basis:34px}.brand-title-logo{height:24px;max-width:190px}.brand-subtitle{font-size:15px}.mobile-header-actions{gap:2px}.site-nav{gap:3px;padding:5px}.site-tab{font-size:19px;flex:1 1 42%}}
 
-/* CRT scanlines must remain visible over the fixed mobile dock. */
-.mobile-app-nav{z-index:10000!important}
+
+/* Keep the dock above page overlays; reproduce CRT locally without replacing its icons. */
+.mobile-app-nav{z-index:10020!important;isolation:isolate}
+.mobile-app-nav a{position:relative;z-index:1}
+.mobile-app-nav::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:repeating-linear-gradient(to bottom,transparent 0,transparent 1px,rgba(0,0,0,.14) 1px,rgba(0,0,0,.14) 2px)}
 </style>
 </head>
 <body>
