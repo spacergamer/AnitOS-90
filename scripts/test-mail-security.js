@@ -76,7 +76,7 @@ assert.match(auth,/\? req\.user\.dev[\s\S]*?DELETE FROM anitos_reports WHERE id=
 assert.doesNotMatch(frontend,/\/api\/auth\/password\/change|\/api\/mail\/account/);
 console.log("CORREIO inbox checks passed.");
 
-assert.match(mail,/mail-account\.js\?v=20261211-rebuild11/);
+assert.match(mail,/mail-account\.js\?v=20261211-rebuild12/);
 assert.match(mail,/showDashboardView\("mail"\);window\.reloadMailSiteUpdates\?\.\(\)/);
 
 assert.match(frontend,/updateRevision: 0/);
@@ -85,8 +85,9 @@ assert.ok(frontend.includes("if (request !== state.updateRequest || revision !==
 assert.ok(frontend.includes("function selectFolder(folder, skipUpdateLoad = false)"));
 
 assert.match(frontend,/selectFolder\("site", true\)/);
+assert.match(frontend,/Always hydrate the updates feed after authentication[\\s\\S]*?await loadUpdates\\(true\\)/);
 
 assert.match(frontend,/updateRequest: 0/);
 assert.match(frontend,/await ensureAuthenticated\(\)[\s\S]*?Não foi possível validar sua sessão/);
-assert.match(frontend,/if \(folder === "site" && !skipUpdateLoad && state\.authenticated\) loadUpdates\(\)/);
+assert.match(frontend,/if \(folder === "site" && !skipUpdateLoad\) void loadUpdates\(true\)/);
 assert.match(frontend,/\$\("mailSiteUpdates"\)\?\.addEventListener\("click"/);
