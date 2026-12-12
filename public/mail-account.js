@@ -22,8 +22,16 @@
     return item;
   };
   const api = (url, options = {}) => {
-    if (typeof window.api !== "function") throw new Error("O serviço do Correio ainda não foi inicializado.");
-    return window.api(url, { cache: "no-store", ...options });
+    const request = { credentials: "same-origin", cache: "no-store", ...options };
+    request.headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+    const response = await fetch(url, request);
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(payload.error || "Falha ao consultar o Correio (HTTP " + response.status + ").");
+      error.status = response.status;
+      throw error;
+    }
+    return payload;
   };
   const setMessage = (id, message, kind = "") => {
     const host = $(id);
@@ -336,17 +344,23 @@
     });
 
   }
-  async function initialize() {
-    if (state.initialized) return;
+  async function initialize(user) {
+    if (state.initialized) {
+      if (user && state.user?.id !== user.id) {
+        state.user = user;
+        state.authenticated = true;
+        renderUpdates();
+      }
+      return;
+    }
     state.initialized = true;
     setupTabs();
     setupBulkActions();
     setupComposers();
     try {
-      const session = await api("/api/auth/me");
-      state.user = session.user || null;
+      state.user = user || window.__anitosAuthenticatedUser || window.currentUser || null;
+      if (!state.user?.id) throw new Error("A sessão autenticada ainda não foi disponibilizada pela página.");
       state.authenticated = true;
-      window.currentUser = state.user;
       const isDev = Boolean(state.user?.dev);
       ["mailPrivateComposer", "mailDevComposer"].forEach(id => { const composer = $(id); if (composer) composer.hidden = !isDev; });
       ["sent", "send"].forEach(folder => { const tab = $("mailMainTabs")?.querySelector('[data-mail-folder="' + folder + '"]'); if (tab) tab.hidden = !isDev; });
@@ -362,6 +376,7 @@
       setMessage("mailSiteUpdates", "Entre novamente para consultar as atualizações: " + error.message, "error");
     }
   }
+  window.initializeMail = initialize;
   window.reloadMailSiteUpdates = () => loadUpdates(true);
   window.showPublishedMailUpdate = update => {
     if (!update || typeof update.id !== "string") return false;
@@ -374,6 +389,9 @@
   };
   window.addEventListener("focus", () => { if (!document.hidden) loadInbox(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) loadInbox(); });
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initialize, { once: true });
-  else initialize();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => initialize(window.__anitosAuthenticatedUser), { once: true });
+  } else {
+    initialize(window.__anitosAuthenticatedUser);
+  }
 })();
