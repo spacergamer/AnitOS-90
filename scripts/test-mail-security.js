@@ -80,9 +80,9 @@ assert.match(mail,/mail-account\.js\?v=20261211-rebuild8/);
 assert.match(mail,/showDashboardView\("mail"\);window\.reloadMailSiteUpdates\?\.\(\)/);
 
 assert.match(frontend,/updateRevision: 0/);
-assert.match(frontend,/const revision = state\\.updateRevision/);
-assert.match(frontend,/if \\(revision !== state\\.updateRevision\\) return/);
-assert.match(frontend,/function selectFolder\\(folder, skipUpdateLoad = false\\)/);
+assert.ok(frontend.includes("const revision = state.updateRevision"));
+assert.ok(frontend.includes("if (revision !== state.updateRevision) return"));
+assert.ok(frontend.includes("function selectFolder(folder, skipUpdateLoad = false)"));
 assert.match(frontend,/selectFolder\\("site", true\\)/);
 
 assert.match(frontend,/selectFolder\("site", true\)/);
