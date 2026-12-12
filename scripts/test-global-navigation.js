@@ -71,6 +71,14 @@ assert.match(profilePage, /\.profile-name-section\{display:grid;min-width:0;gap:
 assert.match(profilePage, /\.profile-display-name\{font:27px\/1\.05 'VT323',monospace/, "Mobile profile name must use the site's VT323 typography");
 assert.match(profilePage, /#openProfileEditor\{display:block;width:100%;padding:5px 9px;text-align:left;background:#e5e5e5;border:1px solid #999;color:var\(--blue\);font:20px 'VT323',monospace/, "Edit profile action must use the existing AnitOS menu button style");
 assert.ok(!profilePage.includes("profile-card-stats") && !profilePage.includes("profileCardMeta"), "Do not introduce a separate modern stats card into the AnitOS profile panel");
+assert.match(profilePage, /\.about-view\{display:contents\}/, "Mobile profile subsections must participate in the main grid for ordering");
+assert.match(profilePage, /#bannerPanel\{order:1\}/, "Mobile profile order must begin with Bandeira");
+assert.match(profilePage, /\.profile-sidebar>\.profile-panel\{order:2\}/, "Mobile profile order must place Perfil second");
+assert.match(profilePage, /\.about-view>section:nth-child\(2\)\{order:3\}/, "Mobile profile order must place Biografia third");
+assert.match(profilePage, /\.about-view>section:nth-child\(1\)\{order:4\}/, "Mobile profile order must place Sobre mim fourth");
+assert.match(profilePage, /#friendsPanel\{order:5\}/, "Mobile profile order must place Amigos fifth");
+assert.match(profilePage, /#campaignsPanel\{order:6\}/, "Mobile profile order must place Campanhas sixth");
+assert.match(profilePage, /#scraps\{order:7\}/, "Mobile profile order must place Depoimentos last");
 const home = fs.readFileSync("public/home.html", "utf8");
 assert.ok(home.includes("body::before{z-index:10005"), "Home global CRT overlay must remain above the mobile dock");
 assert.match(home, /<a class="profile-menu-item" href="\/profiles" id="profileHomeButton">perfil<\/a>/, "Home Atalhos panel must retain Profile on desktop");
