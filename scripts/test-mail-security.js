@@ -26,7 +26,7 @@ assert.match(frontend,/const api = async \(url, options = \{\}\) =>/);
 assert.match(frontend,/credentials: "same-origin", cache: "no-store"/);
 assert.match(frontend,/typeof update === "object" && update\.id !== undefined/);
 assert.match(frontend,/window\.showPublishedMailUpdate = update =>/);
-assert.match(frontend,/if \(folder === "site" && !skipUpdateLoad && state\.authenticated\) loadUpdates\(\)/);
+assert.match(frontend,/if \(folder === "site" && !skipUpdateLoad\) void loadUpdates\(true\)/);
 assert.match(frontend,/selectFolder\(requested === "site" \? "site" : "account"\)/);
 assert.doesNotMatch(frontend,/button\.dataset\.mailFolder==="site"\)loadSiteUpdates\(\)/);
 assert.match(auth,/app\.get\("\/api\/mail\/updates",\s*requireAuth/);
