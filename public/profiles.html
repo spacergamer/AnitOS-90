@@ -400,6 +400,13 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
   #campaignsPanel{order:6}
   #scraps{order:7}
 }
+
+/* Friends panel preview: 2 columns x 6 rows on desktop, 2 x 2 on mobile. */
+#friendList.friend-list-grid>.friend-list-card:nth-child(n+13){display:none}
+@media(max-width:760px){
+  #friendList.friend-list-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #friendList.friend-list-grid>.friend-list-card:nth-child(n+5){display:none}
+}
 </style>
 </head>
 <body>
