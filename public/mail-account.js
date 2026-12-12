@@ -33,10 +33,17 @@
     }
     return payload;
   };
-  const setMessage = (id, message, kind = "") => {
+  const setMessage = (id, message, kind = "", retry) => {
     const host = $(id);
     if (!host) return;
-    host.replaceChildren(el("p", kind || "empty-state", message));
+    const notice = el("p", kind || "empty-state", message);
+    host.replaceChildren(notice);
+    if (typeof retry === "function") {
+      const button = el("button", "mail-retry-button", "Tentar novamente");
+      button.type = "button";
+      button.addEventListener("click", retry);
+      host.append(button);
+    }
   };
   const dateLabel = value => {
     const date = new Date(value);
@@ -221,7 +228,7 @@
         const unread = $("summaryMailUnreadCount");
         if (unread) unread.textContent = String(Number(data.unreadCount) || 0);
       } catch (error) {
-        setMessage("mailAccountMessages", "Não foi possível carregar sua correspondência: " + error.message, "error");
+        setMessage("mailAccountMessages", "Não foi possível carregar sua correspondência: " + error.message, "error", () => loadInbox(true));
       }
     });
   }
@@ -230,11 +237,11 @@
       try {
         const data = await api("/api/mail/updates");
         if (!Array.isArray(data.updates)) throw new Error("Resposta inválida do servidor: a lista de atualizações não foi recebida.");
-        state.updates = data.updates.filter(update => update && typeof update.id === "string");
+        state.updates = data.updates.filter(update => update && typeof update === "object" && update.id !== undefined && update.id !== null);
         state.page.updates = force ? 1 : state.page.updates;
         renderUpdates();
       } catch (error) {
-        setMessage("mailSiteUpdates", "Não foi possível carregar as atualizações: " + error.message, "error");
+        setMessage("mailSiteUpdates", "Não foi possível carregar as atualizações: " + error.message, "error", () => loadUpdates(true));
         const pager = $("mailSitePagination");
         if (pager) pager.replaceChildren();
       }
@@ -373,7 +380,7 @@
       if (state.activeFolder === "site") loadUpdates(true);
     } catch (error) {
       setMessage("mailAccountMessages", "Não foi possível validar sua sessão: " + error.message, "error");
-      setMessage("mailSiteUpdates", "Entre novamente para consultar as atualizações: " + error.message, "error");
+      setMessage("mailSiteUpdates", "Entre novamente para consultar as atualizações: " + error.message, "error", () => initialize(window.__anitosAuthenticatedUser));
     }
   }
   window.initializeMail = initialize;
