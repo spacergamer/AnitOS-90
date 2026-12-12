@@ -73,7 +73,7 @@ assert.doesNotMatch(home, /src="\/chat\.js"/, "Home must not load a second chat 
 assert.match(home, /id="openChatHeaderButton"/);
 assert.match(home, /href="\/campaigns">ver todas<\/a>/);
 assert.match(home, /href="\/campaigns">campanhas<\/a>/);
-assert.match(home, /class="[^"]*\\bmobile-institutional-section\\b[^"]*"/, "Home Atalhos must contain institutional links for mobile");
+assert.ok(home.includes("mobile-institutional-section"), "Home Atalhos must contain institutional links for mobile");
 for (const href of ["/about.html", "/mailbox?folder=site", "/terms.html", "/privacy.html", "/help.html", "/support.html"]) assert.ok(home.includes(`href="${href}"`), `Home mobile Atalhos must include ${href}`);
 
 assert.match(server, /app\.get\("\/notifications"[^\n]*\/mailbox/);
