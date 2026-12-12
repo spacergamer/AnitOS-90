@@ -66,6 +66,14 @@ for (const page of mobilePages) {
 const profileMobileStyles = profilePage.match(/@media\(max-width:760px\)\{[\s\S]*?\n\}/g) || [];
 assert.ok(!profileMobileStyles.some(block => block.includes(".dashboard-grid>.profile-sidebar>.profile-panel:first-child{display:none!important}")), "Profile panel must remain visible on the mobile Profile tab");
 assert.match(profilePage, /<aside class="profile-panel orkut-box">[\s\S]*?id="profileAvatar"[\s\S]*?id="profileDisplayName"[\s\S]*?id="profileExtra"/, "Mobile Profile tab must contain the original profile panel with avatar, identity and extra information");
+assert.match(profilePage, /id="profileCardMeta"/, "Compact mobile profile card must expose profile metadata");
+assert.match(profilePage, /id="profileCardScraps"/, "Compact mobile profile card must expose the message count");
+assert.match(profilePage, /id="profileCardFriends"/, "Compact mobile profile card must expose the friend count");
+assert.match(profilePage, /class="profile-card-stats"/, "Compact mobile profile card must include its three-column statistics row");
+assert.match(profilePage, /\.profile-card-meta,\.profile-card-stats\{display:none\}/, "Profile statistics and metadata must not alter desktop layout");
+assert.match(profilePage, /\.profile-card-identity|\.profile-panel-identity\{display:grid;grid-template-columns:96px minmax\(0,1fr\)/, "Mobile profile identity must place avatar beside the name");
+assert.match(profilePage, /\$\("profileCardScraps"\)\.textContent=String\(items\.length\)/, "Message count must use the actual testimonial count");
+assert.match(profilePage, /\$\("profileCardFriends"\)\.textContent=String\(people\.length\)/, "Friend count must use the actual friend count");
 const home = fs.readFileSync("public/home.html", "utf8");
 assert.ok(home.includes("body::before{z-index:10005"), "Home global CRT overlay must remain above the mobile dock");
 assert.match(home, /<a class="profile-menu-item" href="\/profiles" id="profileHomeButton">perfil<\/a>/, "Home Atalhos panel must retain Profile on desktop");
