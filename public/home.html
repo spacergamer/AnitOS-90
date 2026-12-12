@@ -497,6 +497,7 @@ button:disabled{opacity:.6;cursor:wait}
   }
   #dashboardGrid.home-mode .cel-atalhos-alternar:hover{background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff}
   #dashboardGrid.home-mode .cel-atalhos-indicator{background:#c0c0c0;color:#000080;text-shadow:none}
+  #dashboardGrid.home-mode #profileShortcuts #profileHomeButton{display:none!important}
   #dashboardGrid.home-mode #profileShortcuts:not([hidden]){
     display:grid!important;
     grid-column:1/-1;
@@ -575,6 +576,7 @@ button:disabled{opacity:.6;cursor:wait}
             <button class="profile-menu-item" type="button" id="openChatButton">bate-papo</button>
             <button class="profile-menu-item" type="button" data-panel-nav="comunidade">comunidade</button>
             <a class="profile-menu-item" href="/mailbox">correio</a>
+            <a class="profile-menu-item" href="/profiles" id="profileHomeButton">perfil</a>
             <button class="profile-menu-item" type="button" data-panel-nav="configurações">configurações</button>
           </div>
         </div>
