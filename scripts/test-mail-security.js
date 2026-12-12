@@ -77,4 +77,4 @@ assert.doesNotMatch(frontend,/\/api\/auth\/password\/change|\/api\/mail\/account
 console.log("CORREIO inbox checks passed.");
 
 assert.match(mail,/mail-account\.js\?v=20261211-rebuild7/);
-assert.match(mail,/showDashboardView\("mail"\);window\.initializeMail\?\.\(currentUser\)/);
+assert.match(mail,/showDashboardView\("mail"\);window\.reloadMailSiteUpdates\?\.\(\)/);
