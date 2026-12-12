@@ -291,8 +291,8 @@
     document.querySelectorAll("[data-mail-folder-panel]").forEach(panel => { panel.hidden = panel.dataset.mailFolderPanel !== folder; });
     const sending = folder === "send";
     ["mailPrivateComposer", "mailDevComposer"].forEach(id => { const composer = $(id); if (composer) composer.open = sending; });
-    if (folder === "site" && state.authenticated) loadUpdates();
-    if (folder === "sent" && state.authenticated) loadSent();
+    if (folder === "site") loadUpdates();
+    if (folder === "sent") loadSent();
   }
   function setupTabs() {
     const tabs = $("mailMainTabs");
