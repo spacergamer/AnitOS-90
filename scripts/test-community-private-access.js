@@ -21,7 +21,7 @@ async function main() {
   const calls = [];
   const db = {
     async query(sql, params = []) {
-      const normalized = sql.replace(/\\s+/g, " ").trim();
+      const normalized = sql.replace(/\s+/g, " ").trim();
       calls.push({sql: normalized, params});
       if (normalized.includes("anitos_rate_limits")) throw new Error("Unexpected query: " + normalized);
       if (normalized.includes("FROM anitos_sessions s JOIN anitos_users")) {
@@ -34,8 +34,8 @@ async function main() {
         return {rows: []};
       }
       if (normalized.includes("FROM anitos_communities c WHERE c.id=$2")) {
-        assert.match(normalized, /c\\.visibility='public' OR c\\.owner_id=\\$1 OR EXISTS/);
-        assert.doesNotMatch(normalized, /c\\.visibility IN \\('public','secret'\\)/);
+        assert.match(normalized, /c\.visibility='public' OR c\.owner_id=\$1 OR EXISTS/);
+        assert.doesNotMatch(normalized, /c\.visibility IN \('public','secret'\)/);
         const userId = params[0], community = communities[params[1]];
         const isMember = !!community && (members.has(community.id + ":" + userId) || community.owner_id === userId);
         const isInvited = !!community && invitations.has(community.id + ":" + userId);
@@ -88,7 +88,7 @@ async function main() {
         return {rows: []};
       }
       if (normalized.includes("FROM anitos_communities c WHERE") && normalized.includes("search_keywords")) {
-        assert.match(normalized, /c\\.visibility IN \\('public','private'\\)/);
+        assert.match(normalized, /c\.visibility IN \('public','private'\)/);
         assert.doesNotMatch(normalized, /'secret'/);
         return {rows: []};
       }
