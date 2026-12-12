@@ -36,7 +36,8 @@ assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/communities
 assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/auth/profile"}), "2mb");
 assert.equal(resolveApiBodyLimit({method: "PATCH", originalUrl: "/api/campaigns/camp-1"}), "2mb");
 assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/campaigns/camp-1/characters"}), "512kb");
-assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/posts"}), "1mb");
+assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/posts"}), "6mb");
+assert.equal(resolveApiBodyLimit({method: "PATCH", originalUrl: "/api/posts/post-1"}), "1mb");
 assert.equal(resolveApiBodyLimit({method: "POST", originalUrl: "/api/auth/login"}), "256kb");
 
 assert.equal(hasOnlyKeys({name: "Campanha", data: {}}, ["name", "data"]), true);
