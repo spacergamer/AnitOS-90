@@ -79,6 +79,9 @@ assert.match(profilePage, /\.about-view>section:nth-child\(1\)\{order:4\}/, "Mob
 assert.match(profilePage, /#friendsPanel\{order:5\}/, "Mobile profile order must place Amigos fifth");
 assert.match(profilePage, /#campaignsPanel\{order:6\}/, "Mobile profile order must place Campanhas sixth");
 assert.match(profilePage, /#scraps\{order:7\}/, "Mobile profile order must place Depoimentos last");
+assert.match(profilePage, /#friendList\.friend-list-grid>\.friend-list-card:nth-child\(n\+13\)\{display:none\}/, "Desktop friends panel must show at most 2 columns by 6 rows");
+assert.match(profilePage, /#friendList\.friend-list-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/, "Mobile friends panel must retain two columns");
+assert.match(profilePage, /#friendList\.friend-list-grid>\.friend-list-card:nth-child\(n\+5\)\{display:none\}/, "Mobile friends panel must show at most 2 columns by 2 rows");
 const home = fs.readFileSync("public/home.html", "utf8");
 assert.ok(home.includes("body::before{z-index:10005"), "Home global CRT overlay must remain above the mobile dock");
 assert.match(home, /<a class="profile-menu-item" href="\/profiles" id="profileHomeButton">perfil<\/a>/, "Home Atalhos panel must retain Profile on desktop");
