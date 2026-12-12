@@ -217,7 +217,6 @@ button:disabled{opacity:.6;cursor:wait}
 .summary-greeting{text-transform:none}
 .dashboard-widget .orkut-box-title,.summary-panel .orkut-box-title,.profile-panel>.orkut-box-title{text-transform:none}
 .profile-panel{min-width:0}
-.profile-card-meta,.profile-card-stats{display:none}
 .profile-panel{padding:4px}
 .profile-panel-content{background:#e5e5e5;border:2px inset var(--dark);margin-top:4px;padding:9px}
 .profile-cover{height:88px;background:linear-gradient(120deg,#008080,#000080);background-size:cover;background-position:center;border:2px inset var(--dark)}
@@ -341,24 +340,18 @@ button:disabled{opacity:.6;cursor:wait}
 @media(max-width:760px){
   .profile-sidebar>.profile-panel{display:block!important}
   .profile-panel{padding:4px}
-  .profile-panel>.orkut-box-title{display:none}
-  .profile-panel-content{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0;padding:8px;background:#fff;border:0}
-  .profile-panel-identity{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:center;padding:0}
-  .profile-avatar{width:96px;height:96px;max-width:none;margin:0;aspect-ratio:1/1}
-  .profile-name-section{min-width:0;padding:0;border:0;gap:4px}
-  .profile-display-name{font: bold 25px/1.05 Arial,sans-serif}
-  .profile-handle{font:14px/1.25 Arial,sans-serif;color:#555}
-  .profile-card-meta{display:block;font:14px/1.35 Arial,sans-serif;color:#555;white-space:pre-line;padding-left:108px}
-  .profile-extra{display:none}
-  .profile-menu{display:contents}
+  .profile-panel>.orkut-box-title{display:block}
+  .profile-panel-content{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;background:#e5e5e5;border:2px inset var(--dark);margin-top:4px;padding:9px}
+  .profile-panel-identity{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;align-items:center;padding:0 3px 8px}
+  .profile-avatar{display:block;width:88px;height:88px;max-width:none;margin:0;aspect-ratio:1/1;object-fit:cover;background:#e6eaf0;border:3px solid #fff;box-shadow:1px 1px 2px #000}
+  .profile-name-section{display:grid;min-width:0;gap:3px;padding:5px 4px 5px 9px;border-top:0;border-left:2px groove #fff;text-align:left}
+  .profile-display-name{font:27px/1.05 'VT323',monospace;font-weight:bold;color:#000;overflow-wrap:anywhere}
+  .profile-handle{font:19px/1.15 'VT323',monospace;color:#444;overflow-wrap:anywhere}
+  .profile-extra{display:block;border-top:1px solid #aaa;padding:8px 3px 2px;text-align:left;font:19px/1.2 'VT323',monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+  .profile-menu{display:grid;gap:3px;margin-top:7px;padding-top:9px;border-top:2px groove #fff}
   .profile-menu-section{display:none}
-  .profile-menu-section:first-child{display:block}
-  #openProfileEditor{display:block;width:100%;min-height:44px;margin:2px 0 0;padding:8px;border:1px solid #9aafc2;border-radius:3px;background:#eef3f8;color:#28619a;font:bold 16px Arial,sans-serif;text-align:center}
-  .profile-card-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 -8px -8px;border-top:1px solid #d4dce5;background:#fff}
-  .profile-card-stats>div{display:grid;gap:2px;justify-items:center;padding:10px 3px;border-right:1px solid #d4dce5;font:13px Arial,sans-serif;color:#666}
-  .profile-card-stats>div:last-child{border-right:0}
-  .profile-card-stats strong{font:bold 18px Arial,sans-serif;color:#28619a}
-  .profile-card-stats span{font-size:12px}
+  .profile-menu-section:first-child{display:grid;padding:0;border:0}
+  #openProfileEditor{display:block;width:100%;padding:5px 9px;text-align:left;background:#e5e5e5;border:1px solid #999;color:var(--blue);font:20px 'VT323',monospace;cursor:pointer}
 }
 
 </style>
@@ -436,12 +429,6 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
           </section>
         </div>
         <div class="profile-extra" id="profileExtra">Informações extras ainda não adicionadas.</div>
-        <div class="profile-card-meta" id="profileCardMeta"></div>
-        <div class="profile-card-stats" aria-label="Estatísticas do perfil">
-          <div><strong id="profileCardScraps">0</strong><span>recados</span></div>
-          <div><strong>—</strong><span>fotos</span></div>
-          <div><strong id="profileCardFriends">0</strong><span>amigos</span></div>
-        </div>
       </div>
       <nav class="profile-menu" aria-label="Menu do perfil">
         <div class="profile-menu-section">
@@ -733,7 +720,7 @@ async function renderDemoFriends(){
     if((profileViewUser?.id??null)!==requestedProfileId)return;
     const pending=received.users||[],people=accepted.users||[];
     $("friendRequestCount").textContent=String(pending.length);
-    $("friendCount").textContent=String(people.length);$("profileCardFriends").textContent=String(people.length);
+    $("friendCount").textContent=String(people.length);
     if(!pending.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Você ainda não recebeu pedidos de amizade.";requests.append(empty);}
     pending.forEach(person=>{
       const card=document.createElement("div");card.className="friend-request-card";
@@ -995,7 +982,7 @@ async function loadPublicProfileSocialPanels(username,displayName){
   const friends=$("friendList"),campaigns=$("campaignList");
   $("friendsPanel").querySelector(".widget-actions").hidden=true;
   $("campaignsPanel").querySelector(".widget-actions").hidden=true;
-  $("friendCount").textContent="…";$("campaignCount").textContent="(…)";$("profileCardFriends").textContent="…";
+  $("friendCount").textContent="…";$("campaignCount").textContent="(…)";
   friends.textContent="carregando amigos...";campaigns.textContent="carregando campanhas...";
   try{
     const [friendResult,campaignResult]=await Promise.all([
@@ -1004,7 +991,7 @@ async function loadPublicProfileSocialPanels(username,displayName){
     ]);
     if(!profileViewUser||profileViewUser.id!==profileId||profileViewUser.username.toLowerCase()!==username.toLowerCase())return;
     const people=friendResult.users||[];
-    $("friendCount").textContent=String(people.length);$("profileCardFriends").textContent=String(people.length);friends.replaceChildren();friends.className="friend-list-grid";
+    $("friendCount").textContent=String(people.length);friends.replaceChildren();friends.className="friend-list-grid";
     if(!people.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Esta pessoa ainda não tem amigos.";friends.append(empty);}
     else people.slice(0,8).forEach(person=>renderFriendCard(friends,person));
     const list=campaignResult.campaigns||[];
@@ -1083,7 +1070,6 @@ async function loadPublicProfilePage(username){
   $("profileTestimonialFeedback").textContent="";
 }
 function renderPublicTestimonials(items){
-  $("profileCardScraps").textContent=String(items.length);
   const host=$("profileTestimonials");host.replaceChildren();
   if(!items.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="Ainda não há depoimentos.";host.append(empty);return;}
   items.forEach(t=>{const item=document.createElement("article");item.className="testimonial-card";const head=document.createElement("div");head.className="testimonial-head";const avatar=document.createElement("img");avatar.className="testimonial-avatar";avatar.src=postAvatar(t.profile_photo_url,t.display_name);avatar.alt="Foto de "+(t.display_name||"usuário");const identity=document.createElement("div");const author=document.createElement("button");author.type="button";author.className="profile-link testimonial-author";author.dataset.profile=t.username||"";author.textContent=t.display_name||"Usuário";const time=document.createElement("div");time.className="testimonial-time";const date=new Date(t.created_at);time.textContent=Number.isNaN(date.getTime())?"":([String(date.getDate()).padStart(2,"0"),String(date.getMonth()+1).padStart(2,"0"),date.getFullYear()].join("-")+" "+[String(date.getHours()).padStart(2,"0"),String(date.getMinutes()).padStart(2,"0")].join(":")+" · Público");identity.append(author,time);head.append(avatar,identity);const body=document.createElement("div");body.className="testimonial-content";body.textContent=t.content;item.append(head,body);host.append(item);});
@@ -1630,7 +1616,6 @@ function profileText(value){return String(value??"").trim();}
 function renderAboutMe(){
   const profileUser=profileViewUser||currentUser;
   const d=profileUser?.profileDetails||{},host=$("aboutFields");host.replaceChildren();
-  $("profileCardMeta").textContent=[d.showAge?(d.under18?"Menor de 18 anos":"Maior de 18 anos"):"",d.country,d.civilStatus].filter(Boolean).join("\n");
   const rows=[
     ["País",d.country],["Gênero",d.gender==="Não exibir"?"":d.gender],["Estado Civil",d.civilStatus],["Por que escolheu a Anitope Science?",profileUser?.motivation||d.motivation],
     ["Animais de estimação",d.petsVisibility==="visible"?d.petNames:""],
