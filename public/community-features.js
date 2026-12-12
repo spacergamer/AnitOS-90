@@ -39,7 +39,7 @@
         (Array.isArray(poll.options)?poll.options:[]).forEach((option,index)=>{
           const count=Number(counts.find(item=>Number(item.option_index)===index)?.votes||0),percent=total?Math.round(count/total*100):0;
           const choice=action(option,async()=>{if(!canInteract||closed)return;choice.disabled=true;try{await api("/api/communities/"+encodeURIComponent(id)+"/polls/"+encodeURIComponent(poll.id)+"/vote",{method:"POST",body:JSON.stringify({optionIndex:index})});await loadPolls(canInteract);}catch(error){choice.title=error.message;choice.disabled=false;}});
-          choice.classList.add("community-feature-option");choice.setAttribute("aria-pressed",String(Number(poll.my_vote)===index));choice.append(el("small","",count+" voto(s) · "+percent+"%"));
+          choice.classList.add("community-feature-option");choice.setAttribute("aria-pressed",String(poll.my_vote!==null&&poll.my_vote!==undefined&&Number(poll.my_vote)===index));choice.append(el("small","",count+" voto(s) · "+percent+"%"));
           const bar=el("div","community-feature-progress"),fill=el("span");fill.style.width=percent+"%";bar.append(fill);choice.append(bar);choice.disabled=!canInteract||!!closed;choices.append(choice);
         });
         card.append(choices,el("p","community-feature-meta",total+" voto(s) no total"));list.append(card);
