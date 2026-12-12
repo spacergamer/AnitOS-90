@@ -333,46 +333,7 @@
       } catch (error) { feedback.textContent = error.message; }
       finally { button.disabled = false; }
     });
-    const updateForm = $("mailUpdateForm");
-    updateForm?.addEventListener("submit", async event => {
-      event.preventDefault();
-      const button = $("mailUpdateSubmit"), feedback = $("mailUpdateFeedback");
-      const content = $("mailUpdateContent").innerHTML.trim();
-      const plain = $("mailUpdateContent").innerText.trim();
-      const editing = typeof editingMailUpdateId !== "undefined" && Boolean(editingMailUpdateId);
-      if (!plain) { feedback.textContent = "Escreva o texto do comunicado."; return; }
-      if (Array.from(plain).length > 12000) { feedback.textContent = "O comunicado deve ter no máximo 12.000 caracteres."; return; }
-      button.disabled = true;
-      feedback.textContent = editing ? "Salvando edição..." : "Publicando...";
-      try {
-        const payload = { category: "site", title: $("mailUpdateTitle").value, content };
-        const result = editing
-          ? await api("/api/mail/updates/" + encodeURIComponent(editingMailUpdateId), { method: "PATCH", body: JSON.stringify(payload) })
-          : await api("/api/mail/updates", { method: "POST", body: JSON.stringify(payload) });
-        if (typeof resetMailEditor === "function") resetMailEditor();
-        else {
-          if (typeof editingMailUpdateId !== "undefined") editingMailUpdateId = null;
-          updateForm.reset();
-          $("mailUpdateContent").innerHTML = "";
-        }
-        feedback.textContent = editing ? "Atualização editada e publicada para todos." : "Atualização publicada para todos.";
-        await loadUpdates(true);
-        selectFolder("site");
-      } catch (error) { feedback.textContent = error.message; }
-      finally { button.disabled = false; }
-    });
-    $("mailUpdateCancel")?.addEventListener("click", () => {
-      if (typeof resetMailEditor === "function") resetMailEditor();
-      else {
-        if (typeof editingMailUpdateId !== "undefined") editingMailUpdateId = null;
-        updateForm?.reset();
-        if ($("mailUpdateContent")) $("mailUpdateContent").innerHTML = "";
-      }
-    });
-    document.querySelectorAll("[data-mail-command]").forEach(button => button.addEventListener("click", () => {
-      $("mailUpdateContent")?.focus();
-      document.execCommand(button.dataset.mailCommand, false, null);
-    }));
+
   }
   async function initialize() {
     if (state.initialized) return;
