@@ -3440,6 +3440,169 @@ function registerAuthRoutes(app, express, db) {
     finally{client.release();}
   });
 
+
+  async function readCommunityForFeature(req,res){
+    const result=await db.query(
+      "SELECT c.id,c.owner_id,c.visibility,(c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AS is_member FROM anitos_communities c WHERE c.id=$1",
+      [req.params.id,req.user.id]
+    );
+    const community=result.rows[0];
+    if(!community || (community.visibility==="private" && !community.is_member)){
+      sendError(res,404,"Comunidade não encontrada ou privada.");
+      return null;
+    }
+    return community;
+  }
+  async function requireCommunityMember(req,res){
+    const community=await readCommunityForFeature(req,res);
+    if(!community)return null;
+    if(!community.is_member){
+      sendError(res,403,"Participe da comunidade para usar esta função.");
+      return null;
+    }
+    return community;
+  }
+
+  app.get("/api/communities/:id/polls",requireAuth,async(req,res)=>{
+    try{
+      const community=await readCommunityForFeature(req,res);if(!community)return;
+      const result=await db.query(
+        "SELECT p.id,p.question,p.options,p.ends_at,p.created_at,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS author_name,"+
+        "(SELECT option_index FROM anitos_community_poll_votes v WHERE v.poll_id=p.id AND v.user_id=$2) AS my_vote,"+
+        "COALESCE((SELECT json_agg(json_build_object('option_index',counts.option_index,'votes',counts.votes) ORDER BY counts.option_index) FROM (SELECT option_index,count(*)::int AS votes FROM anitos_community_poll_votes WHERE poll_id=p.id GROUP BY option_index) counts),'[]'::json) AS vote_counts "+
+        "FROM anitos_community_polls p JOIN anitos_users u ON u.id=p.author_id WHERE p.community_id=$1 ORDER BY p.created_at DESC LIMIT 100",
+        [req.params.id,req.user.id]
+      );
+      res.json({polls:result.rows});
+    }catch(error){console.error("[communities] Falha ao listar enquetes:",error.message);sendError(res,500,"Não foi possível carregar as enquetes.");}
+  });
+
+  app.post("/api/communities/:id/polls",requireAuth,async(req,res)=>{
+    if(!hasOnlyKeys(req.body,["question","options","endsAt"]))return sendError(res,400,"A enquete contém campos inválidos.");
+    const question=typeof req.body.question==="string"?req.body.question.trim():"";
+    const options=Array.isArray(req.body.options)?req.body.options.map(value=>typeof value==="string"?value.trim():""):[];
+    if(question.length<3||question.length>300||options.length<2||options.length>20||options.some(value=>value.length<1||value.length>100)||new Set(options.map(value=>value.toLocaleLowerCase("pt-BR"))).size!==options.length)return sendError(res,400,"Informe uma pergunta e de 2 a 20 opções diferentes.");
+    let endsAt=null;
+    if(req.body.endsAt!==undefined&&req.body.endsAt!==null&&req.body.endsAt!==""){
+      const parsed=new Date(req.body.endsAt);
+      if(Number.isNaN(parsed.getTime())||parsed.getTime()<=Date.now())return sendError(res,400,"O encerramento precisa ser uma data futura válida.");
+      endsAt=parsed.toISOString();
+    }
+    try{
+      const community=await requireCommunityMember(req,res);if(!community)return;
+      const id=crypto.randomUUID();
+      const result=await db.query("INSERT INTO anitos_community_polls(id,community_id,author_id,question,options,ends_at) VALUES($1,$2,$3,$4,$5::jsonb,$6) RETURNING id,question,options,ends_at,created_at",[id,req.params.id,req.user.id,question,JSON.stringify(options),endsAt]);
+      res.status(201).json({poll:result.rows[0]});
+    }catch(error){console.error("[communities] Falha ao criar enquete:",error.message);sendError(res,500,"Não foi possível criar a enquete.");}
+  });
+
+  app.post("/api/communities/:id/polls/:pollId/vote",requireAuth,async(req,res)=>{
+    if(!hasOnlyKeys(req.body,["optionIndex"])||!Number.isInteger(req.body.optionIndex)||req.body.optionIndex<0)return sendError(res,400,"Selecione uma opção válida.");
+    try{
+      const community=await requireCommunityMember(req,res);if(!community)return;
+      const poll=await db.query("SELECT id,options,ends_at FROM anitos_community_polls WHERE id=$1 AND community_id=$2",[req.params.pollId,req.params.id]);
+      if(!poll.rows[0])return sendError(res,404,"Enquete não encontrada.");
+      if(poll.rows[0].ends_at&&new Date(poll.rows[0].ends_at)<=new Date())return sendError(res,409,"Esta enquete já foi encerrada.");
+      if(req.body.optionIndex>=poll.rows[0].options.length)return sendError(res,400,"A opção selecionada não existe.");
+      await db.query("INSERT INTO anitos_community_poll_votes(poll_id,user_id,option_index) VALUES($1,$2,$3) ON CONFLICT(poll_id,user_id) DO UPDATE SET option_index=EXCLUDED.option_index,updated_at=now()",[req.params.pollId,req.user.id,req.body.optionIndex]);
+      res.json({voted:true,optionIndex:req.body.optionIndex});
+    }catch(error){console.error("[communities] Falha ao votar:",error.message);sendError(res,500,"Não foi possível registrar seu voto.");}
+  });
+
+  app.delete("/api/communities/:id/polls/:pollId",requireAuth,async(req,res)=>{
+    try{
+      const community=await requireCommunityMember(req,res);if(!community)return;
+      const result=await db.query("DELETE FROM anitos_community_polls WHERE id=$1 AND community_id=$2 AND (author_id=$3 OR $4::boolean) RETURNING id",[req.params.pollId,req.params.id,req.user.id,community.owner_id===req.user.id]);
+      if(!result.rowCount)return sendError(res,404,"Enquete não encontrada ou você não pode excluí-la.");
+      res.json({deleted:true});
+    }catch(error){console.error("[communities] Falha ao excluir enquete:",error.message);sendError(res,500,"Não foi possível excluir a enquete.");}
+  });
+
+  app.get("/api/communities/:id/events",requireAuth,async(req,res)=>{
+    try{
+      const community=await readCommunityForFeature(req,res);if(!community)return;
+      const result=await db.query(
+        "SELECT e.id,e.title,e.description,e.starts_at,e.location,e.created_at,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS author_name,"+
+        "(SELECT count(*)::int FROM anitos_community_event_attendees a WHERE a.event_id=e.id AND a.status='going') AS going_count,"+
+        "(SELECT status FROM anitos_community_event_attendees a WHERE a.event_id=e.id AND a.user_id=$2) AS my_status "+
+        "FROM anitos_community_events e JOIN anitos_users u ON u.id=e.creator_id WHERE e.community_id=$1 ORDER BY e.starts_at ASC LIMIT 100",
+        [req.params.id,req.user.id]
+      );
+      res.json({events:result.rows});
+    }catch(error){console.error("[communities] Falha ao listar eventos:",error.message);sendError(res,500,"Não foi possível carregar os eventos.");}
+  });
+
+  app.post("/api/communities/:id/events",requireAuth,async(req,res)=>{
+    if(!hasOnlyKeys(req.body,["title","description","startsAt","location"]))return sendError(res,400,"O evento contém campos inválidos.");
+    const title=typeof req.body.title==="string"?req.body.title.trim():"";
+    const description=typeof req.body.description==="string"?req.body.description.trim():"";
+    const location=typeof req.body.location==="string"?req.body.location.trim():"";
+    const startsAt=new Date(req.body.startsAt);
+    if(title.length<3||title.length>120||description.length>2000||location.length>180||Number.isNaN(startsAt.getTime())||startsAt.getTime()<=Date.now())return sendError(res,400,"Informe título, data futura e detalhes dentro dos limites.");
+    try{
+      const community=await requireCommunityMember(req,res);if(!community)return;
+      const id=crypto.randomUUID();
+      const result=await db.query("INSERT INTO anitos_community_events(id,community_id,creator_id,title,description,starts_at,location) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,title,description,starts_at,location,created_at",[id,req.params.id,req.user.id,title,description,startsAt.toISOString(),location]);
+      res.status(201).json({event:result.rows[0]});
+    }catch(error){console.error("[communities] Falha ao criar evento:",error.message);sendError(res,500,"Não foi possível criar o evento.");}
+  });
+
+  app.post("/api/communities/:id/events/:eventId/rsvp",requireAuth,async(req,res)=>{
+    if(!hasOnlyKeys(req.body,["status"])||!["going","interested","not_going"].includes(req.body.status))return sendError(res,400,"Escolha uma resposta válida.");
+    try{
+      const community=await requireCommunityMember(req,res);if(!community)return;
+      const event=await db.query("SELECT id FROM anitos_community_events WHERE id=$1 AND community_id=$2",[req.params.eventId,req.params.id]);
+      if(!event.rows[0])return sendError(res,404,"Evento não encontrado.");
+      if(req.body.status==="not_going")await db.query("DELETE FROM anitos_community_event_attendees WHERE event_id=$1 AND user_id=$2",[req.params.eventId,req.user.id]);
+      else await db.query("INSERT INTO anitos_community_event_attendees(event_id,user_id,status) VALUES($1,$2,$3) ON CONFLICT(event_id,user_id) DO UPDATE SET status=EXCLUDED.status,updated_at=now()",[req.params.eventId,req.user.id,req.body.status]);
+      res.json({status:req.body.status});
+    }catch(error){console.error("[communities] Falha ao responder ao evento:",error.message);sendError(res,500,"Não foi possível atualizar sua participação.");}
+  });
+
+  app.delete("/api/communities/:id/events/:eventId",requireAuth,async(req,res)=>{
+    try{
+      const community=await requireCommunityMember(req,res);if(!community)return;
+      const result=await db.query("DELETE FROM anitos_community_events WHERE id=$1 AND community_id=$2 AND (creator_id=$3 OR $4::boolean) RETURNING id",[req.params.eventId,req.params.id,req.user.id,community.owner_id===req.user.id]);
+      if(!result.rowCount)return sendError(res,404,"Evento não encontrado ou você não pode excluí-lo.");
+      res.json({deleted:true});
+    }catch(error){console.error("[communities] Falha ao excluir evento:",error.message);sendError(res,500,"Não foi possível excluir o evento.");}
+  });
+
+  app.get("/api/communities/:id/testimonials",requireAuth,async(req,res)=>{
+    try{
+      const community=await readCommunityForFeature(req,res);if(!community)return;
+      const result=await db.query(
+        "SELECT t.id,t.content,t.created_at,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS author_name,u.profile_photo_url "+
+        "FROM anitos_community_testimonials t JOIN anitos_users u ON u.id=t.author_id WHERE t.community_id=$1 ORDER BY t.created_at DESC LIMIT 100",
+        [req.params.id]
+      );
+      res.json({testimonials:result.rows});
+    }catch(error){console.error("[communities] Falha ao listar depoimentos:",error.message);sendError(res,500,"Não foi possível carregar os depoimentos.");}
+  });
+
+  app.post("/api/communities/:id/testimonials",requireAuth,async(req,res)=>{
+    if(!hasOnlyKeys(req.body,["content"])||typeof req.body.content!=="string")return sendError(res,400,"O depoimento contém campos inválidos.");
+    const content=req.body.content.trim();
+    if(content.length<3||content.length>1000)return sendError(res,400,"O depoimento precisa ter entre 3 e 1000 caracteres.");
+    try{
+      const community=await requireCommunityMember(req,res);if(!community)return;
+      const result=await db.query(
+        "INSERT INTO anitos_community_testimonials(id,community_id,author_id,content) VALUES($1,$2,$3,$4) ON CONFLICT(community_id,author_id) DO UPDATE SET content=EXCLUDED.content,created_at=now() RETURNING id,content,created_at",
+        [crypto.randomUUID(),req.params.id,req.user.id,content]
+      );
+      res.status(201).json({testimonial:result.rows[0]});
+    }catch(error){console.error("[communities] Falha ao publicar depoimento:",error.message);sendError(res,500,"Não foi possível publicar o depoimento.");}
+  });
+
+  app.delete("/api/communities/:id/testimonials/:testimonialId",requireAuth,async(req,res)=>{
+    try{
+      const community=await requireCommunityMember(req,res);if(!community)return;
+      const result=await db.query("DELETE FROM anitos_community_testimonials WHERE id=$1 AND community_id=$2 AND (author_id=$3 OR $4::boolean) RETURNING id",[req.params.testimonialId,req.params.id,req.user.id,community.owner_id===req.user.id]);
+      if(!result.rowCount)return sendError(res,404,"Depoimento não encontrado ou você não pode excluí-lo.");
+      res.json({deleted:true});
+    }catch(error){console.error("[communities] Falha ao excluir depoimento:",error.message);sendError(res,500,"Não foi possível excluir o depoimento.");}
+  });
+
   app.use("/api", (error, _req, res, next) => {
     if (error?.type === "entity.too.large") return sendError(res, 413, "O corpo da requisição excede o limite permitido para esta rota.");
     if (error?.type === "entity.too.deep" || error?.type === "entity.verify.failed" || error?.type === "entity.parse.failed" || error instanceof SyntaxError) return sendError(res, 400, "O corpo JSON é inválido ou excede a profundidade permitida.");
