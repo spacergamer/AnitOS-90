@@ -358,6 +358,7 @@ button:disabled{opacity:.6;cursor:wait}
 /* Campaigns panel preview: keep the existing single-column rows and show at most four items on mobile. */
 @media(max-width:760px){
   #campaignsPanel .campaign-list>.campaign-item:nth-child(n+5){display:none}
+#campaignsPanel.preview-expanded .campaign-list>.campaign-item{display:block}
 }
 </style>
 <style>
@@ -408,6 +409,8 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
 
 /* Friends panel preview: 2 columns x 6 rows on desktop, 2 x 2 on mobile. */
 #friendList.friend-list-grid>.friend-list-card:nth-child(n+13){display:none}
+#friendsPanel.preview-expanded #friendList.friend-list-grid>.friend-list-card{display:grid}
+#campaignsPanel.preview-expanded .campaign-list>.campaign-item{display:block}
 @media(max-width:760px){
   #friendList.friend-list-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   #friendList.friend-list-grid>.friend-list-card:nth-child(n+5){display:none}
@@ -627,7 +630,7 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
         <div class="orkut-box-content">
           <h2>Meus amigos (<span id="friendCount">0</span>)</h2>
           <div id="friendList"><p class="empty-state">Sua lista de amigos aparecerá aqui.</p></div>
-          <div class="widget-actions"><button type="button" data-panel-nav="amigos">Ver todos</button><button type="button" data-panel-nav="gerenciar amigos">Gerenciar</button></div>
+          <div class="widget-actions"><button type="button" data-preview-toggle="friends" aria-expanded="false">Ver todos</button><button type="button" data-panel-nav="gerenciar amigos">Gerenciar</button></div>
         </div>
       </section>
       <section class="orkut-box dashboard-widget" id="campaignsPanel">
@@ -635,7 +638,7 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
         <div class="orkut-box-content">
           <h2>minhas campanhas <span class="count-label" id="campaignCount">(0)</span></h2>
           <div id="campaignList" class="campaign-list"><p class="empty-state">carregando campanhas...</p></div>
-          <div class="widget-actions"><a href="/home">ver todas</a><button type="button" data-panel-nav="gerenciar campanhas">gerenciar</button></div>
+          <div class="widget-actions"><button type="button" data-preview-toggle="campaigns" aria-expanded="false">ver todas</button><button type="button" data-panel-nav="gerenciar campanhas">gerenciar</button></div>
         </div>
       </section>
     </div>
@@ -770,7 +773,7 @@ function renderCampaignList(campaigns){
   const all=[...demoCampaigns,...campaigns];$("campaignCount").textContent="("+all.length+")";
   const list=$("campaignList");list.replaceChildren();
   if(!all.length){const p=document.createElement("p");p.className="empty-state";p.textContent="Você ainda não participa de campanhas.";list.append(p);return;}
-  all.slice(0,4).forEach(campaign=>{const item=document.createElement("div");item.className="campaign-item";const link=document.createElement("a");link.href=campaign.demo?"#":"/home";link.textContent=campaign.title||"Campanha";if(campaign.demo)link.addEventListener("click",e=>e.preventDefault());const meta=document.createElement("small");meta.textContent=campaign.demo?"Demonstração local · Mestre":campaign.is_owner?"Você é o Mestre":"Participante";item.append(link,meta);list.append(item);});
+  all.forEach(campaign=>{const item=document.createElement("div");item.className="campaign-item";const link=document.createElement("a");link.href=campaign.demo?"#":"/home";link.textContent=campaign.title||"Campanha";if(campaign.demo)link.addEventListener("click",e=>e.preventDefault());const meta=document.createElement("small");meta.textContent=campaign.demo?"Demonstração local · Mestre":campaign.is_owner?"Você é o Mestre":"Participante";item.append(link,meta);list.append(item);});
 }
 function addDemoCampaign(){
   if(!demoCampaigns.length)demoCampaigns.push({title:"Projeto Anitope — Campanha de Teste",is_owner:true,demo:true});
@@ -1506,7 +1509,15 @@ document.addEventListener("keydown",event=>{
 
 
 
-document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventListener("click",()=>{
+document.querySelectorAll("[data-preview-toggle]").forEach(button=>button.addEventListener("click",()=>{
+   const panel=button.dataset.previewToggle==="friends"?$("friendsPanel"):$("campaignsPanel");
+   const expanded=panel.classList.toggle("preview-expanded");
+   button.setAttribute("aria-expanded",String(expanded));
+   button.textContent=button.dataset.previewToggle==="friends"?(expanded?"Ver menos":"Ver todos"):(expanded?"ver menos":"ver todas");
+ }));
+ document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventListener("click",()=>{
+  if(button.dataset.panelNav==="gerenciar amigos"){location.href="/friends";return;}
+  if(button.dataset.panelNav==="gerenciar campanhas"){location.href="/campaigns";return;}
   if(button.dataset.panelNav==="postagens"){if(profileViewUser){showVisitorPosts();return;}showDashboardView("posts");return;}
   if(button.dataset.panelNav==="depoimentos"){location.href="/profiles#scraps";return;}
   if(button.dataset.panelNav==="correio"){location.href="/mailbox";return;}
