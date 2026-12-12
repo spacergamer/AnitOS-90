@@ -85,7 +85,7 @@ assert.ok(frontend.includes("if (request !== state.updateRequest || revision !==
 assert.ok(frontend.includes("function selectFolder(folder, skipUpdateLoad = false)"));
 
 assert.match(frontend,/selectFolder\("site", true\)/);
-assert.match(frontend,/Always hydrate the updates feed after authentication[\\s\\S]*?await loadUpdates\\(true\\)/);
+assert.match(frontend,/Always hydrate the updates feed after authentication[\s\S]*?await loadUpdates\(true\)/);
 
 assert.match(frontend,/updateRequest: 0/);
 assert.match(frontend,/await ensureAuthenticated\(\)[\s\S]*?Não foi possível validar sua sessão/);
