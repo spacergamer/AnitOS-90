@@ -83,6 +83,5 @@ assert.match(frontend,/updateRevision: 0/);
 assert.ok(frontend.includes("const revision = state.updateRevision"));
 assert.ok(frontend.includes("if (revision !== state.updateRevision) return"));
 assert.ok(frontend.includes("function selectFolder(folder, skipUpdateLoad = false)"));
-assert.match(frontend,/selectFolder\\("site", true\\)/);
 
 assert.match(frontend,/selectFolder\("site", true\)/);
