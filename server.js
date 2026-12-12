@@ -131,7 +131,7 @@ app.get("/health",(_q,r)=>r.json({ok:true}));
 app.get("/account",(_q,r)=>r.redirect(302,"/login.html"));
 app.get("/login.html",(_q,r)=>r.sendFile(path.join(__dirname,"public","login.html")));
 app.get("/home",(_q,r)=>{r.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");r.sendFile(path.join(__dirname,"public","home.html"));});
-app.get("/mailbox",(_q,r)=>r.sendFile(path.join(__dirname,"public","mail.html")));
+app.get("/mailbox",(_q,r)=>{r.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");r.setHeader("Pragma","no-cache");r.setHeader("Expires","0");r.sendFile(path.join(__dirname,"public","mail.html"));});
 app.get("/notifications",(_q,r)=>r.redirect(302,"/mailbox"));
 app.get("/campaigns",(_q,r)=>{r.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");r.sendFile(path.join(__dirname,"public","campaigns.html"));});
 app.get("/chat",(_q,r)=>{r.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");r.redirect(302,"/home?openChat=1");});
@@ -204,6 +204,9 @@ async function initializePersistence(){
  if(!db){console.warn("[persistence] DATABASE_URL não definido; usando apenas memória.");return;}
  await db.query(`CREATE TABLE IF NOT EXISTS anitos_state(id smallint PRIMARY KEY CHECK(id=1),state jsonb NOT NULL,updated_at timestamptz NOT NULL DEFAULT NOW())`);
  await initializeAuthSchema(db);
+ const mailDiagnostics=await db.query("SELECT count(*)::int AS total, count(*) FILTER (WHERE category='site')::int AS site, count(*) FILTER (WHERE category<>'site' OR category IS NULL)::int AS other FROM anitos_mail_updates");
+ const migrationDiagnostics=await db.query("SELECT version FROM anitos_schema_migrations WHERE version ~ '^[0-9]+_' ORDER BY version");
+ console.log("[mail-diagnostics] Banco inicializado:",JSON.stringify({updates:mailDiagnostics.rows[0]||{total:0,site:0,other:0},migrations:migrationDiagnostics.rows.map(row=>row.version).filter(version=>/^000[789]_/.test(version)||/^001[01]_/.test(version))}));
  await db.query(`CREATE TABLE IF NOT EXISTS anitos_room_sessions (room_code text PRIMARY KEY, user_id text NOT NULL REFERENCES anitos_users(id) ON DELETE CASCADE, created_at timestamptz NOT NULL DEFAULT NOW())`);
  await db.query("CREATE INDEX IF NOT EXISTS anitos_room_sessions_user_created_idx ON anitos_room_sessions(user_id,created_at DESC)");
  const result=await db.query("SELECT state FROM anitos_state WHERE id=1");
