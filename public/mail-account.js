@@ -21,7 +21,7 @@
     if (value !== undefined) item.textContent = String(value);
     return item;
   };
-  const api = (url, options = {}) => {
+  const api = async (url, options = {}) => {
     const request = { credentials: "same-origin", cache: "no-store", ...options };
     request.headers = { "Content-Type": "application/json", ...(options.headers || {}) };
     const response = await fetch(url, request);
