@@ -360,6 +360,8 @@ button:disabled{opacity:.6;cursor:wait}
   #campaignsPanel .campaign-list>.campaign-item:nth-child(n+5){display:none}
 #campaignsPanel.preview-expanded .campaign-list>.campaign-item{display:block}
 }
+/* Mobile profile: hide the campaigns panel and its shortcut, including after JS menu initialization. */
+@media(max-width:760px){#campaignsPanel,.profile-menu a[href="#campaignsPanel"]{display:none!important}}
 </style>
 <style>
 .mobile-header-actions,.mobile-app-nav{display:none!important}
