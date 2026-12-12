@@ -5,6 +5,9 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const auth = fs.readFileSync(path.join(root, "auth.js"), "utf8");
 const migration = fs.readFileSync(path.join(root, "migrations/20261211_community_interactions.sql"), "utf8");
+const pollMigration = fs.readFileSync(path.join(root, "migrations/20261212_community_polls_as_posts.sql"), "utf8");
+const social = fs.readFileSync(path.join(root, "public/community-social.js"), "utf8");
+const home = fs.readFileSync(path.join(root, "public/home.html"), "utf8");
 const page = fs.readFileSync(path.join(root, "public/community.html"), "utf8");
 const ui = fs.readFileSync(path.join(root, "public/community-features.js"), "utf8");
 const css = fs.readFileSync(path.join(root, "public/community-refresh.css"), "utf8");
@@ -27,7 +30,11 @@ for (const table of [
 
 assert.match(auth, /async function requireCommunityMember/);
 assert.match(auth, /Participe da comunidade para usar esta função/);
-assert.ok(auth.includes("ON CONFLICT(poll_id,user_id) DO UPDATE"));
+assert.ok(auth.includes("ON CONFLICT(poll_id,user_id) DO NOTHING RETURNING poll_id"), "poll votes must be immutable after the first vote");
+assert.ok(auth.includes("postType===\"poll\""), "polls must be created through the post API");
+assert.ok(auth.includes("LEFT JOIN anitos_community_polls cp ON cp.post_id=p.id"), "poll data must be attached to feed posts");
+assert.ok(auth.includes("question_image"), "poll question images must be returned to the feed");
+assert.ok(auth.includes("Agora, crie enquetes como publicações no Fórum da comunidade"), "legacy standalone poll creation must be retired");
 assert.ok(auth.includes("ON CONFLICT(community_id,author_id) DO UPDATE"));
 assert.match(ui, /\/polls/);
 assert.match(ui, /\/events/);
@@ -37,5 +44,15 @@ assert.ok(ui.includes("poll.my_vote!==null&&poll.my_vote!==undefined"), "an unca
 assert.ok(ui.includes("new Date(end.value).toISOString()"), "poll deadlines must preserve the browser local time zone");
 assert.ok(page.includes("community-refresh.css"));
 assert.ok(page.includes("community-features.js"));
+assert.ok(!page.includes('id="communityPollsPanel"'), "the standalone polls panel must be removed");
+assert.ok(!page.includes('data-community-anchor="polls"'), "polls must not remain in the community panel menu");
+assert.ok(social.includes('postType:"poll"'), "the community composer must expose polls as a post type");
+assert.ok(social.includes("renderCommunityPoll"), "community forum must render poll cards");
+assert.ok(home.includes("renderHomePoll"), "the main feed must render poll cards");
+assert.ok(pollMigration.includes("ADD COLUMN IF NOT EXISTS post_id text"));
+assert.ok(pollMigration.includes("ADD COLUMN IF NOT EXISTS question_image text"));
+assert.ok(pollMigration.includes("UPDATE anitos_community_polls p"));
+assert.ok(pollMigration.includes("'community-poll-' || p.id"), "legacy polls must be backfilled as posts without recreating or deleting votes");
+
 assert.ok(css.includes("@media(max-width:650px)"));
 console.log("Community interactions wiring tests passed.");
