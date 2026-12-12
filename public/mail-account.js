@@ -368,8 +368,9 @@
     setupBulkActions();
     setupComposers();
     try {
-      state.user = user || window.__anitosAuthenticatedUser || window.currentUser || null;
-      if (!state.user?.id) throw new Error("A sessão autenticada ainda não foi disponibilizada pela página.");
+      const session = await api("/api/auth/me");
+      state.user = session.user || user || null;
+      if (!state.user?.id) throw new Error("A sessão autenticada não retornou um usuário válido.");
       state.authenticated = true;
       const isDev = Boolean(state.user?.dev);
       ["mailPrivateComposer", "mailDevComposer"].forEach(id => { const composer = $(id); if (composer) composer.hidden = !isDev; });
@@ -383,10 +384,9 @@
       if (state.activeFolder === "site") loadUpdates(true);
     } catch (error) {
       setMessage("mailAccountMessages", "Não foi possível validar sua sessão: " + error.message, "error");
-      setMessage("mailSiteUpdates", "Entre novamente para consultar as atualizações: " + error.message, "error", () => initialize(window.__anitosAuthenticatedUser));
+      setMessage("mailSiteUpdates", "Entre novamente para consultar as atualizações: " + error.message, "error", () => initialize());
     }
   }
-  window.initializeMail = initialize;
   window.reloadMailSiteUpdates = () => loadUpdates(true);
   window.showPublishedMailUpdate = update => {
     if (!update || typeof update.id !== "string") return false;
@@ -400,8 +400,8 @@
   window.addEventListener("focus", () => { if (!document.hidden) loadInbox(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) loadInbox(); });
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => initialize(window.__anitosAuthenticatedUser), { once: true });
+    document.addEventListener("DOMContentLoaded", () => initialize(), { once: true });
   } else {
-    initialize(window.__anitosAuthenticatedUser);
+    initialize();
   }
 })();
