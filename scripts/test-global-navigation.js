@@ -53,6 +53,11 @@ for (const page of mobilePages) {
   assert.ok(mobileNav, page + " must contain the mobile navigation");
   assert.match(mobileNav, /href="\/profiles"/, page + " must retain Profile in the mobile footer");
   assert.equal((mobileNav.match(/<a\s/g) || []).length, 6, page + " must show six mobile footer links");
+  const mobileOrder = [...mobileNav.matchAll(/<a href="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(mobileOrder, ["/home", "/campaigns", "/mailbox", "/friends", "/community", "/profiles"], page + " must preserve the requested mobile navigation order");
+  assert.ok(html.includes(".mobile-app-nav{z-index:10000!important}"), page + " mobile dock must sit below the CRT scanline overlay");
+  const campaignsLink = mobileNav.match(/<a href="\\/campaigns"[\\s\\S]*?<\\/a>/)?.[0] || "";
+  assert.equal((campaignsLink.match(/<circle\\b/g) || []).length, 5, page + " campaigns must use a five-pip dice icon");
 }
 
 const home = fs.readFileSync("public/home.html", "utf8");
