@@ -20,7 +20,7 @@ assert.doesNotMatch(frontend,/selectTab\("updates"\)|MutationObserver|mailDevTab
 assert.match(frontend,/\/api\/mail\/sent\//);
 assert.match(frontend,/el\("button", "", "Apagar"\)/);
 assert.doesNotMatch(frontend,/node\("button","","\[apagar\]"\)/);
-assert.match(frontend,/window\.reloadMailSiteUpdates = \(\) => loadUpdates\(true\)/);
+assert.match(frontend,/window\.reloadMailSiteUpdates = \(\) => loadUpdates\(true\)/);\nassert.match(frontend,/window\.initializeMail = initialize/);\nassert.match(frontend,/credentials: "same-origin", cache: "no-store"/);\nassert.match(frontend,/typeof update === "object" && update\.id !== undefined/);
 assert.match(frontend,/window\.showPublishedMailUpdate = update =>/);
 assert.match(frontend,/if \(folder === "site" && state\.authenticated\) loadUpdates\(\)/);
 assert.match(frontend,/selectFolder\(requested === "site" \? "site" : "account"\)/);
@@ -72,5 +72,5 @@ assert.match(auth,/\? req\.user\.dev[\s\S]*?DELETE FROM anitos_reports WHERE id=
 assert.doesNotMatch(frontend,/\/api\/auth\/password\/change|\/api\/mail\/account/);
 console.log("CORREIO inbox checks passed.");
 
-assert.match(mail,/mail-account\.js\?v=20261211-rebuild1/);
-assert.match(mail,/showDashboardView\("mail"\);window\.reloadMailSiteUpdates\?\.\(\)/);
+assert.match(mail,/mail-account\.js\?v=20261211-rebuild3/);
+assert.match(mail,/showDashboardView\("mail"\);window\.initializeMail\?\.\(currentUser\)/);
