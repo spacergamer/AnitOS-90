@@ -2457,7 +2457,7 @@ function registerAuthRoutes(app, express, db) {
     try {
       const communityId=String(req.query.community_id||"").trim();
       if(communityId){
-        const access=await db.query("SELECT c.id FROM anitos_communities c WHERE c.id=$1 AND (c.visibility IN ('public','secret') OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2) OR EXISTS(SELECT 1 FROM anitos_community_invitations i WHERE i.community_id=c.id AND i.user_id=$2 AND i.status='pending'))",[communityId,req.user.id]);
+        const access=await db.query("SELECT c.id FROM anitos_communities c WHERE c.id=$1 AND (c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2))",[communityId,req.user.id]);
         if(!access.rows[0])return sendError(res,404,"Comunidade não encontrada ou privada.");
       }
       const params=[req.user.id];
@@ -2542,7 +2542,7 @@ function registerAuthRoutes(app, express, db) {
 
   app.get("/api/posts/:id/replies", requireAuth, async (req,res) => {
     try{
-      const visible=await db.query("SELECT p.id FROM anitos_posts p JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.community_id IS NULL OR c.visibility IN ('public','secret') OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now())) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$2 AND f.user_id_2=p.user_id) OR (f.user_id_2=$2 AND f.user_id_1=p.user_id)))",[req.params.id,req.user.id]);
+      const visible=await db.query("SELECT p.id FROM anitos_posts p JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now())) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$2 AND f.user_id_2=p.user_id) OR (f.user_id_2=$2 AND f.user_id_1=p.user_id)))",[req.params.id,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Postagem não encontrada.");
       const result=await db.query(`SELECT r.id,r.content,r.created_at,r.user_id,r.parent_reply_id,
         coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,u.username,u.profile_photo_url,
@@ -2563,7 +2563,7 @@ function registerAuthRoutes(app, express, db) {
     if(!content)return sendError(res,400,"Escreva uma resposta.");
     if(content.length>1000)return sendError(res,400,"A resposta deve ter no máximo 1.000 caracteres.");
     try{
-      const visible=await db.query("SELECT p.id FROM anitos_posts p JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.community_id IS NULL OR c.visibility IN ('public','secret') OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now())) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$2 AND f.user_id_2=p.user_id) OR (f.user_id_2=$2 AND f.user_id_1=p.user_id)))",[req.params.id,req.user.id]);
+      const visible=await db.query("SELECT p.id FROM anitos_posts p JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now())) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$2 AND f.user_id_2=p.user_id) OR (f.user_id_2=$2 AND f.user_id_1=p.user_id)))",[req.params.id,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Postagem não encontrada.");
       if(parentReplyId){const parent=await db.query("SELECT r.id FROM anitos_post_replies r WHERE r.id=$1 AND r.post_id=$2 AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$3 AND f.user_id_2=r.user_id) OR (f.user_id_2=$3 AND f.user_id_1=r.user_id)))",[parentReplyId,req.params.id,req.user.id]);if(!parent.rows[0])return sendError(res,400,"Resposta original não encontrada ou indisponível.");}
       const id=crypto.randomUUID();
@@ -2577,7 +2577,7 @@ function registerAuthRoutes(app, express, db) {
     const reaction=typeof req.body?.reaction==="string"?req.body.reaction:"smile";
     if(!allowed.includes(reaction))return sendError(res,400,"Reação inválida.");
     try{
-      const visible=await db.query("SELECT r.id FROM anitos_post_replies r JOIN anitos_posts p ON p.id=r.post_id JOIN anitos_users author ON author.id=p.user_id WHERE r.id=$1 AND p.id=$2 AND (p.visibility='public' OR p.user_id=$3) AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now())) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$3 AND f.user_id_2=p.user_id) OR (f.user_id_2=$3 AND f.user_id_1=p.user_id) OR (f.user_id_1=$3 AND f.user_id_2=r.user_id) OR (f.user_id_2=$3 AND f.user_id_1=r.user_id)))",[req.params.replyId,req.params.postId,req.user.id]);
+      const visible=await db.query("SELECT r.id FROM anitos_post_replies r JOIN anitos_posts p ON p.id=r.post_id JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE r.id=$1 AND p.id=$2 AND (p.visibility='public' OR p.user_id=$3) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$3 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$3)) AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now())) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$3 AND f.user_id_2=p.user_id) OR (f.user_id_2=$3 AND f.user_id_1=p.user_id) OR (f.user_id_1=$3 AND f.user_id_2=r.user_id) OR (f.user_id_2=$3 AND f.user_id_1=r.user_id)))",[req.params.replyId,req.params.postId,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Resposta não encontrada.");
       const existing=await db.query("SELECT reaction FROM anitos_reply_reactions WHERE reply_id=$1 AND user_id=$2",[req.params.replyId,req.user.id]);
       if(existing.rows[0]?.reaction===reaction)await db.query("DELETE FROM anitos_reply_reactions WHERE reply_id=$1 AND user_id=$2",[req.params.replyId,req.user.id]);
@@ -2668,7 +2668,7 @@ function registerAuthRoutes(app, express, db) {
     const reaction=typeof req.body?.reaction==="string"?req.body.reaction:"";
     if(!allowed.includes(reaction))return sendError(res,400,"Reação inválida.");
     try{
-      const visible=await db.query("SELECT p.id FROM anitos_posts p JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.community_id IS NULL OR c.visibility IN ('public','secret') OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now()))",[req.params.id,req.user.id]);
+      const visible=await db.query("SELECT p.id FROM anitos_posts p JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now()))",[req.params.id,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Postagem não encontrada.");
       const existing=await db.query("SELECT reaction FROM anitos_post_reactions WHERE post_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
       let reacted=true;
@@ -3285,7 +3285,7 @@ function registerAuthRoutes(app, express, db) {
           (c.owner_id=$1) AS is_owner,
           (SELECT r.status FROM anitos_community_requests r WHERE r.community_id=c.id AND r.user_id=$1) AS request_status,
           EXISTS(SELECT 1 FROM anitos_community_invitations i WHERE i.community_id=c.id AND i.user_id=$1 AND i.status='pending') AS is_invited
-         FROM anitos_communities c WHERE c.id=$2 AND (c.visibility IN ('public','secret') OR c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members access_member WHERE access_member.community_id=c.id AND access_member.user_id=$1) OR EXISTS(SELECT 1 FROM anitos_community_invitations i WHERE i.community_id=c.id AND i.user_id=$1 AND i.status='pending'))`,
+         FROM anitos_communities c WHERE c.id=$2 AND (c.visibility='public' OR c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members access_member WHERE access_member.community_id=c.id AND access_member.user_id=$1) OR EXISTS(SELECT 1 FROM anitos_community_invitations i WHERE i.community_id=c.id AND i.user_id=$1 AND i.status='pending'))`,
         [req.user.id,req.params.id]);
       if(!result.rows[0])return sendError(res,404,"Comunidade não encontrada ou privada.");
       res.json({community:{...result.rows[0],description:sanitizeHtml(result.rows[0].description||"",communityDescriptionOptions)}});
@@ -3333,8 +3333,8 @@ function registerAuthRoutes(app, express, db) {
     const allowed=["Ofensivo ou discurso de ódio","Assédio ou ameaça","Spam ou propaganda","Conteúdo impróprio","Violência","Outro motivo"];
     if(!allowed.includes(reason))return sendError(res,400,"Selecione um motivo válido.");
     try{
-      const community=await db.query("SELECT id,name,owner_id FROM anitos_communities WHERE id=$1",[req.params.id]);
-      if(!community.rows[0])return sendError(res,404,"Comunidade não encontrada.");
+      const community=await db.query("SELECT c.id,c.name,c.owner_id,c.visibility,(c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AS has_access FROM anitos_communities c WHERE c.id=$1",[req.params.id,req.user.id]);
+      if(!community.rows[0]||(community.rows[0].visibility==="secret"&&!community.rows[0].has_access))return sendError(res,404,"Comunidade não encontrada.");
       if(community.rows[0].owner_id===req.user.id)return sendError(res,400,"Você não pode denunciar sua própria comunidade.");
       const recent=await db.query("SELECT id FROM anitos_community_reports WHERE reporter_id=$1 AND community_id=$2 AND created_at>now()-interval '24 hours' LIMIT 1",[req.user.id,req.params.id]);
       if(recent.rows[0])return sendError(res,409,"Você já denunciou esta comunidade nas últimas 24 horas.");
@@ -3357,7 +3357,8 @@ function registerAuthRoutes(app, express, db) {
       const existing=await db.query("SELECT role FROM anitos_community_members WHERE community_id=$1 AND user_id=$2",[community.id,req.user.id]);
       if(existing.rows[0])return res.json({status:"member"});
       const invitation=await db.query("SELECT community_id FROM anitos_community_invitations WHERE community_id=$1 AND user_id=$2 AND status='pending'",[community.id,req.user.id]);
-      if(community.visibility==="public"||community.visibility==="secret"||invitation.rows[0]){
+      if(community.visibility==="secret"&&!invitation.rows[0])return sendError(res,404,"Comunidade não encontrada.");
+      if(community.visibility==="public"||invitation.rows[0]){
         await db.query("INSERT INTO anitos_community_members(community_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[community.id,req.user.id]);
         if(invitation.rows[0])await db.query("UPDATE anitos_community_invitations SET status='accepted',updated_at=now() WHERE community_id=$1 AND user_id=$2",[community.id,req.user.id]);
         if(invitation.rows[0])await db.query("DELETE FROM anitos_community_requests WHERE community_id=$1 AND user_id=$2",[community.id,req.user.id]);
@@ -3373,9 +3374,9 @@ function registerAuthRoutes(app, express, db) {
     const client=await db.connect();
     try{
       await client.query("BEGIN");
-      const found=await client.query("SELECT id,owner_id FROM anitos_communities WHERE id=$1 FOR UPDATE",[req.params.id]);
+      const found=await client.query("SELECT c.id,c.owner_id,c.visibility,(c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AS has_access FROM anitos_communities c WHERE c.id=$1 FOR UPDATE",[req.params.id,req.user.id]);
       const community=found.rows[0];
-      if(!community){await client.query("ROLLBACK");return sendError(res,404,"Comunidade não encontrada.");}
+      if(!community||(community.visibility==="secret"&&!community.has_access)){await client.query("ROLLBACK");return sendError(res,404,"Comunidade não encontrada.");}
       if(community.owner_id!==req.user.id){await client.query("ROLLBACK");return sendError(res,403,"Somente o criador pode excluir esta comunidade.");}
       await client.query("DELETE FROM anitos_communities WHERE id=$1",[req.params.id]);
       await client.query("COMMIT");
@@ -3447,7 +3448,7 @@ function registerAuthRoutes(app, express, db) {
       [req.params.id,req.user.id]
     );
     const community=result.rows[0];
-    if(!community || (community.visibility==="private" && !community.is_member)){
+    if(!community || (community.visibility!=="public" && !community.is_member)){
       sendError(res,404,"Comunidade não encontrada ou privada.");
       return null;
     }
