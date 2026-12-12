@@ -59,6 +59,7 @@ for (const page of mobilePages) {
   assert.ok(!html.includes(".mobile-app-nav::after{"), page + " mobile dock must not create a competing local CRT layer");
   const campaignsLink = mobileNav.split('<a href="/campaigns"')[1]?.split("</a>")[0] || "";
   assert.equal((campaignsLink.match(/<circle/g) || []).length, 5, page + " campaigns must use a five-pip dice icon");
+  assert.match(html, /@media\(max-width:760px\)\{[^]*?\.site-footer\{display:none!important\}/, page + " institutional footer must be hidden on mobile");
 }
 
 const home = fs.readFileSync("public/home.html", "utf8");
@@ -72,6 +73,8 @@ assert.doesNotMatch(home, /src="\/chat\.js"/, "Home must not load a second chat 
 assert.match(home, /id="openChatHeaderButton"/);
 assert.match(home, /href="\/campaigns">ver todas<\/a>/);
 assert.match(home, /href="\/campaigns">campanhas<\/a>/);
+assert.ok(home.includes("mobile-institutional-section"), "Home Atalhos must contain institutional links for mobile");
+for (const href of ["/about.html", "/mailbox?folder=site", "/terms.html", "/privacy.html", "/help.html", "/support.html"]) assert.ok(home.includes(`href="${href}"`), `Home mobile Atalhos must include ${href}`);
 
 assert.match(server, /app\.get\("\/notifications"[^\n]*\/mailbox/);
 assert.match(campaignPage, /openAssignedSheets\(campaign\)/);
