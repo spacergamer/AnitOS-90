@@ -90,9 +90,9 @@
     try{
       const [me,info]=await Promise.all([api("/api/auth/me"),api("/api/communities/"+encodeURIComponent(id))]);
       const community=info.community||{},userId=me.user?.id||null,canInteract=!!(community.is_member||community.is_owner);
-      await Promise.all([loadPolls(canInteract),loadEvents(canInteract,community.owner_id,userId),loadTestimonials(canInteract)]);
+      await Promise.all([loadEvents(canInteract,community.owner_id,userId),loadTestimonials(canInteract)]);
     }catch(error){
-      ["communityPollsPanel","communityEventsPanel","communityTestimonialsPanel"].forEach(id=>{const host=$(id)?.querySelector(".orkut-box-content");if(host)empty(host,error.message);});
+      ["communityEventsPanel","communityTestimonialsPanel"].forEach(id=>{const host=$(id)?.querySelector(".orkut-box-content");if(host)empty(host,error.message);});
     }
   }
   init();
