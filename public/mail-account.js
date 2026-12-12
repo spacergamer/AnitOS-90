@@ -12,7 +12,8 @@
     loading: new Map(),
     pageSize: 10,
     initialized: false,
-    authenticated: false
+    authenticated: false,
+    updateRevision: 0
   };
   const labels = { mail: "CORREIO", system: "SISTEMA", moderation: "MODERAÇÃO / DEV" };
   const el = (tag, className, value) => {
@@ -234,13 +235,16 @@
   }
   async function loadUpdates(force = false) {
     return runOnce("updates", async () => {
+      const revision = state.updateRevision;
       try {
         const data = await api("/api/mail/updates");
+        if (revision !== state.updateRevision) return;
         if (!Array.isArray(data.updates)) throw new Error("Resposta inválida do servidor: a lista de atualizações não foi recebida.");
         state.updates = data.updates.filter(update => update && typeof update === "object" && update.id !== undefined && update.id !== null);
         state.page.updates = force ? 1 : state.page.updates;
         renderUpdates();
       } catch (error) {
+        if (revision !== state.updateRevision) return;
         setMessage("mailSiteUpdates", "Não foi possível carregar as atualizações: " + error.message, "error", () => loadUpdates(true));
         const pager = $("mailSitePagination");
         if (pager) pager.replaceChildren();
@@ -278,7 +282,7 @@
       } catch (error) { setMessage("mailSentMessages", "Não foi possível carregar as mensagens enviadas: " + error.message, "error"); }
     });
   }
-  function selectFolder(folder) {
+  function selectFolder(folder, skipUpdateLoad = false) {
     const tabs = $("mailMainTabs");
     const tab = tabs?.querySelector('[data-mail-folder="' + folder + '"]');
     if (!tab || tab.hidden) return;
@@ -291,7 +295,7 @@
     document.querySelectorAll("[data-mail-folder-panel]").forEach(panel => { panel.hidden = panel.dataset.mailFolderPanel !== folder; });
     const sending = folder === "send";
     ["mailPrivateComposer", "mailDevComposer"].forEach(id => { const composer = $(id); if (composer) composer.open = sending; });
-    if (folder === "site") loadUpdates();
+    if (folder === "site" && !skipUpdateLoad) loadUpdates();
     if (folder === "sent") loadSent();
   }
   function setupTabs() {
@@ -399,12 +403,13 @@
   }
   window.reloadMailSiteUpdates = () => loadUpdates(true);
   window.showPublishedMailUpdate = update => {
-    if (!update || typeof update.id !== "string") return false;
+    if (!update || update.id === undefined || update.id === null) return false;
+    state.updateRevision += 1;
     state.updates = [update, ...state.updates.filter(item => item.id !== update.id)];
     state.updates.sort((a, b) => new Date(b.edited_at || b.created_at || 0) - new Date(a.edited_at || a.created_at || 0));
     state.page.updates = 1;
     renderUpdates();
-    selectFolder("site");
+    selectFolder("site", true);
     return true;
   };
   window.addEventListener("focus", () => { if (!document.hidden) loadInbox(); });
