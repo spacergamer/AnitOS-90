@@ -160,7 +160,7 @@
   const editor=document.createElement("div");editor.className="post-rich-editor";editor.contentEditable="true";editor.setAttribute("role","textbox");editor.setAttribute("aria-multiline","true");editor.dataset.placeholder="Escreva sua publicação...";editor.innerHTML=post?.content||"";
   const pollForm=document.createElement("div");pollForm.className="community-poll-form";pollForm.hidden=true;
   const questionLabel=document.createElement("label");questionLabel.textContent="Pergunta";
-  const question=document.createElement("input");question.type="text";question.maxLength=300;question.required=true;question.placeholder="O que você quer perguntar?";questionLabel.append(question);
+  const question=document.createElement("input");question.type="text";question.maxLength=300;question.required=false;question.placeholder="O que você quer perguntar?";questionLabel.append(question);
   const questionImageLabel=document.createElement("label");questionImageLabel.textContent="Imagem da pergunta (opcional)";
   const questionImage=document.createElement("input");questionImage.type="file";questionImage.accept="image/png,image/jpeg,image/webp,image/gif";questionImageLabel.append(questionImage);
   const optionsHost=document.createElement("div");optionsHost.className="community-poll-editor-options";
@@ -169,7 +169,7 @@
   const end=document.createElement("input");end.type="datetime-local";endLabel.append(end);
   function addPollOption(){
    const row=document.createElement("div");row.className="community-poll-editor-option";
-   const input=document.createElement("input");input.type="text";input.maxLength=100;input.required=true;input.placeholder="Opção "+(optionsHost.children.length+1);
+   const input=document.createElement("input");input.type="text";input.maxLength=100;input.required=type.value==="poll";input.placeholder="Opção "+(optionsHost.children.length+1);
    const image=document.createElement("input");image.type="file";image.accept="image/png,image/jpeg,image/webp,image/gif";image.setAttribute("aria-label","Imagem opcional da opção "+(optionsHost.children.length+1));
    row.append(input,image);
    if(optionsHost.children.length>=2){const remove=button("Remover opção",()=>row.remove());row.append(remove);}
@@ -180,12 +180,12 @@
   const hint=document.createElement("p");hint.className="community-social-feedback";hint.setAttribute("aria-live","polite");
   const footer=document.createElement("div");footer.className="community-post-editor-footer";
   const counter=document.createElement("span");counter.className="post-modal-hint";
-  const cancel=button("Cancelar",()=>backdrop.remove()),save=button(post?"Salvar alterações":"Publicar");save.className="primary-button";
+  const cancel=button("Cancelar",()=>backdrop.remove()),save=button(post?"Salvar alterações":"Publicar");save.type="submit";save.className="primary-button";
   const updateCount=()=>{const length=editor.innerText.replace(/\u00a0/g," ").trim().length;counter.textContent=length+"/500 caracteres";counter.style.color=length>500?"#8b0000":"#444";save.disabled=length>500;};
   [["B","bold"],["I","italic"],["U","underline"],["• Lista","insertUnorderedList"],["1. Lista","insertOrderedList"],["Citação","formatBlock"]].forEach(([label,command])=>{const control=button(label,()=>{editor.focus();document.execCommand(command,false,command==="formatBlock"?"blockquote":null);updateCount();});control.addEventListener("mousedown",event=>event.preventDefault());toolbar.append(control);});
   editor.addEventListener("input",updateCount);
   if(post){typeLabel.hidden=true;type.disabled=true;}
-  type.addEventListener("change",()=>{const poll=type.value==="poll";titleLabel.hidden=poll;editorLabel.hidden=poll;toolbar.hidden=poll;editor.hidden=poll;pollForm.hidden=!poll;updateCount();});
+  type.addEventListener("change",()=>{const poll=type.value==="poll";titleLabel.hidden=poll;editorLabel.hidden=poll;toolbar.hidden=poll;editor.hidden=poll;pollForm.hidden=!poll;question.required=poll;optionsHost.querySelectorAll("input[type=text]").forEach(input=>input.required=poll);updateCount();});
   footer.append(counter,cancel,save);form.append(typeLabel,titleLabel,editorLabel,toolbar,editor,pollForm,hint,footer);content.append(form);
   const {backdrop}=modal(post?"editar publicação":"nova publicação",content);
   form.addEventListener("submit",async event=>{
