@@ -200,6 +200,7 @@ button:disabled{opacity:.6;cursor:wait}
 .social-side-stack{grid-area:social;display:grid;gap:12px;align-content:start;min-width:0}
 #friendsPanel{grid-area:auto}
 #campaignsPanel{grid-area:auto}
+#campaignsPanel{display:none!important}
 .social-side-stack>.orkut-box{margin:0}
 .summary-panel{margin:0}
 #requestsPanel{grid-area:auto}
@@ -403,7 +404,6 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
   .about-view>section:nth-child(2){order:3}
   .about-view>section:nth-child(1){order:4}
   #friendsPanel{order:5}
-  #campaignsPanel{order:6}
   #scraps{order:7}
 }
 
@@ -470,7 +470,6 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
           <button class="profile-menu-item active" type="button" id="profileHomeButton">perfil</button>
           <button class="profile-menu-item" type="button" data-panel-nav="postagens">postagens</button>
           <button class="profile-menu-item" type="button" data-panel-nav="depoimentos">depoimentos</button>
-          <a class="profile-menu-item" href="#campaignsPanel">campanhas</a>
         </div>
         <div class="profile-menu-section">
           <button class="profile-menu-item" type="button" data-panel-nav="bate-papo">bate-papo</button>
