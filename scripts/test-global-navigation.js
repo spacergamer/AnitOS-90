@@ -3,6 +3,7 @@ const fs = require("node:fs");
 
 const server = fs.readFileSync("server.js", "utf8");
 const campaignPage = fs.readFileSync("public/campaigns.html", "utf8");
+const profilePage = fs.readFileSync("public/profiles.html", "utf8");
 const sharedNav = fs.readFileSync("public/global-nav.js", "utf8");
 const messengerExtension = fs.readFileSync("public/anitope-messenger.js", "utf8");
 const room = fs.readFileSync("public/room.html", "utf8");
@@ -62,6 +63,9 @@ for (const page of mobilePages) {
   assert.match(html, /@media\(max-width:760px\)\{[^]*?\.site-footer\{display:none!important\}/, page + " institutional footer must be hidden on mobile");
 }
 
+const profileMobileStyles = profilePage.match(/@media\(max-width:760px\)\{[\s\S]*?\n\}/g) || [];
+assert.ok(!profileMobileStyles.some(block => block.includes(".dashboard-grid>.profile-sidebar>.profile-panel:first-child{display:none!important}")), "Profile panel must remain visible on the mobile Profile tab");
+assert.match(profilePage, /<aside class="profile-panel orkut-box">[\s\S]*?id="profileAvatar"[\s\S]*?id="profileDisplayName"[\s\S]*?id="profileExtra"/, "Mobile Profile tab must contain the original profile panel with avatar, identity and extra information");
 const home = fs.readFileSync("public/home.html", "utf8");
 assert.ok(home.includes("body::before{z-index:10005"), "Home global CRT overlay must remain above the mobile dock");
 assert.match(home, /<a class="profile-menu-item" href="\/profiles" id="profileHomeButton">perfil<\/a>/, "Home Atalhos panel must retain Profile on desktop");
