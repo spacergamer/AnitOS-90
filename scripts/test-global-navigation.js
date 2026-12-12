@@ -56,8 +56,9 @@ for (const page of mobilePages) {
 }
 
 const home = fs.readFileSync("public/home.html", "utf8");
-assert.doesNotMatch(home, /id="profileHomeButton"/, "Home Atalhos panel must not contain a Profile shortcut");
-assert.doesNotMatch(home, /id="profileHomeButton"/, "Home Atalhos panel must not contain a Profile shortcut");
+assert.match(home, /<a class="profile-menu-item" href="\/profiles" id="profileHomeButton">perfil<\/a>/, "Home Atalhos panel must retain Profile on desktop");
+const homeMobileStyles = home.match(/@media\(max-width:760px\)\{[\s\S]*?#profileHomeButton\{display:none!important\}[\s\S]*?\n\}/)?.[0] || "";
+assert.ok(homeMobileStyles, "Home Atalhos Profile shortcut must be hidden only in the mobile breakpoint");
 assert.doesNotMatch(home, /id="anitopeChatWindow"/, "Home must not embed a second copy of the extension interface");
 assert.doesNotMatch(home, /#anitopeChatWindow|\.anitope-chat-window|#restoreChatWindow|\.chat-mobile-back/, "Home must not retain a private copy of Messenger styles");
 assert.doesNotMatch(home, /src="\/chat\.js"/, "Home must not load a second chat engine outside the extension");
