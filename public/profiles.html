@@ -991,7 +991,7 @@ async function loadPublicProfileSocialPanels(username,displayName){
     ]);
     if(!profileViewUser||profileViewUser.id!==profileId||profileViewUser.username.toLowerCase()!==username.toLowerCase())return;
     const people=friendResult.users||[];
-    $("friendCount").textContent=String(people.length);$("profileCardFriends").textContent=String(people.length);friends.replaceChildren();friends.className="friend-list-grid";
+    $("friendCount").textContent=String(people.length);friends.replaceChildren();friends.className="friend-list-grid";
     if(!people.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Esta pessoa ainda não tem amigos.";friends.append(empty);}
     else people.slice(0,8).forEach(person=>renderFriendCard(friends,person));
     const list=campaignResult.campaigns||[];
