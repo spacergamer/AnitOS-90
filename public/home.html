@@ -976,7 +976,7 @@ function renderHomePoll(poll,communityId){
     if(option.image){const image=document.createElement("img");image.src=option.image;image.alt="Imagem da opção "+(index+1);image.style.cssText="display:block;max-width:100%;max-height:180px;object-fit:contain";choice.append(image);}
     const stat=document.createElement("small");stat.textContent=count+" voto(s) · "+percent+"%";choice.append(stat);
     const progress=document.createElement("div");progress.style.cssText="height:8px;background:#c4c4c4;border:1px solid #999;overflow:hidden";const fill=document.createElement("span");fill.style.cssText="display:block;height:100%;width:"+percent+"%;background:#008080";progress.append(fill);choice.append(progress);
-    choice.disabled=closed||voted||!communityId;
+    choice.disabled=closed||voted||!communityId||poll.can_vote===false;
     choice.addEventListener("click",async()=>{choice.disabled=true;try{await api("/api/communities/"+encodeURIComponent(communityId)+"/polls/"+encodeURIComponent(poll.id)+"/vote",{method:"POST",body:JSON.stringify({optionIndex:index})});await loadPosts();}catch(error){choice.title=error.message;choice.disabled=false;}});
     options.append(choice);
   });
