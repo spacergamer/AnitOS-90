@@ -204,6 +204,7 @@
         actions.append(edit, remove);
         item.append(actions);
       }
+      host.append(item);
     }, "updates");
   }
   function beginEdit(update) {
