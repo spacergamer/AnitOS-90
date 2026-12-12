@@ -3390,8 +3390,8 @@ function registerAuthRoutes(app, express, db) {
 
   app.delete("/api/communities/:id/membership",requireAuth,async(req,res)=>{
     try{
-      const owner=await db.query("SELECT owner_id FROM anitos_communities WHERE id=$1",[req.params.id]);
-      if(!owner.rows[0])return sendError(res,404,"Comunidade não encontrada.");
+      const owner=await db.query("SELECT c.owner_id,c.visibility,(c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AS has_access FROM anitos_communities c WHERE c.id=$1",[req.params.id,req.user.id]);
+      if(!owner.rows[0]||(owner.rows[0].visibility==="secret"&&!owner.rows[0].has_access))return sendError(res,404,"Comunidade não encontrada.");
       if(owner.rows[0].owner_id===req.user.id)return sendError(res,409,"O criador não pode sair sem transferir a propriedade ou excluir a comunidade.");
       await db.query("DELETE FROM anitos_community_members WHERE community_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
       await db.query("DELETE FROM anitos_community_requests WHERE community_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
