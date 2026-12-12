@@ -75,8 +75,7 @@ assert.match(home, /href="\/campaigns">ver todas<\/a>/);
 assert.match(home, /href="\/campaigns">campanhas<\/a>/);
 assert.match(home, /\.mobile-institutional-section\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/, "Mobile institutional shortcuts must use a two-column button grid");
 for (const href of ["/about.html", "/mailbox?folder=site", "/terms.html", "/privacy.html", "/help.html", "/support.html"]) {
-  assert.match(home, new RegExp('<a class="profile-menu-item" href="' + href.replace(/[.*+?^${}()|[\]\\]/g, "\\assert.match(home, /href="\/campaigns">campanhas<\/a>/);
-") + '">'), "Institutional shortcut " + href + " must use the standard menu button style");
+  assert.ok(home.includes('<a class="profile-menu-item" href="' + href + '">'), "Institutional shortcut " + href + " must use the standard menu button style");
 }
 assert.ok(home.indexOf('href="/support.html"') < home.indexOf('data-panel-nav="configurações"'), "Settings must appear after every institutional shortcut");
 assert.ok(home.includes("mobile-institutional-section"), "Home Atalhos must contain institutional links for mobile");
