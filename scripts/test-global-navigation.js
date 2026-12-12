@@ -49,10 +49,10 @@ for (const page of pages) {
 
 for (const page of mobilePages) {
   const html = fs.readFileSync("public/" + page + ".html", "utf8");
-  const mobileNav = html.match(/<nav class="mobile-app-nav"[\\s\\S]*?<\\/nav>/)?.[0] || "";
+  const mobileNav = html.match(/<nav class="mobile-app-nav"[\s\S]*?<\/nav>/)?.[0] || "";
   assert.ok(mobileNav, page + " must contain the mobile navigation");
-  assert.doesNotMatch(mobileNav, /href="\\/profiles"/, page + " must not show Profile in mobile shortcuts");
-  assert.equal((mobileNav.match(/<a\\s/g) || []).length, 5, page + " must show five mobile shortcuts");
+  assert.doesNotMatch(mobileNav, /href="\/profiles"/, page + " must not show Profile in mobile shortcuts");
+  assert.equal((mobileNav.match(/<a\s/g) || []).length, 5, page + " must show five mobile shortcuts");
 }
 
 const home = fs.readFileSync("public/home.html", "utf8");
