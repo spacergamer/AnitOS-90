@@ -104,7 +104,7 @@ button:disabled{opacity:.6;cursor:wait}
   .profile-name-section{min-width:0;padding:0;border:0;gap:4px}
   .profile-display-name{font: bold 25px/1.05 Arial,sans-serif}
   .profile-handle{font:14px/1.25 Arial,sans-serif;color:#555}
-  .profile-card-meta{font:14px/1.35 Arial,sans-serif;color:#555;white-space:pre-line;padding-left:108px}
+  .profile-card-meta{display:block;font:14px/1.35 Arial,sans-serif;color:#555;white-space:pre-line;padding-left:108px}
   .profile-extra{display:none}
   .profile-menu{display:contents}
   .profile-menu-section{display:none}
@@ -239,6 +239,7 @@ button:disabled{opacity:.6;cursor:wait}
 .summary-greeting{text-transform:none}
 .dashboard-widget .orkut-box-title,.summary-panel .orkut-box-title,.profile-panel>.orkut-box-title{text-transform:none}
 .profile-panel{min-width:0}
+.profile-card-meta,.profile-card-stats{display:none}
 .profile-panel{padding:4px}
 .profile-panel-content{background:#e5e5e5;border:2px inset var(--dark);margin-top:4px;padding:9px}
 .profile-cover{height:88px;background:linear-gradient(120deg,#008080,#000080);background-size:cover;background-position:center;border:2px inset var(--dark)}
@@ -1002,7 +1003,7 @@ async function loadPublicProfileSocialPanels(username,displayName){
     ]);
     if(!profileViewUser||profileViewUser.id!==profileId||profileViewUser.username.toLowerCase()!==username.toLowerCase())return;
     const people=friendResult.users||[];
-    $("friendCount").textContent=String(people.length);friends.replaceChildren();friends.className="friend-list-grid";
+    $("friendCount").textContent=String(people.length);$("profileCardFriends").textContent=String(people.length);friends.replaceChildren();friends.className="friend-list-grid";
     if(!people.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Esta pessoa ainda não tem amigos.";friends.append(empty);}
     else people.slice(0,8).forEach(person=>renderFriendCard(friends,person));
     const list=campaignResult.campaigns||[];
@@ -1626,10 +1627,9 @@ $("profileBannerPreview").addEventListener("pointercancel",()=>{bannerDrag=null;
 window.addEventListener("resize",()=>{syncBannerPreviewRatio();layoutBannerCrop();});
 function profileText(value){return String(value??"").trim();}
 function renderAboutMe(){
-  $("profileCardMeta").textContent=[d.showAge?(d.under18?"Menor de 18 anos":"Maior de 18 anos"):"",d.country,d.civilStatus].filter(Boolean).join("\n");
-
   const profileUser=profileViewUser||currentUser;
   const d=profileUser?.profileDetails||{},host=$("aboutFields");host.replaceChildren();
+  $("profileCardMeta").textContent=[d.showAge?(d.under18?"Menor de 18 anos":"Maior de 18 anos"):"",d.country,d.civilStatus].filter(Boolean).join("\n");
   const rows=[
     ["País",d.country],["Gênero",d.gender==="Não exibir"?"":d.gender],["Estado Civil",d.civilStatus],["Por que escolheu a Anitope Science?",profileUser?.motivation||d.motivation],
     ["Animais de estimação",d.petsVisibility==="visible"?d.petNames:""],
