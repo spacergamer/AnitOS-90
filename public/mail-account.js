@@ -13,7 +13,8 @@
     pageSize: 10,
     initialized: false,
     authenticated: false,
-    updateRevision: 0
+    updateRevision: 0,
+    updateRequest: 0
   };
   const labels = { mail: "CORREIO", system: "SISTEMA", moderation: "MODERAÇÃO / DEV" };
   const el = (tag, className, value) => {
@@ -234,22 +235,25 @@
     });
   }
   async function loadUpdates(force = false) {
-    return runOnce("updates", async () => {
-      const revision = state.updateRevision;
-      try {
-        const data = await api("/api/mail/updates");
-        if (revision !== state.updateRevision) return;
-        if (!Array.isArray(data.updates)) throw new Error("Resposta inválida do servidor: a lista de atualizações não foi recebida.");
-        state.updates = data.updates.filter(update => update && typeof update === "object" && update.id !== undefined && update.id !== null);
-        state.page.updates = force ? 1 : state.page.updates;
-        renderUpdates();
-      } catch (error) {
-        if (revision !== state.updateRevision) return;
-        setMessage("mailSiteUpdates", "Não foi possível carregar as atualizações: " + error.message, "error", () => loadUpdates(true));
-        const pager = $("mailSitePagination");
-        if (pager) pager.replaceChildren();
-      }
-    });
+    if (!state.authenticated) {
+      setMessage("mailSiteUpdates", "Validando sua sessão para carregar as atualizações...");
+      return;
+    }
+    const revision = state.updateRevision;
+    const request = ++state.updateRequest;
+    try {
+      const data = await api("/api/mail/updates");
+      if (request !== state.updateRequest || revision !== state.updateRevision) return;
+      if (!Array.isArray(data.updates)) throw new Error("Resposta inválida do servidor: a lista de atualizações não foi recebida.");
+      state.updates = data.updates.filter(update => update && typeof update === "object" && update.id !== undefined && update.id !== null);
+      state.page.updates = force ? 1 : state.page.updates;
+      renderUpdates();
+    } catch (error) {
+      if (request !== state.updateRequest || revision !== state.updateRevision) return;
+      setMessage("mailSiteUpdates", "Não foi possível carregar as atualizações: " + error.message, "error", () => loadUpdates(true));
+      const pager = $("mailSitePagination");
+      if (pager) pager.replaceChildren();
+    }
   }
   async function loadSent() {
     return runOnce("sent", async () => {
@@ -295,7 +299,7 @@
     document.querySelectorAll("[data-mail-folder-panel]").forEach(panel => { panel.hidden = panel.dataset.mailFolderPanel !== folder; });
     const sending = folder === "send";
     ["mailPrivateComposer", "mailDevComposer"].forEach(id => { const composer = $(id); if (composer) composer.open = sending; });
-    if (folder === "site" && !skipUpdateLoad) loadUpdates();
+    if (folder === "site" && !skipUpdateLoad && state.authenticated) loadUpdates();
     if (folder === "sent") loadSent();
   }
   function setupTabs() {
@@ -306,7 +310,7 @@
       const tab = event.target.closest("[data-mail-folder]");
       if (tab) selectFolder(tab.dataset.mailFolder);
     });
-    $("mailUpdatesList")?.addEventListener("click", event => {
+    $("mailSiteUpdates")?.addEventListener("click", event => {
       if (event.target.closest("button")?.textContent.trim() === "Editar") selectFolder("send");
     });
     window.selectMailFolder = selectFolder;
