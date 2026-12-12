@@ -9,6 +9,7 @@ const room = fs.readFileSync("public/room.html", "utf8");
 const messengerShell = fs.readFileSync("public/messenger-shell.html", "utf8");
 const messengerCss = fs.readFileSync("public/messenger.css", "utf8");
 const pages = ["home", "mail", "friends", "community", "profiles", "campaigns"];
+const mobilePages = [...pages, "about", "privacy", "terms"];
 
 assert.match(server, /app\.get\("\/campaigns"[^\n]*public","campaigns\.html"/);
 assert.match(server, /app\.get\("\/chat"[^\n]*\/home\?openChat=1/);
@@ -44,6 +45,14 @@ for (const page of pages) {
   assert.match(html, /href="\/campaigns"/, page + " must expose campaigns navigation");
   assert.match(html, /href="\/chat"/, page + " must expose the Messenger shortcut");
   assert.match(html, /src="\/global-nav\.js" defer/, page + " must load shared navigation");
+}
+
+for (const page of mobilePages) {
+  const html = fs.readFileSync("public/" + page + ".html", "utf8");
+  const mobileNav = html.match(/<nav class="mobile-app-nav"[\\s\\S]*?<\\/nav>/)?.[0] || "";
+  assert.ok(mobileNav, page + " must contain the mobile navigation");
+  assert.doesNotMatch(mobileNav, /href="\\/profiles"/, page + " must not show Profile in mobile shortcuts");
+  assert.equal((mobileNav.match(/<a\\s/g) || []).length, 5, page + " must show five mobile shortcuts");
 }
 
 const home = fs.readFileSync("public/home.html", "utf8");
