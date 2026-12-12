@@ -356,7 +356,10 @@
       if (user && state.user?.id !== user.id) {
         state.user = user;
         state.authenticated = true;
-        renderUpdates();
+      }
+      if (state.authenticated) {
+        if (state.activeFolder === "site") await loadUpdates(true);
+        else if (state.activeFolder === "account") await loadInbox(true);
       }
       return;
     }
