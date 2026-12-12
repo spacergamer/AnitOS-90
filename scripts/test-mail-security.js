@@ -23,7 +23,7 @@ assert.doesNotMatch(frontend,/node\("button","","\[apagar\]"\)/);
 assert.match(frontend,/window\.reloadMailSiteUpdates=loadSiteUpdates/);
 assert.match(frontend,/window\.showPublishedMailUpdate=update=>/);
 assert.match(frontend,/if\(folder==="site"\)loadSiteUpdates\(\)/);
-assert.match(frontend,/selectTab\(requestedFolder==="site"\?"site":"account"\)/);
+assert.match(frontend,/selectTab\("account"\);\s*if\(requestedFolder==="site"\)selectTab\("site"\)/);
 assert.doesNotMatch(frontend,/button\.dataset\.mailFolder==="site"\)loadSiteUpdates\(\)/);
 assert.match(auth,/app\.get\("\/api\/mail\/updates",\s*requireAuth/);
 assert.match(auth,/FROM anitos_mail_updates ORDER BY COALESCE\(edited_at,created_at\) DESC/);
