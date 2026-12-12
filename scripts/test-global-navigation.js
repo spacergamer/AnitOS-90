@@ -55,13 +55,14 @@ for (const page of mobilePages) {
   assert.equal((mobileNav.match(/<a\s/g) || []).length, 6, page + " must show six mobile footer links");
   const mobileOrder = [...mobileNav.matchAll(/<a href="([^"]+)"/g)].map(match => match[1]);
   assert.deepEqual(mobileOrder, ["/home", "/campaigns", "/mailbox", "/friends", "/community", "/profiles"], page + " must preserve the requested mobile navigation order");
-  assert.ok(html.includes(".mobile-app-nav{z-index:10020!important;isolation:isolate}"), page + " mobile dock must preserve its original stacking level");
-  assert.ok(html.includes(".mobile-app-nav::after{content:\"\";position:absolute;inset:0;z-index:2;pointer-events:none;"), page + " mobile dock must have its own CRT scanlines");
+  assert.ok(html.includes(".mobile-app-nav{z-index:10000!important}"), page + " mobile dock must remain below the site's global CRT overlay");
+  assert.ok(!html.includes(".mobile-app-nav::after{"), page + " mobile dock must not create a competing local CRT layer");
   const campaignsLink = mobileNav.split('<a href="/campaigns"')[1]?.split("</a>")[0] || "";
   assert.equal((campaignsLink.match(/<circle/g) || []).length, 5, page + " campaigns must use a five-pip dice icon");
 }
 
 const home = fs.readFileSync("public/home.html", "utf8");
+assert.ok(home.includes("body::before{z-index:10005"), "Home global CRT overlay must remain above the mobile dock");
 assert.match(home, /<a class="profile-menu-item" href="\/profiles" id="profileHomeButton">perfil<\/a>/, "Home Atalhos panel must retain Profile on desktop");
 const homeMobileStyles = home.match(/@media\(max-width:760px\)\{[\s\S]*?#profileHomeButton\{display:none!important\}[\s\S]*?\n\}/)?.[0] || "";
 assert.ok(homeMobileStyles, "Home Atalhos Profile shortcut must be hidden only in the mobile breakpoint");
