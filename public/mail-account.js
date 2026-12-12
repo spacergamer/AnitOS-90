@@ -11,7 +11,8 @@
     activeFolder: "account",
     loading: new Map(),
     pageSize: 10,
-    initialized: false
+    initialized: false,
+    authenticated: false
   };
   const labels = { mail: "CORREIO", system: "SISTEMA", moderation: "MODERAÇÃO / DEV" };
   const el = (tag, className, value) => {
@@ -275,8 +276,8 @@
     document.querySelectorAll("[data-mail-folder-panel]").forEach(panel => { panel.hidden = panel.dataset.mailFolderPanel !== folder; });
     const sending = folder === "send";
     ["mailPrivateComposer", "mailDevComposer"].forEach(id => { const composer = $(id); if (composer) composer.open = sending; });
-    if (folder === "site") loadUpdates();
-    if (folder === "sent") loadSent();
+    if (folder === "site" && state.authenticated) loadUpdates();
+    if (folder === "sent" && state.authenticated) loadSent();
   }
   function setupTabs() {
     const tabs = $("mailMainTabs");
@@ -344,6 +345,7 @@
     try {
       const session = await api("/api/auth/me");
       state.user = session.user || null;
+      state.authenticated = true;
       window.currentUser = state.user;
       const isDev = Boolean(state.user?.dev);
       ["mailPrivateComposer", "mailDevComposer"].forEach(id => { const composer = $(id); if (composer) composer.hidden = !isDev; });
