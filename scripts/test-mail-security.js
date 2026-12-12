@@ -78,3 +78,9 @@ console.log("CORREIO inbox checks passed.");
 
 assert.match(mail,/mail-account\.js\?v=20261211-rebuild7/);
 assert.match(mail,/showDashboardView\("mail"\);window\.reloadMailSiteUpdates\?\.\(\)/);
+
+assert.match(frontend,/updateRevision: 0/);
+assert.match(frontend,/const revision = state\\.updateRevision/);
+assert.match(frontend,/if \\(revision !== state\\.updateRevision\\) return/);
+assert.match(frontend,/function selectFolder\\(folder, skipUpdateLoad = false\\)/);
+assert.match(frontend,/selectFolder\\("site", true\\)/);
