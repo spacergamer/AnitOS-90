@@ -76,7 +76,7 @@ assert.match(auth,/\? req\.user\.dev[\s\S]*?DELETE FROM anitos_reports WHERE id=
 assert.doesNotMatch(frontend,/\/api\/auth\/password\/change|\/api\/mail\/account/);
 console.log("CORREIO inbox checks passed.");
 
-assert.match(mail,/mail-account\.js\?v=20261211-rebuild8/);
+assert.match(mail,/mail-account\.js\?v=20261211-rebuild9/);
 assert.match(mail,/showDashboardView\("mail"\);window\.reloadMailSiteUpdates\?\.\(\)/);
 
 assert.match(frontend,/updateRevision: 0/);
