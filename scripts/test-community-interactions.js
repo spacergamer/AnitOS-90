@@ -27,13 +27,13 @@ for (const table of [
 
 assert.match(auth, /async function requireCommunityMember/);
 assert.match(auth, /Participe da comunidade para usar esta função/);
-assert.match(auth, /ON CONFLICT\\(poll_id,user_id\\) DO UPDATE/);
-assert.match(auth, /ON CONFLICT\\(community_id,author_id\\) DO UPDATE/);
+assert.ok(auth.includes("ON CONFLICT(poll_id,user_id) DO UPDATE"));
+assert.ok(auth.includes("ON CONFLICT(community_id,author_id) DO UPDATE"));
 assert.match(ui, /\/polls/);
 assert.match(ui, /\/events/);
 assert.match(ui, /\/testimonials/);
-assert.match(ui, /new Date\\(when.value\\)\\.toISOString\\(\\)/);
-assert.match(page, /community-refresh\\.css/);
-assert.match(page, /community-features\\.js/);
-assert.match(css, /@media\\(max-width:650px\\)/);
+assert.ok(ui.includes("new Date(when.value).toISOString()"));
+assert.ok(page.includes("community-refresh.css"));
+assert.ok(page.includes("community-features.js"));
+assert.ok(css.includes("@media(max-width:650px)"));
 console.log("Community interactions wiring tests passed.");
