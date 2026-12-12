@@ -70,7 +70,7 @@ assert.match(profilePage, /id="profileCardMeta"/, "Compact mobile profile card m
 assert.match(profilePage, /id="profileCardScraps"/, "Compact mobile profile card must expose the message count");
 assert.match(profilePage, /id="profileCardFriends"/, "Compact mobile profile card must expose the friend count");
 assert.match(profilePage, /class="profile-card-stats"/, "Compact mobile profile card must include its three-column statistics row");
-assert.match(profilePage, /profile-card-stats\{display:none\}/, "Profile statistics must not alter desktop layout");
+assert.match(profilePage, /\.profile-card-meta,\.profile-card-stats\{display:none\}/, "Profile statistics and metadata must not alter desktop layout");
 assert.match(profilePage, /\.profile-card-identity|\.profile-panel-identity\{display:grid;grid-template-columns:96px minmax\(0,1fr\)/, "Mobile profile identity must place avatar beside the name");
 assert.match(profilePage, /\$\("profileCardScraps"\)\.textContent=String\(items\.length\)/, "Message count must use the actual testimonial count");
 assert.match(profilePage, /\$\("profileCardFriends"\)\.textContent=String\(people\.length\)/, "Friend count must use the actual friend count");
