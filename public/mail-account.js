@@ -14,7 +14,8 @@
     initialized: false,
     authenticated: false,
     updateRevision: 0,
-    updateRequest: 0
+    updateRequest: 0,
+    sessionPromise: null
   };
   const labels = { mail: "CORREIO", system: "SISTEMA", moderation: "MODERAÇÃO / DEV" };
   const el = (tag, className, value) => {
@@ -234,9 +235,37 @@
       }
     });
   }
+  async function ensureAuthenticated(user) {
+    if (state.authenticated) return state.user;
+    if (!state.sessionPromise) {
+      state.sessionPromise = (async () => {
+        const session = await api("/api/auth/me");
+        state.user = session.user || user || null;
+        if (!state.user?.id) throw new Error("A sessão autenticada não retornou um usuário válido.");
+        state.authenticated = true;
+        const isDev = Boolean(state.user.dev);
+        ["mailPrivateComposer", "mailDevComposer"].forEach(id => {
+          const composer = $(id);
+          if (composer) composer.hidden = !isDev;
+        });
+        ["sent", "send"].forEach(folder => {
+          const tab = $("mailMainTabs")?.querySelector('[data-mail-folder="' + folder + '"]');
+          if (tab) tab.hidden = !isDev;
+        });
+        if (isDev) {
+          const updateTab = $("mailMainTabs")?.querySelector('[data-mail-folder="site"]');
+          if (updateTab) updateTab.hidden = false;
+        }
+        return state.user;
+      })().finally(() => { state.sessionPromise = null; });
+    }
+    return state.sessionPromise;
+  }
   async function loadUpdates(force = false) {
-    if (!state.authenticated) {
-      setMessage("mailSiteUpdates", "Validando sua sessão para carregar as atualizações...");
+    try {
+      await ensureAuthenticated();
+    } catch (error) {
+      setMessage("mailSiteUpdates", "Não foi possível validar sua sessão: " + error.message, "error", () => loadUpdates(true));
       return;
     }
     const revision = state.updateRevision;
@@ -362,22 +391,11 @@
   async function initialize(user) {
     if (state.initialized) {
       try {
-        if (!state.authenticated) {
-          const session = await api("/api/auth/me");
-          state.user = session.user || user || null;
-          if (!state.user?.id) throw new Error("A sessão autenticada não retornou um usuário válido.");
-          state.authenticated = true;
-          const isDev = Boolean(state.user.dev);
-          ["mailPrivateComposer", "mailDevComposer"].forEach(id => { const composer = $(id); if (composer) composer.hidden = !isDev; });
-          ["sent", "send"].forEach(folder => {
-            const tab = $("mailMainTabs")?.querySelector('[data-mail-folder="' + folder + '"]');
-            if (tab) tab.hidden = !isDev;
-          });
-        }
+        await ensureAuthenticated(user);
         if (state.activeFolder === "site") await loadUpdates(true);
         else if (state.activeFolder === "account") await loadInbox(true);
       } catch (error) {
-        setMessage("mailSiteUpdates", "Não foi possível validar sua sessão: " + error.message, "error", () => initialize());
+        setMessage("mailSiteUpdates", "Não foi possível validar sua sessão: " + error.message, "error", () => initialize(user));
       }
       return;
     }
@@ -386,23 +404,13 @@
     setupBulkActions();
     setupComposers();
     try {
-      const session = await api("/api/auth/me");
-      state.user = session.user || user || null;
-      if (!state.user?.id) throw new Error("A sessão autenticada não retornou um usuário válido.");
-      state.authenticated = true;
-      const isDev = Boolean(state.user?.dev);
-      ["mailPrivateComposer", "mailDevComposer"].forEach(id => { const composer = $(id); if (composer) composer.hidden = !isDev; });
-      ["sent", "send"].forEach(folder => { const tab = $("mailMainTabs")?.querySelector('[data-mail-folder="' + folder + '"]'); if (tab) tab.hidden = !isDev; });
-      if (isDev) {
-        const updateTab = $("mailMainTabs")?.querySelector('[data-mail-folder="site"]');
-        if (updateTab) updateTab.hidden = false;
-      }
+      await ensureAuthenticated(user);
       if (state.activeFolder === "site") renderUpdates();
       else loadInbox();
       if (state.activeFolder === "site") loadUpdates(true);
     } catch (error) {
-      setMessage("mailAccountMessages", "Não foi possível validar sua sessão: " + error.message, "error");
-      setMessage("mailSiteUpdates", "Entre novamente para consultar as atualizações: " + error.message, "error", () => initialize());
+      setMessage("mailAccountMessages", "Não foi possível validar sua sessão: " + error.message, "error", () => initialize(user));
+      setMessage("mailSiteUpdates", "Entre novamente para consultar as atualizações: " + error.message, "error", () => initialize(user));
     }
   }
   window.reloadMailSiteUpdates = () => loadUpdates(true);
