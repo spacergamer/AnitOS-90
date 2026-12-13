@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#008080">
+  <title>Configurações | Anitope Network</title>
+  <link rel="icon" href="/anitopeboard/img/as.ico">
+  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/settings.css">
+  <script src="/settings.js" defer></script>
+</head>
+<body>
+<header class="site-window">
+  <div class="site-header">
+    <a class="brand-home-link" href="/home" aria-label="Ir para Início"><img class="brand-logo" src="/anitopeboard/img/as.png" alt="Anitope Science"></a>
+    <div class="brand-copy"><a class="brand-home-link brand-title-home-link" href="/home" aria-label="Ir para Início"><img class="brand-title-logo" src="/img/ANET_LOGO.png" alt="Anitope Network"></a><div class="brand-subtitle">A Ciência Salvando Vidas desde 1972.</div></div>
+    <div class="mobile-header-actions" aria-label="Atalhos">
+      <button type="button" id="openChatHeaderButton" aria-label="Abrir ANITOPE LIVE MESSENGER" title="ANITOPE LIVE MESSENGER">◉</button>
+      <a href="/search" aria-label="Pesquisar" title="Pesquisar">⌕</a>
+    </div>
+  </div>
+  <nav class="site-nav" aria-label="Navegação principal">
+    <div class="site-nav-group site-nav-left">
+      <a class="site-tab" href="/home">Início</a>
+      <a class="site-tab" href="/profiles">Perfil</a>
+      <a class="site-tab" href="/mailbox">Correio</a>
+      <a class="site-tab" href="/friends">Amigos</a>
+      <a class="site-tab" href="/community">Comunidades</a>
+      <a class="site-tab" href="/chat">Bate-papo</a>
+      <a class="site-tab" href="/campaigns">Campanhas</a>
+      <a class="site-tab active" href="/settings" aria-current="page">Configurações</a>
+    </div>
+    <div class="site-nav-group site-nav-right">
+      <a class="site-tab" href="/home?open=membership">Seja Membro</a>
+      <button class="site-tab exit" type="button" id="navLogout">Sair</button>
+    </div>
+  </nav>
+  <div id="navMessage" class="nav-message" role="status" aria-live="polite"></div>
+</header>
+
+<main class="settings-main">
+  <div class="settings-heading">
+    <div>
+      <p class="settings-eyebrow">ANITOPE NETWORK / SISTEMA</p>
+      <h1>Configurações</h1>
+      <p class="settings-intro">Personalize sua experiência na Anitope Network.</p>
+    </div>
+    <div class="settings-version" aria-label="Versão da interface">ANITOPE OS '90</div>
+  </div>
+
+  <div class="settings-layout">
+    <nav class="settings-tabs orkut-box" aria-label="Seções de configurações">
+      <div class="orkut-box-title">Painel de controle</div>
+      <div class="settings-tab-list">
+        <button class="settings-tab active" type="button" data-settings-tab="general" aria-selected="true">Geral</button>
+        <button class="settings-tab" type="button" data-settings-tab="home" aria-selected="false">Início</button>
+        <button class="settings-tab future" type="button" disabled aria-disabled="true" title="Disponível em uma próxima etapa">Bloqueados <small>Etapa futura</small></button>
+        <button class="settings-tab future" type="button" disabled aria-disabled="true" title="Disponível em uma próxima etapa">Senha <small>Etapa futura</small></button>
+        <button class="settings-tab future" type="button" disabled aria-disabled="true" title="Disponível em uma próxima etapa">Conta <small>Etapa futura</small></button>
+        <button class="settings-tab future" type="button" disabled aria-disabled="true" title="Disponível em uma próxima etapa">Privacidade <small>Etapa futura</small></button>
+      </div>
+    </nav>
+
+    <section class="settings-content orkut-box" aria-live="polite">
+      <section class="settings-panel" data-settings-panel="general">
+        <div class="orkut-box-title">Geral</div>
+        <div class="orkut-box-content">
+          <h2>Aparência</h2>
+          <p class="settings-description">Ajuste os efeitos visuais da interface.</p>
+          <label class="setting-row" for="settingCrt">
+            <span class="setting-copy"><strong>Efeitos CRT</strong><small>Exibe as scanlines e a animação de monitor clássico nas páginas compatíveis.</small></span>
+            <input class="setting-checkbox" id="settingCrt" type="checkbox" data-setting="appearance.crtEnabled">
+          </label>
+        </div>
+      </section>
+
+      <section class="settings-panel" data-settings-panel="home" hidden>
+        <div class="orkut-box-title">Página inicial</div>
+        <div class="orkut-box-content">
+          <h2>Widgets e conteúdo</h2>
+          <p class="settings-description">Escolha quais áreas da página inicial devem aparecer. As alterações são sincronizadas com sua conta.</p>
+          <label class="setting-row" for="settingSummary">
+            <span class="setting-copy"><strong>Resumo</strong><small>Saudação, contadores e informações recentes.</small></span>
+            <input class="setting-checkbox" id="settingSummary" type="checkbox" data-setting="home.summary">
+          </label>
+          <label class="setting-row" for="settingDailyPhrase">
+            <span class="setting-copy"><strong>Frase do dia</strong><small>Exibe a frase diária dentro do painel Resumo.</small></span>
+            <input class="setting-checkbox" id="settingDailyPhrase" type="checkbox" data-setting="home.dailyPhrase">
+          </label>
+          <label class="setting-row" for="settingFeed">
+            <span class="setting-copy"><strong>Feed de publicações</strong><small>Exibe o campo de nova publicação e o feed da página inicial.</small></span>
+            <input class="setting-checkbox" id="settingFeed" type="checkbox" data-setting="home.feed">
+          </label>
+          <label class="setting-row" for="settingFriends">
+            <span class="setting-copy"><strong>Amigos</strong><small>Exibe a lista resumida de amigos.</small></span>
+            <input class="setting-checkbox" id="settingFriends" type="checkbox" data-setting="home.friends">
+          </label>
+          <label class="setting-row" for="settingCampaigns">
+            <span class="setting-copy"><strong>Campanhas</strong><small>Exibe suas campanhas na página inicial.</small></span>
+            <input class="setting-checkbox" id="settingCampaigns" type="checkbox" data-setting="home.campaigns">
+          </label>
+          <div class="settings-notice">
+            <strong>Áreas sempre visíveis</strong>
+            <p>Pedidos de amizade e avisos pendentes não podem ser ocultados por estas preferências. Eles permanecem disponíveis para não esconder atividades que exigem sua atenção.</p>
+          </div>
+        </div>
+      </section>
+
+      <div class="settings-actions">
+        <p id="settingsFeedback" class="settings-feedback" role="status" aria-live="polite">Carregando preferências...</p>
+        <div class="settings-buttons">
+          <button type="button" class="win-button secondary" id="settingsReset">Restaurar padrão</button>
+          <button type="button" class="win-button primary" id="settingsSave" disabled>Salvar alterações</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer" aria-label="Links institucionais">
+  <span class="footer-brand">Anitope Network</span><span class="footer-separator">|</span>
+  <a href="/about.html">sobre a Anitope Network</a><span class="footer-separator">|</span>
+  <a href="/mailbox?folder=site">atualizações</a><span class="footer-separator">|</span>
+  <a href="/terms.html">termos</a><span class="footer-separator">|</span>
+  <a href="/privacy.html">privacidade</a><span class="footer-separator">|</span>
+  <a href="/help.html">ajuda</a><span class="footer-separator">|</span>
+  <a href="/support.html">suporte</a>
+</footer>
+
+<nav class="mobile-app-nav" aria-label="Navegação mobile">
+  <a href="/home"><span aria-hidden="true">⌂</span><span>início</span></a>
+  <a href="/campaigns"><span aria-hidden="true">▦</span><span>campanhas</span></a>
+  <a href="/mailbox"><span aria-hidden="true">✉</span><span>correio</span></a>
+  <a href="/friends"><span aria-hidden="true">♧</span><span>amigos</span></a>
+  <a href="/community"><span aria-hidden="true">◎</span><span>comunidades</span></a>
+  <a href="/profiles"><span aria-hidden="true">▣</span><span>perfil</span></a>
+</nav>
+<script src="/global-nav.js" defer></script>
+</body>
+</html>
