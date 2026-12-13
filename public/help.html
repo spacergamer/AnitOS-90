@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Central de Ajuda — Anitope Network</title>
+<title>Ajuda</title>
 <link rel="icon" href="/anitopeboard/img/as.ico">
 <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
 <style>
@@ -62,7 +62,6 @@ main{width:min(1200px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
 
 .help-window{background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);padding:4px;color:#111}
 .help-window-title{display:flex;justify-content:space-between;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;padding:4px 7px;font-weight:bold}
-.window-controls{background:var(--win);color:#111;border:2px outset #fff;padding:0 5px}
 .help-tabs{display:flex;gap:3px;align-items:flex-end;padding:9px 7px 0;border-bottom:2px groove #fff}
 .help-tab{font:21px VT323,monospace;color:#111;background:var(--win);border:2px outset #fff;border-bottom:0;padding:4px 14px;cursor:pointer}
 .help-tab.active{position:relative;top:2px;padding-bottom:6px;background:#e5e5e5;border-bottom:2px solid #e5e5e5}
@@ -76,7 +75,6 @@ main{width:min(1200px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
 .help-reader{display:flex;flex-direction:column;min-width:0;background:#fff;border:2px inset #888;min-height:390px}
 .reader-toolbar{display:flex;justify-content:space-between;gap:8px;padding:5px 8px;background:#e5e5e5;border-bottom:1px solid #aaa;color:#444;font-size:17px}
 .help-article{padding:18px 20px;line-height:1.35;overflow-wrap:anywhere;flex:1}.help-article h2{font-size:29px;color:var(--blue);margin:0 0 14px;border-bottom:1px solid #aaa;padding-bottom:6px}.help-article p{margin:10px 0}
-.reader-status{padding:4px 8px;background:#e5e5e5;border-top:1px solid #aaa;color:#555;font-size:17px}
 .help-search{width:100%;padding:5px;border:2px inset #888;border-radius:0;font:19px VT323,monospace;margin-bottom:7px}
 .help-search-button{font:19px VT323,monospace;padding:3px 12px;background:#c0c0c0;border:2px outset #fff;cursor:pointer}.help-results{margin-top:7px}.empty-result{padding:5px;color:#555}
 .help-window-footer{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;background:#c0c0c0;border-top:2px groove #fff;font-size:18px}
@@ -112,9 +110,8 @@ main{width:min(1200px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
   <div id="navMessage" class="nav-message" role="status" aria-live="polite"></div>
 </header>
 <main>
-<h1 class="page-heading">Central de Ajuda</h1>
 <section class="help-window" aria-label="Central de Ajuda">
-<div class="help-window-title"><span>Central de Ajuda — Anitope Network</span><span class="window-controls" aria-hidden="true">?　×</span></div>
+<div class="help-window-title"><span>Ajuda</span></div>
 <div class="help-tabs" role="tablist" aria-label="Ferramentas de ajuda">
 <button class="help-tab active" type="button" role="tab" id="tab-contents" aria-selected="true" aria-controls="help-panel" data-mode="contents">Conteúdo</button>
 <button class="help-tab" type="button" role="tab" id="tab-index" aria-selected="false" aria-controls="help-panel" data-mode="index">Índice</button>
@@ -125,7 +122,7 @@ main{width:min(1200px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
 <button class="help-topic selected" type="button" data-article="welcome">Introdução</button>
 <button class="help-topic" type="button" data-article="account">Conta e acesso</button><button class="help-topic" type="button" data-article="profile">Perfil</button><button class="help-topic" type="button" data-article="friends">Amigos</button><button class="help-topic" type="button" data-article="communities">Comunidades</button><button class="help-topic" type="button" data-article="campaigns">Campanhas</button><button class="help-topic" type="button" data-article="mail">Correio</button><button class="help-topic" type="button" data-article="messenger">Anitope Live Messenger</button><button class="help-topic" type="button" data-article="rpg">RPG e ANITOPEBOARD</button><button class="help-topic" type="button" data-article="troubleshooting">Problemas comuns</button><button class="help-topic" type="button" data-article="contact">Falar com a equipe</button>
 </div><div class="help-sidebar-footer">Anitope Network Help</div></aside>
-<section class="help-reader" id="help-panel" role="tabpanel" aria-labelledby="tab-contents" tabindex="0"><div class="reader-toolbar"><span id="reader-location">Central de Ajuda / Introdução</span><span>ANITOPE NETWORK</span></div><article class="help-article" id="help-article"><h2>Bem-vindo à Central de Ajuda</h2><p>Este espaço reúne orientações sobre as ferramentas e os recursos do Anitope Network.</p><p>Escolha um tópico na lista à esquerda. Use <b>Índice</b> para localizar um assunto por palavra-chave ou <b>Localizar</b> para pesquisar dentro das orientações.</p></article><div class="reader-status" id="reader-status">Pronto</div></section>
+<section class="help-reader" id="help-panel" role="tabpanel" aria-labelledby="tab-contents" tabindex="0"><div class="reader-toolbar"><span id="reader-location">Central de Ajuda / Introdução</span><span>ANITOPE NETWORK</span></div><article class="help-article" id="help-article"><h2>Bem-vindo à Central de Ajuda</h2><p>Este espaço reúne orientações sobre as ferramentas e os recursos do Anitope Network.</p><p>Escolha um tópico na lista à esquerda. Use <b>Índice</b> para localizar um assunto por palavra-chave ou <b>Localizar</b> para pesquisar dentro das orientações.</p></article></section>
 </div><div class="help-window-footer"><span>Central de Ajuda do Anitope Network</span><a href="/support.html">Precisa de mais ajuda? Suporte</a></div>
 </section>
 <footer class="site-footer" aria-label="Links institucionais"><span class="footer-brand">Anitope Network</span><span class="footer-separator">|</span><a href="/about.html">sobre a Anitope Network</a><span class="footer-separator">|</span><a href="/mailbox?folder=site">atualizações</a><span class="footer-separator">|</span><a href="/terms.html">termos</a><span class="footer-separator">|</span><a href="/privacy.html">privacidade</a><span class="footer-separator">|</span><a href="/help.html" aria-current="page">ajuda</a><span class="footer-separator">|</span><a href="/support.html">suporte</a></footer>
@@ -145,9 +142,9 @@ rpg:["RPG e ANITOPEBOARD","<h2>RPG e ANITOPEBOARD</h2><p>O ANITOPEBOARD organiza
 troubleshooting:["Problemas comuns","<h2>Problemas comuns</h2><p>Confira sua conexão e recarregue a página. Se sua sessão expirou, entre novamente. Se o recurso continuar indisponível, anote o que tentava fazer e em qual página ocorreu.</p><p>Não envie sua senha ou códigos de recuperação ao relatar um problema.</p><p><a href='/support.html'>Acessar Suporte</a></p>"],
 contact:["Falar com a equipe","<h2>Falar com a equipe</h2><p>Se não encontrou a resposta, envie uma solicitação à equipe de suporte. Descreva o que aconteceu e informe um endereço de e-mail válido para receber a resposta.</p><p><a href='/support.html'>Abrir página de Suporte</a></p>"]
 };
-const tabs=[...document.querySelectorAll(".help-tab")], tree=document.getElementById("help-tree"), article=document.getElementById("help-article"), label=document.getElementById("reader-location"), status=document.getElementById("reader-status"), heading=document.getElementById("sidebar-heading");
+const tabs=[...document.querySelectorAll(".help-tab")], tree=document.getElementById("help-tree"), article=document.getElementById("help-article"), label=document.getElementById("reader-location"), heading=document.getElementById("sidebar-heading");
 let selected="welcome", mode="contents";
-function show(key){if(!data[key])return;selected=key;article.innerHTML=data[key][1];label.textContent="Central de Ajuda / "+data[key][0];status.textContent="Tópico: "+data[key][0];tree.querySelectorAll("[data-article]").forEach(b=>b.classList.toggle("selected",b.dataset.article===key));}
+function show(key){if(!data[key])return;selected=key;article.innerHTML=data[key][1];label.textContent="Ajuda / "+data[key][0];tree.querySelectorAll("[data-article]").forEach(b=>b.classList.toggle("selected",b.dataset.article===key));}
 function bind(){tree.querySelectorAll("[data-article]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.article)));}
 function render(next){mode=next;tabs.forEach(t=>{let on=t.dataset.mode===mode;t.classList.toggle("active",on);t.setAttribute("aria-selected",String(on));});
 if(mode==="contents"){heading.textContent="Selecione um tópico:";tree.innerHTML=Object.entries(data).map(([k,v])=>'<button class="help-topic '+(k===selected?'selected':'')+'" type="button" data-article="'+k+'">'+v[0]+'</button>').join("");bind();}
