@@ -157,7 +157,7 @@
   if(post.subject){const subject=document.createElement("h3");subject.className="community-post-subject";subject.textContent=post.subject;card.append(head,subject);}else card.append(head);
   const body=document.createElement("div");body.className="community-post-content";body.innerHTML=post.poll?"":post.content||"";if(post.poll)body.hidden=true;card.append(body);
   if(post.poll){const pollCard=renderCommunityPoll(post.poll,post.community_id);if(pollCard)card.append(pollCard);}
-  const reactionBar=document.createElement("div");reactionBar.className="post-reaction-bar";
+  const reactionBar=document.createElement("div");reactionBar.className="post-reaction-bar post-reply-reaction-bar";
   (post.reaction_summary||[]).forEach(item=>{const entry=document.createElement("span");entry.className="post-reaction-item";const image=makeAnitopeEmoji(item.reaction);image.alt=item.reaction;const count=document.createElement("span");count.textContent=String(item.count);entry.append(image,count);reactionBar.append(entry);});
   const actions=document.createElement("div");actions.className="post-card-actions";
   const reply=document.createElement("button");reply.type="button";reply.dataset.action="reply";reply.textContent="Responder";reply.addEventListener("click",()=>toggleReplies(card,post));
@@ -300,8 +300,8 @@
    const children=new Map();
    rows.forEach(reply=>{const parent=reply.parent_reply_id||"";if(!children.has(parent))children.set(parent,[]);children.get(parent).push(reply);});
    const appendReplyForm=(host,parentReplyId="")=>{
-    const form=document.createElement("form");form.className="community-post-reply-form";
-    const input=document.createElement("input");input.maxLength=1000;input.required=true;
+    const form=document.createElement("form");form.className="post-reply-form community-post-reply-form";
+    const input=document.createElement("input");input.className="post-reply-input";input.maxLength=1000;input.required=true;
     input.placeholder=parentReplyId?"Responder a este comentário...":"Escreva uma resposta...";
     input.setAttribute("aria-label",input.placeholder);
     const send=button("Enviar");send.type="submit";form.append(input,send);
@@ -315,32 +315,32 @@
    };
    const renderLevel=(parent,host)=>{
     (children.get(parent)||[]).forEach(reply=>{
-     const item=document.createElement("article");item.className="community-post-reply";item.dataset.replyId=reply.id;
-     const avatar=document.createElement("img");avatar.className="community-post-reply-avatar";avatar.src=reply.profile_photo_url||fallback;avatar.alt="";
-     const copy=document.createElement("div");copy.className="community-post-reply-copy";
+     const item=document.createElement("article");item.className="post-reply-item community-post-reply";item.dataset.replyId=reply.id;
+     const avatar=document.createElement("img");avatar.className="post-reply-avatar community-post-reply-avatar";avatar.src=reply.profile_photo_url||fallback;avatar.alt="";
+     const copy=document.createElement("div");copy.className="post-reply-copy community-post-reply-copy";
      const head=document.createElement("div");head.className="community-post-reply-head";
      const author=document.createElement("a");author.href="/profiles/"+encodeURIComponent(reply.username||"");author.textContent=reply.display_name||reply.username||"Usuário";
      const time=document.createElement("span");time.className="community-post-reply-time";
      const date=reply.created_at?new Date(reply.created_at):null;time.textContent=date&&!Number.isNaN(date.getTime())?date.toLocaleString("pt-BR"):"";
      head.append(author,time);
-     const text=document.createElement("div");text.className="community-post-reply-content";text.textContent=reply.content||"";
+     const text=document.createElement("div");text.className="community-post-reply-content";text.textContent=" "+(reply.content||"");
      const reactionBar=document.createElement("div");reactionBar.className="post-reaction-bar";
      const summary=reply.reaction_summary&&typeof reply.reaction_summary==="object"?reply.reaction_summary:{};
      Object.entries(summary).filter(([,count])=>Number(count)>0).forEach(([name,count])=>{
       const entry=document.createElement("span");entry.className="post-reaction-item";
       const image=makeAnitopeEmoji(name);image.alt=name;const total=document.createElement("span");total.textContent=" "+count;entry.append(image,total);reactionBar.append(entry);
      });
-     const tools=document.createElement("div");tools.className="community-post-reply-tools";
+     const tools=document.createElement("div");tools.className="post-reply-tools community-post-reply-tools";
      const own=document.createElement("button");own.type="button";own.className="post-reaction-own";own.hidden=!reply.user_reaction;own.title="Remover sua reação";
      if(reply.user_reaction){const image=makeAnitopeEmoji(reply.user_reaction);image.alt=reply.user_reaction;own.append(image);}
      own.addEventListener("click",async()=>{own.disabled=true;try{await api("/api/posts/"+encodeURIComponent(post.id)+"/replies/"+encodeURIComponent(reply.id)+"/react",{method:"POST",body:JSON.stringify({reaction:reply.user_reaction||"smile"})});await toggleReplies(card,post,true);}catch(error){notice(error.message);own.disabled=false;}});
      const react=button("Reagir",()=>openReplyReactionPicker(post.id,reply.id,react));
-     const answer=button("Responder",()=>{const existing=copy.querySelector(":scope > .community-post-reply-form");if(existing){existing.remove();return;}appendReplyForm(copy,reply.id);copy.querySelector(":scope > .community-post-reply-form input")?.focus();});
+     const answer=button("Responder",()=>{const existing=item.querySelector(":scope > .post-reply-copy > .post-reply-form");if(existing){existing.remove();return;}appendReplyForm(copy,reply.id);copy.querySelector(":scope > .post-reply-form input")?.focus();});
      tools.append(own,react,answer);copy.append(head,text);
      if(reactionBar.childElementCount)copy.append(reactionBar);
      copy.append(tools);item.append(avatar,copy);host.append(item);
      const nested=children.get(reply.id)||[];
-     if(nested.length){const branch=document.createElement("div");branch.className="community-post-reply-children";item.append(branch);renderLevel(reply.id,branch);}
+     if(nested.length){const branch=document.createElement("div");branch.className="reply-thread post-reply-children community-post-reply-children";host.append(branch);renderLevel(reply.id,branch);}
     });
    };
    renderLevel("",list);
