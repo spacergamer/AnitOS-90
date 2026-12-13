@@ -30,15 +30,7 @@
  .community-post-content{white-space:normal}
  .community-post-content p{margin:0 0 8px}.community-post-content p:last-child{margin-bottom:0}
  .community-post-edited{font-size:16px;color:#666;font-style:italic}
- .community-post-editor{display:grid;gap:8px}
- .community-post-editor label{font-weight:bold}
- .community-post-editor input{width:100%;min-width:0;padding:6px;border:2px inset #888;background:#fff;color:#111;font:20px 'VT323',monospace}
- .community-post-editor .post-rich-editor{min-height:220px;max-height:48vh;overflow:auto;padding:10px;background:#fff;border:2px inset #888;outline:none;overflow-wrap:anywhere}
- .community-post-editor .post-rich-editor:empty:before{content:attr(data-placeholder);color:#777}
- .community-post-editor .post-rich-toolbar{display:flex;gap:4px;flex-wrap:wrap;padding:6px;background:#c0c0c0;border:2px inset #888}
- .community-post-editor .post-rich-toolbar button{min-width:32px;padding:3px 7px}
- .community-post-editor .community-post-editor-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
- .community-post-reply-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:18px}
+  .community-post-reply-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:18px}
  .community-post-reply-head a{font-weight:bold;color:#000080}
  .community-post-reply-time{color:#666;font-size:16px}
  .community-post-reply-content{overflow-wrap:anywhere;white-space:pre-wrap;margin-top:3px}
@@ -56,7 +48,7 @@
  .community-post-reply{padding:6px;background:#fff;border:1px solid #aaa}
  .community-post-reply-form{display:flex;gap:6px}
  .community-post-reply-form input{flex:1;min-width:0;padding:5px;font:19px 'VT323',monospace}
- .community-social-modal-backdrop{position:fixed;inset:0;z-index:10050;background:#000b;display:flex;align-items:center;justify-content:center;padding:12px}
+ .community-social-modal-backdrop{position:fixed;inset:0;z-index:10010;background:#000b;display:flex;align-items:center;justify-content:center;padding:12px}
  .community-social-modal{width:min(520px,100%);max-height:90vh;overflow:auto;background:#c0c0c0;border:3px solid;border-color:#fff #000 #000 #fff;box-shadow:5px 5px #000;font:21px 'VT323',monospace;color:#111}
  .community-social-title{display:flex;justify-content:space-between;align-items:center;padding:6px 9px;background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font-size:25px}
  .community-social-content{padding:12px}
@@ -149,69 +141,46 @@
   return data;
  }
  async function openPostEditor(post=null){
-  const content=document.createElement("div");content.className="community-social-content";
-  const form=document.createElement("form");form.className="community-post-editor";
-  const typeLabel=document.createElement("label");typeLabel.textContent="Tipo de publicação";
-  const type=document.createElement("select");type.innerHTML='<option value="text">Publicação comum</option><option value="poll">Enquete</option>';type.value="text";typeLabel.append(type);
-  const titleLabel=document.createElement("label");titleLabel.textContent="Título (opcional)";
-  const title=document.createElement("input");title.maxLength=50;title.placeholder="Dê um título à publicação";title.value=post?.subject||"";titleLabel.append(title);
-  const editorLabel=document.createElement("label");editorLabel.textContent="Conteúdo";
-  const toolbar=document.createElement("div");toolbar.className="post-rich-toolbar";
-  const editor=document.createElement("div");editor.className="post-rich-editor";editor.contentEditable="true";editor.setAttribute("role","textbox");editor.setAttribute("aria-multiline","true");editor.dataset.placeholder="Escreva sua publicação...";editor.innerHTML=post?.content||"";
-  const pollForm=document.createElement("div");pollForm.className="community-poll-form";pollForm.hidden=true;
-  const questionLabel=document.createElement("label");questionLabel.textContent="Pergunta";
-  const question=document.createElement("input");question.type="text";question.maxLength=300;question.required=false;question.placeholder="O que você quer perguntar?";questionLabel.append(question);
-  const questionImageLabel=document.createElement("label");questionImageLabel.textContent="Imagem da pergunta (opcional)";
-  const questionImage=document.createElement("input");questionImage.type="file";questionImage.accept="image/png,image/jpeg,image/webp,image/gif";questionImageLabel.append(questionImage);
-  const optionsHost=document.createElement("div");optionsHost.className="community-poll-editor-options";
-  const addOption=button("Adicionar opção",()=>{if(optionsHost.children.length>=20)return;addPollOption();});
-  const endLabel=document.createElement("label");endLabel.textContent="Encerrar em (opcional)";
-  const end=document.createElement("input");end.type="datetime-local";endLabel.append(end);
-  function addPollOption(){
-   const row=document.createElement("div");row.className="community-poll-editor-option";
-   const input=document.createElement("input");input.type="text";input.maxLength=100;input.required=type.value==="poll";input.placeholder="Opção "+(optionsHost.children.length+1);
-   const image=document.createElement("input");image.type="file";image.accept="image/png,image/jpeg,image/webp,image/gif";image.setAttribute("aria-label","Imagem opcional da opção "+(optionsHost.children.length+1));
-   row.append(input,image);
-   if(optionsHost.children.length>=2){const remove=button("Remover opção",()=>row.remove());row.append(remove);}
-   optionsHost.append(row);
+  const backdrop=document.createElement("div");backdrop.className="post-modal-backdrop";
+  const win=document.createElement("section");win.className="post-modal orkut-box";win.setAttribute("role","dialog");win.setAttribute("aria-modal","true");
+  const bar=document.createElement("div");bar.className="post-modal-titlebar";
+  const heading=document.createElement("strong");heading.textContent=post?"Editar publicação":"Novo Post";
+  const close=document.createElement("button");close.type="button";close.className="post-modal-close";close.setAttribute("aria-label","Fechar");close.textContent="×";bar.append(heading,close);
+  const form=document.createElement("form");form.className="post-modal-content";
+  const subjectLabel=document.createElement("label");subjectLabel.textContent="Assunto:";
+  const subject=document.createElement("input");subject.type="text";subject.maxLength=50;subject.value=post?.subject||"";subject.placeholder="Título da publicação";subjectLabel.htmlFor="communityPostSubject";subject.id="communityPostSubject";
+  const toolbar=document.createElement("div");toolbar.className="post-rich-toolbar";toolbar.setAttribute("role","toolbar");toolbar.setAttribute("aria-label","Formatação da publicação");
+  const editor=document.createElement("div");editor.className="post-rich-editor";editor.contentEditable="true";editor.setAttribute("role","textbox");editor.setAttribute("aria-label","Texto da publicação");editor.setAttribute("aria-multiline","true");editor.dataset.placeholder="Escreva sua publicação...";editor.innerHTML=post?.content||"";
+  const footer=document.createElement("div");footer.className="post-modal-footer";
+  const hint=document.createElement("span");hint.className="post-modal-hint";hint.setAttribute("role","status");
+  const counter=document.createElement("span");counter.className="post-char-count";
+  const save=document.createElement("button");save.type="submit";save.className="primary-button post-publish-button";save.textContent=post?"Salvar edição":"Publicar";
+  footer.append(hint,counter,save);
+  let savedRange=null,picker=null;
+  const saveSelection=()=>{const selection=window.getSelection();if(selection?.rangeCount&&editor.contains(selection.anchorNode))savedRange=selection.getRangeAt(0).cloneRange();};
+  const restoreSelection=()=>{editor.focus();const selection=window.getSelection();if(savedRange){selection.removeAllRanges();selection.addRange(savedRange);return selection.getRangeAt(0);}return null;};
+  const updateCount=()=>{const count=Array.from(editor.innerText||"").length;counter.textContent=count+"/500";counter.style.color=count>500?"#8b0000":"";save.disabled=count>500;};
+  const insertNode=node=>{const selection=window.getSelection();editor.focus();if(savedRange){selection.removeAllRanges();selection.addRange(savedRange);const range=selection.getRangeAt(0);range.deleteContents();range.insertNode(node);range.setStartAfter(node);range.collapse(true);selection.removeAllRanges();selection.addRange(range);savedRange=range.cloneRange();}else editor.append(node);updateCount();};
+  const tool=(label,title,fn)=>{const control=document.createElement("button");control.type="button";control.textContent=label;control.title=title;control.addEventListener("mousedown",saveSelection);control.addEventListener("click",fn);toolbar.append(control);return control;};
+  [["B","Negrito","bold"],["I","Itálico","italic"],["U","Sublinhado","underline"],["S","Riscado","strikeThrough"],["≪","Alinhar à esquerda","justifyLeft"],["<>","Centralizar","justifyCenter"],["≫","Alinhar à direita","justifyRight"],["≡","Justificar","justifyFull"]].forEach(([label,title,command])=>tool(label,title,()=>{restoreSelection();document.execCommand(command,false,null);saveSelection();updateCount();}));
+  const colorLabel=document.createElement("label");colorLabel.className="post-color-control";colorLabel.append("Cor ");const color=document.createElement("input");color.type="color";color.value="#111111";color.setAttribute("aria-label","Cor do texto");colorLabel.append(color);toolbar.append(colorLabel);color.addEventListener("mousedown",saveSelection);color.addEventListener("input",()=>{const range=restoreSelection();if(!range||range.collapsed){hint.textContent="Selecione um trecho para aplicar a cor.";return;}const span=document.createElement("span");span.style.color=color.value;span.append(range.extractContents());range.insertNode(span);saveSelection();});
+  if(typeof makeAnitopeEmoji==="function"&&typeof ANITOPE_EMOJI_FILES!=="undefined"){
+   const emojiButton=tool("☺","Emojis",event=>{event.stopPropagation();if(!picker){picker=document.createElement("div");picker.className="emoji-picker";picker.hidden=true;ANITOPE_EMOJI_FILES.forEach(file=>{const item=document.createElement("button");item.type="button";item.title=file;item.append(makeAnitopeEmoji(file));item.addEventListener("mousedown",e=>e.preventDefault());item.addEventListener("click",()=>{insertNode(makeAnitopeEmoji(file));picker.hidden=true;});picker.append(item);});document.body.append(picker);}picker.hidden=!picker.hidden;if(!picker.hidden){const rect=emojiButton.getBoundingClientRect();picker.style.position="fixed";picker.style.left=Math.max(8,Math.min(rect.left,innerWidth-300))+"px";picker.style.top=Math.min(rect.bottom+4,innerHeight-260)+"px";}});
+   emojiButton.classList.add("emoji-picker-trigger");
   }
-  addPollOption();addPollOption();
-  pollForm.append(questionLabel,questionImageLabel,optionsHost,addOption,endLabel);
-  const hint=document.createElement("p");hint.className="community-social-feedback";hint.setAttribute("aria-live","polite");
-  const footer=document.createElement("div");footer.className="community-post-editor-footer";
-  const counter=document.createElement("span");counter.className="post-modal-hint";
-  const cancel=button("Cancelar",()=>backdrop.remove()),save=button(post?"Salvar alterações":"Publicar");save.type="submit";save.className="primary-button";
-  const updateCount=()=>{if(type.value==="poll"){counter.textContent="Enquete";counter.style.color="#444";save.disabled=false;return;}const length=editor.innerText.replace(/\u00a0/g," ").trim().length;counter.textContent=length+"/500 caracteres";counter.style.color=length>500?"#8b0000":"#444";save.disabled=length>500;};
-  [["B","bold"],["I","italic"],["U","underline"],["• Lista","insertUnorderedList"],["1. Lista","insertOrderedList"],["Citação","formatBlock"]].forEach(([label,command])=>{const control=button(label,()=>{editor.focus();document.execCommand(command,false,command==="formatBlock"?"blockquote":null);updateCount();});control.addEventListener("mousedown",event=>event.preventDefault());toolbar.append(control);});
-  editor.addEventListener("input",updateCount);
-  if(post){typeLabel.hidden=true;type.disabled=true;}
-  type.addEventListener("change",()=>{const poll=type.value==="poll";titleLabel.hidden=poll;editorLabel.hidden=poll;toolbar.hidden=poll;editor.hidden=poll;pollForm.hidden=!poll;question.required=poll;optionsHost.querySelectorAll("input[type=text]").forEach(input=>input.required=poll);updateCount();});
-  footer.append(counter,cancel,save);form.append(typeLabel,titleLabel,editorLabel,toolbar,editor,pollForm,hint,footer);content.append(form);
-  const {backdrop}=modal(post?"editar publicação":"nova publicação",content);
-  form.addEventListener("submit",async event=>{
-   event.preventDefault();save.disabled=true;
-   try{
-    let payload;
-    if(type.value==="poll"&&!post){
-     const questionText=question.value.trim(),rows=[...optionsHost.querySelectorAll(".community-poll-editor-option")];
-     if(questionText.length<3||rows.length<2)throw new Error("Informe uma pergunta e pelo menos duas opções.");
-     const options=[];
-     for(const row of rows){const text=row.querySelector('input[type="text"]').value.trim();if(!text)throw new Error("Preencha todas as opções ou remova as que não serão usadas.");options.push({text,image:await fileToPollImage(row.querySelector('input[type="file"]').files[0])});}
-     const questionImageData=await fileToPollImage(questionImage.files[0]);
-     payload={postType:"poll",subject:"Enquete",content:" ",communityId:id,poll:{question:questionText,questionImage:questionImageData,options,endsAt:end.value?new Date(end.value).toISOString():null}};
-    }else{
-     const text=editor.innerText.replace(/\u00a0/g," ").trim();
-     if(!text&&!editor.querySelector("img,audio,iframe"))throw new Error("Escreva algo ou adicione uma mídia antes de publicar.");
-     if(text.length>500)throw new Error("A publicação deve ter no máximo 500 caracteres.");
-     payload={subject:title.value.trim(),content:editor.innerHTML};
-     if(!post)payload.communityId=id;
-    }
-    if(post)await api("/api/posts/"+encodeURIComponent(post.id),{method:"PATCH",body:JSON.stringify(payload)});
-    else await api("/api/posts",{method:"POST",body:JSON.stringify(payload)});
-    backdrop.remove();await loadPosts();
-   }catch(error){statusLine(hint,error.message);save.disabled=false;}
-  });
-  updateCount();editor.focus();
+  const addMediaButton=(label,title,type,accept,maxBytes,build)=>{const input=document.createElement("input");input.type="file";input.accept=accept;input.hidden=true;const control=tool(label,title,()=>input.click());control.addEventListener("click",()=>{});input.addEventListener("change",async()=>{const file=input.files?.[0];if(!file)return;try{if(!type.includes(file.type))throw new Error("Formato de arquivo não aceito.");if(file.size>maxBytes)throw new Error("O arquivo excede o limite permitido.");const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Não foi possível ler o arquivo."));reader.readAsDataURL(file);});insertNode(build(data,file));hint.textContent=label==="Imagem"?"Imagem inserida.":"Áudio inserido.";}catch(error){hint.textContent=error.message;}finally{input.value="";}});toolbar.append(input);return control;};
+  addMediaButton("Imagem","Inserir imagem",["image/png","image/jpeg","image/webp"],"image/png,image/jpeg,image/webp",12*1024*1024,(data,file)=>{const image=document.createElement("img");image.src=data;image.alt=file.name.slice(0,120);image.className="post-media-item";return image;});
+  addMediaButton("Áudio","Inserir áudio",["audio/mpeg","audio/ogg","audio/wav","audio/mp4","audio/webm"],"audio/mpeg,audio/ogg,audio/wav,audio/mp4,audio/webm",500000,data=>{const audio=document.createElement("audio");audio.controls=true;audio.preload="none";audio.src=data;return audio;});
+  tool("URL YouTube","Inserir vídeo do YouTube",()=>{const url=prompt("Cole a URL do vídeo do YouTube:");if(!url)return;const match=url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([A-Za-z0-9_-]{11})/);if(!match){hint.textContent="URL do YouTube inválida.";return;}const frame=document.createElement("iframe");frame.src="https://www.youtube-nocookie.com/embed/"+match[1];frame.title="Vídeo do YouTube";frame.loading="lazy";frame.width="560";frame.height="315";frame.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";frame.allowFullscreen=true;insertNode(frame);});
+  editor.addEventListener("keyup",saveSelection);editor.addEventListener("mouseup",saveSelection);editor.addEventListener("input",()=>{if(typeof convertAnitopeEmojiText==="function")convertAnitopeEmojiText(editor);saveSelection();updateCount();});
+  form.append(subjectLabel,subject,toolbar,editor,footer);win.append(bar,form);
+  const closeEditor=()=>{document.removeEventListener("keydown",onKey);document.removeEventListener("click",onDocumentClick);picker?.remove();backdrop.remove();win.remove();document.body.style.overflow="";};
+  const onKey=event=>{if(event.key==="Escape")closeEditor();};
+  const onDocumentClick=event=>{if(picker&&!picker.hidden&&!event.target.closest(".emoji-picker")&&!event.target.closest(".emoji-picker-trigger"))picker.hidden=true;};
+  close.addEventListener("click",closeEditor);backdrop.addEventListener("click",event=>{if(event.target===backdrop)closeEditor();});
+  document.addEventListener("keydown",onKey);document.addEventListener("click",onDocumentClick);
+  form.addEventListener("submit",async event=>{event.preventDefault();const html=editor.innerHTML.trim(),plain=editor.innerText.replace(/\u00a0/g," ").trim();if(!plain&&!/<(img|audio|iframe|video)\b/i.test(html)){hint.textContent="Escreva algo ou adicione uma mídia antes de publicar.";return;}if(Array.from(plain).length>500){hint.textContent="A publicação deve ter no máximo 500 caracteres.";return;}save.disabled=true;hint.textContent=post?"Salvando edição...":"Publicando...";try{const payload={subject:subject.value.trim(),content:html};if(post)await api("/api/posts/"+encodeURIComponent(post.id),{method:"PATCH",body:JSON.stringify(payload)});else await api("/api/posts",{method:"POST",body:JSON.stringify({...payload,communityId:id})});closeEditor();await loadPosts();}catch(error){hint.textContent=error.message;save.disabled=false;}});
+  document.body.append(backdrop,win);document.body.style.overflow="hidden";updateCount();editor.focus();
  }
  function escapeHtml(value){return String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
  async function toggleReplies(card,post){
@@ -239,12 +208,11 @@
  function installForum(){
   const panel=$("communityForumPanel");if(!panel)return;const content=panel.querySelector(".orkut-box-content");if(!content)return;content.replaceChildren();
   const heading=document.createElement("h2");heading.className="section-heading";heading.textContent="Publicações da comunidade";
-  const intro=document.createElement("p");intro.textContent="Compartilhe novidades, ideias e conversas com os participantes. As publicações também aparecem no feed principal.";
   const composer=document.createElement("div");composer.className="community-post-composer";
   const create=button("Criar publicação",()=>openPostEditor());create.className="primary-button";composer.append(create);
-  const list=document.createElement("div");list.id="communityPostList";list.className="community-post-list";content.append(heading,intro,composer,list);loadPosts();
+  const list=document.createElement("div");list.id="communityPostList";list.className="community-post-list";content.append(heading,composer,list);loadPosts();
  }
  $("inviteCommunityFriends")?.addEventListener("click",inviteFriends);
  $("reportCommunityAbuse")?.addEventListener("click",reportCommunity);
- (async()=>{try{const me=await api("/api/auth/me");window.communityCurrentUserId=me.user?.id||null;const info=await api("/api/communities/"+encodeURIComponent(id));const community=info.community||{};const canPost=!!(community.is_member||community.is_owner);window.communityCanPost=canPost;installForum();const composer=$("communityForumPanel")?.querySelector(".community-post-composer");if(composer&&!canPost)composer.hidden=true;const invite=$("inviteCommunityFriends");if(invite)invite.hidden=!canPost;const report=$("reportCommunityAbuse");if(report)report.hidden=!!community.is_owner;if(!canPost){const intro=$("communityForumPanel")?.querySelector(".orkut-box-content > p");if(intro)intro.textContent="Participe da comunidade para publicar. As publicações públicas também aparecem no feed principal.";}}catch(error){notice(error.message);}})();
+ (async()=>{try{const me=await api("/api/auth/me");window.communityCurrentUserId=me.user?.id||null;const info=await api("/api/communities/"+encodeURIComponent(id));const community=info.community||{};const canPost=!!(community.is_member||community.is_owner);window.communityCanPost=canPost;installForum();const composer=$("communityForumPanel")?.querySelector(".community-post-composer");if(composer&&!canPost)composer.hidden=true;const invite=$("inviteCommunityFriends");if(invite)invite.hidden=!canPost;const report=$("reportCommunityAbuse");if(report)report.hidden=!!community.is_owner;if(!canPost){const host=$("communityForumPanel")?.querySelector(".orkut-box-content"),list=$("communityPostList");if(host&&list){const notice=document.createElement("p");notice.className="empty-state";notice.textContent="Participe da comunidade para publicar.";host.insertBefore(notice,list)};}}catch(error){notice(error.message);}})();
 })();
