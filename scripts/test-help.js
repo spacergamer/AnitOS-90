@@ -27,7 +27,7 @@ for (const behavior of [
 }
 assert.ok(js.includes("entrará em contato manualmente pelo endereço de e-mail informado"), "Help contact topic must explain manual support replies");
 assert.ok(js.includes("não envia respostas automáticas por e-mail"), "Help contact topic must clarify that replies are not automated");
-assert.match(html, /\.mobile-app-nav\\{display:grid!important;position:fixed/, "Help must load the standard mobile navigation dock");
-assert.match(html, /\.site-footer\\{display:flex;flex-wrap:wrap/, "Help institutional footer must remain in normal page flow on mobile");
-assert.doesNotMatch(html, /\.site-footer\\{[^}]*position:fixed/, "Help institutional footer must not be fixed to the viewport");
+assert.match(html, /\.mobile-app-nav\{display:grid!important;position:fixed/, "Help must load the standard mobile navigation dock");
+assert.match(html, /\.site-footer\{display:flex;flex-wrap:wrap/, "Help institutional footer must remain in normal page flow on mobile");
+assert.doesNotMatch(html, /\.site-footer\{[^}]*position:fixed/, "Help institutional footer must not be fixed to the viewport");
 console.log("Help center interaction wiring tests passed.");
