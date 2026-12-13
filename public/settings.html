@@ -56,7 +56,7 @@
         <button class="settings-tab active" type="button" data-settings-tab="general" aria-selected="true">Geral</button>
         <button class="settings-tab" type="button" data-settings-tab="home" aria-selected="false">Início</button>
         <button class="settings-tab" type="button" data-settings-tab="blocked" aria-selected="false">Bloqueados</button>
-        <button class="settings-tab future" type="button" disabled aria-disabled="true" title="Disponível em uma próxima etapa">Senha <small>Etapa futura</small></button>
+        <button class="settings-tab" type="button" data-settings-tab="password" aria-selected="false">Senha</button>
         <button class="settings-tab future" type="button" disabled aria-disabled="true" title="Disponível em uma próxima etapa">Conta <small>Etapa futura</small></button>
         <button class="settings-tab future" type="button" disabled aria-disabled="true" title="Disponível em uma próxima etapa">Privacidade <small>Etapa futura</small></button>
       </div>
@@ -122,7 +122,22 @@
           <div class="blocked-users-list" id="blockedUsersList" aria-label="Lista de contas bloqueadas"></div>
         </div>
       </section>
-      <div class="settings-actions">
+      <section class="settings-panel" data-settings-panel="password" hidden>
+        <div class="orkut-box-title">Senha</div>
+        <div class="orkut-box-content">
+          <h2>Alterar senha da conta</h2>
+          <p class="settings-description">Confirme sua senha atual e escolha uma nova senha. A alteração exige pelo menos 8 caracteres e encerra as outras sessões da conta.</p>
+          <form id="passwordChangeForm" class="password-change-form" autocomplete="on">
+            <label class="password-field" for="currentAccountPassword"><span>Senha atual</span><input id="currentAccountPassword" name="currentPassword" type="password" autocomplete="current-password" minlength="8" maxlength="200" required></label>
+            <label class="password-field" for="newAccountPassword"><span>Nova senha</span><input id="newAccountPassword" name="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label>
+            <label class="password-field" for="confirmAccountPassword"><span>Confirmar nova senha</span><input id="confirmAccountPassword" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label>
+            <p class="password-policy-note">A senha deve ter entre 8 e 200 caracteres. Recomendamos uma combinação única que você não utilize em outros serviços.</p>
+            <p id="passwordChangeStatus" class="password-change-status" role="status" aria-live="polite"></p>
+            <div class="password-change-actions"><button type="submit" class="win-button primary" id="passwordChangeSubmit">Alterar senha</button></div>
+          </form>
+        </div>
+      </section>
+      <div class="settings-actions" id="settingsActions">
         <p id="settingsFeedback" class="settings-feedback" role="status" aria-live="polite">Carregando preferências...</p>
         <div class="settings-buttons">
           <button type="button" class="win-button secondary" id="settingsReset">Restaurar padrão</button>

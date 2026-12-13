@@ -699,6 +699,49 @@ function registerAuthRoutes(app, express, db) {
     }catch(err){console.error("[auth] Falha ao validar senha da conta:",err.message);return sendError(res,500,"Não foi possível validar a senha da conta.");}
   });
 
+
+  app.post("/api/auth/change-password",databaseRequired,requireAuth,limitAuthAttempts(db,{ipLimit:5,userLimit:5,windowMs:15*60*1000}),async(req,res)=>{
+    const body=req.body||{},currentPassword=typeof body.currentPassword==="string"?body.currentPassword:"",newPassword=typeof body.newPassword==="string"?body.newPassword:"",confirmPassword=typeof body.confirmPassword==="string"?body.confirmPassword:"";
+    const vaultFields=["deviceId","wraps","recoveryProof","signature"],hasVaultFields=vaultFields.some(key=>Object.prototype.hasOwnProperty.call(body,key));
+    if(!hasOnlyKeys(body,["currentPassword","newPassword","confirmPassword",...vaultFields])||currentPassword.length<8||currentPassword.length>200||newPassword.length<8||newPassword.length>200||newPassword!==confirmPassword)return sendError(res,400,"Informe a senha atual e uma nova senha válida de 8 a 200 caracteres. As confirmações devem coincidir.");
+    if(currentPassword===newPassword)return sendError(res,400,"A nova senha precisa ser diferente da senha atual.");
+    try{
+      if(!await consumeRateLimit(db,"auth:password-change:"+req.user.id,5,15*60_000))return sendError(res,429,"Muitas tentativas de alteração de senha. Aguarde alguns minutos.");
+      const nextSalt=crypto.randomBytes(16).toString("hex"),nextHash=(await scrypt(newPassword,nextSalt,64)).toString("hex"),sessionToken=readCookie(req,COOKIE);
+      if(!/^[a-f0-9]{64}$/.test(sessionToken))return sendError(res,401,"Sua sessão expirou. Entre novamente.");
+      const currentSessionHash=tokenHash(sessionToken),client=await db.connect();let revokedSessions=0;
+      try{
+        await client.query("BEGIN");
+        const account=await client.query("SELECT password_salt,password_hash FROM anitos_users WHERE id=$1 FOR UPDATE",[req.user.id]);
+        if(!account.rows[0]){await client.query("ROLLBACK");return sendError(res,404,"Conta não encontrada.");}
+        const candidate=await scrypt(currentPassword,account.rows[0].password_salt,64),expected=Buffer.from(account.rows[0].password_hash,"hex");
+        if(candidate.length!==expected.length||!crypto.timingSafeEqual(candidate,expected)){await client.query("ROLLBACK");auditSecurity(req,"auth.password_change","failure",{identity:req.user.username,userId:req.user.id,reason:"invalid_current_password"});return sendError(res,403,"A senha atual está incorreta.");}
+        const vault=await client.query("SELECT recovery_verifier FROM anitos_chat_account_vaults WHERE user_id=$1 FOR UPDATE",[req.user.id]);
+        if(vault.rows.length){
+          const {deviceId,wraps,recoveryProof,signature}=body;
+          const validWraps=Array.isArray(wraps)&&wraps.length>=1&&wraps.length<=MAX_RECOVERY_EPOCHS&&wraps.every(item=>isPlainObject(item)&&hasOnlyKeys(item,["keyVersion","recoveryWrap"])&&Number.isSafeInteger(item.keyVersion)&&item.keyVersion>0&&isRecoveryWrap(item.recoveryWrap)&&item.recoveryWrap.kdf==="ACCOUNT-PASSWORD-PBKDF2-SHA256")&&new Set(wraps.map(item=>item.keyVersion)).size===wraps.length;
+          if(!hasVaultFields||typeof deviceId!=="string"||!deviceId||deviceId.length>128||!validWraps||typeof recoveryProof!=="string"||!/^[A-Za-z0-9_-]{43}$/.test(recoveryProof)||typeof signature!=="string"||!/^([A-Za-z0-9_-]{80,100})$/.test(signature)){await client.query("ROLLBACK");return sendError(res,409,"O Account Vault precisa ser re protegido em todos os dispositivos e épocas antes de alterar a senha. Abra o ANITOPE LIVE MESSENGER neste navegador e tente novamente.");}
+          const signer=await client.query("SELECT signing_jwk,status FROM anitos_chat_devices WHERE user_id=$1 AND device_id=$2 FOR SHARE",[req.user.id,deviceId]);
+          if(!signer.rows[0]||signer.rows[0].status!=="active"||!signer.rows[0].signing_jwk){await client.query("ROLLBACK");return sendError(res,403,"O dispositivo EDWARD solicitante não está ativo.");}
+          const storedProof=Buffer.from(vault.rows[0].recovery_verifier||"","base64url"),providedProof=Buffer.from(recoveryProof,"base64url");
+          if(!storedProof.length||storedProof.length!==providedProof.length||!crypto.timingSafeEqual(storedProof,providedProof)){await client.query("ROLLBACK");return sendError(res,403,"A prova da chave atual do Account Vault é inválida.");}
+          const existing=await client.query("SELECT key_version FROM anitos_chat_account_vault_key_versions WHERE user_id=$1 ORDER BY key_version FOR UPDATE",[req.user.id]);
+          const expectedVersions=existing.rows.map(row=>row.key_version),providedVersions=wraps.map(item=>item.keyVersion).sort((a,b)=>a-b);
+          if(expectedVersions.length!==providedVersions.length||expectedVersions.some((value,index)=>value!==providedVersions[index])){await client.query("ROLLBACK");return sendError(res,409,"A alteração precisa re proteger todas as épocas existentes do Account Vault.");}
+          const document={action:"ANITOPE_ACCOUNT_VAULT_PASSWORD_CHANGE_V1",userId:req.user.id,deviceId,wraps:wraps.slice().sort((a,b)=>a.keyVersion-b.keyVersion),recoveryProof};
+          if(!verifyVaultSignature(signer.rows[0].signing_jwk,document,signature)){await client.query("ROLLBACK");return sendError(res,403,"A assinatura da atualização do Account Vault é inválida.");}
+          for(const item of wraps)await client.query("UPDATE anitos_chat_account_vault_key_versions SET recovery_wrap=$3 WHERE user_id=$1 AND key_version=$2",[req.user.id,item.keyVersion,JSON.stringify(item.recoveryWrap)]);
+        }else if(hasVaultFields){await client.query("ROLLBACK");return sendError(res,409,"O Account Vault ainda não foi inicializado. Recarregue as configurações e tente novamente.");}
+        await client.query("UPDATE anitos_users SET password_salt=$1,password_hash=$2 WHERE id=$3",[nextSalt,nextHash,req.user.id]);
+        const deleted=await client.query("DELETE FROM anitos_sessions WHERE user_id=$1 AND token_hash<>$2 RETURNING token_hash",[req.user.id,currentSessionHash]);
+        revokedSessions=deleted.rowCount??deleted.rows?.length??0;
+        await client.query("COMMIT");
+        auditSecurity(req,"auth.password_change","success",{identity:req.user.username,userId:req.user.id,vaultProtected:!!vault.rows.length,revokedSessions});
+        return res.json({changed:true,vaultUpdated:!!vault.rows.length,revokedSessions});
+      }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+    }catch(err){console.error("[auth] Falha ao alterar senha:",err.message);return sendError(res,500,"Não foi possível alterar a senha da conta.");}
+  });
+
   app.post("/api/auth/reveal-recovery-code",databaseRequired,limitAuthAttempts(db,{ipLimit:3,userLimit:3,windowMs:24*60*60*1000}),async(req,res)=>{
     try{
       const username=String(req.body?.username||"").trim().replace(/^@/,"").toLowerCase();

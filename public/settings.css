@@ -114,3 +114,15 @@ a:hover{text-decoration:underline}
  .blocked-user-card{gap:9px;padding:8px}
  .blocked-user-avatar{width:48px;height:48px;flex-basis:48px}
 }
+
+.password-change-form{display:grid;gap:10px;max-width:560px}
+.password-field{display:grid;gap:4px;font-size:20px;font-weight:bold}
+.password-field input{width:100%;min-width:0;padding:7px 9px;border:2px inset #808080;border-radius:0;background:#fff;color:#111;font:21px 'VT323',monospace}
+.password-field input:focus{outline:1px solid #008080}
+.password-policy-note{margin:0;color:#444;font-size:17px;line-height:1.2}
+.password-change-status{min-height:22px;margin:3px 0;color:#333;font-size:18px}
+.password-change-status.error{color:#8b0000}
+.password-change-status.success{color:#075b20}
+.password-change-actions{display:flex;justify-content:flex-start}
+.password-change-actions .win-button{min-width:160px}
+#settingsActions[hidden]{display:none!important}
