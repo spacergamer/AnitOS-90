@@ -166,15 +166,75 @@
   }
  }
 
+
+ const passwordForm=$("passwordChangeForm"),passwordStatus=$("passwordChangeStatus"),passwordSubmit=$("passwordChangeSubmit");
+ function setPasswordStatus(message,type=""){passwordStatus.textContent=message;passwordStatus.className="password-change-status"+(type?" "+type:"");}
+ function openVaultStore(){return new Promise((resolve,reject)=>{const req=indexedDB.open("anitope-msn-e2ee",1);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+ async function readVaultIdentity(){const db=await openVaultStore();return new Promise((resolve,reject)=>{const tx=db.transaction("identity","readonly"),req=tx.objectStore("identity").get("identity");req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();tx.onerror=()=>reject(tx.error);});}
+ const b64u={encode(value){return btoa(String.fromCharCode(...new Uint8Array(value))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");},decode(value){const s=String(value).replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));}};
+ const enc=new TextEncoder();
+ function stableJson(value){if(value===null||typeof value!=="object")return JSON.stringify(value);if(Array.isArray(value))return "["+value.map(stableJson).join(",")+"]";return "{"+Object.keys(value).sort().map(key=>JSON.stringify(key)+":"+stableJson(value[key])).join(",")+"}";}
+ async function deriveVaultWrapKey(privateKey,publicJwk,userId,keyVersion){const publicKey=await crypto.subtle.importKey("jwk",publicJwk,{name:"ECDH",namedCurve:"P-256"},false,[]);const bits=await crypto.subtle.deriveBits({name:"ECDH",public:publicKey},privateKey,256);const material=await crypto.subtle.importKey("raw",bits,"HKDF",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:enc.encode(userId+"|"+keyVersion),info:enc.encode("ANITOPE ACCOUNT VAULT DEVICE WRAP V1")},material,{name:"AES-GCM",length:256},false,["decrypt"]);}
+ async function openVaultDeviceKey(envelope,privateKey,userId,keyVersion){const wrapKey=await deriveVaultWrapKey(privateKey,envelope.ephemeralPublicKey,userId,keyVersion);return crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(envelope.iv),additionalData:enc.encode("ANITOPE ACCOUNT VAULT KEY V1|"+userId+"|"+keyVersion)},wrapKey,b64u.decode(envelope.ciphertext));}
+ async function openPasswordRecoveryKey(wrap,password){const material=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveKey"]);const wrappingKey=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:b64u.decode(wrap.salt),iterations:wrap.iterations},material,{name:"AES-GCM",length:256},false,["decrypt"]);return crypto.subtle.decrypt({name:"AES-GCM",iv:b64u.decode(wrap.iv),additionalData:enc.encode("ANITOPE ACCOUNT VAULT RECOVERY V1")},wrappingKey,b64u.decode(wrap.ciphertext));}
+ async function createPasswordRecoveryWrap(rawKey,password){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const material=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveKey"]);const wrappingKey=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt,iterations:600000},material,{name:"AES-GCM",length:256},false,["encrypt"]);const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:enc.encode("ANITOPE ACCOUNT VAULT RECOVERY V1")},wrappingKey,rawKey);return {version:1,kdf:"ACCOUNT-PASSWORD-PBKDF2-SHA256",iterations:600000,salt:b64u.encode(salt),iv:b64u.encode(iv),ciphertext:b64u.encode(ciphertext)};}
+ async function makeVaultRecoveryProof(rawKey,userId){const key=await crypto.subtle.importKey("raw",rawKey,{name:"HMAC",hash:"SHA-256"},false,["sign"]);return b64u.encode(await crypto.subtle.sign("HMAC",key,enc.encode("ANITOPE ACCOUNT VAULT RECOVERY ENROLLMENT V1|"+userId)));}
+ async function prepareVaultPasswordChange(currentPassword,newPassword){
+  const saved=await readVaultIdentity();
+  if(!saved?.deviceId)return null;
+  const meData=await request("/api/auth/me"),userId=meData.user?.id;
+  if(!userId||(saved.accountId&&saved.accountId!==userId))throw new Error("A identidade EDWARD local não corresponde à conta conectada.");
+  const data=await request("/api/chat/account-vault?deviceId="+encodeURIComponent(saved.deviceId));
+  if(!data.exists)return null;
+  if(!saved.privateKey||!saved.signingPrivateKey)throw new Error("As chaves deste dispositivo EDWARD não estão disponíveis. Abra o Messenger e conclua a inicialização antes de alterar a senha.");
+  const versions=data.keyVersions||[],known=new Map((saved.archiveKeys||[]).map(item=>[item.version,item.key]));
+  if(saved.archiveKey&&Number.isSafeInteger(saved.archiveKeyVersion))known.set(saved.archiveKeyVersion,saved.archiveKey);
+  for(const version of versions){
+   if(known.has(version.keyVersion))continue;
+   let rawKey;
+   if(version.deviceEnvelope)rawKey=await openVaultDeviceKey(version.deviceEnvelope,saved.privateKey,userId,version.keyVersion);
+   else if(version.recoveryWrap?.kdf==="ACCOUNT-PASSWORD-PBKDF2-SHA256"){
+    try{rawKey=await openPasswordRecoveryKey(version.recoveryWrap,currentPassword);}
+    catch{throw new Error("Não foi possível recuperar uma época do Account Vault com a senha atual. Abra o ANITOPE LIVE MESSENGER e sincronize o Vault antes de tentar novamente.");}
+   }else throw new Error("O Account Vault ainda possui uma época legada sem envelope neste dispositivo. Abra o ANITOPE LIVE MESSENGER para migrar a recuperação antes de alterar a senha.");
+   known.set(version.keyVersion,await crypto.subtle.importKey("raw",rawKey,{name:"AES-GCM"},true,["encrypt","decrypt"]));
+  }
+  if(!versions.length||versions.some(item=>!known.has(item.keyVersion)))throw new Error("Não foi possível recuperar todas as épocas do Account Vault. A senha não foi alterada.");
+  const wraps=await Promise.all(versions.map(async item=>({keyVersion:item.keyVersion,recoveryWrap:await createPasswordRecoveryWrap(await crypto.subtle.exportKey("raw",known.get(item.keyVersion)),newPassword)})));
+  const current=known.get(data.keyVersion);
+  if(!current)throw new Error("A chave atual do Account Vault não está disponível. A senha não foi alterada.");
+  const recoveryProof=await makeVaultRecoveryProof(await crypto.subtle.exportKey("raw",current),userId);
+  const document={action:"ANITOPE_ACCOUNT_VAULT_PASSWORD_CHANGE_V1",userId,deviceId:saved.deviceId,wraps:wraps.slice().sort((a,b)=>a.keyVersion-b.keyVersion),recoveryProof};
+  const signature=b64u.encode(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},saved.signingPrivateKey,enc.encode(stableJson(document))));
+  return {deviceId:saved.deviceId,wraps,recoveryProof,signature};
+ }
+ async function changeAccountPassword(event){
+  event.preventDefault();if(passwordSubmit.disabled)return;
+  const currentPassword=$("currentAccountPassword").value,newPassword=$("newAccountPassword").value,confirmPassword=$("confirmAccountPassword").value;
+  if(currentPassword.length<8||currentPassword.length>200||newPassword.length<8||newPassword.length>200){setPasswordStatus("As senhas devem ter entre 8 e 200 caracteres.","error");return;}
+  if(newPassword!==confirmPassword){setPasswordStatus("A confirmação da nova senha não coincide.","error");$("confirmAccountPassword").focus();return;}
+  if(currentPassword===newPassword){setPasswordStatus("A nova senha precisa ser diferente da senha atual.","error");return;}
+  passwordSubmit.disabled=true;setPasswordStatus("Validando credenciais e preparando a proteção EDWARD...");
+  try{
+   const vault=await prepareVaultPasswordChange(currentPassword,newPassword);
+   await request("/api/auth/change-password",{method:"POST",body:JSON.stringify({currentPassword,newPassword,confirmPassword,...(vault||{})})});
+   passwordForm.reset();
+   setPasswordStatus(vault?"Senha alterada. Todas as épocas do Account Vault foram re protegidas e as outras sessões foram encerradas.":"Senha alterada com sucesso. As outras sessões foram encerradas.","success");
+  }catch(error){setPasswordStatus(error.message||"Não foi possível alterar a senha.","error");}
+  finally{passwordSubmit.disabled=false;}
+ }
+
  document.querySelectorAll("[data-settings-tab]").forEach(button=>button.addEventListener("click",()=>{
   if(button.disabled)return;
   const target=button.dataset.settingsTab;
   document.querySelectorAll("[data-settings-tab]").forEach(tab=>{const active=tab===button;tab.classList.toggle("active",active);tab.setAttribute("aria-selected",String(active));});
   document.querySelectorAll("[data-settings-panel]").forEach(panel=>{panel.hidden=panel.dataset.settingsPanel!==target;});
+  $("settingsActions").hidden=target==="password";
   if(target==="blocked")void loadBlockedUsers();
  }));
  document.querySelectorAll("[data-setting]").forEach(input=>input.addEventListener("change",()=>{updateDirty();setFeedback(dirty?"Existem alterações não salvas.":"Todas as alterações estão salvas.");}));
  save.addEventListener("click",saveSettings);
+ passwordForm.addEventListener("submit",changeAccountPassword);
  blockedRefresh.addEventListener("click",()=>{if(!blockedLoading)void loadBlockedUsers();});
  blockedList.addEventListener("click",event=>{const button=event.target.closest("button[data-unblock-username]");if(button)void unblockUser(button);});
  $("settingsReset").addEventListener("click",()=>{render(clone(defaults));setFeedback("Padrões restaurados localmente. Salve para aplicar à conta.");});
