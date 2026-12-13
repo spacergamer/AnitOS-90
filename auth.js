@@ -2931,6 +2931,7 @@ function registerAuthRoutes(app, express, db) {
       const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND account_status='active' AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
       if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
       if(profile.rows[0].id===req.user.id)return sendError(res,400,"Você não pode deixar um depoimento no próprio perfil.");
+      if(!await canViewProfile(profile.rows[0].id,req.user.id))return sendError(res,404,"Perfil não encontrado.");
       const id=crypto.randomUUID();
       const result=await db.query("INSERT INTO anitos_profile_testimonials(id,profile_user_id,author_id,content) VALUES($1,$2,$3,$4) RETURNING id,content,created_at,author_id",[id,profile.rows[0].id,req.user.id,content]);
       res.status(201).json({testimonial:{...result.rows[0],display_name:req.user.displayName,username:req.user.username,profile_photo_url:req.user.profilePhoto}});
