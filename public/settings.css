@@ -155,3 +155,11 @@ a:hover{text-decoration:underline}
 .privacy-visitor-card a{overflow-wrap:anywhere}
 .privacy-visitor-card time{font-size:16px;color:#555;white-space:nowrap}
 @media(max-width:760px){.privacy-visitor-card{align-items:flex-start;flex-direction:column}.privacy-visitor-card time{white-space:normal}}
+
+.privacy-mentions-section{padding:10px;background:#dedede;border:1px solid #999}
+.privacy-mention-list{display:grid;gap:6px}
+.privacy-mention-card{display:grid;gap:4px;padding:8px;background:#fff;border:1px solid #888}
+.privacy-mention-card.read{opacity:.72;background:#e5e5e5}
+.privacy-mention-card p{margin:0;font-size:18px;overflow-wrap:anywhere}
+.privacy-mention-card time{font-size:16px;color:#555}
+.privacy-mention-card .win-button{justify-self:start;font-size:17px;padding:3px 9px}
