@@ -13,13 +13,13 @@ const helpPage = fs.readFileSync("public/help.html", "utf8");
 const pages = ["home", "mail", "friends", "community", "profiles", "campaigns"];
 const mobilePages = [...pages, "about", "privacy", "terms", "help"];
 
-assert.match(helpPage, /<title>Central de Ajuda — Anitope Network<\\/title>/);
-assert.match(helpPage, /<h1 class="page-heading">Central de Ajuda<\\/h1>/);
+assert.ok(helpPage.includes("<title>Central de Ajuda — Anitope Network</title>"));
+assert.ok(helpPage.includes('<h1 class="page-heading">Central de Ajuda</h1>'));
 for (const section of ["conta", "perfil", "amigos", "comunidades", "campanhas", "correio", "messenger", "rpg", "problemas"]) {
   assert.match(helpPage, new RegExp(`id="${section}"`), `Help center must include the ${section} section`);
   assert.match(helpPage, new RegExp(`href="#${section}"`), `Help index must link to ${section}`);
 }
-assert.match(helpPage, /href="\\/support\\.html"/, "Help center must direct unresolved questions to Support");
+assert.ok(helpPage.includes('href="/support.html"'), "Help center must direct unresolved questions to Support");
 
 assert.match(server, /app\.get\("\/campaigns"[^\n]*public","campaigns\.html"/);
 assert.match(server, /app\.get\("\/chat"[^\n]*\/home\?openChat=1/);
