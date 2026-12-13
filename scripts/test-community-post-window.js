@@ -23,7 +23,7 @@ console.log("Community post window (home editor parity, CRT layering) tests pass
 const navigation = fs.readFileSync(path.join(__dirname, "../public/community-profile-navigation.js"), "utf8");
 const community = fs.readFileSync(path.join(__dirname, "../public/community.html"), "utf8");
 assert.ok(social.includes('create.dataset.forumOnlyPublish="true"'), "publish button must be marked as forum-only");
-assert.ok(social.includes('document.querySelector("#communityForumPanel .community-post-composer")')===false, "navigation owns the forum-only composer visibility");
+assert.ok(social.includes("composer.hidden=panel.hidden"), "composer must inherit the active forum panel visibility when mounted");
 assert.ok(navigation.includes('publishComposer.hidden=targetId!=="communityForumPanel"'), "publish composer must only be visible while the forum panel is active");
 assert.ok(social.includes('control.innerHTML=label'), "toolbar controls must use semantic markup like the home editor");
 for (const markup of ['<strong>B</strong>','<em>I</em>','<u>U</u>','<s>S</s>','&lt;&lt;','&lt;&gt;','&gt;&gt;','==']) assert.ok(social.includes(markup), "home toolbar control missing: "+markup);
