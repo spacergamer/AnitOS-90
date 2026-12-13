@@ -1002,11 +1002,11 @@ function registerAuthRoutes(app, express, db) {
     const ip=String(req.ip||req.socket?.remoteAddress||"unknown");
     try {
       if(!await consumeRateLimit(db,"support:ip:"+ip,3,60*60*1000))return sendError(res,429,"Muitas solicitações enviadas. Aguarde uma hora antes de tentar novamente.");
-      const name=typeof req.body.name==="string"?req.body.name.normalize("NFKC").trim().replace(/\\s+/g," ").slice(0,80):"";
+      const name=typeof req.body.name==="string"?req.body.name.normalize("NFKC").trim().replace(/\s+/g," ").slice(0,80):"";
       const email=typeof req.body.email==="string"?req.body.email.trim().toLowerCase().slice(0,254):"";
-      const subject=typeof req.body.subject==="string"?req.body.subject.normalize("NFKC").trim().replace(/\\s+/g," ").slice(0,120):"";
-      const message=typeof req.body.message==="string"?req.body.message.normalize("NFKC").replace(/\\r\\n?/g,"\\n").trim():"";
-      if(name.length<2||! /^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]{2,}$/.test(email)||subject.length<3||message.length<10||message.length>5000||/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/.test(message))
+      const subject=typeof req.body.subject==="string"?req.body.subject.normalize("NFKC").trim().replace(/\s+/g," ").slice(0,120):"";
+      const message=typeof req.body.message==="string"?req.body.message.normalize("NFKC").replace(/\r\n?/g,"\n").trim():"";
+      if(name.length<2||! /^[^\s@<>]+@[^\s@<>]+\\.[^\s@<>]{2,}$/.test(email)||subject.length<3||message.length<10||message.length>5000||/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(message))
         return sendError(res,400,"Confira nome, e-mail, assunto e mensagem. A mensagem deve ter entre 10 e 5.000 caracteres.");
       const id=crypto.randomUUID();
       await db.query("INSERT INTO anitos_support_requests(id,name,email,subject,message) VALUES($1,$2,$3,$4,$5)",[id,name,email,subject,message]);
@@ -2332,7 +2332,7 @@ function registerAuthRoutes(app, express, db) {
         const devices=await db.query("SELECT user_id,device_id,signing_jwk FROM anitos_chat_devices WHERE user_id=ANY($1::text[]) AND status='active' ORDER BY user_id,device_id",[[req.user.id,target.id]]);
         const expected=devices.rows.map(row=>row.user_id+"|"+row.device_id).sort(),actual=entry.payload.recipients.map(row=>row.userId+"|"+row.deviceId).sort();
         const sender=devices.rows.find(row=>row.user_id===req.user.id&&row.device_id===entry.payload.senderDeviceId);
-        if(!sender||!sender.signing_jwk||!devices.rows.some(row=>row.user_id===target.id)||new Set(actual).size!==actual.length||actual.join("\\n")!==expected.join("\\n"))return sendError(res,409,"Os destinatários EDWARD do convite não correspondem aos dispositivos ativos.");
+        if(!sender||!sender.signing_jwk||!devices.rows.some(row=>row.user_id===target.id)||new Set(actual).size!==actual.length||actual.join("\n")!==expected.join("\n"))return sendError(res,409,"Os destinatários EDWARD do convite não correspondem aos dispositivos ativos.");
         const signedDocument={senderId:req.user.id,recipientId:target.id,version:entry.payload.version,senderDeviceId:entry.payload.senderDeviceId,ephemeralPublicKey:entry.payload.ephemeralPublicKey,iv:entry.payload.iv,ciphertext:entry.payload.ciphertext,recipients:entry.payload.recipients.slice().sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0))};
         if(!verifyDeviceSignature(sender.signing_jwk,signedDocument,entry.payload.senderSignature))return sendError(res,403,"A assinatura EDWARD do convite é inválida.");
         const existing=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[group.id,target.id]);
