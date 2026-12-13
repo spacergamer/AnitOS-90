@@ -123,6 +123,33 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
 .support-note{margin-top:12px;padding:9px 11px;background:#fff;border:2px inset #888}
 .support-honeypot{position:absolute!important;left:-10000px!important;width:1px!important;height:1px!important;overflow:hidden!important}
 @media(max-width:760px){.support-content{padding:11px}.support-field textarea{min-height:145px}}
+
+/* Mobile Support layout: single-column form with full-width touch targets. */
+@media(max-width:680px){
+  .support-window{width:100%;max-width:none;margin:0;padding:3px}
+  .support-window-title{padding:7px 9px;font-size:22px}
+  .support-content{padding:11px 9px;line-height:1.35}
+  .support-content h1{font-size:27px;line-height:1.05}
+  .support-content>p{font-size:20px}
+  .support-form{gap:12px;margin-top:12px}
+  .support-field{min-width:0;gap:5px}
+  .support-field label{font-size:20px}
+  .support-field input,.support-field textarea{min-width:0;min-height:43px;padding:8px;font-size:19px}
+  .support-field textarea{min-height:160px;line-height:1.25}
+  .support-field small{display:block;font-size:17px;line-height:1.2}
+  .support-actions{display:flex;flex-direction:column;align-items:stretch;gap:7px}
+  .support-submit{width:100%;min-height:46px;padding:8px 12px;font-size:22px}
+  .support-feedback{width:100%;overflow-wrap:anywhere}
+  .help-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-top:12px}
+  .help-actions a{display:block;width:100%;padding:8px 9px;text-align:center}
+  .site-footer{gap:5px 7px;line-height:1.25;overflow-wrap:anywhere}
+}
+@media(max-width:380px){
+  .support-content{padding:9px 7px}
+  .support-content h1{font-size:25px}
+  .support-field input,.support-field textarea{font-size:18px}
+  .support-actions{gap:5px}
+}
 </style>
 </head>
 <body>
