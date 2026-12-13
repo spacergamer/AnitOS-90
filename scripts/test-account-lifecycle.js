@@ -12,6 +12,7 @@ const schema=fs.readFileSync("supabase/schema.sql","utf8");
 assert.ok(migration.includes("account_status text NOT NULL DEFAULT 'active'"),"Existing accounts must remain active after migration");
 assert.ok(migration.includes("deactivated_at timestamptz"),"Deactivation timestamp must be stored");
 assert.ok(migration.includes("anitos_users_account_status_check"),"Lifecycle state and timestamp must remain consistent");
+assert.ok(migration.includes("((account_status='deactivated') = (deactivated_at IS NOT NULL))"),"Lifecycle state and deactivation timestamp must be consistent");
 assert.ok(migration.includes("anitos_moderation_actions_actor_id_fkey"),"Former moderator deletion must preserve audit rows");
 assert.ok(schema.includes("account_status text NOT NULL DEFAULT 'active'"),"The reference schema must include lifecycle columns");
 assert.ok(auth.includes("ADD COLUMN IF NOT EXISTS account_status text NOT NULL DEFAULT 'active'"),"Legacy bootstrap must support account lifecycle");
