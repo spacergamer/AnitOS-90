@@ -1488,7 +1488,7 @@ function registerAuthRoutes(app, express, db) {
       const requestPrivacy=await getUserPrivacySettings(target.id);
       if(requestPrivacy.friendRequestsFrom==="nobody")return sendError(res,403,"Esta pessoa não está recebendo novos pedidos de amizade.");
       if(requestPrivacy.friendRequestsFrom==="friends"){
-        const mutual=await db.query("SELECT 1 FROM friendships mine JOIN friendships theirs ON (theirs.user_id_1=CASE WHEN mine.user_id_1=$1 THEN mine.user_id_2 ELSE mine.user_id_1 END OR theirs.user_id_2=CASE WHEN mine.user_id_1=$1 THEN mine.user_id_2 ELSE mine.user_id_1 END) WHERE (mine.user_id_1=$1 OR mine.user_id_2=$1) AND mine.status='accepted' AND theirs.status='accepted' AND (theirs.user_id_1=$2 OR theirs.user_id_2=$2) LIMIT 1",[req.user.id,target.id]);
+        const mutual=await db.query("SELECT 1 FROM friendships requester_friend JOIN friendships target_friend ON (CASE WHEN requester_friend.user_id_1=$1 THEN requester_friend.user_id_2 ELSE requester_friend.user_id_1 END)=(CASE WHEN target_friend.user_id_1=$2 THEN target_friend.user_id_2 ELSE target_friend.user_id_1 END) WHERE (requester_friend.user_id_1=$1 OR requester_friend.user_id_2=$1) AND requester_friend.status='accepted' AND (target_friend.user_id_1=$2 OR target_friend.user_id_2=$2) AND target_friend.status='accepted' LIMIT 1",[req.user.id,target.id]);
         if(!mutual.rows[0])return sendError(res,403,"Somente pessoas com amigos em comum podem enviar pedidos para esta conta.");
       }
       const [one,two]=orderedPair(req.user.id,target.id);
@@ -2298,8 +2298,8 @@ function registerAuthRoutes(app, express, db) {
       await db.query("INSERT INTO anitos_chat_presence(user_id,last_seen) VALUES($1,now()) ON CONFLICT(user_id) DO UPDATE SET last_seen=now()",[req.user.id]);
       const members=await db.query(
         "SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,"+
-        "(coalesce(p.last_seen>now()-interval '45 seconds',false) AND coalesce(p.presence_status,'available')<>'invisible') AS online,coalesce(p.presence_status,'available') AS presence "+
-        "FROM anitos_users u LEFT JOIN anitos_chat_presence p ON p.user_id=u.id "+
+        "(coalesce(p.last_seen>now()-interval '45 seconds',false) AND coalesce(p.presence_status,'available')<>'invisible' AND coalesce(us.preferences->'privacy'->>'presenceVisibility','friends')<>'nobody') AS online,CASE WHEN coalesce(us.preferences->'privacy'->>'presenceVisibility','friends')='nobody' THEN 'invisible' ELSE coalesce(p.presence_status,'available') END AS presence "+
+        "FROM anitos_users u LEFT JOIN anitos_chat_presence p ON p.user_id=u.id LEFT JOIN anitos_user_settings us ON us.user_id=u.id "+
         "WHERE u.account_status='active' AND u.moderation_status='active' ORDER BY online DESC,display_name ASC LIMIT 500"
       );
       const messages=await db.query(
@@ -2374,9 +2374,9 @@ function registerAuthRoutes(app, express, db) {
       if(!group.rows.length)return sendError(res,404,"Grupo não encontrado.");
       const members=await db.query(
         "SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,k.public_jwk,k.signing_jwk,k.fingerprint,"+
-        "(coalesce(p.last_seen>now()-interval '45 seconds',false) AND coalesce(p.presence_status,'available')<>'invisible') AS online,coalesce(p.presence_status,'available') AS presence,m.role "+
+        "(coalesce(p.last_seen>now()-interval '45 seconds',false) AND coalesce(p.presence_status,'available')<>'invisible' AND coalesce(us.preferences->'privacy'->>'presenceVisibility','friends')<>'nobody') AS online,CASE WHEN coalesce(us.preferences->'privacy'->>'presenceVisibility','friends')='nobody' THEN 'invisible' ELSE coalesce(p.presence_status,'available') END AS presence,m.role "+
         "FROM anitos_chat_group_members m JOIN anitos_users u ON u.id=m.user_id "+
-        "LEFT JOIN anitos_chat_keys k ON k.user_id=u.id LEFT JOIN anitos_chat_presence p ON p.user_id=u.id "+
+        "LEFT JOIN anitos_chat_keys k ON k.user_id=u.id LEFT JOIN anitos_chat_presence p ON p.user_id=u.id LEFT JOIN anitos_user_settings us ON us.user_id=u.id "+
         "WHERE m.group_id=$1 AND u.account_status='active' ORDER BY (m.role='owner') DESC,display_name ASC",[req.params.id]
       );
       return res.json({group:group.rows[0],members:members.rows});
@@ -2654,7 +2654,7 @@ function registerAuthRoutes(app, express, db) {
         "u.username,u.profile_photo_url,(SELECT count(*)::int FROM anitos_post_replies r WHERE r.post_id=p.id) AS reply_count,"+
         "(SELECT count(*)::int FROM anitos_post_reactions x WHERE x.post_id=p.id) AS reaction_count "+
         "FROM anitos_posts p JOIN anitos_users u ON u.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id "+
-        "WHERE p.user_id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.user_id=$2 OR COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='public' OR (COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='friends' AND EXISTS(SELECT 1 FROM friendships pf WHERE pf.status='accepted' AND ((pf.user_id_1=p.user_id AND pf.user_id_2=$2) OR (pf.user_id_2=p.user_id AND pf.user_id_1=$2))))) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members cm WHERE cm.community_id=c.id AND cm.user_id=$2)) AND u.account_status='active' AND (u.moderation_status='active' OR (u.moderation_status='suspended' AND u.suspended_until IS NOT NULL AND u.suspended_until<=now())) ORDER BY p.created_at DESC LIMIT 100",
+        "WHERE p.user_id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.user_id=$2 OR COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='public' OR (COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='friends' AND EXISTS(SELECT 1 FROM friendships pf WHERE pf.status='accepted' AND ((pf.user_id_1=p.user_id AND pf.user_id_2=$2) OR (pf.user_id_2=p.user_id AND pf.user_id_1=$2))))) AND (p.user_id=$2 OR COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='public' OR (COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='friends' AND EXISTS(SELECT 1 FROM friendships pf WHERE pf.status='accepted' AND ((pf.user_id_1=p.user_id AND pf.user_id_2=$2) OR (pf.user_id_2=p.user_id AND pf.user_id_1=$2))))) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members cm WHERE cm.community_id=c.id AND cm.user_id=$2)) AND u.account_status='active' AND (u.moderation_status='active' OR (u.moderation_status='suspended' AND u.suspended_until IS NOT NULL AND u.suspended_until<=now())) ORDER BY p.created_at DESC LIMIT 100",
         [target.id,req.user.id]
       );
       res.json({posts:result.rows.map(post=>({...post,content:sanitizeProfileBiography(post.content)}))});
@@ -2669,7 +2669,7 @@ function registerAuthRoutes(app, express, db) {
         if(!access.rows[0])return sendError(res,404,"Comunidade não encontrada ou privada.");
       }
       const params=[req.user.id];
-      let postFilter=req.query.scope==="own"?"p.user_id=$1":"(p.visibility='public' OR p.user_id=$1)";
+      let postFilter=req.query.scope==="own"?"p.user_id=$1":"(p.visibility='public' OR p.user_id=$1) AND (p.user_id=$1 OR COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='public' OR (COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='friends' AND EXISTS(SELECT 1 FROM friendships pf WHERE pf.status='accepted' AND ((pf.user_id_1=p.user_id AND pf.user_id_2=$1) OR (pf.user_id_2=p.user_id AND pf.user_id_1=$1)))))";
       if(communityId){params.push(communityId);postFilter+=" AND p.community_id=$2";}
       else postFilter+=" AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members cm WHERE cm.community_id=c.id AND cm.user_id=$1))";
       const result = await db.query(
@@ -2805,7 +2805,7 @@ function registerAuthRoutes(app, express, db) {
 
   app.get("/api/posts/:id/replies", requireAuth, async (req,res) => {
     try{
-      const visible=await db.query("SELECT p.id FROM anitos_posts p JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AND author.account_status='active' AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now())) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$2 AND f.user_id_2=p.user_id) OR (f.user_id_2=$2 AND f.user_id_1=p.user_id)))",[req.params.id,req.user.id]);
+      const visible=await db.query("SELECT p.id FROM anitos_posts p JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.user_id=$2 OR COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='public' OR (COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='friends' AND EXISTS(SELECT 1 FROM friendships pf WHERE pf.status='accepted' AND ((pf.user_id_1=p.user_id AND pf.user_id_2=$2) OR (pf.user_id_2=p.user_id AND pf.user_id_1=$2))))) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AND author.account_status='active' AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now())) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$2 AND f.user_id_2=p.user_id) OR (f.user_id_2=$2 AND f.user_id_1=p.user_id)))",[req.params.id,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Postagem não encontrada.");
       const result=await db.query(`SELECT r.id,r.content,r.created_at,r.user_id,r.parent_reply_id,
         coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,u.username,u.profile_photo_url,
@@ -2826,7 +2826,7 @@ function registerAuthRoutes(app, express, db) {
     if(!content)return sendError(res,400,"Escreva uma resposta.");
     if(content.length>1000)return sendError(res,400,"A resposta deve ter no máximo 1.000 caracteres.");
     try{
-      const visible=await db.query("SELECT p.id FROM anitos_posts p JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AND author.account_status='active' AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now())) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$2 AND f.user_id_2=p.user_id) OR (f.user_id_2=$2 AND f.user_id_1=p.user_id)))",[req.params.id,req.user.id]);
+      const visible=await db.query("SELECT p.id FROM anitos_posts p JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.user_id=$2 OR COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='public' OR (COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='friends' AND EXISTS(SELECT 1 FROM friendships pf WHERE pf.status='accepted' AND ((pf.user_id_1=p.user_id AND pf.user_id_2=$2) OR (pf.user_id_2=p.user_id AND pf.user_id_1=$2))))) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AND author.account_status='active' AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now())) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$2 AND f.user_id_2=p.user_id) OR (f.user_id_2=$2 AND f.user_id_1=p.user_id)))",[req.params.id,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Postagem não encontrada.");
       if(parentReplyId){const parent=await db.query("SELECT r.id FROM anitos_post_replies r WHERE r.id=$1 AND r.post_id=$2 AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$3 AND f.user_id_2=r.user_id) OR (f.user_id_2=$3 AND f.user_id_1=r.user_id)))",[parentReplyId,req.params.id,req.user.id]);if(!parent.rows[0])return sendError(res,400,"Resposta original não encontrada ou indisponível.");}
       const id=crypto.randomUUID();
@@ -2840,7 +2840,7 @@ function registerAuthRoutes(app, express, db) {
     const reaction=typeof req.body?.reaction==="string"?req.body.reaction:"smile";
     if(!allowed.includes(reaction))return sendError(res,400,"Reação inválida.");
     try{
-      const visible=await db.query("SELECT r.id FROM anitos_post_replies r JOIN anitos_posts p ON p.id=r.post_id JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE r.id=$1 AND p.id=$2 AND (p.visibility='public' OR p.user_id=$3) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$3 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$3)) AND author.account_status='active' AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now())) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$3 AND f.user_id_2=p.user_id) OR (f.user_id_2=$3 AND f.user_id_1=p.user_id) OR (f.user_id_1=$3 AND f.user_id_2=r.user_id) OR (f.user_id_2=$3 AND f.user_id_1=r.user_id)))",[req.params.replyId,req.params.postId,req.user.id]);
+      const visible=await db.query("SELECT r.id FROM anitos_post_replies r JOIN anitos_posts p ON p.id=r.post_id JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE r.id=$1 AND p.id=$2 AND (p.visibility='public' OR p.user_id=$3) AND (p.user_id=$3 OR COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='public' OR (COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='friends' AND EXISTS(SELECT 1 FROM friendships pf WHERE pf.status='accepted' AND ((pf.user_id_1=p.user_id AND pf.user_id_2=$3) OR (pf.user_id_2=p.user_id AND pf.user_id_1=$3))))) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$3 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$3)) AND author.account_status='active' AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now())) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$3 AND f.user_id_2=p.user_id) OR (f.user_id_2=$3 AND f.user_id_1=p.user_id) OR (f.user_id_1=$3 AND f.user_id_2=r.user_id) OR (f.user_id_2=$3 AND f.user_id_1=r.user_id)))",[req.params.replyId,req.params.postId,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Resposta não encontrada.");
       const existing=await db.query("SELECT reaction FROM anitos_reply_reactions WHERE reply_id=$1 AND user_id=$2",[req.params.replyId,req.user.id]);
       if(existing.rows[0]?.reaction===reaction)await db.query("DELETE FROM anitos_reply_reactions WHERE reply_id=$1 AND user_id=$2",[req.params.replyId,req.user.id]);
@@ -2873,6 +2873,7 @@ function registerAuthRoutes(app, express, db) {
     try{
       const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND account_status='active' AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
       if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
+      if(!await canViewProfile(profile.rows[0].id,req.user.id))return sendError(res,404,"Perfil não encontrado.");
       const ownerPrivacy=await getUserPrivacySettings(profile.rows[0].id);
       if(profile.rows[0].id!==req.user.id&&(ownerPrivacy.friendsVisibility==="private"||(ownerPrivacy.friendsVisibility==="friends"&&(await getFriendship(profile.rows[0].id,req.user.id))?.status!=="accepted")))return sendError(res,404,"Lista de amigos indisponível.");
       const result=await db.query(
@@ -2891,6 +2892,7 @@ function registerAuthRoutes(app, express, db) {
     try{
       const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND account_status='active' AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
       if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
+      if(!await canViewProfile(profile.rows[0].id,req.user.id))return sendError(res,404,"Perfil não encontrado.");
       const ownerPrivacy=await getUserPrivacySettings(profile.rows[0].id);
       if(profile.rows[0].id!==req.user.id&&(ownerPrivacy.campaignsVisibility==="private"||(ownerPrivacy.campaignsVisibility==="friends"&&(await getFriendship(profile.rows[0].id,req.user.id))?.status!=="accepted")))return sendError(res,404,"Campanhas indisponíveis.");
       const result=await db.query(
@@ -2910,6 +2912,8 @@ function registerAuthRoutes(app, express, db) {
     try{
       const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND account_status='active' AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
       if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
+      if(!await canViewProfile(profile.rows[0].id,req.user.id))return sendError(res,404,"Perfil não encontrado.");
+      if(!await canViewProfile(profile.rows[0].id,req.user.id))return sendError(res,404,"Perfil não encontrado.");
       const ownerPrivacy=await getUserPrivacySettings(profile.rows[0].id);
       if(profile.rows[0].id!==req.user.id&&(ownerPrivacy.testimonialsVisibility==="private"||(ownerPrivacy.testimonialsVisibility==="friends"&&(await getFriendship(profile.rows[0].id,req.user.id))?.status!=="accepted")))return sendError(res,404,"Depoimentos indisponíveis.");
       const result=await db.query(`SELECT t.id,t.content,t.created_at,t.author_id,
@@ -2939,7 +2943,7 @@ function registerAuthRoutes(app, express, db) {
     const reaction=typeof req.body?.reaction==="string"?req.body.reaction:"";
     if(!allowed.includes(reaction))return sendError(res,400,"Reação inválida.");
     try{
-      const visible=await db.query("SELECT p.id FROM anitos_posts p JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AND author.account_status='active' AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now()))",[req.params.id,req.user.id]);
+      const visible=await db.query("SELECT p.id FROM anitos_posts p JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.user_id=$2 OR COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='public' OR (COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='friends' AND EXISTS(SELECT 1 FROM friendships pf WHERE pf.status='accepted' AND ((pf.user_id_1=p.user_id AND pf.user_id_2=$2) OR (pf.user_id_2=p.user_id AND pf.user_id_1=$2))))) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AND author.account_status='active' AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now()))",[req.params.id,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Postagem não encontrada.");
       const existing=await db.query("SELECT reaction FROM anitos_post_reactions WHERE post_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
       let reacted=true;
