@@ -279,8 +279,39 @@ button:hover{background:#dedede}button:disabled{opacity:.6;cursor:wait}
   min-width: 160px;
 }
 
+/* Abas Entrar/Criar do painel principal. */
+.campaign-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 0 12px;
+  border-bottom: 2px groove #fff;
+}
+.campaign-mode-tab {
+  min-width: 0;
+  padding: 7px 12px 6px;
+  border-bottom: 0;
+  font-size: 22px;
+}
+.campaign-mode-tab[aria-selected="true"] {
+  position: relative;
+  top: 2px;
+  background: #000080;
+  color: #fff;
+  border-style: inset;
+  border-bottom: 2px solid #000080;
+  font-weight: bold;
+}
+#myCampaignsPanel {
+  margin-top: 0;
+}
+
+
 /* Ajustes de composição para telas menores. */
 @media (max-width: 760px) {
+  .profile-sidebar {
+    display: none !important;
+  }
   .campaigns-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
@@ -413,6 +444,10 @@ button:hover{background:#dedede}button:disabled{opacity:.6;cursor:wait}
  <section class="orkut-box">
   <div class="orkut-box-title">Campanhas</div>
   <div class="orkut-box-content">
+   <div class="campaign-mode-tabs" role="tablist" aria-label="Ações de campanha">
+    <button class="campaign-mode-tab" id="joinCampaignTab" type="button" role="tab" aria-controls="joinCampaign" aria-selected="true" data-campaign-tab="join">Entrar</button>
+    <button class="campaign-mode-tab" id="createCampaignTab" type="button" role="tab" aria-controls="createCampaign" aria-selected="false" data-campaign-tab="create">Criar</button>
+   </div>
    <div class="forms-grid">
     <form class="card campaign-form-card" id="createCampaign" hidden>
      <div class="campaign-form-heading">
@@ -454,6 +489,11 @@ button:hover{background:#dedede}button:disabled{opacity:.6;cursor:wait}
      </div>
     </form>
    </div>
+  </div>
+ </section>
+ <section class="orkut-box" id="myCampaignsPanel">
+  <div class="orkut-box-title">Minhas mesas</div>
+  <div class="orkut-box-content">
    <h2>Minhas mesas (<span id="campaignCount">0</span>)</h2>
    <div class="filter-tabs" role="group" aria-label="Filtrar campanhas">
     <button class="filter-tab" type="button" data-filter="all" aria-pressed="true">Todas</button>
@@ -550,6 +590,23 @@ async function api(url,options={}){
  return payload;
 }
 function message(id,text,type=""){const node=$(id);node.textContent=text;node.className=type||"muted";}
+function setupCampaignModeTabs(role){
+ const tabs=[...document.querySelectorAll("[data-campaign-tab]")];
+ const available=role==="master"?"create":"join";
+ tabs.forEach(tab=>{
+  const allowed=tab.dataset.campaignTab===available;
+  tab.hidden=!allowed;
+  tab.addEventListener("click",()=>{
+   const mode=tab.dataset.campaignTab;
+   const join=mode==="join";
+   $("joinCampaign").hidden=!join||role!=="player";
+   $("createCampaign").hidden=join||role!=="master";
+   tabs.forEach(item=>item.setAttribute("aria-selected",String(item===tab)));
+  });
+ });
+ const active=tabs.find(tab=>tab.dataset.campaignTab===available);
+ if(active)active.click();
+}
 function visibleCampaigns(){
  if(activeFilter==="owned")return campaigns.filter(c=>c.is_owner);
  if(activeFilter==="played")return campaigns.filter(c=>!c.is_owner);
@@ -739,6 +796,7 @@ document.addEventListener("keydown",event=>{
 (async function boot(){
  try{const result=await api("/api/auth/me");currentUser=result.user;renderCampaignProfile(currentUser);
   $("createCampaign").hidden=currentUser.role!=="master";$("joinCampaign").hidden=currentUser.role!=="player";
+  setupCampaignModeTabs(currentUser.role);
   await loadCampaigns();
   const reason=new URLSearchParams(location.search).get("reason");
   if(reason==="desktop")message("campaignMessage","O ANITOPEBOARD é destinado a computadores. Abra a campanha em uma tela de desktop.","error");
