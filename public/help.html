@@ -100,6 +100,38 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
 .help-search-button{font:19px VT323,monospace;padding:3px 12px;background:#c0c0c0;border:2px outset #fff;cursor:pointer}.help-results{margin-top:7px}.empty-result{padding:5px;color:#555}
 .help-window-footer{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;background:#c0c0c0;border-top:2px groove #fff;font-size:18px}
 @media(max-width:680px){.help-workspace{grid-template-columns:1fr;min-height:0;padding:7px}.help-tree{min-height:130px;max-height:190px}.help-reader{min-height:300px}.help-article{padding:14px}.help-window-footer{flex-direction:column}.help-tab{padding:4px 10px}.reader-toolbar span:last-child{display:none}}
+
+/* Mobile Help layout: keep navigation, topic selection and reading comfortable on narrow screens. */
+@media(max-width:680px){
+  .help-window{padding:3px}
+  .help-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:7px 5px 0}
+  .help-tab{min-width:0;width:100%;padding:7px 4px;font-size:20px;text-align:center}
+  .help-tab.active{top:0;padding-bottom:7px}
+  .help-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:7px}
+  .help-sidebar{padding:7px}
+  .help-sidebar-heading{font-size:18px;margin:0 0 6px}
+  .help-tree{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;min-height:0;max-height:230px;padding:5px;overflow-y:auto;overscroll-behavior:contain}
+  .help-topic,.help-result{min-width:0;min-height:38px;padding:6px 5px;border:1px solid #bbb;text-align:left;line-height:1.05;overflow-wrap:anywhere}
+  .help-search{grid-column:1/-1;min-height:42px;margin:0}
+  .help-search-button{min-height:40px}
+  .help-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;grid-column:1/-1;margin:0}
+  .empty-result{grid-column:1/-1;margin:4px}
+  .help-sidebar-footer{margin-top:7px;padding-top:5px}
+  .help-reader{min-height:0}
+  .reader-toolbar{align-items:center;min-height:32px;padding:5px 7px}
+  .reader-toolbar span:first-child{min-width:0;overflow-wrap:anywhere}
+  .help-article{min-height:220px;padding:13px 12px;font-size:20px;line-height:1.35}
+  .help-article h2{font-size:26px;margin-bottom:10px}
+  .help-window-footer{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:8px}
+  .help-window-footer a{display:inline-block;padding:5px 0}
+}
+@media(max-width:380px){
+  .help-tabs{gap:3px;padding-left:3px;padding-right:3px}
+  .help-tab{font-size:18px;padding-left:2px;padding-right:2px}
+  .help-tree,.help-results{grid-template-columns:minmax(0,1fr)}
+  .help-topic,.help-result{min-height:36px}
+  .help-article{padding:11px 9px}
+}
 </style>
 </head>
 <body>
