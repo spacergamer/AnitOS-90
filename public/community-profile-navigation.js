@@ -28,6 +28,8 @@
   const target=document.getElementById(targetId);
   if(!target)return;
   viewPanels.forEach(panel=>{panel.hidden=panel.id!==targetId;});
+  const publishComposer=document.querySelector("#communityForumPanel .community-post-composer");
+  if(publishComposer)publishComposer.hidden=targetId!=="communityForumPanel";
   if(memberPanel)memberPanel.classList.toggle("community-panel-current",target===memberPanel);
   anchors.forEach(item=>{
    const selected=item===anchor;
