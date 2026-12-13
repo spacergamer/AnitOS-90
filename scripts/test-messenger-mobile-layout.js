@@ -19,4 +19,4 @@ console.log("Messenger mobile layout and unified search regression tests passed.
 assert.match(styles, /#anitopeChatWindow \.msn-contact-actions\s*\{[^}]*position:sticky!important/);
 assert.match(styles, /#anitopeChatWindow \.msn-sidebar-sections\s*\{[^}]*overflow-y:auto!important/);
 assert.match(styles, /#anitopeChatWindow \.toolbar\s*\{[^}]*flex-wrap:wrap!important/);
-assert.match(styles, /#anitopeChatWindow \.msn-profile-banner\s*\{height:32px!important/);
+assert.match(styles, /#anitopeChatWindow \.msn-profile-banner\s*\{\s*height:32px!important/);
