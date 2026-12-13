@@ -44,7 +44,7 @@ async function main() {
         async query(sql, params) {
           calls.push({sql: sql.replace(/\s+/g, " ").trim(), params});
           if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return {rows: []};
-          if (sql.includes("SELECT id,owner_id,data FROM anitos_campaigns")) return {rows: [campaign]};
+          if (sql.includes("SELECT id,owner_id,data FROM anitos_campaigns")) return {rows: params[1] === campaign.owner_id ? [campaign] : []};
           if (sql.includes("DELETE FROM anitos_characters") && sql.includes("source_chapter_id IS NULL")) return {rows: [], rowCount: 1};
           if (sql.includes("DELETE FROM anitos_characters")) return {rows: [], rowCount: 2};
           throw new Error("Unexpected client query: " + sql);
@@ -68,8 +68,9 @@ async function main() {
   }
   try {
     const denied = await reconcile(playerToken);
-    assert.equal(denied.status, 403);
-    assert.equal(connectCount, 0, "players cannot reconcile campaign sheets");
+    assert.equal(denied.status, 404);
+    assert.equal(connectCount, 1, "campaign ownership, not account role, controls reconciliation access");
+    assert.equal(calls.some(call => call.sql === "ROLLBACK"), true, "non-owner reconciliation is rolled back");
 
     const response = await reconcile(masterToken);
     assert.equal(response.status, 200);
