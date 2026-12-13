@@ -55,7 +55,7 @@
       <div class="settings-tab-list">
         <button class="settings-tab active" type="button" data-settings-tab="general" aria-selected="true">Geral</button>
         <button class="settings-tab" type="button" data-settings-tab="home" aria-selected="false">Início</button>
-        <button class="settings-tab future" type="button" disabled aria-disabled="true" title="Disponível em uma próxima etapa">Bloqueados <small>Etapa futura</small></button>
+        <button class="settings-tab" type="button" data-settings-tab="blocked" aria-selected="false">Bloqueados</button>
         <button class="settings-tab future" type="button" disabled aria-disabled="true" title="Disponível em uma próxima etapa">Senha <small>Etapa futura</small></button>
         <button class="settings-tab future" type="button" disabled aria-disabled="true" title="Disponível em uma próxima etapa">Conta <small>Etapa futura</small></button>
         <button class="settings-tab future" type="button" disabled aria-disabled="true" title="Disponível em uma próxima etapa">Privacidade <small>Etapa futura</small></button>
@@ -107,6 +107,21 @@
         </div>
       </section>
 
+
+      <section class="settings-panel" data-settings-panel="blocked" hidden>
+        <div class="orkut-box-title">Bloqueados</div>
+        <div class="orkut-box-content">
+          <div class="blocked-heading">
+            <div>
+              <h2>Contas bloqueadas</h2>
+              <p class="settings-description">Veja as contas que você bloqueou e desbloqueie cada uma individualmente.</p>
+            </div>
+            <button type="button" class="win-button secondary" id="blockedRefresh">Atualizar lista</button>
+          </div>
+          <p class="blocked-list-status" id="blockedListStatus" role="status" aria-live="polite">Abra esta aba para carregar seus bloqueios.</p>
+          <div class="blocked-users-list" id="blockedUsersList" aria-label="Lista de contas bloqueadas"></div>
+        </div>
+      </section>
       <div class="settings-actions">
         <p id="settingsFeedback" class="settings-feedback" role="status" aria-live="polite">Carregando preferências...</p>
         <div class="settings-buttons">
