@@ -59,6 +59,28 @@ main{width:min(1200px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
 @media(max-width:460px){.brand-logo{width:34px;height:34px;flex-basis:34px}.brand-title-logo{height:24px;max-width:190px}.brand-subtitle{font-size:15px}.mobile-header-actions{gap:2px}.site-nav{gap:3px;padding:5px}.site-tab{font-size:19px;flex:1 1 42%}}
 .mobile-app-nav{z-index:10000!important}
 @media(max-width:760px){.site-footer{display:none!important}}
+
+.help-window{background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);padding:4px;color:#111}
+.help-window-title{display:flex;justify-content:space-between;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;padding:4px 7px;font-weight:bold}
+.window-controls{background:var(--win);color:#111;border:2px outset #fff;padding:0 5px}
+.help-tabs{display:flex;gap:3px;align-items:flex-end;padding:9px 7px 0;border-bottom:2px groove #fff}
+.help-tab{font:21px VT323,monospace;color:#111;background:var(--win);border:2px outset #fff;border-bottom:0;padding:4px 14px;cursor:pointer}
+.help-tab.active{position:relative;top:2px;padding-bottom:6px;background:#e5e5e5;border-bottom:2px solid #e5e5e5}
+.help-workspace{display:grid;grid-template-columns:minmax(200px,30%) minmax(0,1fr);gap:9px;padding:10px;background:#c0c0c0;min-height:410px}
+.help-sidebar{display:flex;flex-direction:column;min-width:0;background:#e5e5e5;border:2px inset #888;padding:7px}
+.help-sidebar-heading{font-size:19px;margin-bottom:7px}
+.help-tree{min-height:300px;max-height:440px;overflow:auto;background:#fff;border:1px solid #888;padding:4px}
+.help-topic,.help-result{display:block;width:100%;text-align:left;border:0;background:transparent;color:#111;padding:3px 5px;font:19px VT323,monospace;cursor:pointer}
+.help-topic:hover,.help-result:hover{background:#dce8f7}.help-topic.selected,.help-result:focus{background:var(--blue);color:#fff}
+.help-sidebar-footer{margin-top:auto;padding-top:7px;color:#555;font-size:17px}
+.help-reader{display:flex;flex-direction:column;min-width:0;background:#fff;border:2px inset #888;min-height:390px}
+.reader-toolbar{display:flex;justify-content:space-between;gap:8px;padding:5px 8px;background:#e5e5e5;border-bottom:1px solid #aaa;color:#444;font-size:17px}
+.help-article{padding:18px 20px;line-height:1.35;overflow-wrap:anywhere;flex:1}.help-article h2{font-size:29px;color:var(--blue);margin:0 0 14px;border-bottom:1px solid #aaa;padding-bottom:6px}.help-article p{margin:10px 0}
+.reader-status{padding:4px 8px;background:#e5e5e5;border-top:1px solid #aaa;color:#555;font-size:17px}
+.help-search{width:100%;padding:5px;border:2px inset #888;border-radius:0;font:19px VT323,monospace;margin-bottom:7px}
+.help-search-button{font:19px VT323,monospace;padding:3px 12px;background:#c0c0c0;border:2px outset #fff;cursor:pointer}.help-results{margin-top:7px}.empty-result{padding:5px;color:#555}
+.help-window-footer{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;background:#c0c0c0;border-top:2px groove #fff;font-size:18px}
+@media(max-width:680px){.help-workspace{grid-template-columns:1fr;min-height:0;padding:7px}.help-tree{min-height:130px;max-height:190px}.help-reader{min-height:300px}.help-article{padding:14px}.help-window-footer{flex-direction:column}.help-tab{padding:4px 10px}.reader-toolbar span:last-child{display:none}}
 </style>
 </head>
 <body>
@@ -90,148 +112,51 @@ main{width:min(1200px,100%);margin:0 auto;padding:0 18px 18px;position:relative;
   <div id="navMessage" class="nav-message" role="status" aria-live="polite"></div>
 </header>
 <main>
-  <h1 class="page-heading">Central de Ajuda</h1>
-  <section class="orkut-box">
-    <div class="orkut-box-title">Bem-vindo à Central de Ajuda</div>
-    <div class="orkut-box-content">
-      <p class="help-intro">Encontre orientações para utilizar os recursos do Anitope Network. Esta página explica como as ferramentas funcionam e onde encontrar cada uma delas.</p>
-      <p>Escolha um assunto para ir diretamente à explicação correspondente.</p>
-      <nav class="help-index" aria-label="Assuntos da Central de Ajuda">
-        <a href="#conta">Conta</a><a href="#perfil">Perfil</a><a href="#amigos">Amigos</a><a href="#comunidades">Comunidades</a><a href="#campanhas">Campanhas</a><a href="#correio">Correio</a><a href="#messenger">Messenger</a><a href="#rpg">RPG e ANITOPEBOARD</a><a href="#problemas">Problemas comuns</a>
-      </nav>
-    </div>
-  </section>
-  <div class="help-grid">
-    <section class="orkut-box help-section" id="conta">
-      <div class="orkut-box-title">Conta e acesso</div>
-      <div class="orkut-box-content">
-        <h2>Como entrar e gerenciar o acesso</h2>
-        <ul>
-          <li>Entre com o nome de usuário e a senha cadastrados.</li>
-          <li>O cadastro do Anitope Network não exige um endereço de e-mail.</li>
-          <li>Se não conseguir entrar, utilize as opções de recuperação disponíveis na página de login.</li>
-          <li>Para encerrar sua sessão, use a opção Sair na navegação do site.</li>
-        </ul>
-        <div class="help-actions"><a href="/login.html">Acessar a página de entrada</a></div>
-      </div>
-    </section>
-    <section class="orkut-box help-section" id="perfil">
-      <div class="orkut-box-title">Perfil</div>
-      <div class="orkut-box-content">
-        <h2>Suas informações e publicações</h2>
-        <ul>
-          <li>Acesse Perfil para visualizar sua página e suas informações.</li>
-          <li>Use Editar perfil para atualizar os campos disponíveis, a biografia, a foto e a bandeira.</li>
-          <li>As opções de perfil organizam suas publicações, depoimentos e informações pessoais.</li>
-          <li>As alterações salvas na conta continuam disponíveis quando você retornar ao site.</li>
-        </ul>
-        <div class="help-actions"><a href="/profiles">Abrir perfis</a></div>
-      </div>
-    </section>
-    <section class="orkut-box help-section" id="amigos">
-      <div class="orkut-box-title">Amigos</div>
-      <div class="orkut-box-content">
-        <h2>Conexões entre usuários</h2>
-        <ul>
-          <li>Abra Amigos para consultar sua lista e gerenciar conexões.</li>
-          <li>Utilize os recursos de busca e os perfis para encontrar outros usuários.</li>
-          <li>As solicitações recebidas podem ser analisadas na área de gerenciamento de amigos.</li>
-        </ul>
-        <div class="help-actions"><a href="/friends">Abrir Amigos</a></div>
-      </div>
-    </section>
-    <section class="orkut-box help-section" id="comunidades">
-      <div class="orkut-box-title">Comunidades</div>
-      <div class="orkut-box-content">
-        <h2>Espaços coletivos</h2>
-        <ul>
-          <li>Comunidades reúnem pessoas em torno de assuntos e interesses compartilhados.</li>
-          <li>Você pode explorar comunidades, consultar suas publicações e participar conforme as regras de acesso de cada espaço.</li>
-          <li>Nas comunidades que você administra, utilize as ferramentas de gerenciamento e moderação disponíveis.</li>
-        </ul>
-        <div class="help-actions"><a href="/community">Abrir Comunidades</a></div>
-      </div>
-    </section>
-    <section class="orkut-box help-section" id="campanhas">
-      <div class="orkut-box-title">Campanhas</div>
-      <div class="orkut-box-content">
-        <h2>Organização de RPGs</h2>
-        <ul>
-          <li>Campanhas permitem organizar aventuras, participantes e personagens.</li>
-          <li>Use os filtros para localizar campanhas e consultar aquelas em que você participa.</li>
-          <li>Os recursos de gerenciamento dependem de sua participação e das permissões disponíveis na campanha.</li>
-        </ul>
-        <div class="help-actions"><a href="/campaigns">Abrir Campanhas</a></div>
-      </div>
-    </section>
-    <section class="orkut-box help-section" id="correio">
-      <div class="orkut-box-title">Correio</div>
-      <div class="orkut-box-content">
-        <h2>Mensagens e comunicados</h2>
-        <ul>
-          <li>O Correio reúne mensagens privadas, avisos relacionados à moderação e atualizações do site.</li>
-          <li>Abra uma mensagem para consultar seu conteúdo e utilize as ações disponíveis para organizar sua caixa de entrada.</li>
-          <li>A área de atualizações apresenta comunicados publicados pela equipe.</li>
-        </ul>
-        <div class="help-actions"><a href="/mailbox">Abrir Correio</a><a href="/mailbox?folder=site">Ver atualizações</a></div>
-      </div>
-    </section>
-    <section class="orkut-box help-section" id="messenger">
-      <div class="orkut-box-title">Anitope Live Messenger</div>
-      <div class="orkut-box-content">
-        <h2>Conversas em tempo real</h2>
-        <ul>
-          <li>O Messenger permite conversas privadas e em grupo.</li>
-          <li>Use o atalho de bate-papo no cabeçalho ou na navegação para abrir a janela do mensageiro.</li>
-          <li>As conversas utilizam os recursos de proteção e gerenciamento de dispositivos disponíveis na conta.</li>
-        </ul>
-        <div class="help-actions"><a href="/chat">Abrir bate-papo</a></div>
-      </div>
-    </section>
-    <section class="orkut-box help-section" id="rpg">
-      <div class="orkut-box-title">RPG e ANITOPEBOARD</div>
-      <div class="orkut-box-content">
-        <h2>Ferramentas para campanhas</h2>
-        <ul>
-          <li>O ANITOPEBOARD organiza materiais e informações vinculados às campanhas.</li>
-          <li>As salas RGN oferecem um espaço de jogo com comunicação e rolagens de dados em tempo real.</li>
-          <li>O acesso a fichas e ferramentas pode depender da campanha e das permissões atribuídas pelo responsável.</li>
-        </ul>
-        <div class="help-actions"><a href="/campaigns">Consultar campanhas</a></div>
-      </div>
-    </section>
-    <section class="orkut-box help-section" id="problemas">
-      <div class="orkut-box-title">Problemas comuns</div>
-      <div class="orkut-box-content">
-        <h2>Quando algo não funciona</h2>
-        <ul>
-          <li>Confira sua conexão e recarregue a página.</li>
-          <li>Se sua sessão expirou, entre novamente pela página de login.</li>
-          <li>Se um recurso continuar indisponível, anote o que estava tentando fazer e em qual página o problema ocorreu.</li>
-          <li>Não envie sua senha ou códigos de recuperação ao relatar um problema.</li>
-        </ul>
-        <div class="help-note">Ainda precisa de orientação? Envie uma solicitação à equipe pela página de suporte.</div>
-        <div class="help-actions"><a href="/support.html">Acessar Suporte</a></div>
-      </div>
-    </section>
-  </div>
-  <section class="orkut-box">
-    <div class="orkut-box-title">Não encontrou o que procurava?</div>
-    <div class="orkut-box-content">
-      <p>Se sua dúvida não estiver nesta central, entre em contato com a equipe. Descreva o que aconteceu e informe um endereço de e-mail válido para receber a resposta.</p>
-      <div class="help-actions"><a href="/support.html">Falar com a equipe de suporte</a></div>
-    </div>
-  </section>
-  <footer class="site-footer" aria-label="Links institucionais">
-    <span class="footer-brand">Anitope Network</span><span class="footer-separator">|</span>
-    <a href="/about.html">sobre a Anitope Network</a><span class="footer-separator">|</span>
-    <a href="/mailbox?folder=site">atualizações</a><span class="footer-separator">|</span>
-    <a href="/terms.html">termos</a><span class="footer-separator">|</span>
-    <a href="/privacy.html">privacidade</a><span class="footer-separator">|</span>
-    <a href="/help.html" aria-current="page">ajuda</a><span class="footer-separator">|</span>
-    <a href="/support.html">suporte</a>
-  </footer>
+<h1 class="page-heading">Central de Ajuda</h1>
+<section class="help-window" aria-label="Central de Ajuda">
+<div class="help-window-title"><span>Central de Ajuda — Anitope Network</span><span class="window-controls" aria-hidden="true">?　×</span></div>
+<div class="help-tabs" role="tablist" aria-label="Ferramentas de ajuda">
+<button class="help-tab active" type="button" role="tab" id="tab-contents" aria-selected="true" aria-controls="help-panel" data-mode="contents">Conteúdo</button>
+<button class="help-tab" type="button" role="tab" id="tab-index" aria-selected="false" aria-controls="help-panel" data-mode="index">Índice</button>
+<button class="help-tab" type="button" role="tab" id="tab-find" aria-selected="false" aria-controls="help-panel" data-mode="find">Localizar</button>
+</div>
+<div class="help-workspace">
+<aside class="help-sidebar"><div class="help-sidebar-heading" id="sidebar-heading">Selecione um tópico:</div><div class="help-tree" id="help-tree">
+<button class="help-topic selected" type="button" data-article="welcome">Introdução</button>
+<button class="help-topic" type="button" data-article="account">Conta e acesso</button><button class="help-topic" type="button" data-article="profile">Perfil</button><button class="help-topic" type="button" data-article="friends">Amigos</button><button class="help-topic" type="button" data-article="communities">Comunidades</button><button class="help-topic" type="button" data-article="campaigns">Campanhas</button><button class="help-topic" type="button" data-article="mail">Correio</button><button class="help-topic" type="button" data-article="messenger">Anitope Live Messenger</button><button class="help-topic" type="button" data-article="rpg">RPG e ANITOPEBOARD</button><button class="help-topic" type="button" data-article="troubleshooting">Problemas comuns</button><button class="help-topic" type="button" data-article="contact">Falar com a equipe</button>
+</div><div class="help-sidebar-footer">Anitope Network Help</div></aside>
+<section class="help-reader" id="help-panel" role="tabpanel" aria-labelledby="tab-contents" tabindex="0"><div class="reader-toolbar"><span id="reader-location">Central de Ajuda / Introdução</span><span>ANITOPE NETWORK</span></div><article class="help-article" id="help-article"><h2>Bem-vindo à Central de Ajuda</h2><p>Este espaço reúne orientações sobre as ferramentas e os recursos do Anitope Network.</p><p>Escolha um tópico na lista à esquerda. Use <b>Índice</b> para localizar um assunto por palavra-chave ou <b>Localizar</b> para pesquisar dentro das orientações.</p></article><div class="reader-status" id="reader-status">Pronto</div></section>
+</div><div class="help-window-footer"><span>Central de Ajuda do Anitope Network</span><a href="/support.html">Precisa de mais ajuda? Suporte</a></div>
+</section>
+<footer class="site-footer" aria-label="Links institucionais"><span class="footer-brand">Anitope Network</span><span class="footer-separator">|</span><a href="/about.html">sobre a Anitope Network</a><span class="footer-separator">|</span><a href="/mailbox?folder=site">atualizações</a><span class="footer-separator">|</span><a href="/terms.html">termos</a><span class="footer-separator">|</span><a href="/privacy.html">privacidade</a><span class="footer-separator">|</span><a href="/help.html" aria-current="page">ajuda</a><span class="footer-separator">|</span><a href="/support.html">suporte</a></footer>
 </main>
+<script>
+(() => {
+const data = {
+welcome:["Introdução","<h2>Bem-vindo à Central de Ajuda</h2><p>Este espaço reúne orientações sobre as ferramentas e os recursos do Anitope Network.</p><p>Escolha um tópico na lista. Use <b>Índice</b> para localizar assuntos por palavra-chave ou <b>Localizar</b> para pesquisar no conteúdo.</p>"],
+account:["Conta e acesso","<h2>Conta e acesso</h2><p>Entre com o nome de usuário e a senha cadastrados. O cadastro não exige endereço de e-mail.</p><p>Se não conseguir entrar, utilize as opções de recuperação da página de login. Para encerrar sua sessão, use <b>Sair</b> na navegação.</p><p><a href='/login.html'>Abrir página de entrada</a></p>"],
+profile:["Perfil","<h2>Perfil</h2><p>Acesse Perfil para visualizar sua página. Use <b>Editar perfil</b> para atualizar os campos disponíveis, biografia, foto e bandeira. As opções organizam publicações, depoimentos e informações pessoais.</p><p><a href='/profiles'>Abrir perfis</a></p>"],
+friends:["Amigos","<h2>Amigos</h2><p>Consulte sua lista e gerencie conexões. Utilize a busca e os perfis para encontrar outros usuários. Solicitações recebidas podem ser analisadas na área de gerenciamento.</p><p><a href='/friends'>Abrir Amigos</a></p>"],
+communities:["Comunidades","<h2>Comunidades</h2><p>Comunidades reúnem pessoas em torno de assuntos e interesses compartilhados. Explore espaços, consulte publicações e participe conforme as regras de acesso. Administradores encontram ferramentas de gerenciamento e moderação no próprio espaço.</p><p><a href='/community'>Abrir Comunidades</a></p>"],
+campaigns:["Campanhas","<h2>Campanhas</h2><p>Campanhas permitem organizar aventuras, participantes e personagens. Use os filtros para localizar campanhas. As opções de gerenciamento dependem das permissões disponíveis.</p><p><a href='/campaigns'>Abrir Campanhas</a></p>"],
+mail:["Correio","<h2>Correio</h2><p>O Correio reúne mensagens privadas, avisos de moderação e atualizações do site. Abra uma mensagem para consultar seu conteúdo e use as ações disponíveis para organizar a caixa de entrada.</p><p><a href='/mailbox'>Abrir Correio</a> · <a href='/mailbox?folder=site'>Ver atualizações</a></p>"],
+messenger:["Anitope Live Messenger","<h2>Anitope Live Messenger</h2><p>O Messenger permite conversas privadas e em grupo. Use o atalho de bate-papo no cabeçalho ou na navegação para abrir o mensageiro.</p><p><a href='/chat'>Abrir bate-papo</a></p>"],
+rpg:["RPG e ANITOPEBOARD","<h2>RPG e ANITOPEBOARD</h2><p>O ANITOPEBOARD organiza materiais e informações vinculados às campanhas. As salas RGN oferecem espaço de jogo com comunicação e rolagens de dados em tempo real. O acesso pode depender das permissões da campanha.</p><p><a href='/campaigns'>Consultar campanhas</a></p>"],
+troubleshooting:["Problemas comuns","<h2>Problemas comuns</h2><p>Confira sua conexão e recarregue a página. Se sua sessão expirou, entre novamente. Se o recurso continuar indisponível, anote o que tentava fazer e em qual página ocorreu.</p><p>Não envie sua senha ou códigos de recuperação ao relatar um problema.</p><p><a href='/support.html'>Acessar Suporte</a></p>"],
+contact:["Falar com a equipe","<h2>Falar com a equipe</h2><p>Se não encontrou a resposta, envie uma solicitação à equipe de suporte. Descreva o que aconteceu e informe um endereço de e-mail válido para receber a resposta.</p><p><a href='/support.html'>Abrir página de Suporte</a></p>"]
+};
+const tabs=[...document.querySelectorAll(".help-tab")], tree=document.getElementById("help-tree"), article=document.getElementById("help-article"), label=document.getElementById("reader-location"), status=document.getElementById("reader-status"), heading=document.getElementById("sidebar-heading");
+let selected="welcome", mode="contents";
+function show(key){if(!data[key])return;selected=key;article.innerHTML=data[key][1];label.textContent="Central de Ajuda / "+data[key][0];status.textContent="Tópico: "+data[key][0];tree.querySelectorAll("[data-article]").forEach(b=>b.classList.toggle("selected",b.dataset.article===key));}
+function bind(){tree.querySelectorAll("[data-article]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.article)));}
+function render(next){mode=next;tabs.forEach(t=>{let on=t.dataset.mode===mode;t.classList.toggle("active",on);t.setAttribute("aria-selected",String(on));});
+if(mode==="contents"){heading.textContent="Selecione um tópico:";tree.innerHTML=Object.entries(data).map(([k,v])=>'<button class="help-topic '+(k===selected?'selected':'')+'" type="button" data-article="'+k+'">'+v[0]+'</button>').join("");bind();}
+else if(mode==="index"){heading.textContent="Digite as primeiras letras do assunto:";tree.innerHTML='<input class="help-search" id="help-query" type="search" placeholder="Pesquisar no índice..." aria-label="Pesquisar no índice"><div id="help-results" class="help-results"></div>';let input=document.getElementById("help-query"),results=document.getElementById("help-results");function update(){let q=input.value.trim().toLocaleLowerCase("pt-BR");let found=Object.entries(data).filter(([,v])=>!q||v[0].toLocaleLowerCase("pt-BR").includes(q));results.innerHTML=found.map(([k,v])=>'<button class="help-result" type="button" data-article="'+k+'">'+v[0]+'</button>').join("")||'<p class="empty-result">Nenhum assunto encontrado.</p>';results.querySelectorAll("[data-article]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.article)));}input.addEventListener("input",update);update();input.focus();}
+else{heading.textContent="Digite uma palavra para localizar:";tree.innerHTML='<input class="help-search" id="help-query" type="search" placeholder="Pesquisar no conteúdo..." aria-label="Localizar no conteúdo"><button class="help-search-button" id="help-search-button" type="button">Localizar</button><div id="help-results" class="help-results"></div>';let input=document.getElementById("help-query"),results=document.getElementById("help-results");function search(){let q=input.value.trim().toLocaleLowerCase("pt-BR");if(!q){results.innerHTML='<p class="empty-result">Digite uma palavra para pesquisar.</p>';return;}let found=Object.entries(data).filter(([,v])=>(v[0]+" "+v[1].replace(/<[^>]*>/g," ")).toLocaleLowerCase("pt-BR").includes(q));results.innerHTML=found.map(([k,v])=>'<button class="help-result" type="button" data-article="'+k+'">'+v[0]+'</button>').join("")||'<p class="empty-result">Nenhum resultado encontrado.</p>';results.querySelectorAll("[data-article]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.article)));}document.getElementById("help-search-button").addEventListener("click",search);input.addEventListener("keydown",e=>{if(e.key==="Enter")search();});input.focus();}
+}
+tabs.forEach(t=>t.addEventListener("click",()=>render(t.dataset.mode)));bind();
+})();
+</script>
 <nav class="mobile-app-nav" aria-label="Navegação mobile">
   <a href="/home"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="m11.485 2.143-8 4.8-2 1.2a1 1 0 001.03 1.714L3 9.567V20a2 2 0 002 2h6v-7h2v7h6a2 2 0 002-2V9.567l.485.29a1 1 0 001.03-1.714l-2-1.2-8-4.8a1 1 0 00-1.03 0ZM5 8.366l7-4.2 7 4.2V20h-4v-5.5a1.5 1.5 0 00-1.5-1.5h-3A1.5 1.5 0 009 14.5V20H5V8.366Z"/></svg><span>início</span></a>
   <a href="/campaigns" aria-label="campanhas"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7.5" cy="7.5" r="1.5" fill="currentColor"/><circle cx="16.5" cy="7.5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="7.5" cy="16.5" r="1.5" fill="currentColor"/><circle cx="16.5" cy="16.5" r="1.5" fill="currentColor"/></svg><span>campanhas</span></a>
