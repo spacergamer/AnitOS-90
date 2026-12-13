@@ -22,7 +22,8 @@ const htmlFiles = [
   "public/login.html",
   "public/home_old.html",
   "public/account.html",
-  "public/help.html"
+  "public/help.html",
+  "public/support.html"
 ];
 
 for (const path of htmlFiles) {

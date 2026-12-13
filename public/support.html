@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suporte — Anitope Network</title>
+<link rel="icon" href="/anitopeboard/img/as.ico">
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+
+:root{--win:#c0c0c0;--light:#fff;--dark:#808080;--black:#000;--blue:#000080;--cyan:#05ffa1;--teal:#008080}
+*{box-sizing:border-box}
+html{min-height:100%;background:var(--teal);scroll-behavior:smooth}
+body{margin:0;min-height:100vh;overflow-x:hidden;background:linear-gradient(180deg,var(--teal),#000033);font-family:'VT323',monospace;font-size:22px;color:#111}
+html::before,html::after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.25) 50%);background-size:100% 4px}
+html::before{z-index:2147483647;animation:scroll-lines 8s linear infinite}
+html::after{z-index:2147483646}
+@keyframes scroll-lines{0%{background-position:0 0}100%{background-position:0 100%}}
+@media(prefers-reduced-motion:reduce){html::before{animation:none}html{scroll-behavior:auto}}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+main{width:min(1200px,100%);margin:0 auto;padding:0 18px 18px;position:relative;z-index:1}
+.site-window{position:sticky;top:0;z-index:2;width:100%;background:var(--win);border-top:3px solid var(--light);border-left:3px solid var(--light);border-right:3px solid var(--black);border-bottom:3px solid var(--black);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);padding:4px;margin:0 0 14px}
+.site-header{display:flex;align-items:center;gap:8px;padding:4px 8px;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff}
+.brand-home-link{display:flex;align-items:center;color:inherit;text-decoration:none;flex:0 0 auto}
+.brand-logo{display:block;width:38px;height:38px;object-fit:contain;background:#fff;border:1px solid #777;padding:1px;flex:0 0 38px}
+.brand-copy{min-width:0;display:flex;flex-direction:column}
+.brand-title-logo{display:block;height:29px;width:auto;max-width:260px;object-fit:contain;object-position:left center}
+.brand-subtitle{font-size:18px;line-height:1;color:#ddd}
+.mobile-header-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+.mobile-header-actions a{display:grid;place-items:center;width:30px;height:32px;color:#fff}
+.site-nav{display:flex;align-items:flex-end;gap:3px;flex-wrap:wrap;padding:7px 5px 0;background:var(--win);border-top:2px groove #fff}
+.site-nav-group{display:flex;align-items:flex-end;gap:3px;flex-wrap:wrap}
+.site-nav-right{margin-left:auto;justify-content:flex-end}
+.site-tab{flex:0 1 auto;min-width:78px;text-align:center;padding:5px 13px 4px;background:#c0c0c0;color:#111;border:2px outset #fff;border-bottom:0;font-size:21px;line-height:1}
+.site-tab:hover{background:#dedede;text-decoration:none}
+.site-tab.exit{color:#8b0000}
+.site-search-input{box-sizing:border-box;width:174px;min-width:130px;height:31px;padding:4px 8px;background:#fff;color:#111;border:2px inset #808080;border-radius:0;font:19px VT323,monospace}
+.nav-message{display:none;margin:8px 0 0;padding:7px 9px;background:#111;color:var(--cyan);border:2px inset var(--dark);font-size:19px}
+.nav-message.visible{display:block}
+.page-heading{font-size:34px;color:#fff;text-shadow:2px 2px #000;margin:12px 0}
+.orkut-box{background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);padding:4px;margin-bottom:12px;overflow:hidden}
+.orkut-box-title{background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;font-weight:bold;padding:4px 8px;font-size:22px;text-shadow:1px 1px #000}
+.orkut-box-content{padding:14px;background:#e5e5e5;border:2px inset #777;margin-top:4px;line-height:1.25}
+.help-intro{margin:0 0 12px}.help-index{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+.help-index a{display:inline-block;padding:4px 9px;background:#c0c0c0;border:2px outset #fff;color:var(--blue)}
+.help-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.help-section{scroll-margin-top:16px;min-width:0}
+.help-section .orkut-box-content{padding:12px}
+.help-section h2{font-size:25px;color:var(--blue);margin:0 0 6px}
+.help-section p{margin:6px 0}
+.help-section ul{margin:6px 0;padding-left:24px}
+.help-section li{margin:3px 0}
+.help-note{padding:8px 10px;background:#fff;border:2px inset #888;margin-top:9px}
+.help-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.help-actions a{display:inline-block;padding:5px 10px;background:#c0c0c0;border:2px outset #fff}
+.site-footer{margin:22px 0 28px;padding:9px 12px;background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);display:flex;align-items:center;justify-content:flex-start;gap:7px 13px;flex-wrap:wrap;text-align:left;font-size:19px;line-height:1.2}
+.footer-brand{font-weight:bold;color:#111}.footer-separator{color:#555}
+.mobile-app-nav{display:none}
+@media(max-width:760px){main{padding:0 10px 14px}.site-tab{min-width:0;flex:1 1 30%;padding:6px 5px}.site-nav-right{margin-left:0}.site-search-input{width:100%;min-width:100%}.site-header{gap:6px}.brand-title-logo{max-width:220px}.help-grid{grid-template-columns:1fr}.help-section .orkut-box-content{padding:10px}}
+@media(max-width:460px){.brand-logo{width:34px;height:34px;flex-basis:34px}.brand-title-logo{height:24px;max-width:190px}.brand-subtitle{font-size:15px}.mobile-header-actions{gap:2px}.site-nav{gap:3px;padding:5px}.site-tab{font-size:19px;flex:1 1 42%}}
+.mobile-app-nav{z-index:10000!important}
+@media(max-width:760px){.site-footer{display:none!important}}
+
+.help-window{background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);padding:4px;color:#111}
+.help-window-title{display:flex;justify-content:space-between;background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;padding:4px 7px;font-weight:bold}
+.help-tabs{display:flex;gap:3px;align-items:flex-end;padding:9px 7px 0;border-bottom:2px groove #fff}
+.help-tab{font:21px VT323,monospace;color:#111;background:var(--win);border:2px outset #fff;border-bottom:0;padding:4px 14px;cursor:pointer}
+.help-tab.active{position:relative;top:2px;padding-bottom:6px;background:#e5e5e5;border-bottom:2px solid #e5e5e5}
+.help-workspace{display:grid;grid-template-columns:minmax(200px,30%) minmax(0,1fr);gap:9px;padding:10px;background:#c0c0c0;min-height:410px}
+.help-sidebar{display:flex;flex-direction:column;min-width:0;background:#e5e5e5;border:2px inset #888;padding:7px}
+.help-sidebar-heading{font-size:19px;margin-bottom:7px}
+.help-tree{min-height:300px;max-height:440px;overflow:auto;background:#fff;border:1px solid #888;padding:4px}
+.help-topic,.help-result{display:block;width:100%;text-align:left;border:0;background:transparent;color:#111;padding:3px 5px;font:19px VT323,monospace;cursor:pointer}
+.help-topic:hover,.help-result:hover{background:#dce8f7}.help-topic.selected,.help-result:focus{background:var(--blue);color:#fff}
+.help-sidebar-footer{margin-top:auto;padding-top:7px;color:#555;font-size:17px}
+.help-reader{display:flex;flex-direction:column;min-width:0;background:#fff;border:2px inset #888;min-height:390px}
+.reader-toolbar{display:flex;justify-content:space-between;gap:8px;padding:5px 8px;background:#e5e5e5;border-bottom:1px solid #aaa;color:#444;font-size:17px}
+.help-article{padding:18px 20px;line-height:1.35;overflow-wrap:anywhere;flex:1}.help-article h2{font-size:29px;color:var(--blue);margin:0 0 14px;border-bottom:1px solid #aaa;padding-bottom:6px}.help-article p{margin:10px 0}
+.help-search{width:100%;padding:5px;border:2px inset #888;border-radius:0;font:19px VT323,monospace;margin-bottom:7px}
+.help-search-button{font:19px VT323,monospace;padding:3px 12px;background:#c0c0c0;border:2px outset #fff;cursor:pointer}.help-results{margin-top:7px}.empty-result{padding:5px;color:#555}
+.help-window-footer{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;background:#c0c0c0;border-top:2px groove #fff;font-size:18px}
+@media(max-width:680px){.help-workspace{grid-template-columns:1fr;min-height:0;padding:7px}.help-tree{min-height:130px;max-height:190px}.help-reader{min-height:300px}.help-article{padding:14px}.help-window-footer{flex-direction:column}.help-tab{padding:4px 10px}.reader-toolbar span:last-child{display:none}}
+
+.support-window{background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:inset -1px -1px var(--dark),inset 1px 1px var(--light);padding:4px;color:#111;max-width:900px;margin:0 auto}
+.support-window-title{background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;padding:5px 9px;font-weight:bold}
+.support-content{padding:16px;background:#e5e5e5;border:2px inset #888;margin-top:4px;line-height:1.3}
+.support-content h1{font-size:30px;color:var(--blue);margin:0 0 8px}
+.support-content p{margin:7px 0}
+.support-form{display:grid;gap:10px;margin-top:14px}
+.support-field{display:grid;gap:4px}
+.support-field label{font-size:21px;color:#111}
+.support-field input,.support-field textarea{width:100%;box-sizing:border-box;padding:7px 8px;border:2px inset #888;border-radius:0;background:#fff;color:#111;font:20px VT323,monospace}
+.support-field textarea{min-height:170px;resize:vertical}
+.support-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px}
+.support-submit{padding:6px 15px;background:#c0c0c0;border:2px outset #fff;color:#111;font:21px VT323,monospace;cursor:pointer}
+.support-submit:disabled{opacity:.65;cursor:wait}
+.support-feedback{min-height:24px;margin:0!important;padding:6px 8px}
+.support-feedback.success{background:#d9f0d9;border:1px solid #397339;color:#174817}
+.support-feedback.error{background:#f4dddd;border:1px solid #933;color:#700}
+.support-note{margin-top:12px;padding:9px 11px;background:#fff;border:2px inset #888}
+.support-honeypot{position:absolute!important;left:-10000px!important;width:1px!important;height:1px!important;overflow:hidden!important}
+@media(max-width:760px){.support-content{padding:11px}.support-field textarea{min-height:145px}}
+</style>
+</head>
+<body>
+<header class="site-window">
+  <div class="site-header">
+    <a class="brand-home-link" href="/home" aria-label="Ir para Início"><img class="brand-logo" src="/anitopeboard/img/as.png" alt="Anitope Science"></a>
+    <div class="brand-copy"><a class="brand-home-link" href="/home" aria-label="Ir para Início"><img class="brand-title-logo" src="/img/ANET_LOGO.png" alt="Anitope Network"></a><div class="brand-subtitle">A Ciência Salvando Vidas desde 1972.</div></div>
+    <div class="mobile-header-actions" aria-label="Atalhos">
+      <a href="/chat" aria-label="Abrir bate-papo" title="Bate-papo"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg></a>
+      <a href="/search" aria-label="Pesquisar" title="Pesquisar"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg></a>
+    </div>
+  </div>
+  <nav class="site-nav" aria-label="Navegação principal">
+    <div class="site-nav-group site-nav-left">
+      <a class="site-tab" href="/home">Início</a>
+      <a class="site-tab" href="/profiles">Perfil</a>
+      <a class="site-tab" href="/mailbox">Correio</a>
+      <a class="site-tab" href="/friends">Amigos</a>
+      <a class="site-tab" href="/community">Comunidades</a>
+      <a class="site-tab" href="/chat">Bate-papo</a>
+      <a class="site-tab" href="/campaigns">Campanhas</a>
+    </div>
+    <div class="site-nav-group site-nav-right">
+      <a class="site-tab" href="/home?open=membership">Seja Membro</a>
+      <button class="site-tab exit" type="button" id="navLogout">Sair</button>
+      <input class="site-search-input" id="siteSearchInput" type="search" placeholder="Pesquisar..." aria-label="Pesquisar">
+    </div>
+  </nav>
+  <div id="navMessage" class="nav-message" role="status" aria-live="polite"></div>
+</header>
+<main>
+<h1 class="page-heading">Suporte</h1>
+<section class="support-window" aria-labelledby="support-title">
+<div class="support-window-title" id="support-title">Central de Suporte — ANITOPE NETWORK</div>
+<div class="support-content">
+<h1>Como podemos ajudar?</h1>
+<p>Descreva sua dúvida, problema ou solicitação. A mensagem será encaminhada ao Correio da equipe de desenvolvimento.</p>
+<div class="support-note"><strong>Como funciona a resposta?</strong><br>A equipe analisará sua solicitação e, se precisar responder, entrará em contato manualmente pelo endereço de e-mail informado. O Anitope Network não envia respostas automáticas por e-mail.</div>
+<form class="support-form" id="supportForm">
+<div class="support-field"><label for="supportName">Seu nome</label><input id="supportName" name="name" type="text" autocomplete="name" minlength="2" maxlength="80" required></div>
+<div class="support-field"><label for="supportEmail">E-mail para contato</label><input id="supportEmail" name="email" type="email" autocomplete="email" maxlength="254" required><small>Confira o endereço: ele será usado pela equipe para responder.</small></div>
+<div class="support-field"><label for="supportSubject">Assunto</label><input id="supportSubject" name="subject" type="text" minlength="3" maxlength="120" required></div>
+<div class="support-field"><label for="supportMessage">Mensagem</label><textarea id="supportMessage" name="message" minlength="10" maxlength="5000" required></textarea><small>Explique o que aconteceu e inclua apenas as informações necessárias. Não envie senhas ou códigos de acesso.</small></div>
+<div class="support-honeypot" aria-hidden="true"><label for="supportWebsite">Website</label><input id="supportWebsite" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+<div class="support-actions"><button class="support-submit" id="supportSubmit" type="submit">Enviar solicitação</button><p class="support-feedback" id="supportFeedback" role="status" aria-live="polite"></p></div>
+</form>
+<div class="help-actions"><a href="/help.html">Voltar à Central de Ajuda</a><a href="/home">Voltar ao Início</a></div>
+</div>
+</section>
+</main>
+<footer class="site-footer" aria-label="Links institucionais"><span class="footer-brand">Anitope Network</span><span class="footer-separator">|</span><a href="/about.html">sobre a Anitope Network</a><span class="footer-separator">|</span><a href="/mailbox?folder=site">atualizações</a><span class="footer-separator">|</span><a href="/terms.html">termos</a><span class="footer-separator">|</span><a href="/privacy.html">privacidade</a><span class="footer-separator">|</span><a href="/help.html">ajuda</a><span class="footer-separator">|</span><a href="/support.html" aria-current="page">suporte</a></footer>
+<nav class="mobile-app-nav" aria-label="Navegação mobile">
+  <a href="/home"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="m11.485 2.143-8 4.8-2 1.2a1 1 0 001.03 1.714L3 9.567V20a2 2 0 002 2h6v-7h2v7h6a2 2 0 002-2V9.567l.485.29a1 1 0 001.03-1.714l-2-1.2-8-4.8a1 1 0 00-1.03 0ZM5 8.366l7-4.2 7 4.2V20h-4v-5.5a1.5 1.5 0 00-1.5-1.5h-3A1.5 1.5 0 009 14.5V20H5V8.366Z"/></svg><span>início</span></a>
+  <a href="/campaigns" aria-label="campanhas"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7.5" cy="7.5" r="1.5" fill="currentColor"/><circle cx="16.5" cy="7.5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="7.5" cy="16.5" r="1.5" fill="currentColor"/><circle cx="16.5" cy="16.5" r="1.5" fill="currentColor"/></svg><span>campanhas</span></a>
+  <a href="/mailbox"><svg viewBox="0 0 16 16" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M1.7 4.627 8 8.064l6.3-3.437V3.7H1.7zm12.6 1.937L8 10 1.7 6.564V12.3h12.6zM0 2h16v12H0z"/></svg><span>correio</span></a>
+  <a href="/friends"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12.496 5a4 4 0 1 1 8 0 4 4 0 0 1-8 0zm4-2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-9 2.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm-2 4a2 2 0 1 1 4 0 2 2 0 0 1-4 0zM5.5 15a5 5 0 0 0-5 5 3 3 0 0 0 3 3h8.006a3 3 0 0 0 3-3 5 5 0 0 0-5-5H5.5zm-3 5a3 3 0 0 1 3-3h4.006a3 3 0 0 1 3 3 1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1zm12-9.5a5.04 5.04 0 0 0-.37.014 1 1 0 0 0 .146 1.994c.074-.005.149-.008.224-.008h4.006a3 3 0 0 1 3 3 1 1 0 0 1-1 1h-3.398a1 1 0 1 0 0 2h3.398a3 3 0 0 0 3-3 5 5 0 0 0-5-5H14.5z"/></svg><span>amigos</span></a>
+  <a href="/community"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M.5 12c0 6.351 5.149 11.5 11.5 11.5S23.5 18.351 23.5 12 18.351.5 12 .5.5 5.649.5 12zm2 0c0-.682.072-1.348.209-1.99a2 2 0 0 1 0 3.98A9.539 9.539 0 0 1 2.5 12zm.84-3.912A9.502 9.502 0 0 1 12 2.5a9.502 9.502 0 0 1 8.66 5.588 4.001 4.001 0 0 0 0 7.824 9.514 9.514 0 0 1-1.755 2.613A5.002 5.002 0 0 0 14 14.5h-4a5.002 5.002 0 0 0-4.905 4.025 9.515 9.515 0 0 1-1.755-2.613 4.001 4.001 0 0 1 0-7.824zM12 5a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm-2 4a2 2 0 1 0 4 0 2 2 0 0 0-4 0zm11.291 1.01a9.538 9.538 0 0 1 0 3.98 2 2 0 0 1 0-3.98zM16.99 20.087A9.455 9.455 0 0 1 12 21.5c-1.83 0-3.54-.517-4.99-1.414a1.004 1.004 0 0 1-.01-.148V19.5a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v.438a1 1 0 0 1-.01.148z"/></svg><span>comunidades</span></a>
+  <a href="/profiles"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M20 2H4a2 2 0 00-2 2v16a2 2 0 002 2h16a2 2 0 002-2V4a2 2 0 00-2-2ZM4 20V4h16v16h-1.293a7 7 0 00-13.414 0H4Zm8-14a4 4 0 100 8 4 4 0 000-8Zm0 2a2 2 0 110 4 2 2 0 010-4Zm-.1 9.001h-.002A5 5 0 0116.581 20H7.417a5 5 0 014.483-2.999Z"/></svg><span>perfil</span></a>
+</nav>
+<script src="/support.js" defer></script>
+<script src="/global-nav.js" defer></script>
+</body>
+</html>

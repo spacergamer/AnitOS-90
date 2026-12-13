@@ -994,6 +994,30 @@ function registerAuthRoutes(app, express, db) {
     finally{client.release();}
   });
 
+  // Solicitações públicas de suporte: visitantes não precisam de conta.
+  app.post("/api/support/requests", databaseRequired, async (req,res) => {
+    if(!hasOnlyKeys(req.body,["name","email","subject","message","website"]))return sendError(res,400,"A solicitação contém campos inválidos.");
+    // Campo-isca para robôs: responder como sucesso sem armazenar a submissão.
+    if(typeof req.body.website==="string"&&req.body.website.trim())return res.status(201).json({ok:true});
+    const ip=String(req.ip||req.socket?.remoteAddress||"unknown");
+    try {
+      if(!await consumeRateLimit(db,"support:ip:"+ip,3,60*60*1000))return sendError(res,429,"Muitas solicitações enviadas. Aguarde uma hora antes de tentar novamente.");
+      const name=typeof req.body.name==="string"?req.body.name.normalize("NFKC").trim().replace(/\s+/g," ").slice(0,80):"";
+      const email=typeof req.body.email==="string"?req.body.email.trim().slice(0,254):"";
+      const subject=typeof req.body.subject==="string"?req.body.subject.normalize("NFKC").trim().replace(/\s+/g," ").slice(0,120):"";
+      const message=typeof req.body.message==="string"?req.body.message.normalize("NFKC").replace(/\r\n?/g,"\n").trim():"";
+      if(name.length<2||! /^[^\s@<>]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/.test(email)||subject.length<3||message.length<10||message.length>5000||/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(message))
+        return sendError(res,400,"Confira nome, e-mail, assunto e mensagem. A mensagem deve ter entre 10 e 5.000 caracteres.");
+      const id=crypto.randomUUID();
+      await db.query("INSERT INTO anitos_support_requests(id,name,email,subject,message) VALUES($1,$2,$3,$4,$5)",[id,name,email,subject,message]);
+      auditSecurity(req,"support.request","success",{requestId:id});
+      return res.status(201).json({ok:true,message:"Solicitação recebida. A equipe poderá responder pelo e-mail informado."});
+    } catch(err) {
+      console.error("[support] Falha ao registrar solicitação:",err.message);
+      return sendError(res,500,"Não foi possível enviar sua solicitação. Tente novamente mais tarde.");
+    }
+  });
+
   app.get("/api/mail/updates", requireAuth, async (_req,res) => {
     try{
       res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");
@@ -1048,17 +1072,17 @@ function registerAuthRoutes(app, express, db) {
   // CORREIO: mensagens privadas vinculadas exclusivamente ao destinatário autenticado.
   app.get("/api/mail/messages", requireAuth, async (req,res) => {
     try {
-      const result=await db.query(`SELECT id,title,content,message_type,created_at,read_at,sender_name,
+      const result=await db.query(`SELECT id,title,content,message_type,created_at,read_at,sender_name,support_email,
           COUNT(*) FILTER (WHERE read_at IS NULL) OVER() AS unread_count,
           report_id,report_reason,report_details,report_status,report_resolution,report_review_note,report_target_username,report_reviewer_username
         FROM (
           SELECT m.id,m.id AS sort_id,m.title,m.content,m.message_type,m.created_at,m.read_at,COALESCE(u.username,'@anitope.network') AS sender_name,
             NULL::text AS report_id,NULL::text AS report_reason,NULL::text AS report_details,NULL::text AS report_status,
-            NULL::text AS report_resolution,NULL::text AS report_review_note,NULL::text AS report_target_username,NULL::text AS report_reviewer_username
+            NULL::text AS report_resolution,NULL::text AS report_review_note,NULL::text AS report_target_username,NULL::text AS report_reviewer_username,NULL::text AS support_email
           FROM anitos_private_messages m LEFT JOIN anitos_users u ON u.id=m.sender_id WHERE m.recipient_id=$1
           UNION ALL
           SELECT 'notice:'||n.id AS id,n.id AS sort_id,n.title,n.content,'moderation' AS message_type,n.created_at,n.mail_read_at AS read_at,'Equipe de Moderação' AS sender_name,
-            NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text
+            NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text
           FROM anitos_user_notices n WHERE n.user_id=$1 AND n.notice_type IN ('moderation_warning','moderation_penalty')
           UNION ALL
           SELECT 'report:'||r.id AS id,r.id AS sort_id,'Denúncia: @'||target.username AS title,
@@ -1066,12 +1090,16 @@ function registerAuthRoutes(app, express, db) {
             r.created_at,r.mail_read_at AS read_at,reporter.username AS sender_name,
             r.id AS report_id,r.reason AS report_reason,r.details AS report_details,r.status AS report_status,
             r.resolution AS report_resolution,r.review_note AS report_review_note,target.username AS report_target_username,
-            reviewer.username AS report_reviewer_username
+            reviewer.username AS report_reviewer_username,NULL::text AS support_email
           FROM anitos_reports r
           JOIN anitos_users reporter ON reporter.id=r.reporter_id
           JOIN anitos_users target ON target.id=r.target_id
           LEFT JOIN anitos_users reviewer ON reviewer.id=r.reviewed_by
           WHERE $2::boolean=true
+          UNION ALL
+          SELECT 'support:'||s.id AS id,s.id AS sort_id,s.subject AS title,s.message AS content,'support' AS message_type,
+            s.created_at,s.read_at,s.name AS sender_name,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,NULL::text,s.email AS support_email
+          FROM anitos_support_requests s WHERE $2::boolean=true
         ) inbox ORDER BY created_at DESC,sort_id DESC LIMIT 100`,[req.user.id,Boolean(req.user.dev)]);
       return res.json({unreadCount:Number(result.rows[0]?.unread_count||0),messages:result.rows.map(item=>({...item,can_delete:item.message_type!=="report"||Boolean(req.user.dev),content:sanitizeProfileBiography(item.content)}))});
     } catch(err) {
@@ -1133,7 +1161,11 @@ function registerAuthRoutes(app, express, db) {
   app.post("/api/mail/messages/:id/read", requireAuth, async (req,res) => {
     try {
       const messageId=String(req.params.id||"");
-      const result=messageId.startsWith("notice:")
+      const result=messageId.startsWith("support:")
+        ? req.user.dev
+          ? await db.query("UPDATE anitos_support_requests SET read_at=COALESCE(read_at,now()) WHERE id=$1 RETURNING id,read_at",[messageId.slice(8)])
+          : {rows:[]}
+        : messageId.startsWith("notice:")
         ? await db.query(`UPDATE anitos_user_notices SET mail_read_at=COALESCE(mail_read_at,now())
             WHERE id=$1 AND user_id=$2 AND notice_type IN ('moderation_warning','moderation_penalty') RETURNING id,mail_read_at AS read_at`,[messageId.slice(7)])
         : messageId.startsWith("report:")
@@ -1154,7 +1186,11 @@ function registerAuthRoutes(app, express, db) {
   app.delete("/api/mail/messages/:id", requireAuth, async (req,res) => {
     try {
       const messageId=String(req.params.id||"");
-      const result=messageId.startsWith("notice:")
+      const result=messageId.startsWith("support:")
+        ? req.user.dev
+          ? await db.query("DELETE FROM anitos_support_requests WHERE id=$1 RETURNING id",[messageId.slice(8)])
+          : {rows:[]}
+        : messageId.startsWith("notice:")
         ? await db.query("DELETE FROM anitos_user_notices WHERE id=$1 AND user_id=$2 AND notice_type IN ('moderation_warning','moderation_penalty') RETURNING id",[messageId.slice(7),req.user.id])
         : messageId.startsWith("report:")
         ? req.user.dev

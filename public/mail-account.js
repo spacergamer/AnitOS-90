@@ -17,7 +17,7 @@
     updateRequest: 0,
     sessionPromise: null
   };
-  const labels = { mail: "CORREIO", system: "SISTEMA", moderation: "MODERAÇÃO / DEV" };
+  const labels = { mail: "CORREIO", system: "SISTEMA", moderation: "MODERAÇÃO / DEV", support: "SUPORTE / DEV" };
   const el = (tag, className, value) => {
     const item = document.createElement(tag);
     if (className) item.className = className;
@@ -113,8 +113,13 @@
         el("p", "mail-update-meta", (labels[message.message_type] || "CORREIO") + " · " + dateLabel(message.created_at) + " · " + (message.read_at ? "Lida" : "Não lida")),
         el("p", "mail-update-meta", "Remetente: " + (message.sender_name || "@anitope.network")));
       const body = el("div", "mail-update-body");
-      body.innerHTML = message.content || "";
+      if (message.message_type === "support") body.textContent = message.content || "";
+      else body.innerHTML = message.content || "";
       item.append(body);
+      if (message.message_type === "support" && message.support_email) {
+        const contact = el("p", "mail-update-meta", "E-mail para resposta: " + message.support_email);
+        item.append(contact);
+      }
       if (message.message_type === "report") {
         item.append(el("p", "mail-update-meta", "Conta denunciada: @" + (message.report_target_username || "")));
         item.append(el("p", "mail-update-meta", "Motivo: " + (message.report_reason || "")));
@@ -151,6 +156,11 @@
         }
       }
       const actions = el("div", "mail-update-actions");
+      if (message.message_type === "support" && message.support_email) {
+        const reply = el("a", "mail-reply-link", "Responder por e-mail");
+        reply.href = "mailto:" + message.support_email;
+        actions.append(reply);
+      }
       if (!message.read_at) {
         const read = el("button", "", "Marcar como lida");
         read.type = "button";
