@@ -59,3 +59,9 @@ assert.match(privacy,/formulário público de Suporte[\s\S]*?endereço de e-mail
 assert.match(privacy,/Solicitações de suporte serão conservadas pelo período necessário/);
 assert.match(server,/express\.static\(path\.join\(__dirname,"public"\),\{index:false\}\)/);
 console.log("Support page, public intake and DEV mailbox integration checks passed.");
+
+assert.match((fs.readFileSync("public/help.html","utf8")),/\.help-tabs\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/,"Help tabs must become a three-column mobile control");
+assert.match((fs.readFileSync("public/help.html","utf8")),/\.help-tree\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/,"Help topics must use a compact two-column mobile layout");
+assert.match(page,/\.support-window\{width:100%;max-width:none;margin:0;padding:3px\}/,"Support window must use the mobile viewport width");
+assert.match(page,/\.support-submit\{width:100%;min-height:46px/,"Support submit button must be a full-width mobile touch target");
+assert.match(page,/\.help-actions\{display:grid;grid-template-columns:minmax\(0,1fr\)\}/,"Support navigation links must stack on mobile");
