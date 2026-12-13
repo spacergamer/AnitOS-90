@@ -35,7 +35,8 @@ assert.ok(auth.includes("postType===\"poll\""), "polls must be created through t
 assert.ok(auth.includes("LEFT JOIN anitos_community_polls cp ON cp.post_id=p.id"), "poll data must be attached to feed posts");
 assert.ok(auth.includes("question_image"), "poll question images must be returned to the feed");
 assert.ok(auth.includes("Agora, crie enquetes como publicações no Fórum da comunidade"), "legacy standalone poll creation must be retired");
-assert.ok(auth.includes("ON CONFLICT(community_id,author_id) DO UPDATE"));
+assert.ok(auth.includes("INSERT INTO anitos_community_testimonials(id,community_id,author_id,content) VALUES($1,$2,$3,$4) RETURNING id,content,created_at"), "each community testimonial must be inserted as a separate record");
+assert.ok(!auth.includes("ON CONFLICT(community_id,author_id) DO UPDATE"), "a new testimonial must not overwrite the author's previous testimonial");
 assert.ok(social.includes("/polls/"), "community poll cards must use the community voting endpoint");
 assert.match(ui, /\/events/);
 assert.match(ui, /\/testimonials/);
