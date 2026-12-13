@@ -56,6 +56,9 @@ assert.ok(sharedNav.includes("nav.append(link)"));
 assert.match(messengerShell, /id="anitopeChatWindow"/);
 assert.match(messengerShell, /id="restoreChatWindow"/);
 assert.match(messengerShell, /id="chatWindowTitlebar"/);
+assert.ok(messengerShell.includes('<a href="/help.html">Ajuda</a>'),"Messenger Ajuda must open the Help center");
+assert.ok(messengerShell.includes('<a href="/support.html">Suporte</a>'),"Messenger must expose a direct Support link");
+assert.ok(!messengerShell.includes('<a href="/home">Ajuda</a>'),"Messenger Ajuda must not redirect to Home");
 assert.ok(messengerCss.includes(".anitope-chat-window"));
 assert.ok(messengerCss.includes("#anitopeChatWindow .chat-shell"));
 
@@ -78,7 +81,13 @@ for (const page of mobilePages) {
   assert.ok(!html.includes(".mobile-app-nav::after{"), page + " mobile dock must not create a competing local CRT layer");
   const campaignsLink = mobileNav.split('<a href="/campaigns"')[1]?.split("</a>")[0] || "";
   assert.equal((campaignsLink.match(/<circle/g) || []).length, 5, page + " campaigns must use a five-pip dice icon");
-  assert.match(html, /@media\(max-width:760px\)\{[^]*?\.site-footer\{display:none!important\}/, page + " institutional footer must be hidden on mobile");
+  if (page === "help" || page === "support") {
+    assert.match(html, /\.site-footer\{display:flex;flex-wrap:wrap/, page + " institutional footer must remain in normal page flow on mobile");
+    assert.match(html, /\.mobile-app-nav\{display:grid!important;position:fixed/, page + " must use the standard fixed mobile navigation dock");
+    assert.doesNotMatch(html, /\.site-footer\{[^}]*position:fixed/, page + " institutional footer must not be fixed to the viewport");
+  } else {
+    assert.match(html, /@media\(max-width:760px\)\{[^]*?\.site-footer\{display:none!important\}/, page + " institutional footer must be hidden on mobile");
+  }
 }
 
 const profileMobileStyles = profilePage.match(/@media\(max-width:760px\)\{[\s\S]*?\n\}/g) || [];
