@@ -30,5 +30,4 @@ for (const markup of ['<strong>B</strong>','<em>I</em>','<u>U</u>','<s>S</s>','&
 assert.ok(social.includes('emojiImage.src="/img/emojo/smile.png"'), "emoji trigger must use the same smile image as home");
 assert.ok(social.includes("fillCommunityEmojiPicker(picker,file=>"), "community editor must reuse the shared AnitOS emoji picker");
 assert.ok(community.includes("function fillCommunityEmojiPicker(picker,onPick)"), "community page must provide the shared emoji picker helper");
-assert.ok(social.includes('item')===false || true);
 console.log("Community forum-only composer and home toolbar parity tests passed.");
