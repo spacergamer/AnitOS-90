@@ -46,6 +46,7 @@
   function makeForm(host,title){const form=el("form","community-feature-form");form.append(el("strong","",title));host.append(form);return form;}
   function addInput(form,labelText,options={}){const label=el("label","",labelText),input=document.createElement(options.multiline?"textarea":"input");if(options.type)input.type=options.type;if(options.placeholder)input.placeholder=options.placeholder;if(options.maxLength)input.maxLength=options.maxLength;if(options.required)input.required=true;if(options.min)input.min=options.min;label.append(input);form.append(label);return input;}
   async function loadEvents(canInteract,ownerId,userId){
+    const dateLabel=value=>{const date=new Date(value);return Number.isNaN(date.getTime())?"Data não informada":new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}).format(date)+" (horário de Brasília)";};
     const panel=$("communityEventsPanel"),host=panel?.querySelector(".orkut-box-content");if(!host)return;
     host.replaceChildren();addPanelHeading(host,"Eventos da comunidade","Organize encontros, sessões e atividades com os participantes.");
     if(canInteract){
