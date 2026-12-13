@@ -140,3 +140,26 @@ a:hover{text-decoration:underline}
 .win-button.danger:disabled{opacity:.55;cursor:wait}
 .account-action-form>.win-button{justify-self:start}
 @media(max-width:760px){.account-action-section{padding:10px}.account-action-form>.win-button{width:100%}}
+
+.privacy-settings-content{display:grid;gap:12px}
+.privacy-settings-content h2{margin:6px 0 0;font-size:25px}
+.privacy-field{display:grid;gap:3px;padding:8px 10px;background:#dedede;border:1px solid #aaa;font-size:20px}
+.privacy-field>span{font-weight:bold}
+.privacy-field select{width:100%;max-width:460px;min-height:34px;padding:4px 7px;border:2px inset #808080;border-radius:0;background:#fff;color:#111;font:20px 'VT323',monospace}
+.privacy-field small{font-size:17px;color:#444;font-weight:normal;line-height:1.15}
+.privacy-divider{height:2px;background:#888;border-bottom:1px solid #fff;margin:8px 0}
+.privacy-visitors-section{padding:10px;background:#dedede;border:1px solid #999}
+.privacy-list-status{margin:5px 0;font-size:18px;color:#444}
+.privacy-visitor-list{display:grid;gap:5px}
+.privacy-visitor-card{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px;background:#f5f5f5;border:1px solid #aaa}
+.privacy-visitor-card a{overflow-wrap:anywhere}
+.privacy-visitor-card time{font-size:16px;color:#555;white-space:nowrap}
+@media(max-width:760px){.privacy-visitor-card{align-items:flex-start;flex-direction:column}.privacy-visitor-card time{white-space:normal}}
+
+.privacy-mentions-section{padding:10px;background:#dedede;border:1px solid #999}
+.privacy-mention-list{display:grid;gap:6px}
+.privacy-mention-card{display:grid;gap:4px;padding:8px;background:#fff;border:1px solid #888}
+.privacy-mention-card.read{opacity:.72;background:#e5e5e5}
+.privacy-mention-card p{margin:0;font-size:18px;overflow-wrap:anywhere}
+.privacy-mention-card time{font-size:16px;color:#555}
+.privacy-mention-card .win-button{justify-self:start;font-size:17px;padding:3px 9px}
