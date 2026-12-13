@@ -10,6 +10,7 @@ const room = fs.readFileSync("public/room.html", "utf8");
 const messengerShell = fs.readFileSync("public/messenger-shell.html", "utf8");
 const messengerCss = fs.readFileSync("public/messenger.css", "utf8");
 const helpPage = fs.readFileSync("public/help.html", "utf8");
+const helpScript = fs.readFileSync("public/help.js", "utf8");
 const pages = ["home", "mail", "friends", "community", "profiles", "campaigns"];
 const mobilePages = [...pages, "about", "privacy", "terms", "help"];
 
@@ -26,7 +27,7 @@ for (const section of ["account", "profile", "friends", "communities", "campaign
   assert.match(helpPage, new RegExp('data-article="' + section + '"'), "Help center must include the " + section + " topic");
 }
 assert.match(helpPage, /id="help-article"/, "Help center must render articles inside its reading pane");
-assert.match(helpPage, /id="help-query"/, "Help center must provide index and full-text search inputs");
+assert.match(helpScript, /id="help-query"/, "Help script must provide index and full-text search inputs");
 assert.ok(helpPage.includes('href="/support.html"'), "Help center must direct unresolved questions to Support");
 
 assert.match(server, /app\.get\("\/campaigns"[^\n]*public","campaigns\.html"/);
