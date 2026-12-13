@@ -64,6 +64,7 @@
  document.head.append(style);
  async function api(url,options={}){const response=await fetch(url,{credentials:"same-origin",cache:"no-store",...options,headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok){const error=new Error(data.error||"Não foi possível concluir a operação.");error.status=response.status;throw error;}return data;}
  function notice(message){const node=$("detailStatus");if(node){node.hidden=false;node.textContent=message;}}
+ function communityPollDateLabel(value){const date=new Date(value);return Number.isNaN(date.getTime())?"Data não informada":new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}).format(date)+" (horário de Brasília)";}
  function button(label,fn){const b=document.createElement("button");b.type="button";b.className="win-button";b.textContent=label;b.addEventListener("click",fn);return b;}
  function modal(title,content){const backdrop=document.createElement("div");backdrop.className="community-social-modal-backdrop";const window=document.createElement("section");window.className="community-social-modal";window.setAttribute("role","dialog");window.setAttribute("aria-modal","true");const bar=document.createElement("div");bar.className="community-social-title";const heading=document.createElement("strong");heading.textContent=title;const close=button("×",()=>backdrop.remove());bar.append(heading,close);window.append(bar,content);backdrop.append(window);backdrop.addEventListener("click",e=>{if(e.target===backdrop)backdrop.remove();});document.body.append(backdrop);return {backdrop,window};}
  function statusLine(host,message){host.textContent=message;}
@@ -100,7 +101,7 @@
    options.append(choice);
   });
   card.append(options);
-  const meta=document.createElement("small");meta.className="community-poll-meta";meta.textContent=total+" voto(s) no total"+(closed?" · encerrada":poll.ends_at?" · até "+dateLabel(poll.ends_at):"")+(voted?" · voto registrado":"");card.append(meta);
+  const meta=document.createElement("small");meta.className="community-poll-meta";meta.textContent=total+" voto(s) no total"+(closed?" · encerrada":poll.ends_at?" · até "+communityPollDateLabel(poll.ends_at):"")+(voted?" · voto registrado":"");card.append(meta);
   return card;
  }
  function renderPost(post){
