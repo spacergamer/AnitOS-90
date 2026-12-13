@@ -3580,7 +3580,7 @@ function registerAuthRoutes(app, express, db) {
     const title=typeof req.body.title==="string"?req.body.title.trim():"";
     const description=typeof req.body.description==="string"?req.body.description.trim():"";
     const location=typeof req.body.location==="string"?req.body.location.trim():"";
-    const hasExplicitTimeZone=typeof req.body.startsAt==="string"&&/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,3})?)?(?:Z|[+-]\\d{2}:\\d{2})$/.test(req.body.startsAt);
+    const hasExplicitTimeZone=typeof req.body.startsAt==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(req.body.startsAt);
     const startsAt=hasExplicitTimeZone?new Date(req.body.startsAt):new Date(NaN);
     if(title.length<3||title.length>120||description.length>2000||location.length>180||Number.isNaN(startsAt.getTime())||startsAt.getTime()<=Date.now())return sendError(res,400,"Informe título, data futura e horário com fuso válido.");
     try{
