@@ -335,7 +335,7 @@
      if(reply.user_reaction){const image=makeAnitopeEmoji(reply.user_reaction);image.alt=reply.user_reaction;own.append(image);}
      own.addEventListener("click",async()=>{own.disabled=true;try{await api("/api/posts/"+encodeURIComponent(post.id)+"/replies/"+encodeURIComponent(reply.id)+"/react",{method:"POST",body:JSON.stringify({reaction:reply.user_reaction||"smile"})});await toggleReplies(card,post,true);}catch(error){notice(error.message);own.disabled=false;}});
      const react=button("Reagir",()=>openReplyReactionPicker(post.id,reply.id,react));
-     const answer=button("Responder",()=>{const existing=item.querySelector(":scope > .community-post-reply-form");if(existing){existing.remove();return;}appendReplyForm(item,reply.id);item.querySelector(":scope > .community-post-reply-form input")?.focus();});
+     const answer=button("Responder",()=>{const existing=copy.querySelector(":scope > .community-post-reply-form");if(existing){existing.remove();return;}appendReplyForm(copy,reply.id);copy.querySelector(":scope > .community-post-reply-form input")?.focus();});
      tools.append(own,react,answer);copy.append(head,text);
      if(reactionBar.childElementCount)copy.append(reactionBar);
      copy.append(tools);item.append(avatar,copy);host.append(item);
