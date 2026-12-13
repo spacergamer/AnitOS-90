@@ -27,7 +27,7 @@ async function main() {
           clientCalls.push({sql: sql.replace(/\\s+/g, " ").trim(), params});
           if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return {rows: []};
           if (sql.includes("SELECT id,owner_id,data FROM anitos_campaigns")) {
-            return {rows: [{id: "campaign-1", owner_id: "master-1", data: {acts: [{id: "act-1", name: "Ato I"}], chapters: [{id: "chapterA", actId: "act-1", name: "Capítulo A"}], snapshots: snapshot}}]};
+            return {rows: params[1] === "master-1" ? [{id: "campaign-1", owner_id: "master-1", data: {acts: [{id: "act-1", name: "Ato I"}], chapters: [{id: "chapterA", actId: "act-1", name: "Capítulo A"}], snapshots: snapshot}}] : []};
           }
           if (sql.includes("INSERT INTO anitos_characters")) return {rows: [{id: params[0]}]};
           throw new Error("Unexpected client query: " + sql);
@@ -53,9 +53,12 @@ async function main() {
 
   try {
     const playerResponse = await sync(playerToken);
-    assert.equal(playerResponse.status, 403, "players cannot invoke the master-only sync route");
-    assert.equal((await playerResponse.json()).error, "Somente Mestres podem sincronizar fichas.");
-    assert.equal(connectCount, 0, "role check happens before acquiring a database connection");
+    assert.equal(playerResponse.status, 404, "a non-owner cannot sync another account's campaign");
+    assert.equal((await playerResponse.json()).error, "Campanha não encontrada ou sem permissão.");
+    assert.equal(connectCount, 1, "campaign ownership is checked in the database, not by account role");
+    assert.equal(clientCalls.some(call => call.sql === "ROLLBACK"), true, "non-owner access rolls back");
+    assert.equal(clientCalls.some(call => call.sql.startsWith("INSERT INTO anitos_characters")), false);
+    clientCalls.length = 0;
 
     const missingSnapshot = await sync(masterToken);
     assert.equal(missingSnapshot.status, 400, "unknown chapter snapshots are rejected");
