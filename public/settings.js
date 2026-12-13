@@ -40,7 +40,9 @@
   document.dispatchEvent(new CustomEvent("anitope:settings-updated",{detail:{preferences:value}}));
  }
  async function request(url,options={}){
-  const response=await fetch(url,{credentials:"same-origin",cache:"no-store",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});
+  const headers={"Content-Type":"application/json",...(options.headers||{})};
+  if(String(url).startsWith("/api/chat/")&&!String(url).startsWith("/api/chat/global"))headers["X-Anitope-Protocol"]="3";
+  const response=await fetch(url,{credentials:"same-origin",cache:"no-store",...options,headers});
   let data={};try{data=await response.json();}catch{}
   if(!response.ok)throw new Error(data.error||"Não foi possível salvar suas preferências.");
   return data;
