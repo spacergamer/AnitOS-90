@@ -26,6 +26,8 @@ assert.match(auth,/hasOnlyKeys\(req\.body,\["name","email","subject","message","
 assert.match(auth,/consumeRateLimit\(db,"support:ip:"\+ip,3,60\*60\*1000\)/);
 assert.match(auth,/INSERT INTO anitos_support_requests\(id,name,email,subject,message\)/);
 assert.match(auth,/name.length<2[\s\S]*?message.length>5000/);
+assert.match(auth,/req\.body\.email\.trim\(\)\.slice\(0,254\)/);
+assert.match(auth,/A-Za-z0-9-\]\{0,61\}/);
 assert.match(auth,/FROM anitos_support_requests s WHERE \$2::boolean=true/);
 assert.match(auth,/s.email AS support_email/);
 assert.match(auth,/UPDATE anitos_support_requests SET read_at/);
@@ -38,5 +40,6 @@ assert.match(migration,/CREATE TABLE IF NOT EXISTS anitos_support_requests/);
 assert.match(migration,/email varchar\(254\) NOT NULL/);
 assert.match(migration,/message text NOT NULL CHECK \(char_length\(message\) BETWEEN 10 AND 5000\)/);
 assert.match(privacy,/formulário público de Suporte[\s\S]*?endereço de e-mail para contato/);
+assert.match(privacy,/Solicitações de suporte serão conservadas pelo período necessário/);
 assert.match(server,/express\.static\(path\.join\(__dirname,"public"\),\{index:false\}\)/);
 console.log("Support page, public intake and DEV mailbox integration checks passed.");
