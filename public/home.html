@@ -611,7 +611,7 @@ button:disabled{opacity:.6;cursor:wait}
           <div class="summary-details">
             <p><strong>Membro desde:</strong> <span id="memberSince">carregando...</span></p>
             <p><strong>Resumo dos últimos 30 dias:</strong> <span id="monthlySummary">0 sessões, 0 respostas e 0 reações</span></p>
-            <p><strong>Frase do dia:</strong> <span id="dailyPhrase"></span></p>
+            <p id="dailyPhraseRow"><strong>Frase do dia:</strong> <span id="dailyPhrase"></span></p>
           </div>
         </div>
       </section>
@@ -1596,6 +1596,7 @@ document.addEventListener("keydown",event=>{
 
 
 document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventListener("click",()=>{
+  if(button.dataset.panelNav==="configurações"){location.assign("/settings");return;}
   if(button.dataset.panelNav==="postagens"){showDashboardView("posts");return;}
   if(button.dataset.panelNav==="depoimentos"){location.href="/profiles#scraps";return;}
   if(button.dataset.panelNav==="correio"){location.href="/mailbox";return;}
