@@ -18,7 +18,7 @@ for(const tab of ["general","home"])assert.ok(html.includes('data-settings-tab="
 for(const control of ["appearance.crtEnabled","home.summary","home.dailyPhrase","home.feed","home.friends","home.campaigns"])assert.ok(html.includes('data-setting="'+control+'"'),"Missing setting "+control);
 for(const fixed of ['id="requestsPanel"'])assert.ok(home.includes(fixed),"Friend requests panel must remain present");
 assert.match(html,/Pedidos de amizade permanecem sempre visíveis/);
-assert.match(html,/painel de depoimentos pendentes será integrado/);
+assert.match(html,/As áreas essenciais da conta permanecem disponíveis/);
 assert.match(html,/data-settings-page="true"/);
 assert.match(css,/body\.anitope-crt-disabled::before,body\.anitope-crt-disabled::after/);
 assert.match(client,/request\("\/api\/settings"\)/);
@@ -49,3 +49,16 @@ assert.ok(css.includes(".blocked-empty-state"),"Empty blocked list must have a v
 console.log("Settings page, preference persistence, shared CRT, home widget and blocked-account integration tests passed.");
 
 // Keep settings regression coverage in the main npm test chain.
+
+assert.match(html,/role="tablist"/,"Settings navigation must expose tab semantics");
+assert.match(html,/role="tabpanel"/,"Settings panels must be associated with their tabs");
+assert.match(html,/id="settingsRetry"/,"A failed preference load must offer a retry");
+assert.ok(html.indexOf("<footer")>html.indexOf("<main")&&html.indexOf("<footer")<html.indexOf("</main>"),"The universal footer must remain inside the page main container");
+assert.match(client,/loadFailed=false/,"Preference loading state must track failures");
+assert.match(client,/loadFailed=true/,"Failed initial preference loads must remain blocked");
+assert.match(client,/loading\|\|saving\|\|loadFailed/,"Settings controls must stay disabled until preferences load");
+assert.match(client,/!\["general","home","privacy"\]\.includes\(target\)/,"Save/reset controls must only appear on preference tabs");
+assert.match(client,/retry\.addEventListener\("click"/,"Preference loading must be retryable");
+assert.match(css,/mobile-app-nav\{display:grid!important;position:fixed/,"Mobile navigation must use the shared six-column dock");
+assert.match(css,/body\{padding-bottom:66px\}/,"Mobile content must reserve space for the shared dock");
+assert.doesNotMatch(css,/@import url\(/,"VT323 must not be loaded twice");
