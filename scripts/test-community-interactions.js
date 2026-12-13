@@ -49,6 +49,9 @@ assert.ok(!page.includes('id="communityPollsPanel"'), "the standalone polls pane
 assert.ok(!page.includes('data-community-anchor="polls"'), "polls must not remain in the community panel menu");
 assert.ok(social.includes('postType:"poll"'), "the community composer must expose polls as a post type");
 assert.ok(social.includes("renderCommunityPoll"), "community forum must render poll cards");
+assert.ok(social.includes("function communityPollDateLabel(value)"), "poll deadline formatter must be defined in the social script scope");
+assert.ok(social.includes("communityPollDateLabel(poll.ends_at)"), "poll deadline rendering must use its local formatter");
+assert.ok(!social.includes("dateLabel(poll.ends_at)"), "poll rendering must not reference the out-of-scope event formatter");
 assert.ok(home.includes("renderHomePoll"), "the main feed must render poll cards");
 assert.ok(social.includes('typeof raw==="string"?{text:raw,image:null}:raw'), "legacy string options must remain readable in the forum");
 assert.ok(home.includes('typeof raw==="string"?{text:raw,image:null}:raw'), "legacy string options must remain readable in the home feed");
