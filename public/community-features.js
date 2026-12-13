@@ -31,6 +31,16 @@
     return new Date(utc).toISOString();
   }
   function dateLabel(value){const date=new Date(value);return Number.isNaN(date.getTime())?"Data não informada":new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}).format(date)+" (horário de Brasília)";}
+  function testimonialAvatarFallback(name){
+    const initials=String(name||"M").trim().split(/\\s+/).slice(0,2).map(part=>part[0]||"").join("").toUpperCase()||"M";
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" fill="#008080"/><rect x="7" y="7" width="82" height="82" fill="#c0c0c0" stroke="#fff" stroke-width="3"/><circle cx="48" cy="35" r="16" fill="#000080"/><path d="M19 80c2-18 14-27 29-27s27 9 29 27" fill="#000080"/><text x="48" y="91" text-anchor="middle" font-family="monospace" font-size="9" fill="#fff">'+initials+'</text></svg>';
+    return "data:image/svg+xml;charset=UTF-8,"+encodeURIComponent(svg);
+  }
+  function testimonialDateLabel(value){
+    const date=new Date(value);
+    if(Number.isNaN(date.getTime()))return "";
+    return [String(date.getDate()).padStart(2,"0"),String(date.getMonth()+1).padStart(2,"0"),date.getFullYear()].join("-")+" "+[String(date.getHours()).padStart(2,"0"),String(date.getMinutes()).padStart(2,"0")].join(":");
+  }
   function feedback(form,message){const node=form.querySelector(".community-feature-feedback");if(node)node.textContent=message||"";}
   function addPanelHeading(host,title,description){host.append(el("h2","section-heading",title));if(description)host.append(el("p","community-feature-muted",description));}
   function makeForm(host,title){const form=el("form","community-feature-form");form.append(el("strong","",title));host.append(form);return form;}
@@ -94,7 +104,32 @@
     try{
       const result=await api("/api/communities/"+encodeURIComponent(id)+"/testimonials");
       if(!result.testimonials?.length)return empty(list,"Ainda não há depoimentos nesta comunidade.");
-      result.testimonials.forEach(item=>{const card=el("article","community-feature-testimonial");card.append(el("p","",item.content),el("small","",item.author_name||item.username||"Membro"),el("small","community-feature-meta",dateLabel(item.created_at)));list.append(card);});
+      result.testimonials.forEach(item=>{
+        const card=el("article","community-feature-testimonial");
+        const head=el("div","community-feature-testimonial-head");
+        const avatar=el("img","community-feature-testimonial-avatar");
+        avatar.src=item.profile_photo_url||testimonialAvatarFallback(item.author_name||item.username);
+        avatar.alt="Foto de "+(item.author_name||"membro");
+        avatar.loading="lazy";
+        avatar.addEventListener("error",()=>{avatar.src=testimonialAvatarFallback(item.author_name||item.username);},{once:true});
+        const identity=el("div","community-feature-testimonial-identity");
+        const author=el("a","community-feature-testimonial-author",item.author_name||item.username||"Membro");
+        if(item.username)author.href="/profiles/"+encodeURIComponent(item.username);
+        else author.removeAttribute("href");
+        identity.append(author,el("small","community-feature-meta",testimonialDateLabel(item.created_at)));
+        head.append(avatar,identity);
+        card.append(head,el("p","community-feature-testimonial-content",item.content));
+        if(item.is_author||item.is_owner){
+          const remove=action("Excluir depoimento",async()=>{
+            if(!window.confirm("Excluir este depoimento?"))return;
+            remove.disabled=true;
+            try{await api("/api/communities/"+encodeURIComponent(id)+"/testimonials/"+encodeURIComponent(item.id),{method:"DELETE"});await loadTestimonials(canInteract);}
+            catch(error){window.alert(error.message);remove.disabled=false;}
+          });
+          card.append(remove);
+        }
+        list.append(card);
+      });
     }catch(error){empty(list,error.message);}
   }
   async function init(){
