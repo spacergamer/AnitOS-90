@@ -11,6 +11,7 @@ const migration=fs.readFileSync("migrations/20261213_account_lifecycle.sql","utf
 assert.ok(migration.includes("account_status text NOT NULL DEFAULT 'active'"),"Existing accounts must remain active after migration");
 assert.ok(migration.includes("deactivated_at timestamptz"),"Deactivation timestamp must be stored");
 assert.ok(migration.includes("anitos_users_account_status_check"),"Lifecycle state and timestamp must remain consistent");
+assert.ok(migration.includes("anitos_moderation_actions_actor_id_fkey"),"Deleting a former moderator must preserve audit rows without blocking account deletion");
 assert.ok(auth.includes("ADD COLUMN IF NOT EXISTS account_status text NOT NULL DEFAULT 'active'"),"Legacy bootstrap must support account lifecycle");
 assert.ok(auth.includes('app.post("/api/auth/deactivate-account"'),"Deactivation endpoint must exist");
 assert.ok(auth.includes('app.post("/api/auth/delete-account"'),"Permanent deletion endpoint must exist");
@@ -26,6 +27,7 @@ assert.ok(auth.includes("UPDATE anitos_communities SET owner_id=$2"),"Community 
 assert.ok(auth.includes("UPDATE anitos_chat_groups SET owner_id=$2"),"Group ownership must be transferred before deletion where possible");
 assert.ok(auth.includes('DELETE FROM anitos_sessions WHERE user_id=$1'),"Deactivation must revoke every existing session");
 assert.ok(auth.includes("account_status='active' AND moderation_status='active'"),"Only active eligible members may receive transferred ownership");
+assert.ok(auth.includes("DELETE FROM anitos_chat_device_pairings WHERE user_id=$1"),"Device pairing references must be removed before cascading device deletion");
 assert.ok(server.includes("account.account_status==="+""deactivated""),"HTTP requests and pages must be blocked for deactivated sessions");
 assert.ok(html.includes('data-settings-tab="account"'),"Account tab must be active");
 assert.ok(html.includes('data-settings-panel="account"'),"Account panel must exist");
