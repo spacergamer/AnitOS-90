@@ -84,6 +84,23 @@
  .community-social-actions{display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap}
  .community-social-modal[hidden],.community-social-modal-backdrop[hidden],.community-post-composer[hidden]{display:none!important}\n\n #inviteCommunityFriends[hidden],#reportCommunityAbuse[hidden]{display:none!important}
  `;
+ style.textContent+=`
+ .post-replies{margin-top:9px;padding:9px;background:#dedede;border:2px inset #888}
+ .post-reply-list{display:grid;gap:7px;margin-bottom:8px}
+ .post-reply-item{display:flex;gap:8px;align-items:flex-start}
+ .post-reply-avatar{width:34px;height:34px;flex:0 0 34px;object-fit:cover;border:1px solid #777}
+ .post-reply-copy{background:#fff;padding:5px 7px;min-width:0;overflow-wrap:anywhere}
+ .post-reply-form{display:flex;gap:6px}
+ .post-reply-input{flex:1;min-width:0;padding:5px;border:2px inset #888;font:18px 'VT323',monospace}
+ .reply-thread{margin-left:22px;padding-left:10px;border-left:2px solid #aaa}
+ .post-reply-tools{display:flex;align-items:center;gap:12px;margin-top:4px}
+ .post-reply-reaction-bar{margin:4px 0 0;gap:9px}
+ .post-reply-tools .post-reaction-own{margin-right:-8px}
+ .post-reply-tools .post-reaction-own img{width:21px;height:21px}
+ .post-reply-tools button{border:0;background:none;padding:0;color:#000080;font:17px 'VT323',monospace;text-decoration:underline;cursor:pointer}
+ .post-reply-children{display:grid;gap:7px;margin-top:7px}
+ .post-reply-copy .profile-link{border:0;background:none;padding:0;color:#000080;font:inherit;font-weight:bold;cursor:pointer}
+`;
  document.head.append(style);
  async function api(url,options={}){const response=await fetch(url,{credentials:"same-origin",cache:"no-store",...options,headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok){const error=new Error(data.error||"Não foi possível concluir a operação.");error.status=response.status;throw error;}return data;}
  function notice(message){const node=$("detailStatus");if(node){node.hidden=false;node.textContent=message;}}
@@ -286,67 +303,83 @@
   const close=event=>{if(!picker.contains(event.target)&&event.target!==trigger){picker.remove();document.removeEventListener("pointerdown",close);}};
   setTimeout(()=>document.addEventListener("pointerdown",close),0);
  }
- async function toggleReplies(card,post,forceOpen=false){
-  let panel=card.querySelector(".community-post-replies");
+ async function toggleReplies(card,post,forceOpen=false,focusInput=false){
+  let panel=card.querySelector(".post-replies");
   if(panel&&!forceOpen){panel.remove();return;}
-  if(!panel){panel=document.createElement("section");panel.className="community-post-replies";panel.setAttribute("aria-label","Respostas da publicação");card.append(panel);}
-  panel.replaceChildren();
-  const loading=document.createElement("p");loading.textContent="Carregando respostas...";panel.append(loading);
-  try{
-   const result=await api("/api/posts/"+encodeURIComponent(post.id)+"/replies");
-   const rows=Array.isArray(result.replies)?result.replies:[];
-   panel.replaceChildren();
-   const list=document.createElement("div");list.className="community-post-reply-list";
-   const children=new Map();
-   rows.forEach(reply=>{const parent=reply.parent_reply_id||"";if(!children.has(parent))children.set(parent,[]);children.get(parent).push(reply);});
-   const appendReplyForm=(host,parentReplyId="")=>{
-    const form=document.createElement("form");form.className="community-post-reply-form";
-    const input=document.createElement("input");input.maxLength=1000;input.required=true;
-    input.placeholder=parentReplyId?"Responder a este comentário...":"Escreva uma resposta...";
-    input.setAttribute("aria-label",input.placeholder);
-    const send=button("Enviar");send.type="submit";form.append(input,send);
+  if(!panel){
+   panel=document.createElement("section");panel.className="post-replies";
+   panel.innerHTML='<div class="post-reply-list"></div><form class="post-reply-form"><input class="post-reply-input" maxlength="1000" placeholder="Escreva uma resposta..." required><button class="primary-button" type="submit">Enviar</button></form>';
+   card.append(panel);
+   panel.querySelector("form").addEventListener("submit",async event=>{
+    event.preventDefault();const input=panel.querySelector(".post-reply-input"),content=input.value.trim();if(!content)return;
+    const send=panel.querySelector("form button");send.disabled=true;
+    try{await api("/api/posts/"+encodeURIComponent(post.id)+"/replies",{method:"POST",body:JSON.stringify({content})});input.value="";await toggleReplies(card,post,true);}
+    catch(error){input.setCustomValidity(error.message);input.reportValidity();input.setCustomValidity("");}
+    finally{send.disabled=false;}
+   });
+  }
+  const result=await api("/api/posts/"+encodeURIComponent(post.id)+"/replies");
+  const list=panel.querySelector(".post-reply-list");list.replaceChildren();
+  if(!result.replies?.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Ainda não há respostas.";list.append(empty);}
+  const children=new Map();(result.replies||[]).forEach(reply=>{const key=reply.parent_reply_id||"";if(!children.has(key))children.set(key,[]);children.get(key).push(reply);});
+  const renderLevel=(parent,host)=>{
+   (children.get(parent)||[]).forEach(reply=>{
+    const item=document.createElement("div");item.className="post-reply-item";item.dataset.replyId=reply.id;
+    const img=document.createElement("img");img.className="post-reply-avatar";img.src=reply.profile_photo_url||fallback;img.alt="";
+    const copy=document.createElement("div");copy.className="post-reply-copy";
+    const name=document.createElement("button");name.type="button";name.className="profile-link";name.dataset.profile=reply.username||"";name.textContent=reply.display_name||"Usuário";
+    name.addEventListener("click",()=>{if(name.dataset.profile)location.href="/profiles/"+encodeURIComponent(name.dataset.profile);});
+    const text=document.createElement("span");text.textContent=" "+reply.content;copy.append(name,text);
+    const reactionBar=document.createElement("div");reactionBar.className="post-reaction-bar post-reply-reaction-bar";
+    Object.entries(reply.reaction_summary||{}).filter(([,count])=>Number(count)>0).forEach(([name,count])=>{
+     const reaction=document.createElement("span");reaction.className="post-reaction-item";
+     const emoji=makeAnitopeEmoji(name);emoji.alt=name;reaction.append(emoji,document.createTextNode(" "+count));reactionBar.append(reaction);
+    });
+    const tools=document.createElement("div");tools.className="post-reply-tools";
+    const own=document.createElement("button");own.type="button";own.className="post-reaction-own";own.hidden=!reply.user_reaction;own.title="Remover sua reação";own.dataset.replyReact=reply.id;own.dataset.ownReaction=reply.user_reaction||"";
+    if(reply.user_reaction)own.append(makeAnitopeEmoji(reply.user_reaction));
+    const react=document.createElement("button");react.type="button";react.dataset.replyReactPicker=reply.id;react.textContent="Reagir";
+    const answer=document.createElement("button");answer.type="button";answer.dataset.replyAnswer=reply.id;answer.textContent="Responder";
+    tools.append(own,react,answer);copy.append(reactionBar,tools);item.append(img,copy);host.append(item);
+    const nested=children.get(reply.id)||[];
+    if(nested.length){const branch=document.createElement("div");branch.className="reply-thread post-reply-children";host.append(branch);renderLevel(reply.id,branch);}
+   });
+  };
+  renderLevel("",list);
+  list.querySelectorAll("[data-reply-answer]").forEach(button=>{
+   button.addEventListener("click",()=>{
+    const item=button.closest(".post-reply-item");let form=item.querySelector(":scope > .post-reply-copy > .post-reply-form");
+    if(form){form.remove();return;}
+    form=document.createElement("form");form.className="post-reply-form";
+    form.innerHTML='<input class="post-reply-input" maxlength="1000" placeholder="Responder a este comentário..." required><button class="primary-button" type="submit">Enviar</button>';
+    item.querySelector(".post-reply-copy").append(form);
     form.addEventListener("submit",async event=>{
-     event.preventDefault();const content=input.value.trim();if(!content)return;
-     send.disabled=true;
-     try{await api("/api/posts/"+encodeURIComponent(post.id)+"/replies",{method:"POST",body:JSON.stringify({content,...(parentReplyId?{parentReplyId}:{})})});await toggleReplies(card,post,true);}
-     catch(error){notice(error.message);send.disabled=false;}
+     event.preventDefault();const input=form.querySelector("input"),content=input.value.trim();if(!content)return;
+     const submit=form.querySelector("button");submit.disabled=true;
+     try{await api("/api/posts/"+encodeURIComponent(post.id)+"/replies",{method:"POST",body:JSON.stringify({content,parentReplyId:button.dataset.replyAnswer})});await toggleReplies(card,post,true);}
+     catch(error){input.setCustomValidity(error.message);input.reportValidity();input.setCustomValidity("");}
+     finally{submit.disabled=false;}
     });
-    host.append(form);
-   };
-   const renderLevel=(parent,host)=>{
-    (children.get(parent)||[]).forEach(reply=>{
-     const item=document.createElement("article");item.className="community-post-reply";item.dataset.replyId=reply.id;
-     const avatar=document.createElement("img");avatar.className="community-post-reply-avatar";avatar.src=reply.profile_photo_url||fallback;avatar.alt="";
-     const copy=document.createElement("div");copy.className="community-post-reply-copy";
-     const head=document.createElement("div");head.className="community-post-reply-head";
-     const author=document.createElement("a");author.href="/profiles/"+encodeURIComponent(reply.username||"");author.textContent=reply.display_name||reply.username||"Usuário";
-     const time=document.createElement("span");time.className="community-post-reply-time";
-     const date=reply.created_at?new Date(reply.created_at):null;time.textContent=date&&!Number.isNaN(date.getTime())?date.toLocaleString("pt-BR"):"";
-     head.append(author,time);
-     const text=document.createElement("div");text.className="community-post-reply-content";text.textContent=reply.content||"";
-     const reactionBar=document.createElement("div");reactionBar.className="post-reaction-bar";
-     const summary=reply.reaction_summary&&typeof reply.reaction_summary==="object"?reply.reaction_summary:{};
-     Object.entries(summary).filter(([,count])=>Number(count)>0).forEach(([name,count])=>{
-      const entry=document.createElement("span");entry.className="post-reaction-item";
-      const image=makeAnitopeEmoji(name);image.alt=name;const total=document.createElement("span");total.textContent=" "+count;entry.append(image,total);reactionBar.append(entry);
-     });
-     const tools=document.createElement("div");tools.className="community-post-reply-tools";
-     const own=document.createElement("button");own.type="button";own.className="post-reaction-own";own.hidden=!reply.user_reaction;own.title="Remover sua reação";
-     if(reply.user_reaction){const image=makeAnitopeEmoji(reply.user_reaction);image.alt=reply.user_reaction;own.append(image);}
-     own.addEventListener("click",async()=>{own.disabled=true;try{await api("/api/posts/"+encodeURIComponent(post.id)+"/replies/"+encodeURIComponent(reply.id)+"/react",{method:"POST",body:JSON.stringify({reaction:reply.user_reaction||"smile"})});await toggleReplies(card,post,true);}catch(error){notice(error.message);own.disabled=false;}});
-     const react=button("Reagir",()=>openReplyReactionPicker(post.id,reply.id,react));
-     const answer=button("Responder",()=>{const existing=copy.querySelector(":scope > .community-post-reply-form");if(existing){existing.remove();return;}appendReplyForm(copy,reply.id);copy.querySelector(":scope > .community-post-reply-form input")?.focus();});
-     tools.append(own,react,answer);copy.append(head,text);
-     if(reactionBar.childElementCount)copy.append(reactionBar);
-     copy.append(tools);item.append(avatar,copy);host.append(item);
-     const nested=children.get(reply.id)||[];
-     if(nested.length){const branch=document.createElement("div");branch.className="community-post-reply-children";item.append(branch);renderLevel(reply.id,branch);}
+    form.querySelector("input").focus();
+   });
+  });
+  list.querySelectorAll("[data-reply-react-picker]").forEach(button=>{
+   button.addEventListener("click",()=>{
+    const replyId=button.dataset.replyReactPicker,picker=document.createElement("div");picker.className="post-reaction-picker";
+    COMMUNITY_POST_REACTIONS.forEach(name=>{
+     const option=document.createElement("button");option.type="button";option.title=ANITOPE_EMOJI_NAMES[name]||name;option.append(makeAnitopeEmoji(name));
+     option.addEventListener("click",async()=>{option.disabled=true;try{await api("/api/posts/"+encodeURIComponent(post.id)+"/replies/"+encodeURIComponent(replyId)+"/react",{method:"POST",body:JSON.stringify({reaction:name})});picker.remove();await toggleReplies(card,post,true);}catch(error){option.disabled=false;option.title=error.message;}});
+     picker.append(option);
     });
-   };
-   renderLevel("",list);
-   if(!list.childElementCount){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Ainda não há respostas. Seja o primeiro a comentar.";list.append(empty);}
-   panel.append(list);appendReplyForm(panel);
-  }catch(error){panel.replaceChildren();const message=document.createElement("p");message.textContent=error.message;panel.append(message);}
+    const rect=button.getBoundingClientRect();picker.style.position="fixed";picker.style.left=Math.max(8,Math.min(rect.left,innerWidth-300))+"px";picker.style.top=Math.max(8,Math.min(rect.bottom+4,innerHeight-60))+"px";document.body.append(picker);
+    const close=event=>{if(!picker.contains(event.target)&&event.target!==button){picker.remove();document.removeEventListener("pointerdown",close);}};setTimeout(()=>document.addEventListener("pointerdown",close),0);
+   });
+  });
+  list.querySelectorAll(".post-reply-tools [data-reply-react]").forEach(button=>button.addEventListener("click",async()=>{
+   button.disabled=true;try{await api("/api/posts/"+encodeURIComponent(post.id)+"/replies/"+encodeURIComponent(button.dataset.replyReact)+"/react",{method:"POST",body:JSON.stringify({reaction:button.dataset.ownReaction||"smile"})});await toggleReplies(card,post,true);}
+   catch(error){button.disabled=false;button.title=error.message;}
+  }));
+  if(focusInput)panel.querySelector(".post-reply-input").focus();
  }
  function installForum(){
   const panel=$("communityForumPanel");if(!panel)return;const content=panel.querySelector(".orkut-box-content");if(!content)return;content.replaceChildren();

@@ -1133,7 +1133,7 @@ document.querySelectorAll("[data-panel-nav]").forEach(button=>button.addEventLis
 document.getElementById("navLogout").addEventListener("click",async e=>{e.currentTarget.disabled=true;try{await api("/api/auth/logout",{method:"POST",body:"{}"});}catch{}location.replace("/login.html");});
 renderCategories();loadCommunities();
 </script>
-  <script src="/community-social.js" defer></script>
+  <script src="/community-social.js?v=20261213-home-reply-parity" defer></script>
   <script src="/community-features.js?v=20261213-date-label-scope" defer></script>
   <script src="/community-profile.js" defer></script>
   <script src="/community-profile-navigation.js" defer></script>
