@@ -13,8 +13,10 @@ const helpPage = fs.readFileSync("public/help.html", "utf8");
 const pages = ["home", "mail", "friends", "community", "profiles", "campaigns"];
 const mobilePages = [...pages, "about", "privacy", "terms", "help"];
 
-assert.ok(helpPage.includes("<title>Central de Ajuda — Anitope Network</title>"));
-assert.ok(helpPage.includes('<h1 class="page-heading">Central de Ajuda</h1>'));
+assert.ok(helpPage.includes("<title>Ajuda</title>"));
+assert.ok(!helpPage.includes('<h1 class="page-heading">Central de Ajuda</h1>'), "Help page must not show a duplicate page heading");
+assert.ok(helpPage.includes('<div class="help-window-title"><span>Ajuda</span></div>'), "Help window title must be Ajuda without window controls");
+assert.ok(!helpPage.includes("window-controls") && !helpPage.includes("reader-status") && !helpPage.includes(">Pronto</div>"), "Help window must not show fake controls or a Pronto status bar");
 for (const mode of ["contents", "index", "find"]) {
   assert.match(helpPage, new RegExp('data-mode="' + mode + '"'), "Help center must provide the " + mode + " tab");
 }
