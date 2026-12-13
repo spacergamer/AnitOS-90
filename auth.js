@@ -2107,7 +2107,7 @@ function registerAuthRoutes(app, express, db) {
       const actual=p.recipients.map(row=>row.userId+"|"+row.deviceId).sort();
       const sender=devices.rows.find(row=>row.user_id===req.user.id&&row.device_id===p.senderDeviceId);
       if(!sender||!sender.signing_jwk)return sendError(res,403,"O dispositivo remetente não está autorizado nesta conta.");
-      if(!devices.rows.some(row=>row.user_id===req.user.id)||!devices.rows.some(row=>row.user_id===target.id)||new Set(actual).size!==actual.length||actual.join("\\n")!==expected.join("\\n"))return sendError(res,409,"Os destinatários EDWARD não correspondem a todos os dispositivos ativos dos participantes.");
+      if(!devices.rows.some(row=>row.user_id===req.user.id)||!devices.rows.some(row=>row.user_id===target.id)||new Set(actual).size!==actual.length||actual.join("\n")!==expected.join("\n"))return sendError(res,409,"Os destinatários EDWARD não correspondem a todos os dispositivos ativos dos participantes.");
       const signedDocument={senderId:req.user.id,recipientId:target.id,version:p.version,senderDeviceId:p.senderDeviceId,ephemeralPublicKey:p.ephemeralPublicKey,iv:p.iv,ciphertext:p.ciphertext,recipients:p.recipients.slice().sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0))};
       if(!verifyDeviceSignature(sender.signing_jwk,signedDocument,p.senderSignature))return sendError(res,403,"A assinatura EDWARD do dispositivo remetente é inválida.");
       const allowed=await consumeRateLimit(db,"chat:send:"+req.user.id,40,60_000);
@@ -2332,7 +2332,7 @@ function registerAuthRoutes(app, express, db) {
         const devices=await db.query("SELECT user_id,device_id,signing_jwk FROM anitos_chat_devices WHERE user_id=ANY($1::text[]) AND status='active' ORDER BY user_id,device_id",[[req.user.id,target.id]]);
         const expected=devices.rows.map(row=>row.user_id+"|"+row.device_id).sort(),actual=entry.payload.recipients.map(row=>row.userId+"|"+row.deviceId).sort();
         const sender=devices.rows.find(row=>row.user_id===req.user.id&&row.device_id===entry.payload.senderDeviceId);
-        if(!sender||!sender.signing_jwk||!devices.rows.some(row=>row.user_id===target.id)||new Set(actual).size!==actual.length||actual.join("\n")!==expected.join("\n"))return sendError(res,409,"Os destinatários EDWARD do convite não correspondem aos dispositivos ativos.");
+        if(!sender||!sender.signing_jwk||!devices.rows.some(row=>row.user_id===target.id)||new Set(actual).size!==actual.length||actual.join("\\n")!==expected.join("\\n"))return sendError(res,409,"Os destinatários EDWARD do convite não correspondem aos dispositivos ativos.");
         const signedDocument={senderId:req.user.id,recipientId:target.id,version:entry.payload.version,senderDeviceId:entry.payload.senderDeviceId,ephemeralPublicKey:entry.payload.ephemeralPublicKey,iv:entry.payload.iv,ciphertext:entry.payload.ciphertext,recipients:entry.payload.recipients.slice().sort((a,b)=>((a.userId+"|"+a.deviceId)<(b.userId+"|"+b.deviceId)?-1:(a.userId+"|"+a.deviceId)>(b.userId+"|"+b.deviceId)?1:0))};
         if(!verifyDeviceSignature(sender.signing_jwk,signedDocument,entry.payload.senderSignature))return sendError(res,403,"A assinatura EDWARD do convite é inválida.");
         const existing=await db.query("SELECT 1 FROM anitos_chat_group_members WHERE group_id=$1 AND user_id=$2",[group.id,target.id]);
