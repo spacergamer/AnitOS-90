@@ -31,7 +31,9 @@
  }
  function updateDirty(){
   dirty=JSON.stringify(readControls())!==JSON.stringify(saved);
-  save.disabled=loading||saving||!dirty;\n  $("settingsReset").disabled=loading||saving;\n  document.querySelectorAll("[data-setting]").forEach(input=>{input.disabled=loading||saving;});
+  save.disabled=loading||saving||!dirty;
+  $("settingsReset").disabled=loading||saving;
+  document.querySelectorAll("[data-setting]").forEach(input=>{input.disabled=loading||saving;});
  }
  function applyLocal(value){
   document.body.classList.toggle("anitope-crt-disabled",!value.appearance.crtEnabled);
@@ -60,7 +62,7 @@
    saved={appearance:{...defaults.appearance,...data.preferences?.appearance},home:{...defaults.home,...data.preferences?.home}};
    render(saved);applyLocal(saved);setFeedback("Configurações salvas com sucesso.","success");
   }catch(error){setFeedback(error.message,"error");}
-  finally{updateDirty();}
+  finally{saving=false;updateDirty();}
  }
  document.querySelectorAll("[data-settings-tab]").forEach(button=>button.addEventListener("click",()=>{
   if(button.disabled)return;
