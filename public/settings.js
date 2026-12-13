@@ -169,7 +169,7 @@
 
  const passwordForm=$("passwordChangeForm"),passwordStatus=$("passwordChangeStatus"),passwordSubmit=$("passwordChangeSubmit");
  function setPasswordStatus(message,type=""){passwordStatus.textContent=message;passwordStatus.className="password-change-status"+(type?" "+type:"");}
- function openVaultStore(){return new Promise((resolve,reject)=>{const req=indexedDB.open("anitope-msn-e2ee",1);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+ function openVaultStore(){return new Promise((resolve,reject)=>{const req=indexedDB.open("anitope-msn-e2ee",1);req.onupgradeneeded=()=>req.result.createObjectStore("identity");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
  async function readVaultIdentity(){const db=await openVaultStore();return new Promise((resolve,reject)=>{const tx=db.transaction("identity","readonly"),req=tx.objectStore("identity").get("identity");req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();tx.onerror=()=>reject(tx.error);});}
  const b64u={encode(value){return btoa(String.fromCharCode(...new Uint8Array(value))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");},decode(value){const s=String(value).replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));}};
  const enc=new TextEncoder();
