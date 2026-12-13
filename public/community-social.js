@@ -43,13 +43,19 @@
  .community-post-time{font-size:17px;color:#555}
  .community-post-content{padding:9px 0;overflow-wrap:anywhere;line-height:1.25}
  .community-post-content img{max-width:100%;height:auto}
- .community-post-actions{display:flex;gap:7px;flex-wrap:wrap;padding-top:7px;border-top:1px solid #aaa}
- .community-post-reactions{display:flex;gap:7px;flex-wrap:wrap;margin:5px 0}
- .community-post-reaction{display:inline-flex;align-items:center;gap:3px;padding:2px 5px;background:#ddd;border:1px solid #aaa}
- .community-post-reaction img,.post-reaction-own img{width:20px;height:20px;object-fit:contain}
- .community-post-reaction-picker{position:absolute;z-index:10020;display:flex;gap:5px;padding:6px;background:#c0c0c0;border:2px outset #fff;box-shadow:2px 2px #555}
- .community-post-reaction-picker button{display:grid;place-items:center;width:30px;height:30px;padding:2px}
- .community-post-reaction-picker img{width:24px;height:24px;object-fit:contain}
+ .post-card-actions{position:relative;display:flex;align-items:center;gap:16px;border-top:1px solid #888;padding-top:7px}
+ .post-card-actions button{border:0;background:none;color:#000080;text-decoration:underline;font:19px 'VT323',monospace;cursor:pointer;padding:0}
+ .post-card-actions button:disabled{opacity:.55;cursor:default}
+ .post-reaction-bar{display:flex;align-items:center;gap:10px;margin:0 0 8px;font:16px 'VT323',monospace}
+ .post-reaction-item{display:inline-flex;align-items:center;gap:3px;color:#333}
+ .post-reaction-item img{width:19px;height:19px;object-fit:contain}
+ .post-reaction-own{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;margin-right:-9px;border:0;background:transparent;cursor:pointer}
+ .post-reaction-own img{width:21px;height:21px;object-fit:contain}
+ .post-reaction-own[hidden]{display:none}
+ .post-reaction-picker{position:absolute;z-index:50;display:flex;flex-wrap:nowrap;gap:7px;padding:5px 7px;background:#c0c0c0;border:2px outset #eee;box-shadow:3px 3px #000}
+ .post-reaction-picker button{display:flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;background:transparent;border:0;cursor:pointer}
+ .post-reaction-picker button:hover{background:#eee;outline:1px dotted #555}
+ .post-reaction-picker img{width:25px;height:25px;object-fit:contain}
  .community-post-replies{display:grid;gap:7px;margin-top:8px;padding:8px;background:#e5e5e5}
  .community-post-reply{padding:6px;background:#fff;border:1px solid #aaa}
  .community-post-reply-form{display:flex;gap:6px}
@@ -76,10 +82,18 @@
  function statusLine(host,message){host.textContent=message;}
  const COMMUNITY_POST_REACTIONS=["smile","heart","LMAO","wub","cool","cry","shocked","wassat","VERY-ANGRY"];
  function openCommunityPostReactionPicker(card,trigger,postId){
-  document.querySelectorAll(".community-post-reaction-picker").forEach(node=>node.remove());
-  const picker=document.createElement("div");picker.className="community-post-reaction-picker";
-  COMMUNITY_POST_REACTIONS.forEach(name=>{const option=document.createElement("button");option.type="button";option.title=name;const emoji=makeAnitopeEmoji(name);emoji.alt=name;option.append(emoji);option.addEventListener("click",async()=>{option.disabled=true;try{await api("/api/posts/"+encodeURIComponent(postId)+"/react",{method:"POST",body:JSON.stringify({reaction:name})});picker.remove();await loadPosts();}catch(error){notice(error.message);option.disabled=false;}});picker.append(option);});
-  trigger.parentElement.append(picker);
+  document.querySelectorAll(".post-reaction-picker").forEach(node=>node.remove());
+  const picker=document.createElement("div");picker.className="post-reaction-picker";
+  COMMUNITY_POST_REACTIONS.forEach(name=>{
+   const option=document.createElement("button");option.type="button";option.title=ANITOPE_EMOJI_NAMES?.[name]||name;
+   const img=makeAnitopeEmoji(name);img.alt=name;option.append(img);
+   option.addEventListener("click",async()=>{option.disabled=true;try{await api("/api/posts/"+encodeURIComponent(postId)+"/react",{method:"POST",body:JSON.stringify({reaction:name})});picker.remove();await loadPosts();}catch(error){option.title=error.message;option.disabled=false;}});
+   picker.append(option);
+  });
+  const actions=trigger.parentElement;actions.append(picker);
+  const maxLeft=Math.max(0,actions.clientWidth-picker.offsetWidth);
+  picker.style.left=Math.max(0,Math.min(trigger.offsetLeft+(trigger.offsetWidth-picker.offsetWidth)/2,maxLeft))+"px";
+  picker.style.top=(trigger.offsetTop-picker.offsetHeight-6)+"px";
   const close=event=>{if(!picker.contains(event.target)&&event.target!==trigger){picker.remove();document.removeEventListener("pointerdown",close);}};
   setTimeout(()=>document.addEventListener("pointerdown",close),0);
  }
@@ -132,15 +146,16 @@
   if(post.subject){const subject=document.createElement("h3");subject.className="community-post-subject";subject.textContent=post.subject;card.append(head,subject);}else card.append(head);
   const body=document.createElement("div");body.className="community-post-content";body.innerHTML=post.poll?"":post.content||"";if(post.poll)body.hidden=true;card.append(body);
   if(post.poll){const pollCard=renderCommunityPoll(post.poll,post.community_id);if(pollCard)card.append(pollCard);}
-  const reactionBar=document.createElement("div");reactionBar.className="community-post-reactions";
-  (post.reaction_summary||[]).forEach(item=>{const entry=document.createElement("span");entry.className="community-post-reaction";const emoji=makeAnitopeEmoji(item.reaction);emoji.alt=item.reaction;const count=document.createElement("span");count.textContent=String(item.count);entry.append(emoji,count);reactionBar.append(entry);});
+  const reactionBar=document.createElement("div");reactionBar.className="post-reaction-bar";
+  (post.reaction_summary||[]).forEach(item=>{const entry=document.createElement("span");entry.className="post-reaction-item";const image=makeAnitopeEmoji(item.reaction);image.alt=item.reaction;const count=document.createElement("span");count.textContent=String(item.count);entry.append(image,count);reactionBar.append(entry);});
+  const actions=document.createElement("div");actions.className="post-card-actions";
+  const reply=document.createElement("button");reply.type="button";reply.dataset.action="reply";reply.textContent="Responder";reply.addEventListener("click",()=>toggleReplies(card,post));
+  const ownReaction=document.createElement("button");ownReaction.type="button";ownReaction.className="post-reaction-own";ownReaction.title="Remover sua reação";ownReaction.hidden=!post.user_reaction;ownReaction.dataset.action="remove-reaction";
+  if(post.user_reaction){const ownImage=makeAnitopeEmoji(post.user_reaction);ownImage.alt=post.user_reaction;ownReaction.append(ownImage);}
+  ownReaction.addEventListener("click",async()=>{if(!post.user_reaction)return;ownReaction.disabled=true;try{await api("/api/posts/"+encodeURIComponent(post.id)+"/react",{method:"POST",body:JSON.stringify({reaction:post.user_reaction})});await loadPosts();}catch(error){notice(error.message);ownReaction.disabled=false;}});
+  const react=document.createElement("button");react.type="button";react.dataset.action="react";react.textContent="Reagir";react.addEventListener("click",()=>openCommunityPostReactionPicker(card,react,post.id));
+  actions.append(reply,ownReaction,react);
   if(reactionBar.childElementCount)card.append(reactionBar);
-  const actions=document.createElement("div");actions.className="community-post-actions";
-  const reply=button("Responder",()=>toggleReplies(card,post));actions.append(reply);
-  const ownReaction=button("",async()=>{if(!post.user_reaction)return;ownReaction.disabled=true;try{await api("/api/posts/"+encodeURIComponent(post.id)+"/react",{method:"POST",body:JSON.stringify({reaction:post.user_reaction})});await loadPosts();}catch(error){notice(error.message);ownReaction.disabled=false;}});
-  ownReaction.className="post-reaction-own";ownReaction.title="Remover sua reação";ownReaction.hidden=!post.user_reaction;
-  if(post.user_reaction){const emoji=makeAnitopeEmoji(post.user_reaction);emoji.alt=post.user_reaction;ownReaction.append(emoji);}
-  const react=button("Reagir",()=>openCommunityPostReactionPicker(card,react,post.id));actions.append(ownReaction,react);
   if(post.user_id===window.communityCurrentUserId){
    if(!post.poll)actions.append(button("Editar",()=>openPostEditor(post)));
    actions.append(button("Excluir",async()=>{if(!confirm("Excluir esta publicação?"))return;try{await api("/api/posts/"+encodeURIComponent(post.id),{method:"DELETE"});await loadPosts();}catch(error){notice(error.message);}}));

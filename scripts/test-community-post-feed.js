@@ -17,10 +17,10 @@ assert.match(social, /api\("\/api\/posts\?community_id="/, "community forum must
 assert.match(social, /communityId:id/, "new community posts must retain their community association");
 assert.match(social, /openPostEditor\(post\)/, "existing post editor must support editing");
 assert.match(social, /\/api\/posts\/.*\/replies/, "community post replies must remain connected to the replies API");
-assert.match(social, /button\("Responder"/, "community posts must use the site's standard Responder action");
-assert.match(social, /button\("Reagir"/, "community posts must use the site's standard Reagir action");
-assert.match(social, /post\.reaction_summary/, "community posts must display the standard reaction summary");
-assert.match(social, /openCommunityPostReactionPicker/, "community posts must offer the standard reaction picker");
+assert.match(social, /reply\.textContent="Responder"/, "community posts must use the site's standard Responder action");
+assert.match(social, /react\.textContent="Reagir"/, "community posts must use the site's standard Reagir action");
+assert.match(social, /reactionBar\.className="post-reaction-bar"/, "community posts must reuse Home reaction summary styling");
+assert.match(social, /picker\.className="post-reaction-picker"/, "community posts must reuse Home reaction picker styling");
 assert.doesNotMatch(social, /button\("Curtir"/, "community posts must not expose a separate Like action");
 assert.doesNotMatch(social, /button\("Respostas \("/, "community posts must not replace the standard reply action with a Respostas counter");
 assert.match(social, /const canPost=!!\(community\.is_member\|\|community\.is_owner\)/, "only members and owners may see the community composer");
