@@ -23,7 +23,7 @@ const helperStart = feature.indexOf("function saoPauloDateTimeToIso(");
 const helperEnd = feature.indexOf("\n  function dateLabel", helperStart);
 assert.ok(helperStart >= 0 && helperEnd > helperStart, "São Paulo time conversion helper must exist");
 const helperSource = feature.slice(helperStart, helperEnd);
-const convert = vm.runInNewContext("(" + helperSource.replace(/^function /, "function ") + "; saoPauloDateTimeToIso)", {Intl, Date});
+const convert = vm.runInNewContext(helperSource + "\\nsaoPauloDateTimeToIso", {Intl, Date});
 assert.equal(convert("2026-12-12T19:30"), "2026-12-12T22:30:00.000Z", "19:30 in Brasília must be stored as 22:30 UTC");
 assert.equal(convert("2026-06-01T08:15"), "2026-06-01T11:15:00.000Z", "Brazilian standard time must remain UTC-3");
 assert.throws(() => convert("not-a-date"), /data e horário válidos/);
