@@ -141,6 +141,7 @@ app.get("/community/:id",(_q,r)=>r.sendFile(path.join(__dirname,"public","commun
 app.get("/home.html",(q,r)=>r.redirect(302,"/home"+(q.url.includes("?")?q.url.slice(q.url.indexOf("?")):"")));
 app.get("/mail.html",(_q,r)=>r.redirect(302,"/mailbox"));
 app.get("/profiles",(_q,r)=>r.sendFile(path.join(__dirname,"public","profiles.html")));
+app.get("/settings",(_q,r)=>{r.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");r.sendFile(path.join(__dirname,"public","settings.html"));});
 app.get("/profiles/:username",(_q,r)=>r.sendFile(path.join(__dirname,"public","profiles.html")));
 app.get("/home_old.html",(_q,r)=>r.redirect(302,"/home"));
 app.get("/blog.html",(_q,r)=>r.redirect(302,"/home"));
