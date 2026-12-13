@@ -12,7 +12,7 @@ const messengerCss = fs.readFileSync("public/messenger.css", "utf8");
 const helpPage = fs.readFileSync("public/help.html", "utf8");
 const helpScript = fs.readFileSync("public/help.js", "utf8");
 const pages = ["home", "mail", "friends", "community", "profiles", "campaigns"];
-const mobilePages = [...pages, "about", "privacy", "terms", "help"];
+const mobilePages = [...pages, "about", "privacy", "terms", "help", "support"];
 
 assert.ok(helpPage.includes("<title>Ajuda</title>"));
 assert.match(helpPage, /<script src="\/help\.js" defer><\/script>/, "Help interactions must load from an external CSP-compatible script");
