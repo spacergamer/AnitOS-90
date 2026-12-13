@@ -995,13 +995,6 @@ function renderGroups(){
  shown.forEach(group=>{const button=document.createElement("button");button.type="button";button.className="msn-global-room msn-group-button"+(activeGroup?.id===group.id?" active":"");button.innerHTML='<img class="msn-group-icon" src="/img/as.png" alt=""><span><strong></strong><small></small></span>';button.querySelector("strong").textContent=group.name;button.querySelector("small").textContent=group.member_count+" participantes";button.addEventListener("click",()=>openGroup(group));host.append(button);});
 }
 
-async function refreshGroups
- const host=$("chatGroupList");if(!host)return;host.replaceChildren();
- $("chatGroupCount").textContent="("+(groups.length+1)+")";
- if(!groups.length){const empty=document.createElement("p");empty.className="msn-empty";empty.textContent="Você ainda não criou grupos.";host.append(empty);return;}
- groups.forEach(group=>{const button=document.createElement("button");button.type="button";button.className="msn-global-room msn-group-button"+(activeGroup?.id===group.id?" active":"");button.innerHTML='<img class="msn-group-icon" src="/img/as.png" alt=""><span><strong></strong><small></small></span>';button.querySelector("strong").textContent=group.name;button.querySelector("small").textContent=group.member_count+" participantes";button.addEventListener("click",()=>openGroup(group));host.append(button);});
-}
-
 async function refreshGroups(){try{const data=await api("/api/chat/groups");groups=data.groups||[];renderGroups();}catch(error){showNotice(error.message,true);}}
 
 function openGroupMemberPicker(){
