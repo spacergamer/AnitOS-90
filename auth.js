@@ -1283,10 +1283,11 @@ function registerAuthRoutes(app, express, db) {
   async function getUserPrivacySettings(userId,executor=db){const result=await executor.query("SELECT preferences->'privacy' AS privacy FROM anitos_user_settings WHERE user_id=$1",[userId]);return readUserSettings({privacy:result.rows[0]?.privacy}).privacy;}
   async function canViewProfile(ownerId,viewerId){if(ownerId===viewerId)return true;const privacy=await getUserPrivacySettings(ownerId);if(privacy.profileVisibility==="private")return false;if(privacy.profileVisibility==="friends")return (await getFriendship(ownerId,viewerId))?.status==="accepted";return true;}
   async function notifyMentionTargets(executor,sourceText,actorId,entityType,entityId){
-    const usernames=[...new Set([...String(sourceText||"").matchAll(/(^|[^A-Za-z0-9_.-])@([a-z0-9_.-]{2,32})/gi)].map(match=>match[2].toLowerCase()))].slice(0,30);
+    const plainText=getPostVisibleText(String(sourceText||""));
+    const usernames=[...new Set([...plainText.matchAll(/(^|[^A-Za-z0-9_.-])@([a-z0-9_.-]{2,32})/gi)].map(match=>match[2].toLowerCase()))].slice(0,30);
     if(!usernames.length)return;
     const targets=await executor.query("SELECT id FROM anitos_users WHERE lower(username)=ANY($1::text[]) AND id<>$2 AND account_status='active' AND moderation_status<>'banned'",[usernames,actorId]);
-    const preview=getPostVisibleText(String(sourceText||"")).slice(0,240);
+    const preview=plainText.slice(0,240);
     for(const target of targets.rows){
       const privacy=await getUserPrivacySettings(target.id,executor);
       if(privacy.mentionsFrom==="nobody")continue;
