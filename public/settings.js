@@ -4,7 +4,7 @@
  const fields={"appearance.crtEnabled":["appearance","crtEnabled"],"home.summary":["home","summary"],"home.dailyPhrase":["home","dailyPhrase"],"home.feed":["home","feed"],"home.friends":["home","friends"],"home.campaigns":["home","campaigns"],"privacy.profileVisibility":["privacy","profileVisibility"],"privacy.postsVisibility":["privacy","postsVisibility"],"privacy.testimonialsVisibility":["privacy","testimonialsVisibility"],"privacy.friendsVisibility":["privacy","friendsVisibility"],"privacy.campaignsVisibility":["privacy","campaignsVisibility"],"privacy.presenceVisibility":["privacy","presenceVisibility"],"privacy.messagesFrom":["privacy","messagesFrom"],"privacy.friendRequestsFrom":["privacy","friendRequestsFrom"],"privacy.trackProfileVisits":["privacy","trackProfileVisits"]};
  const $=id=>document.getElementById(id);
  const feedback=$("settingsFeedback"),save=$("settingsSave");
- let saved={appearance:{...defaults.appearance},home:{...defaults.home}},dirty=false,loading=true,saving=false;
+ let saved=clone(defaults),dirty=false,loading=true,saving=false;
  function clone(value){return JSON.parse(JSON.stringify(value));}
  function setFeedback(message,type=""){feedback.textContent=message;feedback.className="settings-feedback"+(type?" "+type:"");}
  function readControls(){
