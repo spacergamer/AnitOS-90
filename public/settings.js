@@ -224,17 +224,54 @@
   finally{passwordSubmit.disabled=false;}
  }
 
+
+ const deactivateForm=$("accountDeactivateForm"),deleteForm=$("accountDeleteForm");
+ const deactivateStatus=$("accountDeactivateStatus"),deleteStatus=$("accountDeleteStatus");
+ const deactivateSubmit=$("accountDeactivateSubmit"),deleteSubmit=$("accountDeleteSubmit");
+ function setAccountStatus(element,message,type=""){element.textContent=message;element.className="account-action-status"+(type?" "+type:"");}
+ async function submitAccountDeactivation(event){
+  event.preventDefault();if(deactivateSubmit.disabled)return;
+  const currentPassword=$("deactivateAccountPassword").value;
+  if(currentPassword.length<8||currentPassword.length>200){setAccountStatus(deactivateStatus,"Informe sua senha atual.","error");return;}
+  if(!window.confirm("Desativar temporariamente sua conta? Você poderá reativá-la entrando novamente com sua senha."))return;
+  deactivateSubmit.disabled=true;setAccountStatus(deactivateStatus,"Validando senha e encerrando sessões...");
+  try{
+   await request("/api/auth/deactivate-account",{method:"POST",body:JSON.stringify({currentPassword})});
+   deactivateForm.reset();
+   window.alert("Conta desativada. Para reativá-la, entre novamente com seu nome de usuário e senha.");
+   window.location.replace("/login.html");
+  }catch(error){setAccountStatus(deactivateStatus,error.message||"Não foi possível desativar a conta.","error");}
+  finally{deactivateSubmit.disabled=false;}
+ }
+ async function submitAccountDeletion(event){
+  event.preventDefault();if(deleteSubmit.disabled)return;
+  const currentPassword=$("deleteAccountPassword").value,confirmUsername=$("deleteAccountUsername").value;
+  if(currentPassword.length<8||currentPassword.length>200||confirmUsername.length<2||confirmUsername.length>32){setAccountStatus(deleteStatus,"Informe sua senha atual e seu nome de usuário.","error");return;}
+  if(!window.confirm("ATENÇÃO: esta ação excluirá permanentemente sua conta. Espaços compartilhados poderão ser transferidos ou removidos conforme a disponibilidade de membros ativos. Deseja continuar?"))return;
+  deleteSubmit.disabled=true;setAccountStatus(deleteStatus,"Validando credenciais e preparando a exclusão...");
+  try{
+   const result=await request("/api/auth/delete-account",{method:"POST",body:JSON.stringify({currentPassword,confirmUsername})});
+   deleteForm.reset();
+   const transfers=result.ownershipTransfers||{};
+   window.alert("Conta excluída permanentemente. Espaços transferidos: "+(transfers.campaigns||0)+" campanha(s), "+(transfers.communities||0)+" comunidade(s) e "+(transfers.groups||0)+" grupo(s).");
+   window.location.replace("/login.html");
+  }catch(error){setAccountStatus(deleteStatus,error.message||"Não foi possível excluir a conta.","error");}
+  finally{deleteSubmit.disabled=false;}
+ }
+
  document.querySelectorAll("[data-settings-tab]").forEach(button=>button.addEventListener("click",()=>{
   if(button.disabled)return;
   const target=button.dataset.settingsTab;
   document.querySelectorAll("[data-settings-tab]").forEach(tab=>{const active=tab===button;tab.classList.toggle("active",active);tab.setAttribute("aria-selected",String(active));});
   document.querySelectorAll("[data-settings-panel]").forEach(panel=>{panel.hidden=panel.dataset.settingsPanel!==target;});
-  $("settingsActions").hidden=target==="password";
+  $("settingsActions").hidden=target==="password"||target==="account";
   if(target==="blocked")void loadBlockedUsers();
  }));
  document.querySelectorAll("[data-setting]").forEach(input=>input.addEventListener("change",()=>{updateDirty();setFeedback(dirty?"Existem alterações não salvas.":"Todas as alterações estão salvas.");}));
  save.addEventListener("click",saveSettings);
  passwordForm.addEventListener("submit",changeAccountPassword);
+ deactivateForm.addEventListener("submit",submitAccountDeactivation);
+ deleteForm.addEventListener("submit",submitAccountDeletion);
  blockedRefresh.addEventListener("click",()=>{if(!blockedLoading)void loadBlockedUsers();});
  blockedList.addEventListener("click",event=>{const button=event.target.closest("button[data-unblock-username]");if(button)void unblockUser(button);});
  $("settingsReset").addEventListener("click",()=>{render(clone(defaults));setFeedback("Padrões restaurados localmente. Salve para aplicar à conta.");});
