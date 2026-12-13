@@ -4,7 +4,7 @@ const chat=fs.readFileSync("public/chat.js","utf8");
 const styles=fs.readFileSync("public/messenger.css","utf8");
 const shell=fs.readFileSync("public/messenger-shell.html","utf8");
 assert.match(chat,/function renderContacts\([\s\S]*?favoriteContacts=contacts\.filter\(contact=>favorites\.includes\(contact\.username\)&&matches\(contact\)\)/);
-assert.match(chat,/function renderGroups\([\s\S]*?groups\.filter\(group=>\(group\.name\+\s*\(group\.topic\|\|""\)\)/);
+assert.match(chat,/function renderGroups\([\s\S]*?groups\.filter\(group=>\(group\.name\+" "\+\(group\.topic\|\|""\)\)/);
 assert.match(chat,/contactSearch"\)\.addEventListener\("input",\(\)=>\{renderContacts\(\);renderGroups\(\);\}\)/);
 assert.match(chat,/globalSection\.hidden=!!query&&!globalMatches/);
 assert.match(styles,/@media\(max-width:760px\)[\s\S]*?mobile-list-view \.conversation\{display:none!important\}/);
