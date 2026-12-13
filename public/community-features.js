@@ -13,7 +13,7 @@
   function action(label,fn){const node=el("button","win-button",label);node.type="button";node.addEventListener("click",fn);return node;}
   function empty(host,message){host.replaceChildren(el("p","community-feature-empty",message));}
   function saoPauloDateTimeToIso(value){
-    const match=/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/.exec(String(value||""));
+    const match=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(value||""));
     if(!match)throw new Error("Informe uma data e horário válidos.");
     const [year,month,day,hour,minute]=match.slice(1).map(Number);
     const targetUtc=Date.UTC(year,month-1,day,hour,minute,0);
