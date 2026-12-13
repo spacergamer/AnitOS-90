@@ -79,3 +79,12 @@
 .community-detail-layout .community-view-panel[hidden]{
  display:none!important;
 }
+
+/* Depoimentos da comunidade — mesma hierarquia visual de profiles.html. */
+.community-feature-testimonial{display:grid;gap:8px;padding:10px;background:#e5e5e5;border:2px inset #777;border-left:2px inset #777;min-width:0}
+.community-feature-testimonial-head{display:flex;align-items:center;gap:10px;min-width:0}
+.community-feature-testimonial-avatar{width:48px;height:48px;flex:0 0 48px;object-fit:cover;background:#ddd;border:2px solid #fff;box-shadow:1px 1px 2px #555}
+.community-feature-testimonial-identity{display:grid;gap:2px;min-width:0}
+.community-feature-testimonial-author{color:#000080;font:bold 20px 'VT323',monospace;overflow-wrap:anywhere}
+.community-feature-testimonial-content{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:18px 'VT323',monospace}
+.community-feature-testimonial .community-feature-meta{margin:0;font-size:15px}
