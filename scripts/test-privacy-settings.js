@@ -12,4 +12,7 @@ assert.ok(html.includes('data-settings-tab="privacy"')&&html.includes('data-sett
 assert.ok(client.includes('request("/api/profile/visitors")')&&client.includes('input.type==="checkbox"?input.checked:input.value'),"Privacy controls must load and persist");
 assert.ok(css.includes(".privacy-field"),"Privacy controls need styling");
 assert.ok(migration.includes("anitos_profile_visitors")&&schema.includes("anitos_profile_visitors"),"Visitor schema missing");
+assert.ok(migration.includes("CREATE TABLE IF NOT EXISTS anitos_user_settings")&&migration.includes("ALTER TABLE anitos_user_settings ALTER COLUMN preferences SET DEFAULT"),"Fresh and existing installs must receive privacy defaults");
+assert.ok(auth.includes("canViewProfile(profile.rows[0].id,req.user.id)"),"Profile subresources must respect profile visibility");
+assert.ok(auth.includes("presenceVisibility"),"Presence privacy must cover all messenger lists");
 console.log("Privacy settings and profile visitor checks passed.");
