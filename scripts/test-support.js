@@ -7,6 +7,7 @@ const page=fs.readFileSync("public/support.html","utf8");
 const script=fs.readFileSync("public/support.js","utf8");
 const mail=fs.readFileSync("public/mail-account.js","utf8");
 const migration=fs.readFileSync("migrations/0012_support_requests.sql","utf8");
+const privacy=fs.readFileSync("public/privacy.html","utf8");
 
 assert.match(page,/<title>Suporte — Anitope Network<\/title>/);
 for(const id of ["supportName","supportEmail","supportSubject","supportMessage","supportWebsite","supportSubmit","supportFeedback"])assert.ok(page.includes('id="'+id+'"'),"Formulário deve conter "+id);
