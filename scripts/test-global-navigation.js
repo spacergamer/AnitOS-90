@@ -15,10 +15,14 @@ const mobilePages = [...pages, "about", "privacy", "terms", "help"];
 
 assert.ok(helpPage.includes("<title>Central de Ajuda — Anitope Network</title>"));
 assert.ok(helpPage.includes('<h1 class="page-heading">Central de Ajuda</h1>'));
-for (const section of ["conta", "perfil", "amigos", "comunidades", "campanhas", "correio", "messenger", "rpg", "problemas"]) {
-  assert.match(helpPage, new RegExp(`id="${section}"`), `Help center must include the ${section} section`);
-  assert.match(helpPage, new RegExp(`href="#${section}"`), `Help index must link to ${section}`);
+for (const mode of ["contents", "index", "find"]) {
+  assert.match(helpPage, new RegExp('data-mode="' + mode + '"'), "Help center must provide the " + mode + " tab");
 }
+for (const section of ["account", "profile", "friends", "communities", "campaigns", "mail", "messenger", "rpg", "troubleshooting"]) {
+  assert.match(helpPage, new RegExp('data-article="' + section + '"'), "Help center must include the " + section + " topic");
+}
+assert.match(helpPage, /id="help-article"/, "Help center must render articles inside its reading pane");
+assert.match(helpPage, /id="help-query"/, "Help center must provide index and full-text search inputs");
 assert.ok(helpPage.includes('href="/support.html"'), "Help center must direct unresolved questions to Support");
 
 assert.match(server, /app\.get\("\/campaigns"[^\n]*public","campaigns\.html"/);
