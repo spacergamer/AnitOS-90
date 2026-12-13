@@ -40,7 +40,7 @@ assert.ok(html.includes('id="blockedUsersList"'),"Blocked account list container
 assert.ok(html.includes('id="blockedRefresh"'),"Blocked account refresh control must exist");
 assert.ok(client.includes('request("/api/friends?view=blocked")'),"Settings must load the authenticated blocked list");
 assert.ok(client.includes('request("/api/blocks/"+encodeURIComponent(username)'),"Settings must use the existing unblock endpoint");
-assert.ok(client.includes("button.dataset.unblockUsername=username"),"Each blocked account must have its own unblock action");
+assert.ok(client.includes("unblock.dataset.unblockUsername=username"),"Each blocked account must have its own unblock action");
 assert.ok(client.includes("displayName.textContent=String(user.display_name||username)"),"Account identity must be rendered as text");
 assert.ok(auth.includes('f.status=\'blocked\' AND f.blocked_by=$1'),"Blocked list must only return accounts blocked by the signed-in user");
 assert.ok(auth.includes('app.delete("/api/blocks/:username"'),"Existing authenticated unblock endpoint must remain available");
