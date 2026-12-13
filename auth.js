@@ -1227,6 +1227,56 @@ function registerAuthRoutes(app, express, db) {
 
   app.get("/api/auth/me", requireAuth, (req, res) => res.json({user: req.user}));
 
+  const defaultUserSettings={appearance:{crtEnabled:true},home:{summary:true,dailyPhrase:true,feed:true,friends:true,campaigns:true}};
+  function readUserSettings(value){
+    const appearance=isPlainObject(value?.appearance)?value.appearance:{};
+    const home=isPlainObject(value?.home)?value.home:{};
+    return {
+      appearance:{crtEnabled:typeof appearance.crtEnabled==="boolean"?appearance.crtEnabled:true},
+      home:{
+        summary:typeof home.summary==="boolean"?home.summary:true,
+        dailyPhrase:typeof home.dailyPhrase==="boolean"?home.dailyPhrase:true,
+        feed:typeof home.feed==="boolean"?home.feed:true,
+        friends:typeof home.friends==="boolean"?home.friends:true,
+        campaigns:typeof home.campaigns==="boolean"?home.campaigns:true
+      }
+    };
+  }
+
+  app.get("/api/settings",databaseRequired,requireAuth,async(req,res)=>{
+    try{
+      const result=await db.query("SELECT preferences FROM anitos_user_settings WHERE user_id=$1",[req.user.id]);
+      return res.json({preferences:readUserSettings(result.rows[0]?.preferences||defaultUserSettings)});
+    }catch(err){
+      console.error("[settings] Falha ao carregar preferências:",err.message);
+      return sendError(res,500,"Não foi possível carregar suas configurações.");
+    }
+  });
+
+  app.put("/api/settings",databaseRequired,requireAuth,async(req,res)=>{
+    const preferences=req.body?.preferences;
+    const appearance=preferences?.appearance,home=preferences?.home;
+    const appearanceKeys=["crtEnabled"],homeKeys=["summary","dailyPhrase","feed","friends","campaigns"];
+    if(!hasOnlyKeys(req.body,["preferences"])||
+      !hasOnlyKeys(preferences,["appearance","home"])||
+      !hasOnlyKeys(appearance,appearanceKeys)||Object.keys(appearance).length!==appearanceKeys.length||
+      !hasOnlyKeys(home,homeKeys)||Object.keys(home).length!==homeKeys.length||
+      Object.values(appearance).some(value=>typeof value!=="boolean")||
+      Object.values(home).some(value=>typeof value!=="boolean"))
+      return sendError(res,400,"As preferências enviadas são inválidas.");
+    try{
+      const normalized=readUserSettings(preferences);
+      const result=await db.query(
+        "INSERT INTO anitos_user_settings(user_id,preferences,updated_at) VALUES($1,$2::jsonb,now()) ON CONFLICT(user_id) DO UPDATE SET preferences=EXCLUDED.preferences,updated_at=now() RETURNING preferences,updated_at",
+        [req.user.id,JSON.stringify(normalized)]
+      );
+      return res.json({ok:true,preferences:readUserSettings(result.rows[0].preferences),updatedAt:result.rows[0].updated_at});
+    }catch(err){
+      console.error("[settings] Falha ao salvar preferências:",err.message);
+      return sendError(res,500,"Não foi possível salvar suas configurações.");
+    }
+  });
+
   app.post("/api/membership/activate", databaseRequired, requireAuth, limitAuthAttempts(db), async (req, res) => {
     const submitted = typeof req.body?.key === "string" ? req.body.key.trim().toUpperCase() : "";
     const normalized = submitted.replace(/-/g, "");
