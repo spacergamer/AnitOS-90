@@ -1482,3 +1482,115 @@ body:has(#anitopeChatWindow:not([hidden]))::after{z-index:10029!important}
   #anitopeChatWindow .messages{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important}
   #anitopeChatWindow .composer{flex:0 0 auto!important}
 }
+
+
+/* Correção mobile: CRT acima da janela sem interceptar interação; cabeçalho e busca responsivos. */
+@media(max-width:760px){
+  body:has(#anitopeChatWindow:not([hidden]))::before{
+    z-index:10060!important;
+    pointer-events:none!important;
+  }
+  body:has(#anitopeChatWindow:not([hidden]))::after{
+    z-index:10059!important;
+    pointer-events:none!important;
+  }
+
+  #anitopeChatWindow .toolbar{
+    display:flex!important;
+    flex:0 0 auto!important;
+    flex-wrap:wrap!important;
+    align-items:center!important;
+    gap:3px 10px!important;
+    min-width:0!important;
+    max-width:100%!important;
+    min-height:0!important;
+    padding:4px 7px!important;
+    overflow:visible!important;
+    white-space:normal!important;
+    line-height:1.15!important;
+  }
+  #anitopeChatWindow .toolbar>*{
+    min-width:0!important;
+    max-width:100%!important;
+    flex:0 1 auto!important;
+    overflow-wrap:anywhere!important;
+  }
+
+  #anitopeChatWindow .msn-sidebar{
+    display:flex!important;
+    flex-direction:column!important;
+    min-width:0!important;
+    min-height:0!important;
+  }
+  #anitopeChatWindow .msn-profile{
+    flex:0 0 auto!important;
+    padding:5px 7px!important;
+  }
+  #anitopeChatWindow .msn-profile-banner{
+    height:32px!important;
+  }
+  #anitopeChatWindow .msn-profile-identity{
+    gap:7px!important;
+    margin-top:-14px!important;
+    padding:0 4px!important;
+  }
+  #anitopeChatWindow .msn-profile-avatar,
+  #anitopeChatWindow .msn-avatar-wrap,
+  #anitopeChatWindow .msn-avatar-wrap .msn-profile-avatar{
+    width:44px!important;
+    height:44px!important;
+    flex:0 0 44px!important;
+  }
+  #anitopeChatWindow .msn-profile-copy{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr) minmax(105px,auto)!important;
+    align-items:center!important;
+    gap:1px 6px!important;
+    min-width:0!important;
+    padding-top:10px!important;
+  }
+  #anitopeChatWindow .msn-profile-copy>strong{
+    grid-column:1!important;
+    grid-row:1!important;
+    min-width:0!important;
+    font-size:18px!important;
+    overflow-wrap:anywhere!important;
+  }
+  #anitopeChatWindow #chatProfileHandle,
+  #anitopeChatWindow #chatPresenceDisplay,
+  #anitopeChatWindow .msn-presence-label{
+    display:none!important;
+  }
+  #anitopeChatWindow #chatPresence{
+    grid-column:2!important;
+    grid-row:1!important;
+    width:100%!important;
+    max-width:145px!important;
+    min-width:0!important;
+    font-size:16px!important;
+  }
+
+  #anitopeChatWindow .msn-contact-actions{
+    position:sticky!important;
+    top:0!important;
+    z-index:4!important;
+    display:flex!important;
+    flex:0 0 auto!important;
+    min-width:0!important;
+    padding:5px 7px!important;
+  }
+  #anitopeChatWindow .msn-contact-actions input{
+    min-width:0!important;
+    width:100%!important;
+    flex:1 1 auto!important;
+    font-size:18px!important;
+  }
+  #anitopeChatWindow .msn-sidebar-sections{
+    position:relative!important;
+    flex:1 1 auto!important;
+    min-height:0!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    overscroll-behavior:contain!important;
+  }
+}
