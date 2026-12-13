@@ -33,7 +33,7 @@ assert.match(css, /community-feature-testimonial-author/);
 assert.match(css, /community-feature-testimonial-content/);
 
 assert.match(profile, /className="testimonial-avatar"/);
-assert.match(profile, /className="testimonial-author"/);
+assert.match(profile, /author\.className="profile-link testimonial-author"/);
 assert.match(profile, /className="testimonial-time"/);
 assert.match(profile, /className="testimonial-content"/);
 assert.match(migration, /DROP CONSTRAINT IF EXISTS anitos_community_testimonials_community_id_author_id_key/);
