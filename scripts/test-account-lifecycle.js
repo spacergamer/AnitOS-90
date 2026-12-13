@@ -37,3 +37,9 @@ assert.ok(client.includes('request("/api/auth/delete-account"'),"UI must call th
 assert.ok(client.includes("window.location.replace("/login.html")"),"Successful lifecycle actions must leave the authenticated settings page");
 assert.ok(css.includes(".account-delete-section"),"Destructive account controls must be visually distinguished");
 console.log("Account lifecycle, reactivation, ownership transfer and confirmation checks passed.");
+
+assert.ok(auth.includes("u.account_status='active' AND "+condition"),"Friendship lists must omit deactivated accounts");
+assert.ok(auth.includes("author.account_status='active' AND (author.moderation_status"),"Public posts must omit deactivated authors");
+assert.ok(auth.includes("owner_user.account_status='active'"),"Community detail must not expose a deactivated owner's profile identity");
+assert.ok(auth.includes("active_member.account_status='active'"),"Community member counts must exclude deactivated accounts");
+assert.ok(auth.includes("moderator.account_status='active'"),"Community moderator lists must exclude deactivated accounts");
