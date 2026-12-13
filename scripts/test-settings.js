@@ -34,3 +34,5 @@ assert.match(auth,/app\.put\("\/api\/settings"/);
 assert.match(migration,/REFERENCES anitos_users\(id\) ON DELETE CASCADE/);
 assert.match(migration,/jsonb_typeof\(preferences\)='object'/);
 console.log("Settings page, preference persistence, shared CRT and home widget integration tests passed.");
+
+// Keep settings regression coverage in the main npm test chain.
