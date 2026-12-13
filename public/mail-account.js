@@ -96,7 +96,7 @@
     const count = $("mailAccountCount");
     if (count) count.textContent = String(state.inbox.length);
     paginate(state.inbox, state.page.inbox, host, pager, message => {
-      const item = el("article", "mail-update");
+      const item = el("article", message.message_type === "support" ? "mail-update mail-support-alert" : "mail-update");
       const heading = el("div", "mail-message-heading");
       const checkbox = el("input", "mail-message-select");
       checkbox.type = "checkbox";
