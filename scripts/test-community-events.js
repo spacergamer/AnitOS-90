@@ -29,3 +29,13 @@ assert.equal(convert("2026-06-01T08:15"), "2026-06-01T11:15:00.000Z", "Brazilian
 assert.throws(() => convert("not-a-date"), /data e horário válidos/);
 
 console.log("Community events, RSVP permissions, and Brasília timezone tests passed.");
+
+const eventsStart = feature.indexOf("async function loadEvents(");
+const eventsEnd = feature.indexOf("\n  async function loadTestimonials", eventsStart);
+assert.ok(eventsStart >= 0 && eventsEnd > eventsStart, "loadEvents function must exist");
+const eventsSource = feature.slice(eventsStart, eventsEnd);
+assert.match(eventsSource, /const dateLabel=value=>/, "event list must own its date formatter locally");
+assert.match(eventsSource, /dateLabel\(item\.starts_at\)/, "event cards must use their local date formatter");
+const communityHtml = fs.readFileSync("public/community.html", "utf8");
+assert.match(communityHtml, /community-features\.js\?v=20261213-date-label-scope/, "community features script must be cache-busted after the fix");
+console.log("Community event date-label scope and cache refresh tests passed.");
