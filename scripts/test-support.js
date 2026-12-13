@@ -16,6 +16,9 @@ assert.doesNotMatch(page,/<h1 class="page-heading">Suporte<\/h1>/,"Support must 
 assert.ok(page.includes('<div class="support-window-title" id="support-title">Suporte</div>'),"Support window title must be Suporte");
 assert.ok(!page.includes("Como funciona a resposta?"),"Manual reply explanation belongs in Help, not Support");
 assert.ok(page.includes(">Adquirir ticket</button>"),"Support submission action must be labelled Adquirir ticket");
+assert.ok(page.includes("Nome de usuário + hashtag"),"Support must request the account username and hashtag");
+assert.ok(page.includes('pattern="[A-Za-z0-9_.-]{2,32}#[0-9]{4}"'),"Support account identifier must follow username#four-digit-public-code format");
+assert.ok(page.includes("placeholder=\"usuario#0000\""),"Support must show the expected username and public-code format");
 assert.ok(help.includes("entrará em contato manualmente pelo endereço de e-mail informado"),"Help must explain manual email replies");
 assert.ok(help.includes("não envia respostas automáticas por e-mail"),"Help must clarify that email replies are not automated");
 assert.match(page,/<form class="support-form" id="supportForm">/);

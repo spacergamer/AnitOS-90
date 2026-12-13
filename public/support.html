@@ -160,7 +160,7 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
 <h1>Como podemos ajudar?</h1>
 <p>Descreva sua dúvida, problema ou solicitação. A mensagem será encaminhada ao Correio da equipe de desenvolvimento.</p>
 <form class="support-form" id="supportForm">
-<div class="support-field"><label for="supportName">Seu nome</label><input id="supportName" name="name" type="text" autocomplete="name" minlength="2" maxlength="80" required></div>
+<div class="support-field"><label for="supportName">Nome de usuário + hashtag</label><input id="supportName" name="name" type="text" autocomplete="username" placeholder="usuario#0000" pattern="[A-Za-z0-9_.-]{2,32}#[0-9]{4}" minlength="7" maxlength="37" title="Informe seu nome de usuário seguido de # e os quatro dígitos do seu código público." required><small>Use o identificador exibido no seu perfil: nome de usuário + # + código público de quatro dígitos.</small></div>
 <div class="support-field"><label for="supportEmail">E-mail para contato</label><input id="supportEmail" name="email" type="email" autocomplete="email" maxlength="254" required><small>Confira o endereço: ele será usado pela equipe para responder.</small></div>
 <div class="support-field"><label for="supportSubject">Assunto</label><input id="supportSubject" name="subject" type="text" minlength="3" maxlength="120" required></div>
 <div class="support-field"><label for="supportMessage">Mensagem</label><textarea id="supportMessage" name="message" minlength="10" maxlength="5000" required></textarea><small>Explique o que aconteceu e inclua apenas as informações necessárias. Não envie senhas ou códigos de acesso.</small></div>
