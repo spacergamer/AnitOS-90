@@ -245,7 +245,7 @@
   const heading=document.createElement("h2");heading.className="section-heading";heading.textContent="Publicações da comunidade";
   const composer=document.createElement("div");composer.className="community-post-composer";
   const create=button("Criar publicação",()=>openPostEditor());create.className="primary-button";create.dataset.forumOnlyPublish="true";composer.append(create);
-  const list=document.createElement("div");list.id="communityPostList";list.className="community-post-list";content.append(heading,composer,list);loadPosts();
+  const list=document.createElement("div");list.id="communityPostList";list.className="community-post-list";content.append(heading,composer,list);composer.hidden=panel.hidden;loadPosts();
  }
  $("inviteCommunityFriends")?.addEventListener("click",inviteFriends);
  $("reportCommunityAbuse")?.addEventListener("click",reportCommunity);
