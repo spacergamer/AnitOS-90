@@ -112,3 +112,6 @@ assert.ok(client.includes("ANITOPE ACCOUNT VAULT KEY V1"), "Device envelopes mus
 assert.ok(client.includes("ANITOPE ACCOUNT VAULT MESSAGE KEY V1"), "Archive envelopes must bind account, message, scope and epoch");
 
 console.log("EDWARD Account Vault schema, endpoint, recovery, transfer and archive checks passed.");
+
+assert.ok(auth.includes('app.post("/api/auth/change-password"'), "Password changes must have an authenticated server endpoint");
+assert.ok(auth.includes("ANITOPE_ACCOUNT_VAULT_PASSWORD_CHANGE_V1"), "Password changes must cryptographically bind all replacement recovery wraps");
