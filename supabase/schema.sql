@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS anitos_users (
   role text NOT NULL CHECK (role IN ('master','player')),
   password_salt text NOT NULL,
   password_hash text NOT NULL,
+  account_status text NOT NULL DEFAULT 'active' CHECK (account_status IN ('active','deactivated')),
+  deactivated_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
