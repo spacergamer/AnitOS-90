@@ -2887,6 +2887,7 @@ function registerAuthRoutes(app, express, db) {
       if(!result.rows[0])return sendError(res,404,"Perfil não encontrado.");
       const row=result.rows[0];
       if(!await canViewProfile(row.id,req.user.id))return sendError(res,404,"Perfil não encontrado ou indisponível.");
+      if(await blockedBetween(req.user.id,row.id))return sendError(res,404,"Perfil não encontrado ou indisponível.");
       if(row.id!==req.user.id){const visitorPrivacy=await getUserPrivacySettings(req.user.id),ownerPrivacy=await getUserPrivacySettings(row.id);if(visitorPrivacy.trackProfileVisits&&ownerPrivacy.trackProfileVisits)await db.query("INSERT INTO anitos_profile_visitors(profile_user_id,visitor_user_id,visited_at) VALUES($1,$2,now()) ON CONFLICT(profile_user_id,visitor_user_id) DO UPDATE SET visited_at=now() WHERE anitos_profile_visitors.visited_at<now()-interval '30 minutes'",[row.id,req.user.id]);}
       const displayName=(row.display_name&&row.display_name.trim())||row.employee_name||row.username||"Usuário";
       const storedDetails=row.profile_details&&typeof row.profile_details==="object"&&!Array.isArray(row.profile_details)?row.profile_details:{};
@@ -2903,6 +2904,7 @@ function registerAuthRoutes(app, express, db) {
       const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND account_status='active' AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
       if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
       if(!await canViewProfile(profile.rows[0].id,req.user.id))return sendError(res,404,"Perfil não encontrado.");
+      if(await blockedBetween(req.user.id,profile.rows[0].id))return sendError(res,404,"Perfil não encontrado ou indisponível.");
       const ownerPrivacy=await getUserPrivacySettings(profile.rows[0].id);
       if(profile.rows[0].id!==req.user.id&&(ownerPrivacy.friendsVisibility==="private"||(ownerPrivacy.friendsVisibility==="friends"&&(await getFriendship(profile.rows[0].id,req.user.id))?.status!=="accepted")))return sendError(res,404,"Lista de amigos indisponível.");
       const result=await db.query(
@@ -2922,6 +2924,7 @@ function registerAuthRoutes(app, express, db) {
       const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND account_status='active' AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
       if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
       if(!await canViewProfile(profile.rows[0].id,req.user.id))return sendError(res,404,"Perfil não encontrado.");
+      if(await blockedBetween(req.user.id,profile.rows[0].id))return sendError(res,404,"Perfil não encontrado ou indisponível.");
       const ownerPrivacy=await getUserPrivacySettings(profile.rows[0].id);
       if(profile.rows[0].id!==req.user.id&&(ownerPrivacy.campaignsVisibility==="private"||(ownerPrivacy.campaignsVisibility==="friends"&&(await getFriendship(profile.rows[0].id,req.user.id))?.status!=="accepted")))return sendError(res,404,"Campanhas indisponíveis.");
       const result=await db.query(
@@ -2942,6 +2945,7 @@ function registerAuthRoutes(app, express, db) {
       const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND account_status='active' AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
       if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
       if(!await canViewProfile(profile.rows[0].id,req.user.id))return sendError(res,404,"Perfil não encontrado.");
+      if(await blockedBetween(req.user.id,profile.rows[0].id))return sendError(res,404,"Perfil não encontrado ou indisponível.");
       const ownerPrivacy=await getUserPrivacySettings(profile.rows[0].id);
       if(profile.rows[0].id!==req.user.id&&(ownerPrivacy.testimonialsVisibility==="private"||(ownerPrivacy.testimonialsVisibility==="friends"&&(await getFriendship(profile.rows[0].id,req.user.id))?.status!=="accepted")))return sendError(res,404,"Depoimentos indisponíveis.");
       const result=await db.query(`SELECT t.id,t.content,t.created_at,t.author_id,
@@ -2961,6 +2965,7 @@ function registerAuthRoutes(app, express, db) {
       if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
       if(profile.rows[0].id===req.user.id)return sendError(res,400,"Você não pode deixar um depoimento no próprio perfil.");
       if(!await canViewProfile(profile.rows[0].id,req.user.id))return sendError(res,404,"Perfil não encontrado.");
+      if(await blockedBetween(req.user.id,profile.rows[0].id))return sendError(res,404,"Perfil não encontrado ou indisponível.");
       const id=crypto.randomUUID();
       const result=await db.query("INSERT INTO anitos_profile_testimonials(id,profile_user_id,author_id,content) VALUES($1,$2,$3,$4) RETURNING id,content,created_at,author_id",[id,profile.rows[0].id,req.user.id,content]);
       res.status(201).json({testimonial:{...result.rows[0],display_name:req.user.displayName,username:req.user.username,profile_photo_url:req.user.profilePhoto}});
