@@ -16,7 +16,7 @@ assert.match(shell,/data-section="favorites"/);
 assert.match(shell,/data-section="contacts"/);
 console.log("Messenger mobile layout and unified search regression tests passed.");
 
-assert.match(styles, /\.msn-contact-actions\{[\s\S]*?position:sticky!important/);
-assert.match(styles, /\.msn-sidebar-sections\{[\s\S]*?overflow-y:auto!important/);
-assert.match(styles, /\.toolbar\{[\s\S]*?flex-wrap:wrap!important/);
-assert.match(styles, /\.msn-profile-banner\{height:32px!important/);
+assert.match(styles, /#anitopeChatWindow \.msn-contact-actions\s*\{[^}]*position:sticky!important/);
+assert.match(styles, /#anitopeChatWindow \.msn-sidebar-sections\s*\{[^}]*overflow-y:auto!important/);
+assert.match(styles, /#anitopeChatWindow \.toolbar\s*\{[^}]*flex-wrap:wrap!important/);
+assert.match(styles, /#anitopeChatWindow \.msn-profile-banner\s*\{height:32px!important/);
