@@ -23,3 +23,8 @@ assert.ok(auth.includes("canViewProfile(profile.rows[0].id,req.user.id)"),"Profi
 assert.ok(auth.includes("blockedBetween(req.user.id,row.id)")&&auth.includes("blockedBetween(req.user.id,profile.rows[0].id)"),"Blocked relationships must be honored across profile endpoints");
 assert.ok(auth.includes("presenceVisibility"),"Presence privacy must cover all messenger lists");
 console.log("Privacy settings and profile visitor checks passed.");
+
+const publicFriendsRoute=auth.slice(auth.indexOf('app.get("/api/public-profile/:username/friends"'),auth.indexOf('app.get("/api/public-profile/:username/campaigns"'));
+assert.match(publicFriendsRoute,/f\.status='accepted'/,"Public friend lists must contain accepted friendships only");
+assert.doesNotMatch(publicFriendsRoute,/f\.status='blocked'/,"Blocked former friendships must not appear in public friend lists");
+assert.match(auth,/try\{await notifyMentionTargets\(db,content,req\.user\.id,"reply",id\);\}catch\(mentionError\)/,"Mention notification failures must not turn an already-created reply into a failed request");

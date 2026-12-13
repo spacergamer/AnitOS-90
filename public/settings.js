@@ -3,8 +3,8 @@
  const defaults={appearance:{crtEnabled:true},home:{summary:true,dailyPhrase:true,feed:true,friends:true,campaigns:true},privacy:{profileVisibility:"public",postsVisibility:"public",testimonialsVisibility:"public",friendsVisibility:"public",campaignsVisibility:"public",presenceVisibility:"friends",messagesFrom:"friends",friendRequestsFrom:"everyone",mentionsFrom:"everyone",trackProfileVisits:true}};
  const fields={"appearance.crtEnabled":["appearance","crtEnabled"],"home.summary":["home","summary"],"home.dailyPhrase":["home","dailyPhrase"],"home.feed":["home","feed"],"home.friends":["home","friends"],"home.campaigns":["home","campaigns"],"privacy.profileVisibility":["privacy","profileVisibility"],"privacy.postsVisibility":["privacy","postsVisibility"],"privacy.testimonialsVisibility":["privacy","testimonialsVisibility"],"privacy.friendsVisibility":["privacy","friendsVisibility"],"privacy.campaignsVisibility":["privacy","campaignsVisibility"],"privacy.presenceVisibility":["privacy","presenceVisibility"],"privacy.messagesFrom":["privacy","messagesFrom"],"privacy.friendRequestsFrom":["privacy","friendRequestsFrom"],"privacy.mentionsFrom":["privacy","mentionsFrom"],"privacy.trackProfileVisits":["privacy","trackProfileVisits"]};
  const $=id=>document.getElementById(id);
- const feedback=$("settingsFeedback"),save=$("settingsSave");
- let saved=clone(defaults),dirty=false,loading=true,saving=false;
+ const feedback=$("settingsFeedback"),save=$("settingsSave"),retry=$("settingsRetry");
+ let saved=clone(defaults),dirty=false,loading=true,saving=false,loadFailed=false;
  function clone(value){return JSON.parse(JSON.stringify(value));}
  function setFeedback(message,type=""){feedback.textContent=message;feedback.className="settings-feedback"+(type?" "+type:"");}
  function readControls(){
@@ -24,9 +24,10 @@
  }
  function updateDirty(){
   dirty=JSON.stringify(readControls())!==JSON.stringify(saved);
-  save.disabled=loading||saving||!dirty;
-  $("settingsReset").disabled=loading||saving;
-  document.querySelectorAll("[data-setting]").forEach(input=>{input.disabled=loading||saving;});
+  save.disabled=loading||saving||loadFailed||!dirty;
+  $("settingsReset").disabled=loading||saving||loadFailed;
+  retry.disabled=loading||saving;
+  document.querySelectorAll("[data-setting]").forEach(input=>{input.disabled=loading||saving||loadFailed;});
  }
  function applyLocal(value){
   document.body.classList.toggle("anitope-crt-disabled",!value.appearance.crtEnabled);
@@ -41,15 +42,20 @@
   return data;
  }
  async function load(){
+  loading=true;
+  retry.hidden=true;
+  updateDirty();
+  setFeedback("Carregando preferências...");
   try{
    const data=await request("/api/settings");
+   loadFailed=false;
    saved={appearance:{...defaults.appearance,...data.preferences?.appearance},home:{...defaults.home,...data.preferences?.home},privacy:{...defaults.privacy,...data.preferences?.privacy}};
    render(saved);applyLocal(saved);setFeedback("Preferências carregadas.");
-  }catch(error){setFeedback(error.message,"error");}
+  }catch(error){loadFailed=true;retry.hidden=false;setFeedback(error.message||"Não foi possível carregar suas preferências.","error");}
   finally{loading=false;updateDirty();}
  }
  async function saveSettings(){
-  if(loading||!dirty)return;
+  if(loading||loadFailed||!dirty)return;
   saving=true;updateDirty();setFeedback("Salvando preferências...");
   try{
    const preferences=readControls();
@@ -288,17 +294,30 @@
   }catch(error){status.textContent=error.message||"Não foi possível carregar menções.";}
   finally{mentionsLoading=false;}
  }
- document.querySelectorAll("[data-settings-tab]").forEach(button=>button.addEventListener("click",()=>{
+ document.querySelectorAll("[data-settings-tab]").forEach(button=>{
+  button.addEventListener("keydown",event=>{
+   const tabs=[...document.querySelectorAll("[data-settings-tab]")],current=tabs.indexOf(button);
+   let next=current;
+   if(event.key==="ArrowDown"||event.key==="ArrowRight")next=(current+1)%tabs.length;
+   else if(event.key==="ArrowUp"||event.key==="ArrowLeft")next=(current-1+tabs.length)%tabs.length;
+   else if(event.key==="Home")next=0;
+   else if(event.key==="End")next=tabs.length-1;
+   else return;
+   event.preventDefault();tabs[next].focus();tabs[next].click();
+  });
+  button.addEventListener("click",()=>{
   if(button.disabled)return;
   const target=button.dataset.settingsTab;
-  document.querySelectorAll("[data-settings-tab]").forEach(tab=>{const active=tab===button;tab.classList.toggle("active",active);tab.setAttribute("aria-selected",String(active));});
+  document.querySelectorAll("[data-settings-tab]").forEach(tab=>{const active=tab===button;tab.classList.toggle("active",active);tab.setAttribute("aria-selected",String(active));tab.tabIndex=active?0:-1;});
   document.querySelectorAll("[data-settings-panel]").forEach(panel=>{panel.hidden=panel.dataset.settingsPanel!==target;});
-  $("settingsActions").hidden=target==="password"||target==="account";
+  $("settingsActions").hidden=!["general","home","privacy"].includes(target);
   if(target==="blocked")void loadBlockedUsers();
   if(target==="privacy"){void loadProfileVisitors();void loadProfileMentions();}
- }));
+  });
+ });
  document.querySelectorAll("[data-setting]").forEach(input=>input.addEventListener("change",()=>{updateDirty();setFeedback(dirty?"Existem alterações não salvas.":"Todas as alterações estão salvas.");}));
  save.addEventListener("click",saveSettings);
+ retry.addEventListener("click",()=>{if(!loading&&!saving)void load();});
  passwordForm.addEventListener("submit",changeAccountPassword);
  deactivateForm.addEventListener("submit",submitAccountDeactivation);
  deleteForm.addEventListener("submit",submitAccountDeletion);
