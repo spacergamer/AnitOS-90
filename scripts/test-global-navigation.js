@@ -14,6 +14,8 @@ const pages = ["home", "mail", "friends", "community", "profiles", "campaigns"];
 const mobilePages = [...pages, "about", "privacy", "terms", "help"];
 
 assert.ok(helpPage.includes("<title>Ajuda</title>"));
+assert.match(helpPage, /<script src="\/help\.js" defer><\/script>/, "Help interactions must load from an external CSP-compatible script");
+assert.doesNotMatch(helpPage, /<script>\s*[\s\S]*?<\/script>/, "Help page must not contain inline JavaScript");
 assert.ok(!helpPage.includes('<h1 class="page-heading">Central de Ajuda</h1>'), "Help page must not show a duplicate page heading");
 assert.ok(helpPage.includes('<div class="help-window-title"><span>Ajuda</span></div>'), "Help window title must be Ajuda");
 assert.ok(!helpPage.includes("window-controls") && !helpPage.includes("reader-status") && !helpPage.includes(">Pronto</div>"), "Help window must not contain decorative controls or the Pronto status bar");
