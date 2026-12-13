@@ -56,6 +56,9 @@ assert.ok(sharedNav.includes("nav.append(link)"));
 assert.match(messengerShell, /id="anitopeChatWindow"/);
 assert.match(messengerShell, /id="restoreChatWindow"/);
 assert.match(messengerShell, /id="chatWindowTitlebar"/);
+assert.ok(messengerShell.includes('<a href="/help.html">Ajuda</a>'),"Messenger Ajuda must open the Help center");
+assert.ok(messengerShell.includes('<a href="/support.html">Suporte</a>'),"Messenger must expose a direct Support link");
+assert.ok(!messengerShell.includes('<a href="/home">Ajuda</a>'),"Messenger Ajuda must not redirect to Home");
 assert.ok(messengerCss.includes(".anitope-chat-window"));
 assert.ok(messengerCss.includes("#anitopeChatWindow .chat-shell"));
 
@@ -70,6 +73,8 @@ for (const page of mobilePages) {
   const html = fs.readFileSync("public/" + page + ".html", "utf8");
   const mobileNav = html.match(/<nav class="mobile-app-nav"[\s\S]*?<\/nav>/)?.[0] || "";
   assert.ok(mobileNav, page + " must contain the mobile navigation");
+  assert.ok(html.includes('href="/help.html"'), page + " must link to the Help center");
+  assert.ok(html.includes('href="/support.html"'), page + " must link to Support");
   assert.match(mobileNav, /href="\/profiles"/, page + " must retain Profile in the mobile footer");
   assert.equal((mobileNav.match(/<a\s/g) || []).length, 6, page + " must show six mobile footer links");
   const mobileOrder = [...mobileNav.matchAll(/<a href="([^"]+)"/g)].map(match => match[1]);
@@ -78,7 +83,13 @@ for (const page of mobilePages) {
   assert.ok(!html.includes(".mobile-app-nav::after{"), page + " mobile dock must not create a competing local CRT layer");
   const campaignsLink = mobileNav.split('<a href="/campaigns"')[1]?.split("</a>")[0] || "";
   assert.equal((campaignsLink.match(/<circle/g) || []).length, 5, page + " campaigns must use a five-pip dice icon");
-  assert.match(html, /@media\(max-width:760px\)\{[^]*?\.site-footer\{display:none!important\}/, page + " institutional footer must be hidden on mobile");
+  if (page === "help" || page === "support") {
+    assert.match(html, /\.site-footer\{display:flex;flex-wrap:wrap/, page + " institutional footer must remain in normal page flow on mobile");
+    assert.match(html, /\.mobile-app-nav\{display:grid!important;position:fixed/, page + " must use the standard fixed mobile navigation dock");
+    assert.doesNotMatch(html, /\.site-footer\{[^}]*position:fixed/, page + " institutional footer must not be fixed to the viewport");
+  } else {
+    assert.match(html, /@media\(max-width:760px\)\{[^]*?\.site-footer\{display:none!important\}/, page + " institutional footer must be hidden on mobile");
+  }
 }
 
 const profileMobileStyles = profilePage.match(/@media\(max-width:760px\)\{[\s\S]*?\n\}/g) || [];
