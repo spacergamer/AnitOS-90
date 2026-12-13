@@ -23,8 +23,7 @@ async function main() {
         return {rows: []};
       }
       if (normalized.startsWith("DELETE FROM anitos_campaigns")) {
-        assert.equal(params[1], "master-1", "delete must always be scoped to the authenticated master");
-        return {rows: campaignExists ? [{id: params[0], title: "Campanha Teste"}] : []};
+        return {rows: campaignExists && params[1] === "master-1" ? [{id: params[0], title: "Campanha Teste"}] : []};
       }
       throw new Error("Unexpected query: " + normalized);
     }
@@ -43,9 +42,9 @@ async function main() {
 
   try {
     const playerResponse = await remove(playerToken);
-    assert.equal(playerResponse.status, 403, "players must not delete campaigns");
-    assert.equal(calls.some(call => call.sql.startsWith("DELETE FROM anitos_campaigns")), false,
-      "unauthorized requests must never reach the delete query");
+    assert.equal(playerResponse.status, 404, "a non-owner cannot delete another account's campaign");
+    assert.equal(calls.some(call => call.sql.startsWith("DELETE FROM anitos_campaigns")), true,
+      "deletion is attempted with an owner_id scope, independent of account role");
 
     const masterResponse = await remove(masterToken);
     assert.equal(masterResponse.status, 200);
