@@ -20,6 +20,31 @@ function addNavigationControls(){
   const link=document.createElement("a");link.className="site-tab";link.href="/chat";link.textContent="Bate-papo";nav.append(link);
  }
 }
+
+async function applyUserPreferences(preferences){
+ const value=preferences||{};
+ const appearance=value.appearance||{},home=value.home||{};
+ document.body.classList.toggle("anitope-crt-disabled",appearance.crtEnabled===false);
+ const setVisible=(id,visible)=>{const element=document.getElementById(id);if(element)element.hidden=!visible;};
+ setVisible("summaryPanel",home.summary!==false);
+ setVisible("dailyPhraseRow",home.dailyPhrase!==false);
+ const feedVisible=home.feed!==false;
+ setVisible("postComposerOpen",feedVisible);
+ setVisible("postFeedback",feedVisible);
+ setVisible("homePostFeed",feedVisible);
+ setVisible("friendsPanel",home.friends!==false);
+ setVisible("campaignsPanel",home.campaigns!==false);
+}
+async function loadUserPreferences(){
+ if(document.body.dataset.settingsPage==="true")return;
+ try{
+  const response=await fetch("/api/settings",{credentials:"same-origin",cache:"no-store"});
+  if(!response.ok)return;
+  const data=await response.json();
+  await applyUserPreferences(data.preferences);
+ }catch(error){console.warn("[AnitOS settings] Não foi possível aplicar as preferências:",error.message);}
+}
+document.addEventListener("anitope:settings-updated",event=>{if(event.detail?.preferences)void applyUserPreferences(event.detail.preferences);});
 function loadExtension(){
  if(window.AnitopeMessenger)return Promise.resolve(window.AnitopeMessenger);
  if(!extensionPromise){
@@ -37,6 +62,7 @@ window.openAnitopeMessenger=async()=>{
  catch(error){console.error("[AnitOS Messenger]",error);window.alert(error.message||"Não foi possível abrir o bate-papo.");}
 };
 addNavigationControls();
+void loadUserPreferences();
 void loadExtension().catch(error=>console.error("[AnitOS Messenger]",error));
 document.addEventListener("click",async event=>{
  const chatLink=event.target.closest('a[href="/chat"],[data-open-messenger]');
