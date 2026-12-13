@@ -14,3 +14,17 @@ CREATE TABLE IF NOT EXISTS anitos_profile_visitors (
   CHECK(profile_user_id<>visitor_user_id)
 );
 CREATE INDEX IF NOT EXISTS anitos_profile_visitors_recent_idx ON anitos_profile_visitors(profile_user_id,visited_at DESC);
+
+CREATE TABLE IF NOT EXISTS anitos_user_mentions (
+  id text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES anitos_users(id) ON DELETE CASCADE,
+  actor_id text NOT NULL REFERENCES anitos_users(id) ON DELETE CASCADE,
+  entity_type text NOT NULL CHECK(entity_type IN ('post','reply')),
+  entity_id text NOT NULL,
+  content_preview text NOT NULL DEFAULT '' CHECK(char_length(content_preview)<=240),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  read_at timestamptz,
+  UNIQUE(user_id,entity_type,entity_id),
+  CHECK(user_id<>actor_id)
+);
+CREATE INDEX IF NOT EXISTS anitos_user_mentions_recent_idx ON anitos_user_mentions(user_id,created_at DESC);
