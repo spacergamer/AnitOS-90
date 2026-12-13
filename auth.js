@@ -1003,7 +1003,7 @@ function registerAuthRoutes(app, express, db) {
     try {
       if(!await consumeRateLimit(db,"support:ip:"+ip,3,60*60*1000))return sendError(res,429,"Muitas solicitações enviadas. Aguarde uma hora antes de tentar novamente.");
       const name=typeof req.body.name==="string"?req.body.name.normalize("NFKC").trim().replace(/\s+/g," ").slice(0,80):"";
-      const email=typeof req.body.email==="string"?req.body.email.trim().toLowerCase().slice(0,254):"";
+      const email=typeof req.body.email==="string"?req.body.email.trim().slice(0,254):"";
       const subject=typeof req.body.subject==="string"?req.body.subject.normalize("NFKC").trim().replace(/\s+/g," ").slice(0,120):"";
       const message=typeof req.body.message==="string"?req.body.message.normalize("NFKC").replace(/\r\n?/g,"\n").trim():"";
       if(name.length<2||! /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email)||subject.length<3||message.length<10||message.length>5000||/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(message))
