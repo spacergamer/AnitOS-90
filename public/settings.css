@@ -91,3 +91,26 @@ a:hover{text-decoration:underline}
  .mobile-app-nav a{display:flex;flex:1;min-width:0;align-items:center;justify-content:center;flex-direction:column;gap:1px;color:#111;font-size:15px;line-height:1;text-decoration:none}
  .mobile-app-nav a span:first-child{font-size:23px;line-height:1}
 }
+
+.blocked-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.blocked-heading h2{font-size:25px;margin:0 0 3px}
+.blocked-heading .settings-description{margin:0}
+.blocked-list-status{font-size:18px;margin:10px 0;color:#333}
+.blocked-list-status.error{color:#8b0000}
+.blocked-list-status.success{color:#075b20}
+.blocked-users-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px}
+.blocked-user-card{display:flex;align-items:center;gap:12px;min-width:0;padding:10px;background:#dedede;border:1px solid #999;box-shadow:inset 1px 1px #fff}
+.blocked-user-avatar{width:58px;height:58px;flex:0 0 58px;object-fit:cover;border:2px solid #fff;box-shadow:1px 1px 2px #555;background:#c0c0c0}
+.blocked-user-copy{display:grid;gap:2px;min-width:0}
+.blocked-user-name{font-size:21px;line-height:1.1;overflow-wrap:anywhere}
+.blocked-user-handle{font-size:17px;color:#444;overflow-wrap:anywhere}
+.blocked-user-actions{margin-top:5px}
+.blocked-user-actions .win-button{font-size:18px;padding:4px 10px}
+.blocked-empty-state{grid-column:1/-1;margin:0;padding:20px 12px;text-align:center;color:#555;background:#dedede;border:1px dashed #999}
+@media(max-width:760px){
+ .blocked-heading{align-items:flex-start;flex-direction:column}
+ .blocked-heading>.win-button{width:100%}
+ .blocked-users-list{grid-template-columns:minmax(0,1fr)}
+ .blocked-user-card{gap:9px;padding:8px}
+ .blocked-user-avatar{width:48px;height:48px;flex-basis:48px}
+}
