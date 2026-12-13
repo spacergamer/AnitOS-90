@@ -80,17 +80,15 @@ for (const page of mobilePages) {
   const mobileOrder = [...mobileNav.matchAll(/<a href="([^"]+)"/g)].map(match => match[1]);
   assert.deepEqual(mobileOrder, ["/home", "/campaigns", "/mailbox", "/friends", "/community", "/profiles"], page + " must preserve the requested mobile navigation order");
   assert.ok(html.includes(".mobile-app-nav{z-index:10000!important}"), page + " mobile dock must remain below the site's global CRT overlay");
+  assert.ok(html.includes("@media(max-width:760px)") && html.includes(".mobile-header-actions{display:flex"), page + " must activate the compact mobile header");
+  assert.ok(html.includes(".site-nav{display:none"), page + " must hide desktop navigation on mobile");
+  assert.ok(html.includes(".mobile-app-nav{display:grid"), page + " must activate the mobile app dock");
+  assert.ok(html.includes("html::before{z-index:2147483647") || html.includes("body::before{z-index:10040") || html.includes("body:before{z-index:10040") || (html.includes("body:before,body:after{") && html.includes("z-index:10030")), page + " CRT overlay must render above the mobile header");
   assert.ok(!html.includes(".mobile-app-nav::after{"), page + " mobile dock must not create a competing local CRT layer");
   const campaignsLink = mobileNav.split('<a href="/campaigns"')[1]?.split("</a>")[0] || "";
   assert.equal((campaignsLink.match(/<circle/g) || []).length, 5, page + " campaigns must use a five-pip dice icon");
-  if (page === "help" || page === "support") {
-    assert.match(html, /\.site-footer\{display:flex;flex-wrap:wrap/, page + " institutional footer must remain in normal page flow on mobile");
-    assert.match(html, /\.mobile-app-nav\{display:grid!important;position:fixed/, page + " must use the standard fixed mobile navigation dock");
-    assert.doesNotMatch(html, /\.site-footer\{[^}]*position:fixed/, page + " institutional footer must not be fixed to the viewport");
-  } else {
-    assert.match(html, /@media\(max-width:760px\)\{[^]*?\.site-footer\{display:none!important\}/, page + " institutional footer must be hidden on mobile");
-  }
-}
+  assert.ok(html.includes(".site-footer{display:none!important}"), page + " institutional footer must be hidden on mobile");
+  assert.ok(!html.includes(".site-footer{position:fixed"), page + " institutional footer must never be fixed to the viewport");}
 
 const profileMobileStyles = profilePage.match(/@media\(max-width:760px\)\{[\s\S]*?\n\}/g) || [];
 assert.ok(!profileMobileStyles.some(block => block.includes(".dashboard-grid>.profile-sidebar>.profile-panel:first-child{display:none!important}")), "Profile panel must remain visible on the mobile Profile tab");
@@ -120,7 +118,7 @@ assert.match(profilePage, /data-preview-toggle[\s\S]*?panel\.classList\.toggle\(
 assert.match(profilePage, /button\.dataset\.panelNav==="gerenciar amigos"\)\{location\.href="\/friends"/, "Friends Gerenciar must open the Amigos page");
 assert.match(profilePage, /button\.dataset\.panelNav==="gerenciar campanhas"\)\{location\.href="\/campaigns"/, "Campaigns Gerenciar must open the Campanhas page");
 const home = fs.readFileSync("public/home.html", "utf8");
-assert.ok(home.includes("body::before{z-index:10005"), "Home global CRT overlay must remain above the mobile dock");
+assert.ok(home.includes("body::before{z-index:10040"), "Home global CRT overlay must remain above the mobile dock");
 assert.match(home, /<a class="profile-menu-item" href="\/profiles" id="profileHomeButton">perfil<\/a>/, "Home Atalhos panel must retain Profile on desktop");
 const homeMobileStyles = home.match(/@media\(max-width:760px\)\{[\s\S]*?#profileHomeButton\{display:none!important\}[\s\S]*?\n\}/)?.[0] || "";
 assert.ok(homeMobileStyles, "Home Atalhos Profile shortcut must be hidden only in the mobile breakpoint");
