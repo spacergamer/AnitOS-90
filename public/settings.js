@@ -294,7 +294,18 @@
   }catch(error){status.textContent=error.message||"Não foi possível carregar menções.";}
   finally{mentionsLoading=false;}
  }
- document.querySelectorAll("[data-settings-tab]").forEach(button=>button.addEventListener("click",()=>{
+ document.querySelectorAll("[data-settings-tab]").forEach(button=>{
+  button.addEventListener("keydown",event=>{
+   const tabs=[...document.querySelectorAll("[data-settings-tab]")],current=tabs.indexOf(button);
+   let next=current;
+   if(event.key==="ArrowDown"||event.key==="ArrowRight")next=(current+1)%tabs.length;
+   else if(event.key==="ArrowUp"||event.key==="ArrowLeft")next=(current-1+tabs.length)%tabs.length;
+   else if(event.key==="Home")next=0;
+   else if(event.key==="End")next=tabs.length-1;
+   else return;
+   event.preventDefault();tabs[next].focus();tabs[next].click();
+  });
+  button.addEventListener("click",()=>{
   if(button.disabled)return;
   const target=button.dataset.settingsTab;
   document.querySelectorAll("[data-settings-tab]").forEach(tab=>{const active=tab===button;tab.classList.toggle("active",active);tab.setAttribute("aria-selected",String(active));tab.tabIndex=active?0:-1;});
@@ -302,7 +313,8 @@
   $("settingsActions").hidden=!["general","home","privacy"].includes(target);
   if(target==="blocked")void loadBlockedUsers();
   if(target==="privacy"){void loadProfileVisitors();void loadProfileMentions();}
- }));
+  });
+ });
  document.querySelectorAll("[data-setting]").forEach(input=>input.addEventListener("change",()=>{updateDirty();setFeedback(dirty?"Existem alterações não salvas.":"Todas as alterações estão salvas.");}));
  save.addEventListener("click",saveSettings);
  retry.addEventListener("click",()=>{if(!loading&&!saving)void load();});
