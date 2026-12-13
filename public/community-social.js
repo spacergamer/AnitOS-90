@@ -147,10 +147,23 @@
   const heading=document.createElement("strong");heading.textContent=post?"Editar publicação":"Novo Post";
   const close=document.createElement("button");close.type="button";close.className="post-modal-close";close.setAttribute("aria-label","Fechar");close.textContent="×";bar.append(heading,close);
   const form=document.createElement("form");form.className="post-modal-content";
+  const typeLabel=document.createElement("label");typeLabel.textContent="Tipo de publicação";
+  const type=document.createElement("select");type.innerHTML='<option value="text">Publicação comum</option><option value="poll">Enquete</option>';type.value="text";typeLabel.append(type);
   const subjectLabel=document.createElement("label");subjectLabel.textContent="Assunto:";
-  const subject=document.createElement("input");subject.type="text";subject.maxLength=50;subject.value=post?.subject||"";subject.placeholder="Título da publicação";subjectLabel.htmlFor="communityPostSubject";subject.id="communityPostSubject";
+  const subject=document.createElement("input");subject.type="text";subject.maxLength=50;subject.value=post?.subject||"";subject.placeholder="Título da publicação";subjectLabel.htmlFor="communityPostSubject";subject.id="communityPostSubject";subjectLabel.append(subject);
   const toolbar=document.createElement("div");toolbar.className="post-rich-toolbar";toolbar.setAttribute("role","toolbar");toolbar.setAttribute("aria-label","Formatação da publicação");
   const editor=document.createElement("div");editor.className="post-rich-editor";editor.contentEditable="true";editor.setAttribute("role","textbox");editor.setAttribute("aria-label","Texto da publicação");editor.setAttribute("aria-multiline","true");editor.dataset.placeholder="Escreva sua publicação...";editor.innerHTML=post?.content||"";
+  const pollForm=document.createElement("div");pollForm.className="community-poll-form";pollForm.hidden=true;
+  const questionLabel=document.createElement("label");questionLabel.textContent="Pergunta";
+  const question=document.createElement("input");question.type="text";question.maxLength=300;question.placeholder="O que você quer perguntar?";questionLabel.append(question);
+  const questionImageLabel=document.createElement("label");questionImageLabel.textContent="Imagem da pergunta (opcional)";
+  const questionImage=document.createElement("input");questionImage.type="file";questionImage.accept="image/png,image/jpeg,image/webp,image/gif";questionImageLabel.append(questionImage);
+  const optionsHost=document.createElement("div");optionsHost.className="community-poll-editor-options";
+  const addOption=button("Adicionar opção",()=>{if(optionsHost.children.length<20)addPollOption();});
+  const endLabel=document.createElement("label");endLabel.textContent="Encerrar em (opcional)";
+  const end=document.createElement("input");end.type="datetime-local";endLabel.append(end);
+  function addPollOption(){const row=document.createElement("div");row.className="community-poll-editor-option";const input=document.createElement("input");input.type="text";input.maxLength=100;input.placeholder="Opção "+(optionsHost.children.length+1);const image=document.createElement("input");image.type="file";image.accept="image/png,image/jpeg,image/webp,image/gif";image.setAttribute("aria-label","Imagem opcional da opção "+(optionsHost.children.length+1));row.append(input,image);if(optionsHost.children.length>=2)row.append(button("Remover opção",()=>row.remove()));optionsHost.append(row);}
+  addPollOption();addPollOption();pollForm.append(questionLabel,questionImageLabel,optionsHost,addOption,endLabel);
   const footer=document.createElement("div");footer.className="post-modal-footer";
   const hint=document.createElement("span");hint.className="post-modal-hint";hint.setAttribute("role","status");
   const counter=document.createElement("span");counter.className="post-char-count";
@@ -159,7 +172,7 @@
   let savedRange=null,picker=null;
   const saveSelection=()=>{const selection=window.getSelection();if(selection?.rangeCount&&editor.contains(selection.anchorNode))savedRange=selection.getRangeAt(0).cloneRange();};
   const restoreSelection=()=>{editor.focus();const selection=window.getSelection();if(savedRange){selection.removeAllRanges();selection.addRange(savedRange);return selection.getRangeAt(0);}return null;};
-  const updateCount=()=>{const count=Array.from(editor.innerText||"").length;counter.textContent=count+"/500";counter.style.color=count>500?"#8b0000":"";save.disabled=count>500;};
+  const updateCount=()=>{if(type.value==="poll"){counter.textContent="Enquete";counter.style.color="";save.disabled=false;return;}const count=Array.from(editor.innerText||"").length;counter.textContent=count+"/500";counter.style.color=count>500?"#8b0000":"";save.disabled=count>500;};
   const insertNode=node=>{const selection=window.getSelection();editor.focus();if(savedRange){selection.removeAllRanges();selection.addRange(savedRange);const range=selection.getRangeAt(0);range.deleteContents();range.insertNode(node);range.setStartAfter(node);range.collapse(true);selection.removeAllRanges();selection.addRange(range);savedRange=range.cloneRange();}else editor.append(node);updateCount();};
   const tool=(label,title,fn)=>{const control=document.createElement("button");control.type="button";control.textContent=label;control.title=title;control.addEventListener("mousedown",saveSelection);control.addEventListener("click",fn);toolbar.append(control);return control;};
   [["B","Negrito","bold"],["I","Itálico","italic"],["U","Sublinhado","underline"],["S","Riscado","strikeThrough"],["≪","Alinhar à esquerda","justifyLeft"],["<>","Centralizar","justifyCenter"],["≫","Alinhar à direita","justifyRight"],["≡","Justificar","justifyFull"]].forEach(([label,title,command])=>tool(label,title,()=>{restoreSelection();document.execCommand(command,false,null);saveSelection();updateCount();}));
@@ -173,13 +186,37 @@
   addMediaButton("Áudio","Inserir áudio",["audio/mpeg","audio/ogg","audio/wav","audio/mp4","audio/webm"],"audio/mpeg,audio/ogg,audio/wav,audio/mp4,audio/webm",500000,data=>{const audio=document.createElement("audio");audio.controls=true;audio.preload="none";audio.src=data;return audio;});
   tool("URL YouTube","Inserir vídeo do YouTube",()=>{const url=prompt("Cole a URL do vídeo do YouTube:");if(!url)return;const match=url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([A-Za-z0-9_-]{11})/);if(!match){hint.textContent="URL do YouTube inválida.";return;}const frame=document.createElement("iframe");frame.src="https://www.youtube-nocookie.com/embed/"+match[1];frame.title="Vídeo do YouTube";frame.loading="lazy";frame.width="560";frame.height="315";frame.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";frame.allowFullscreen=true;insertNode(frame);});
   editor.addEventListener("keyup",saveSelection);editor.addEventListener("mouseup",saveSelection);editor.addEventListener("input",()=>{if(typeof convertAnitopeEmojiText==="function")convertAnitopeEmojiText(editor);saveSelection();updateCount();});
-  form.append(subjectLabel,subject,toolbar,editor,footer);win.append(bar,form);
+  if(post){typeLabel.hidden=true;type.disabled=true;}
+  type.addEventListener("change",()=>{const poll=type.value==="poll";subjectLabel.hidden=poll;toolbar.hidden=poll;editor.hidden=poll;pollForm.hidden=!poll;question.required=poll;optionsHost.querySelectorAll('input[type="text"]').forEach(input=>input.required=poll);updateCount();});
+  form.append(typeLabel,subjectLabel,toolbar,editor,pollForm,footer);win.append(bar,form);
   const closeEditor=()=>{document.removeEventListener("keydown",onKey);document.removeEventListener("click",onDocumentClick);picker?.remove();backdrop.remove();win.remove();document.body.style.overflow="";};
   const onKey=event=>{if(event.key==="Escape")closeEditor();};
   const onDocumentClick=event=>{if(picker&&!picker.hidden&&!event.target.closest(".emoji-picker")&&!event.target.closest(".emoji-picker-trigger"))picker.hidden=true;};
   close.addEventListener("click",closeEditor);backdrop.addEventListener("click",event=>{if(event.target===backdrop)closeEditor();});
   document.addEventListener("keydown",onKey);document.addEventListener("click",onDocumentClick);
-  form.addEventListener("submit",async event=>{event.preventDefault();const html=editor.innerHTML.trim(),plain=editor.innerText.replace(/\u00a0/g," ").trim();if(!plain&&!/<(img|audio|iframe|video)\b/i.test(html)){hint.textContent="Escreva algo ou adicione uma mídia antes de publicar.";return;}if(Array.from(plain).length>500){hint.textContent="A publicação deve ter no máximo 500 caracteres.";return;}save.disabled=true;hint.textContent=post?"Salvando edição...":"Publicando...";try{const payload={subject:subject.value.trim(),content:html};if(post)await api("/api/posts/"+encodeURIComponent(post.id),{method:"PATCH",body:JSON.stringify(payload)});else await api("/api/posts",{method:"POST",body:JSON.stringify({...payload,communityId:id})});closeEditor();await loadPosts();}catch(error){hint.textContent=error.message;save.disabled=false;}});
+  form.addEventListener("submit",async event=>{
+   event.preventDefault();save.disabled=true;
+   try{
+    let payload;
+    if(type.value==="poll"&&!post){
+     const questionText=question.value.trim(),rows=[...optionsHost.querySelectorAll(".community-poll-editor-option")];
+     if(questionText.length<3||rows.length<2)throw new Error("Informe uma pergunta e pelo menos duas opções.");
+     const options=[];
+     for(const row of rows){const text=row.querySelector('input[type="text"]').value.trim();if(!text)throw new Error("Preencha todas as opções ou remova as que não serão usadas.");options.push({text,image:await fileToPollImage(row.querySelector('input[type="file"]').files[0])});}
+     const questionImageData=await fileToPollImage(questionImage.files[0]);
+     payload={postType:"poll",subject:"Enquete",content:" ",communityId:id,poll:{question:questionText,questionImage:questionImageData,options,endsAt:end.value?new Date(end.value).toISOString():null}};
+    }else{
+     const html=editor.innerHTML.trim(),plain=editor.innerText.replace(/\u00a0/g," ").trim();
+     if(!plain&&!/<(img|audio|iframe|video)\b/i.test(html))throw new Error("Escreva algo ou adicione uma mídia antes de publicar.");
+     if(Array.from(plain).length>500)throw new Error("A publicação deve ter no máximo 500 caracteres.");
+     payload={subject:subject.value.trim(),content:html};if(!post)payload.communityId=id;
+    }
+    hint.textContent=post?"Salvando edição...":"Publicando...";
+    if(post)await api("/api/posts/"+encodeURIComponent(post.id),{method:"PATCH",body:JSON.stringify(payload)});
+    else await api("/api/posts",{method:"POST",body:JSON.stringify(payload)});
+    closeEditor();await loadPosts();
+   }catch(error){hint.textContent=error.message;save.disabled=false;}
+  });
   document.body.append(backdrop,win);document.body.style.overflow="hidden";updateCount();editor.focus();
  }
  function escapeHtml(value){return String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
