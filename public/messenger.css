@@ -1444,3 +1444,41 @@ body:has(#anitopeChatWindow:not([hidden]))::after{z-index:10029!important}
   body:has(#anitopeChatWindow:not([hidden]))::after{z-index:10029!important}
 }
 
+
+/* Mobile Messenger: one coherent list/conversation layout, after legacy overrides. */
+@media(max-width:760px){
+  #anitopeChatWindow .chat-shell{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    grid-template-rows:minmax(0,1fr)!important;
+    gap:0!important;padding:3px!important;min-height:0!important;overflow:hidden!important;
+  }
+  #anitopeChatWindow .chat-shell.mobile-list-view .conversation{display:none!important}
+  #anitopeChatWindow .chat-shell.mobile-conversation-view .msn-sidebar{display:none!important}
+  #anitopeChatWindow .chat-shell.mobile-list-view .msn-sidebar{
+    display:flex!important;flex-direction:column!important;width:100%!important;
+    max-width:none!important;max-height:none!important;min-height:0!important;overflow:hidden!important;
+  }
+  #anitopeChatWindow .msn-profile,
+  #anitopeChatWindow .msn-contact-actions{flex:0 0 auto!important}
+  #anitopeChatWindow .msn-sidebar-sections{
+    display:block!important;flex:1 1 auto!important;min-height:0!important;
+    overflow-x:hidden!important;overflow-y:auto!important;
+  }
+  #anitopeChatWindow .msn-sidebar .contact-list{
+    display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+    grid-auto-flow:row!important;max-height:none!important;overflow:visible!important;
+  }
+  #anitopeChatWindow .msn-sidebar .contact,
+  #anitopeChatWindow .msn-sidebar .msn-group-button{
+    width:100%!important;min-width:0!important;max-width:none!important;
+  }
+  #anitopeChatWindow .msn-sidebar .contact-info,
+  #anitopeChatWindow .msn-sidebar .contact-name{min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important}
+  #anitopeChatWindow .conversation{
+    display:flex!important;flex-direction:column!important;width:100%!important;
+    max-width:none!important;min-width:0!important;min-height:0!important;overflow:hidden!important;
+  }
+  #anitopeChatWindow .messages{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important}
+  #anitopeChatWindow .composer{flex:0 0 auto!important}
+}

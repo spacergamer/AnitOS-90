@@ -969,13 +969,30 @@ function setMobileChatView(view){const shell=$("anitopeChatWindow"),layout=shell
 
 function contactButton(c){const button=document.createElement("button");button.type="button";button.className="contact"+(active?.id===c.id?" active":"");button.draggable=true;button.dataset.username=c.username;button.addEventListener("dragstart",event=>{event.dataTransfer.setData("text/plain",c.username);event.dataTransfer.effectAllowed="copy";});const presence=c.presence||c.chat_status||"available";const offline=!c.online||presence==="busy"||presence==="invisible";const state=offline?"offline":presence;const avatarWrap=document.createElement("span");avatarWrap.className="contact-avatar-wrap";avatarWrap.dataset.presence=state;const img=document.createElement("img");img.className="avatar presence-avatar";img.src=avatar(c.profile_photo_url);img.alt="";const avatarDot=document.createElement("i");avatarDot.className="presence-indicator";avatarWrap.append(img,avatarDot);const info=document.createElement("span");info.className="contact-info";const name=document.createElement("span");name.className="contact-name";name.textContent=c.display_name||"Usuário";info.append(name);button.append(avatarWrap,info);button.addEventListener("click",()=>openConversation(c));return button;}
 
-function renderContacts(){const host=$("contactList"),favoritesHost=$("chatFavorites"),query=$("contactSearch").value.trim().toLocaleLowerCase("pt-BR"),favorites=getFavorites();host.replaceChildren();favoritesHost.replaceChildren();const shown=contacts.filter(c=>(c.display_name+" "+c.username).toLocaleLowerCase("pt-BR").includes(query));const favoriteContacts=contacts.filter(c=>favorites.includes(c.username));$("chatContactCount").textContent="("+contacts.length+")";$("chatFavoriteCount").textContent="("+favoriteContacts.length+")";if(!shown.length){const e=document.createElement("p");e.className="msn-empty";e.textContent=query?"Nenhum contato encontrado.":"Você ainda não tem contatos. Adicione um amigo para começar.";host.append(e);}else shown.forEach(c=>host.append(contactButton(c)));if(!favoriteContacts.length){const e=document.createElement("p");e.className="msn-empty";e.textContent="Arraste aqui seus contatos favoritos, ou adicione-os da sua lista de contatos.";favoritesHost.append(e);}else favoriteContacts.forEach(c=>favoritesHost.append(contactButton(c)));}
+function renderContacts(){
+ const host=$("contactList"),favoritesHost=$("chatFavorites"),query=$("contactSearch").value.trim().toLocaleLowerCase("pt-BR"),favorites=getFavorites();
+ host.replaceChildren();favoritesHost.replaceChildren();
+ const matches=contact=>(contact.display_name+" "+contact.username).toLocaleLowerCase("pt-BR").includes(query);
+ const shown=contacts.filter(matches),favoriteContacts=contacts.filter(contact=>favorites.includes(contact.username)&&matches(contact));
+ $("chatContactCount").textContent="("+shown.length+")";
+ $("chatFavoriteCount").textContent="("+favoriteContacts.length+")";
+ if(!shown.length){const empty=document.createElement("p");empty.className="msn-empty";empty.textContent=query?"Nenhum contato encontrado.":"Você ainda não tem contatos. Adicione um amigo para começar.";host.append(empty);}
+ else shown.forEach(contact=>host.append(contactButton(contact)));
+ if(!favoriteContacts.length){const empty=document.createElement("p");empty.className="msn-empty";empty.textContent=query?"Nenhum favorito encontrado.":"Arraste aqui seus contatos favoritos, ou adicione-os da sua lista de contatos.";favoritesHost.append(empty);}
+ else favoriteContacts.forEach(contact=>favoritesHost.append(contactButton(contact)));
+}
 
 function renderGroups(){
- const host=$("chatGroupList");if(!host)return;host.replaceChildren();
- $("chatGroupCount").textContent="("+(groups.length+1)+")";
- if(!groups.length){const empty=document.createElement("p");empty.className="msn-empty";empty.textContent="Você ainda não criou grupos.";host.append(empty);return;}
- groups.forEach(group=>{const button=document.createElement("button");button.type="button";button.className="msn-global-room msn-group-button"+(activeGroup?.id===group.id?" active":"");button.innerHTML='<img class="msn-group-icon" src="/img/as.png" alt=""><span><strong></strong><small></small></span>';button.querySelector("strong").textContent=group.name;button.querySelector("small").textContent=group.member_count+" participantes";button.addEventListener("click",()=>openGroup(group));host.append(button);});
+ const host=$("chatGroupList"),globalSection=document.querySelector(".msn-global-pinned-section");
+ if(!host)return;
+ const query=$("contactSearch").value.trim().toLocaleLowerCase("pt-BR");
+ const globalMatches="sala global todos os usuários chat universal".toLocaleLowerCase("pt-BR").includes(query);
+ const shown=groups.filter(group=>(group.name+" "+(group.topic||"")).toLocaleLowerCase("pt-BR").includes(query));
+ if(globalSection)globalSection.hidden=!!query&&!globalMatches;
+ host.replaceChildren();
+ $("chatGroupCount").textContent="("+(shown.length+(globalMatches?1:0))+")";
+ if(!shown.length){const empty=document.createElement("p");empty.className="msn-empty";empty.textContent=query?"Nenhum grupo encontrado.":"Você ainda não criou grupos.";host.append(empty);return;}
+ shown.forEach(group=>{const button=document.createElement("button");button.type="button";button.className="msn-global-room msn-group-button"+(activeGroup?.id===group.id?" active":"");button.innerHTML='<img class="msn-group-icon" src="/img/as.png" alt=""><span><strong></strong><small></small></span>';button.querySelector("strong").textContent=group.name;button.querySelector("small").textContent=group.member_count+" participantes";button.addEventListener("click",()=>openGroup(group));host.append(button);});
 }
 
 async function refreshGroups(){try{const data=await api("/api/chat/groups");groups=data.groups||[];renderGroups();}catch(error){showNotice(error.message,true);}}
@@ -1308,7 +1325,7 @@ async function openConversation(contact){
  if(token===conversationSwitchToken)await refreshMessages();
 }
 async function refreshContacts(){try{const data=await api("/api/chat/contacts");me.presence=data.presence||me.presence||"available";contacts=(data.contacts||[]).map(c=>({...c,publicKey:c.public_jwk,signingPublicKey:c.signing_jwk}));if(active){const newer=contacts.find(c=>c.id===active.id);if(newer){active={...active,...newer};const labels={available:"Disponível",away:"Ausente",gaming:"Jogando",busy:"Indisponível",dnd:"Não perturbe",invisible:"Invisível"};$("activeStatus").textContent="@"+active.username+" · "+(active.online&&active.presence!=="busy"&&active.presence!=="invisible"?(labels[active.presence]||"Disponível"):"Offline");const activeState=!active.online||active.presence==="busy"||active.presence==="invisible"?"offline":(active.presence||"available");$("activeAvatarWrap").dataset.presence=activeState;}}if(activeGroup){activeGroupMembers=activeGroupMembers.map(member=>{const contact=contacts.find(item=>item.username.toLowerCase()===member.username.toLowerCase());return {...member,online:member.id===me.id||!!contact?.online,presence:member.id===me.id?(me.presence||"available"):(contact?.presence||"offline")};});renderGroupRoster();}renderContacts();$("connectionStatus").textContent="Conectado ao ANITOPE NETWORK";const onlineCount=contacts.filter(c=>c.online).length;const onlineLabel=$("chatOnlineCount");if(onlineLabel)onlineLabel.textContent=String(onlineCount);}catch(err){$("connectionStatus").textContent="Desconectado";showNotice(err.message,true);}}
-$("contactSearch").addEventListener("input",renderContacts);
+$("contactSearch").addEventListener("input",()=>{renderContacts();renderGroups();});
 $("backToChatContacts").addEventListener("click",()=>setMobileChatView("list"));
 $("openGlobalRoom").addEventListener("click",openGlobalRoom);
 $("composer").addEventListener("submit",async event=>{event.preventDefault();if(!active&&!activeGroup&&!activeGlobal)return;const field=$("messageInput"),text=field.value.trim();if(!text)return;const button=$("sendButton");button.disabled=true;try{if(activeGlobal){await sendGlobalMessage(text);field.value="";}else if(activeGroup){const payload=await encryptGroupMessage(text);await api("/api/chat/groups/"+encodeURIComponent(activeGroup.id)+"/messages",{method:"POST",body:JSON.stringify({payload})});field.value="";await refreshGroupMessages();}else{const payload=await encryptMessage(text,active);await api("/api/chat/messages",{method:"POST",body:JSON.stringify({recipientUsername:active.username,payload})});field.value="";await refreshMessages();}}catch(err){showNotice(err.message,true);}finally{button.disabled=!(active||activeGroup||activeGlobal);field.focus();}});

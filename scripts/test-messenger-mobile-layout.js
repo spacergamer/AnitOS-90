@@ -1,0 +1,17 @@
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const chat=fs.readFileSync("public/chat.js","utf8");
+const styles=fs.readFileSync("public/messenger.css","utf8");
+const shell=fs.readFileSync("public/messenger-shell.html","utf8");
+assert.match(chat,/function renderContacts\([\s\S]*?favoriteContacts=contacts\.filter\(contact=>favorites\.includes\(contact\.username\)&&matches\(contact\)\)/);
+assert.match(chat,/function renderGroups\([\s\S]*?groups\.filter\(group=>\(group\.name\+" "\+\(group\.topic\|\|""\)\)/);
+assert.match(chat,/contactSearch"\)\.addEventListener\("input",\(\)=>\{renderContacts\(\);renderGroups\(\);\}\)/);
+assert.match(chat,/globalSection\.hidden=!!query&&!globalMatches/);
+assert.match(styles,/@media\(max-width:760px\)[\s\S]*?mobile-list-view \.conversation\{display:none!important\}/);
+assert.match(styles,/grid-template-columns:minmax\(0,1fr\)!important;\s*grid-auto-flow:row!important/);
+assert.match(styles,/mobile-conversation-view \.msn-sidebar\{display:none!important\}/);
+assert.match(shell,/id="contactSearch"/);
+assert.match(shell,/data-section="groups"/);
+assert.match(shell,/data-section="favorites"/);
+assert.match(shell,/data-section="contacts"/);
+console.log("Messenger mobile layout and unified search regression tests passed.");
