@@ -16,6 +16,9 @@ assert.ok(client.includes('request("/api/profile/visitors")')&&client.includes('
 assert.ok(css.includes(".privacy-field"),"Privacy controls need styling");
 assert.ok(migration.includes("anitos_profile_visitors")&&schema.includes("anitos_profile_visitors"),"Visitor schema missing");
 assert.ok(migration.includes("CREATE TABLE IF NOT EXISTS anitos_user_settings")&&migration.includes("ALTER TABLE anitos_user_settings ALTER COLUMN preferences SET DEFAULT"),"Fresh and existing installs must receive privacy defaults");
+assert.ok(migration.includes('"mentionsFrom":"everyone"')&&schema.includes('"mentionsFrom":"everyone"'),"Mention preference defaults must exist in all install paths");
+assert.ok(auth.includes("await notifyMentionTargets(client")&&auth.includes("await notifyMentionTargets(db,content"),"Both post and reply mentions must create notifications");
+assert.ok(auth.includes('app.post("/api/mentions/:id/read"'),"Mention notifications must be markable as read");
 assert.ok(auth.includes("canViewProfile(profile.rows[0].id,req.user.id)"),"Profile subresources must respect profile visibility");
 assert.ok(auth.includes("presenceVisibility"),"Presence privacy must cover all messenger lists");
 console.log("Privacy settings and profile visitor checks passed.");
