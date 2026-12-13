@@ -593,22 +593,19 @@ async function api(url,options={}){
  return payload;
 }
 function message(id,text,type=""){const node=$(id);node.textContent=text;node.className=type||"muted";}
-function setupCampaignModeTabs(role){
+function setupCampaignModeTabs(){
  const tabs=[...document.querySelectorAll("[data-campaign-tab]")];
- const available=role==="master"?"create":"join";
  tabs.forEach(tab=>{
-  const allowed=tab.dataset.campaignTab===available;
-  tab.disabled=!allowed;
-  tab.setAttribute("aria-disabled",String(!allowed));
+  tab.disabled=false;
+  tab.removeAttribute("aria-disabled");
   tab.addEventListener("click",()=>{
-   const mode=tab.dataset.campaignTab;
-   const join=mode==="join";
-   $("joinCampaign").hidden=!join||role!=="player";
-   $("createCampaign").hidden=join||role!=="master";
+   const join=tab.dataset.campaignTab==="join";
+   $("joinCampaign").hidden=!join;
+   $("createCampaign").hidden=join;
    tabs.forEach(item=>item.setAttribute("aria-selected",String(item===tab)));
   });
  });
- const active=tabs.find(tab=>tab.dataset.campaignTab===available);
+ const active=tabs.find(tab=>tab.dataset.campaignTab==="join");
  if(active)active.click();
 }
 function visibleCampaigns(){
@@ -765,7 +762,7 @@ async function refreshMasterCharacters(){
    const handle=document.createElement("select");handle.style.width="100%";handle.style.padding="6px";handle.style.border="2px inset #808080";handle.style.borderRadius="0";handle.style.background="#fff";handle.style.font="20px 'VT323',monospace";
    const assigned=managedMembers.find(member=>member.id===character.assigned_player_id);
    const emptyOption=document.createElement("option");emptyOption.value="";emptyOption.textContent="Sem atribuição";handle.append(emptyOption);
-   managedMembers.filter(member=>member.role==="player").forEach(member=>{const option=document.createElement("option");option.value=member.id;option.textContent=(member.display_name||member.username)+" (@"+member.username+")";handle.append(option);});
+   managedMembers.forEach(member=>{const option=document.createElement("option");option.value=member.id;option.textContent=(member.display_name||member.username)+" (@"+member.username+")";handle.append(option);});
    handle.value=assigned?.id||"";
    const hint=document.createElement("p");hint.className="campaign-meta";hint.textContent="Selecione um jogador que já participa desta campanha.";
    const status=document.createElement("p");status.className="campaign-meta";status.textContent=assigned?.display_name?"Atribuído a "+assigned.display_name+" (@"+assigned.username+")":"Ficha sem atribuição";
@@ -799,8 +796,7 @@ document.addEventListener("keydown",event=>{
 });
 (async function boot(){
  try{const result=await api("/api/auth/me");currentUser=result.user;renderCampaignProfile(currentUser);
-  $("createCampaign").hidden=currentUser.role!=="master";$("joinCampaign").hidden=currentUser.role!=="player";
-  setupCampaignModeTabs(currentUser.role);
+  setupCampaignModeTabs();
   await loadCampaigns();
   const reason=new URLSearchParams(location.search).get("reason");
   if(reason==="desktop")message("campaignMessage","O ANITOPEBOARD é destinado a computadores. Abra a campanha em uma tela de desktop.","error");
