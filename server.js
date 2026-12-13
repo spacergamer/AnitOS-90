@@ -37,11 +37,16 @@ app.use(async(req,res,next)=>{
   if(!/^[a-f0-9]{64}$/.test(token))return next();
   const hash=createHash("sha256").update(token).digest("hex");
   const result=await db.query(
-   "SELECT u.id,u.moderation_status,u.suspended_until FROM anitos_sessions s JOIN anitos_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()",
+   "SELECT u.id,u.moderation_status,u.account_status,u.suspended_until FROM anitos_sessions s JOIN anitos_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()",
    [hash]
   );
   const account=result.rows[0];
   if(!account)return next();
+  if(account.account_status==="deactivated"){
+   res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");
+   if(req.path.startsWith("/api/"))return res.status(403).json({error:"Esta conta está desativada. Entre novamente para reativá-la."});
+   return res.redirect(302,"/login.html");
+  }
   if(account.moderation_status==="suspended"&&account.suspended_until&&new Date(account.suspended_until)<=new Date()){
    await db.query("UPDATE anitos_users SET moderation_status='active',suspended_until=NULL,moderation_reason=NULL WHERE id=$1",[account.id]);
    return next();
@@ -308,9 +313,10 @@ io.use(async(socket,next)=>{
    let token=raw;try{token=decodeURIComponent(raw)}catch{}
    if(!/^[a-f0-9]{64}$/.test(token))return next(new Error("Sessão inválida."));
    const hash=createHash("sha256").update(token).digest("hex");
-   const result=await db.query("SELECT u.id,u.moderation_status,u.suspended_until FROM anitos_sessions s JOIN anitos_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()",[hash]);
+   const result=await db.query("SELECT u.id,u.moderation_status,u.account_status,u.suspended_until FROM anitos_sessions s JOIN anitos_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()",[hash]);
    const account=result.rows[0];
    if(account){
+    if(account.account_status==="deactivated")return next(new Error("Conta desativada. Entre novamente para reativá-la."));
     if(account.moderation_status==="banned"||(account.moderation_status==="suspended"&&(!account.suspended_until||new Date(account.suspended_until)>new Date())))return next(new Error("Conta suspensa ou banida. Acesse somente a tela de moderação."));
     if(account.moderation_status==="suspended"&&account.suspended_until&&new Date(account.suspended_until)<=new Date())await db.query("UPDATE anitos_users SET moderation_status='active',suspended_until=NULL,moderation_reason=NULL WHERE id=$1",[account.id]);
     socket.data.userId=account.id;
