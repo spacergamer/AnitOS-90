@@ -1277,11 +1277,24 @@ function registerAuthRoutes(app, express, db) {
 
   app.get("/api/auth/me", requireAuth, (req, res) => res.json({user: req.user}));
 
-  const defaultUserSettings={appearance:{crtEnabled:true},home:{summary:true,dailyPhrase:true,feed:true,friends:true,campaigns:true},privacy:{profileVisibility:"public",postsVisibility:"public",testimonialsVisibility:"public",friendsVisibility:"public",campaignsVisibility:"public",presenceVisibility:"friends",messagesFrom:"friends",friendRequestsFrom:"everyone",trackProfileVisits:true}};
-  const privacyOptions={profileVisibility:["public","friends","private"],postsVisibility:["public","friends","private"],testimonialsVisibility:["public","friends","private"],friendsVisibility:["public","friends","private"],campaignsVisibility:["public","friends","private"],presenceVisibility:["friends","nobody"],messagesFrom:["friends","nobody"],friendRequestsFrom:["everyone","friends","nobody"]};
+  const defaultUserSettings={appearance:{crtEnabled:true},home:{summary:true,dailyPhrase:true,feed:true,friends:true,campaigns:true},privacy:{profileVisibility:"public",postsVisibility:"public",testimonialsVisibility:"public",friendsVisibility:"public",campaignsVisibility:"public",presenceVisibility:"friends",messagesFrom:"friends",friendRequestsFrom:"everyone",mentionsFrom:"everyone",trackProfileVisits:true}};
+  const privacyOptions={profileVisibility:["public","friends","private"],postsVisibility:["public","friends","private"],testimonialsVisibility:["public","friends","private"],friendsVisibility:["public","friends","private"],campaignsVisibility:["public","friends","private"],presenceVisibility:["friends","nobody"],messagesFrom:["friends","nobody"],friendRequestsFrom:["everyone","friends","nobody"],mentionsFrom:["everyone","friends","nobody"]};
   function readUserSettings(value){const appearance=isPlainObject(value?.appearance)?value.appearance:{},home=isPlainObject(value?.home)?value.home:{},privacy=isPlainObject(value?.privacy)?value.privacy:{},normalizedPrivacy={};for(const [key,allowed] of Object.entries(privacyOptions))normalizedPrivacy[key]=allowed.includes(privacy[key])?privacy[key]:defaultUserSettings.privacy[key];normalizedPrivacy.trackProfileVisits=typeof privacy.trackProfileVisits==="boolean"?privacy.trackProfileVisits:true;return {appearance:{crtEnabled:typeof appearance.crtEnabled==="boolean"?appearance.crtEnabled:true},home:{summary:typeof home.summary==="boolean"?home.summary:true,dailyPhrase:typeof home.dailyPhrase==="boolean"?home.dailyPhrase:true,feed:typeof home.feed==="boolean"?home.feed:true,friends:typeof home.friends==="boolean"?home.friends:true,campaigns:typeof home.campaigns==="boolean"?home.campaigns:true},privacy:normalizedPrivacy};}
   async function getUserPrivacySettings(userId,executor=db){const result=await executor.query("SELECT preferences->'privacy' AS privacy FROM anitos_user_settings WHERE user_id=$1",[userId]);return readUserSettings({privacy:result.rows[0]?.privacy}).privacy;}
   async function canViewProfile(ownerId,viewerId){if(ownerId===viewerId)return true;const privacy=await getUserPrivacySettings(ownerId);if(privacy.profileVisibility==="private")return false;if(privacy.profileVisibility==="friends")return (await getFriendship(ownerId,viewerId))?.status==="accepted";return true;}
+  async function notifyMentionTargets(executor,sourceText,actorId,entityType,entityId){
+    const usernames=[...new Set([...String(sourceText||"").matchAll(/(^|[^A-Za-z0-9_.-])@([a-z0-9_.-]{2,32})/gi)].map(match=>match[2].toLowerCase()))].slice(0,30);
+    if(!usernames.length)return;
+    const targets=await executor.query("SELECT id FROM anitos_users WHERE lower(username)=ANY($1::text[]) AND id<>$2 AND account_status='active' AND moderation_status<>'banned'",[usernames,actorId]);
+    const preview=getPostVisibleText(String(sourceText||"")).slice(0,240);
+    for(const target of targets.rows){
+      const privacy=await getUserPrivacySettings(target.id,executor);
+      if(privacy.mentionsFrom==="nobody")continue;
+      if(privacy.mentionsFrom==="friends"&&(await getFriendship(actorId,target.id))?.status!=="accepted")continue;
+      if(await blockedBetween(actorId,target.id))continue;
+      await executor.query("INSERT INTO anitos_user_mentions(id,user_id,actor_id,entity_type,entity_id,content_preview) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(user_id,entity_type,entity_id) DO NOTHING",[crypto.randomUUID(),target.id,actorId,entityType,entityId,preview]);
+    }
+  }
 
   app.get("/api/settings",databaseRequired,requireAuth,async(req,res)=>{
     try{
@@ -1465,6 +1478,19 @@ function registerAuthRoutes(app, express, db) {
     const relation=await getFriendship(a,b);
     return relation?.status==="blocked";
   }
+  app.get("/api/mentions",requireAuth,async(req,res)=>{
+    try{
+      const result=await db.query("SELECT n.id,n.entity_type,n.entity_id,n.content_preview,n.created_at,n.read_at,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url FROM anitos_user_mentions n JOIN anitos_users u ON u.id=n.actor_id WHERE n.user_id=$1 AND u.account_status='active' ORDER BY n.created_at DESC LIMIT 50",[req.user.id]);
+      return res.json({mentions:result.rows});
+    }catch(err){console.error("[privacy] Falha ao listar menções:",err.message);return sendError(res,500,"Não foi possível carregar suas menções.");}
+  });
+  app.post("/api/mentions/:id/read",requireAuth,async(req,res)=>{
+    try{
+      const result=await db.query("UPDATE anitos_user_mentions SET read_at=COALESCE(read_at,now()) WHERE id=$1 AND user_id=$2 RETURNING id",[req.params.id,req.user.id]);
+      if(!result.rows[0])return sendError(res,404,"Menção não encontrada.");
+      return res.json({ok:true});
+    }catch(err){console.error("[privacy] Falha ao marcar menção:",err.message);return sendError(res,500,"Não foi possível atualizar a menção.");}
+  });
   app.get("/api/profile/visitors",requireAuth,async(req,res)=>{try{const privacy=await getUserPrivacySettings(req.user.id);if(!privacy.trackProfileVisits)return res.json({visitors:[],trackingEnabled:false});const result=await db.query("SELECT v.visitor_user_id AS id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,v.visited_at FROM anitos_profile_visitors v JOIN anitos_users u ON u.id=v.visitor_user_id WHERE v.profile_user_id=$1 AND u.account_status='active' ORDER BY v.visited_at DESC LIMIT 50",[req.user.id]);return res.json({visitors:result.rows,trackingEnabled:true});}catch(err){console.error("[privacy] Falha ao listar visitantes:",err.message);return sendError(res,500,"Não foi possível carregar seus visitantes.");}});
 
   app.get("/api/social/:username",requireAuth,async(req,res)=>{
@@ -2771,6 +2797,7 @@ function registerAuthRoutes(app, express, db) {
         );
         poll=result.rows[0];
       }
+      await notifyMentionTargets(client,pollData?.question||content,req.user.id,"post",id);
       await client.query("COMMIT");
       res.status(201).json({post:{...postResult.rows[0],user_id:req.user.id,display_name:req.user.displayName,short_name:req.user.shortName,username:req.user.username,profile_photo_url:req.user.profilePhoto,poll}});
     }catch(err){
@@ -2831,6 +2858,7 @@ function registerAuthRoutes(app, express, db) {
       if(parentReplyId){const parent=await db.query("SELECT r.id FROM anitos_post_replies r WHERE r.id=$1 AND r.post_id=$2 AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$3 AND f.user_id_2=r.user_id) OR (f.user_id_2=$3 AND f.user_id_1=r.user_id)))",[parentReplyId,req.params.id,req.user.id]);if(!parent.rows[0])return sendError(res,400,"Resposta original não encontrada ou indisponível.");}
       const id=crypto.randomUUID();
       const result=await db.query("INSERT INTO anitos_post_replies(id,post_id,user_id,parent_reply_id,content) VALUES($1,$2,$3,$4,$5) RETURNING id,content,created_at,user_id,parent_reply_id",[id,req.params.id,req.user.id,parentReplyId||null,content]);
+      await notifyMentionTargets(db,content,req.user.id,"reply",id);
       res.status(201).json({reply:{...result.rows[0],display_name:req.user.displayName,username:req.user.username,profile_photo_url:req.user.profilePhoto,reaction_count:0,reacted:false}});
     }catch(err){console.error("[posts] Falha ao responder:",err.message);sendError(res,500,"Não foi possível enviar a resposta.");}
   });
