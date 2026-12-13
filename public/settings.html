@@ -58,7 +58,7 @@
         <button class="settings-tab" type="button" data-settings-tab="blocked" aria-selected="false">Bloqueados</button>
         <button class="settings-tab" type="button" data-settings-tab="password" aria-selected="false">Senha</button>
         <button class="settings-tab" type="button" data-settings-tab="account" aria-selected="false">Conta</button>
-        <button class="settings-tab future" type="button" disabled aria-disabled="true" title="Disponível em uma próxima etapa">Privacidade <small>Etapa futura</small></button>
+        <button class="settings-tab" type="button" data-settings-tab="privacy" aria-selected="false">Privacidade</button>
       </div>
     </nav>
 
@@ -161,6 +161,25 @@
               <button type="submit" class="win-button danger" id="accountDeleteSubmit">Excluir conta permanentemente</button>
             </form>
           </section>
+        </div>
+      </section>
+      <section class="settings-panel" data-settings-panel="privacy" hidden>
+        <div class="orkut-box-title">Privacidade</div>
+        <div class="orkut-box-content privacy-settings-content">
+          <h2>Controle de acesso</h2>
+          <p class="settings-description">Cada área possui seu próprio nível de visibilidade. As opções são aplicadas no servidor, não apenas na interface.</p>
+          <label class="privacy-field" for="privacyProfile"><span>Perfil</span><select id="privacyProfile" data-setting="privacy.profileVisibility"><option value="public">Todos</option><option value="friends">Amigos</option><option value="private">Somente eu</option></select><small>Controla quem pode abrir seu perfil e consultar suas informações.</small></label>
+          <label class="privacy-field" for="privacyPosts"><span>Publicações</span><select id="privacyPosts" data-setting="privacy.postsVisibility"><option value="public">Todos</option><option value="friends">Amigos</option><option value="private">Somente eu</option></select></label>
+          <label class="privacy-field" for="privacyTestimonials"><span>Depoimentos</span><select id="privacyTestimonials" data-setting="privacy.testimonialsVisibility"><option value="public">Todos</option><option value="friends">Amigos</option><option value="private">Somente eu</option></select></label>
+          <label class="privacy-field" for="privacyFriends"><span>Lista de amigos</span><select id="privacyFriends" data-setting="privacy.friendsVisibility"><option value="public">Todos</option><option value="friends">Amigos</option><option value="private">Somente eu</option></select></label>
+          <label class="privacy-field" for="privacyCampaigns"><span>Campanhas no perfil</span><select id="privacyCampaigns" data-setting="privacy.campaignsVisibility"><option value="public">Todos</option><option value="friends">Amigos</option><option value="private">Somente eu</option></select><small>Não altera o acesso de membros às mesas; controla apenas a listagem no perfil.</small></label>
+          <div class="privacy-divider"></div>
+          <h2>Interações e presença</h2>
+          <label class="privacy-field" for="privacyPresence"><span>Presença no ANITOPE LIVE MESSENGER</span><select id="privacyPresence" data-setting="privacy.presenceVisibility"><option value="friends">Amigos</option><option value="nobody">Ninguém</option></select><small>Quando ocultada, seus contatos aparecem como offline.</small></label>
+          <label class="privacy-field" for="privacyMessages"><span>Receber novas mensagens</span><select id="privacyMessages" data-setting="privacy.messagesFrom"><option value="friends">Amigos</option><option value="nobody">Ninguém</option></select></label>
+          <label class="privacy-field" for="privacyRequests"><span>Pedidos de amizade</span><select id="privacyRequests" data-setting="privacy.friendRequestsFrom"><option value="everyone">Todos</option><option value="friends">Pessoas com amigos em comum</option><option value="nobody">Ninguém</option></select></label>
+          <label class="setting-row" for="privacyTrackVisits"><span class="setting-copy"><strong>Registro de visitantes</strong><small>Permite consultar visitantes recentes do seu perfil. Uma visita só é registrada quando visitante e perfil visitado mantêm esta opção ativada.</small></span><input class="setting-checkbox" id="privacyTrackVisits" type="checkbox" data-setting="privacy.trackProfileVisits"></label>
+          <section class="privacy-visitors-section"><h2>Visitantes recentes</h2><p class="privacy-list-status" id="profileVisitorsStatus" role="status" aria-live="polite">Abra esta aba para carregar seus visitantes.</p><div class="privacy-visitor-list" id="profileVisitorsList"></div></section>
         </div>
       </section>
       <div class="settings-actions" id="settingsActions">

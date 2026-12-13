@@ -1,0 +1,15 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs");
+const auth=fs.readFileSync("auth.js","utf8"),html=fs.readFileSync("public/settings.html","utf8"),client=fs.readFileSync("public/settings.js","utf8"),css=fs.readFileSync("public/settings.css","utf8"),migration=fs.readFileSync("migrations/20261213_privacy_controls.sql","utf8"),schema=fs.readFileSync("supabase/schema.sql","utf8");
+for(const key of ["profileVisibility","postsVisibility","testimonialsVisibility","friendsVisibility","campaignsVisibility","presenceVisibility","messagesFrom","friendRequestsFrom","trackProfileVisits"])assert.ok(auth.includes(key),"Missing privacy preference "+key);
+assert.ok(auth.includes('app.get("/api/profile/visitors"'),"Visitor endpoint missing");
+assert.ok(auth.includes("canViewProfile(row.id,req.user.id)"),"Profile access must be enforced");
+assert.ok(auth.includes("requestPrivacy.friendRequestsFrom"),"Friend request privacy must be enforced");
+assert.ok(auth.includes("recipientPrivacy.messagesFrom"),"Messenger privacy must be enforced");
+assert.ok(auth.includes("us.preferences->'privacy'->>'presenceVisibility'"),"Presence privacy must be enforced");
+assert.ok(auth.includes("postsVisibility")&&auth.includes("testimonialsVisibility"),"Post and testimonial visibility must be enforced");
+assert.ok(html.includes('data-settings-tab="privacy"')&&html.includes('data-settings-panel="privacy"'),"Privacy panel missing");
+assert.ok(client.includes('request("/api/profile/visitors")')&&client.includes('input.type==="checkbox"?input.checked:input.value'),"Privacy controls must load and persist");
+assert.ok(css.includes(".privacy-field"),"Privacy controls need styling");
+assert.ok(migration.includes("anitos_profile_visitors")&&schema.includes("anitos_profile_visitors"),"Visitor schema missing");
+console.log("Privacy settings and profile visitor checks passed.");

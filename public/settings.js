@@ -1,14 +1,7 @@
 "use strict";
 (()=>{
- const defaults={appearance:{crtEnabled:true},home:{summary:true,dailyPhrase:true,feed:true,friends:true,campaigns:true}};
- const fields={
-  "appearance.crtEnabled":["appearance","crtEnabled"],
-  "home.summary":["home","summary"],
-  "home.dailyPhrase":["home","dailyPhrase"],
-  "home.feed":["home","feed"],
-  "home.friends":["home","friends"],
-  "home.campaigns":["home","campaigns"]
- };
+ const defaults={appearance:{crtEnabled:true},home:{summary:true,dailyPhrase:true,feed:true,friends:true,campaigns:true},privacy:{profileVisibility:"public",postsVisibility:"public",testimonialsVisibility:"public",friendsVisibility:"public",campaignsVisibility:"public",presenceVisibility:"friends",messagesFrom:"friends",friendRequestsFrom:"everyone",trackProfileVisits:true}};
+ const fields={"appearance.crtEnabled":["appearance","crtEnabled"],"home.summary":["home","summary"],"home.dailyPhrase":["home","dailyPhrase"],"home.feed":["home","feed"],"home.friends":["home","friends"],"home.campaigns":["home","campaigns"],"privacy.profileVisibility":["privacy","profileVisibility"],"privacy.postsVisibility":["privacy","postsVisibility"],"privacy.testimonialsVisibility":["privacy","testimonialsVisibility"],"privacy.friendsVisibility":["privacy","friendsVisibility"],"privacy.campaignsVisibility":["privacy","campaignsVisibility"],"privacy.presenceVisibility":["privacy","presenceVisibility"],"privacy.messagesFrom":["privacy","messagesFrom"],"privacy.friendRequestsFrom":["privacy","friendRequestsFrom"],"privacy.trackProfileVisits":["privacy","trackProfileVisits"]};
  const $=id=>document.getElementById(id);
  const feedback=$("settingsFeedback"),save=$("settingsSave");
  let saved={appearance:{...defaults.appearance},home:{...defaults.home}},dirty=false,loading=true,saving=false;
@@ -18,14 +11,14 @@
   const value=clone(defaults);
   for(const [key,[group,field]] of Object.entries(fields)){
    const input=document.querySelector('[data-setting="'+key+'"]');
-   if(input)value[group][field]=input.checked;
+   if(input)value[group][field]=input.type==="checkbox"?input.checked:input.value;
   }
   return value;
  }
  function render(value){
   for(const [key,[group,field]] of Object.entries(fields)){
    const input=document.querySelector('[data-setting="'+key+'"]');
-   if(input)input.checked=value[group][field];
+   if(input){if(input.type==="checkbox")input.checked=value[group][field];else input.value=value[group][field];}
   }
   updateDirty();
  }
@@ -50,7 +43,7 @@
  async function load(){
   try{
    const data=await request("/api/settings");
-   saved={appearance:{...defaults.appearance,...data.preferences?.appearance},home:{...defaults.home,...data.preferences?.home}};
+   saved={appearance:{...defaults.appearance,...data.preferences?.appearance},home:{...defaults.home,...data.preferences?.home},privacy:{...defaults.privacy,...data.preferences?.privacy}};
    render(saved);applyLocal(saved);setFeedback("Preferências carregadas.");
   }catch(error){setFeedback(error.message,"error");}
   finally{loading=false;updateDirty();}
@@ -61,7 +54,7 @@
   try{
    const preferences=readControls();
    const data=await request("/api/settings",{method:"PUT",body:JSON.stringify({preferences})});
-   saved={appearance:{...defaults.appearance,...data.preferences?.appearance},home:{...defaults.home,...data.preferences?.home}};
+   saved={appearance:{...defaults.appearance,...data.preferences?.appearance},home:{...defaults.home,...data.preferences?.home},privacy:{...defaults.privacy,...data.preferences?.privacy}};
    render(saved);applyLocal(saved);setFeedback("Configurações salvas com sucesso.","success");
   }catch(error){setFeedback(error.message,"error");}
   finally{saving=false;updateDirty();}
@@ -259,6 +252,21 @@
   finally{deleteSubmit.disabled=false;}
  }
 
+
+ let visitorsLoading=false;
+ async function loadProfileVisitors(){
+  if(visitorsLoading)return;visitorsLoading=true;
+  const list=$("profileVisitorsList"),status=$("profileVisitorsStatus");list.replaceChildren();status.textContent="Carregando visitantes...";
+  try{
+   const data=await request("/api/profile/visitors");
+   if(!data.trackingEnabled){status.textContent="O registro de visitantes está desativado.";return;}
+   const visitors=Array.isArray(data.visitors)?data.visitors:[];
+   if(!visitors.length){status.textContent="Nenhum visitante registrado recentemente.";return;}
+   status.textContent=visitors.length+" visitante(s) recente(s).";
+   for(const visitor of visitors){const item=document.createElement("article");item.className="privacy-visitor-card";const link=document.createElement("a");link.href="/profiles?user="+encodeURIComponent(visitor.username);link.textContent=(visitor.display_name||visitor.username)+" (@"+visitor.username+")";const date=document.createElement("time");date.dateTime=visitor.visited_at;date.textContent=new Date(visitor.visited_at).toLocaleString("pt-BR");item.append(link,date);list.append(item);}
+  }catch(error){status.textContent=error.message||"Não foi possível carregar visitantes.";}
+  finally{visitorsLoading=false;}
+ }
  document.querySelectorAll("[data-settings-tab]").forEach(button=>button.addEventListener("click",()=>{
   if(button.disabled)return;
   const target=button.dataset.settingsTab;
@@ -266,6 +274,7 @@
   document.querySelectorAll("[data-settings-panel]").forEach(panel=>{panel.hidden=panel.dataset.settingsPanel!==target;});
   $("settingsActions").hidden=target==="password"||target==="account";
   if(target==="blocked")void loadBlockedUsers();
+  if(target==="privacy")void loadProfileVisitors();
  }));
  document.querySelectorAll("[data-setting]").forEach(input=>input.addEventListener("change",()=>{updateDirty();setFeedback(dirty?"Existem alterações não salvas.":"Todas as alterações estão salvas.");}));
  save.addEventListener("click",saveSettings);
