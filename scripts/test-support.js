@@ -11,7 +11,7 @@ const privacy=fs.readFileSync("public/privacy.html","utf8");
 
 assert.match(page,/<title>Suporte — Anitope Network<\/title>/);
 for(const id of ["supportName","supportEmail","supportSubject","supportMessage","supportWebsite","supportSubmit","supportFeedback"])assert.ok(page.includes('id="'+id+'"'),"Formulário deve conter "+id);
-assert.match(page,/action|id="supportForm"/);
+assert.match(page,/<form class="support-form" id="supportForm">/);
 assert.match(page,/href="\/help\.html"/);
 assert.match(page,/href="\/support\.html" aria-current="page"/);
 assert.match(page,/src="\/support\.js" defer/);
