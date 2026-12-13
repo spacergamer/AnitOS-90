@@ -23,3 +23,12 @@ END $$;
 CREATE INDEX IF NOT EXISTS anitos_users_active_account_idx
   ON anitos_users(id)
   WHERE account_status='active';
+
+-- Preserve moderation audit records when the actor permanently deletes their account.
+ALTER TABLE anitos_moderation_actions
+  ALTER COLUMN actor_id DROP NOT NULL;
+ALTER TABLE anitos_moderation_actions
+  DROP CONSTRAINT IF EXISTS anitos_moderation_actions_actor_id_fkey;
+ALTER TABLE anitos_moderation_actions
+  ADD CONSTRAINT anitos_moderation_actions_actor_id_fkey
+  FOREIGN KEY (actor_id) REFERENCES anitos_users(id) ON DELETE SET NULL;
