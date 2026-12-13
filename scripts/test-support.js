@@ -47,6 +47,8 @@ assert.match(auth,/s.email AS support_email/);
 assert.match(auth,/UPDATE anitos_support_requests SET read_at/);
 assert.match(auth,/DELETE FROM anitos_support_requests WHERE id=/);
 assert.match(mail,/support: "SUPORTE \/ DEV"/);
+assert.match(mail,/message\.message_type === "support" \? "mail-update mail-support-alert" : "mail-update"/,"Support requests must receive a dedicated alert card class");
+assert.match((fs.readFileSync("public/mail.html","utf8")),/\.mail-update\.mail-support-alert[\s\S]*?background:#ff4d4d!important;color:#000!important/,"Support requests must use a high-contrast red card with black text");
 assert.match(mail,/body\.textContent = message\.content/);
 assert.match(mail,/E-mail para resposta:/);
 assert.match(mail,/mailto:/);
