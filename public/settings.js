@@ -11,7 +11,7 @@
  };
  const $=id=>document.getElementById(id);
  const feedback=$("settingsFeedback"),save=$("settingsSave");
- let saved=structuredClone(defaults),dirty=false,loading=true;
+ let saved={appearance:{...defaults.appearance},home:{...defaults.home}},dirty=false,loading=true,saving=false;
  function clone(value){return JSON.parse(JSON.stringify(value));}
  function setFeedback(message,type=""){feedback.textContent=message;feedback.className="settings-feedback"+(type?" "+type:"");}
  function readControls(){
@@ -31,7 +31,7 @@
  }
  function updateDirty(){
   dirty=JSON.stringify(readControls())!==JSON.stringify(saved);
-  save.disabled=loading||!dirty;
+  save.disabled=loading||saving||!dirty;\n  $("settingsReset").disabled=loading||saving;\n  document.querySelectorAll("[data-setting]").forEach(input=>{input.disabled=loading||saving;});
  }
  function applyLocal(value){
   document.body.classList.toggle("anitope-crt-disabled",!value.appearance.crtEnabled);
@@ -53,7 +53,7 @@
  }
  async function saveSettings(){
   if(loading||!dirty)return;
-  save.disabled=true;setFeedback("Salvando preferências...");
+  saving=true;updateDirty();setFeedback("Salvando preferências...");
   try{
    const preferences=readControls();
    const data=await request("/api/settings",{method:"PUT",body:JSON.stringify({preferences})});
