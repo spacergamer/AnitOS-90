@@ -37,6 +37,7 @@ assert.match(campaignPage, /visible\.forEach\(campaign=>list\.append\(campaignCa
 assert.match(campaignPage, /data-filter="owned"/);
 assert.match(campaignPage, /data-filter="played"/);
 assert.match(campaignPage, /function visibleCampaigns\(\)/);
+assert.ok(campaignPage.includes("@media (max-width: 760px) {\n  .profile-sidebar {\n    display: none !important;"), "Campaigns Profile sidebar must be hidden only on mobile");
 assert.doesNotMatch(campaignPage, /campaigns\.slice\(/);
 assert.match(campaignPage, /\/anitopeboard\/\?campaign=/);
 assert.match(campaignPage, /\/room\.html\?campaign=/);
