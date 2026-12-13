@@ -33,6 +33,19 @@ assert.match(auth,/app\.get\("\/api\/settings"/);
 assert.match(auth,/app\.put\("\/api\/settings"/);
 assert.match(migration,/REFERENCES anitos_users\(id\) ON DELETE CASCADE/);
 assert.match(migration,/jsonb_typeof\(preferences\)='object'/);
-console.log("Settings page, preference persistence, shared CRT and home widget integration tests passed.");
+
+assert.ok(html.includes('data-settings-tab="blocked"'),"Blocked settings tab must be enabled");
+assert.ok(html.includes('data-settings-panel="blocked"'),"Blocked settings panel must exist");
+assert.ok(html.includes('id="blockedUsersList"'),"Blocked account list container must exist");
+assert.ok(html.includes('id="blockedRefresh"'),"Blocked account refresh control must exist");
+assert.ok(client.includes('request("/api/friends?view=blocked")'),"Settings must load the authenticated blocked list");
+assert.ok(client.includes('request("/api/blocks/"+encodeURIComponent(username)'),"Settings must use the existing unblock endpoint");
+assert.ok(client.includes("unblock.dataset.unblockUsername=username"),"Each blocked account must have its own unblock action");
+assert.ok(client.includes("displayName.textContent=String(user.display_name||username)"),"Account identity must be rendered as text");
+assert.ok(auth.includes('f.status=\'blocked\' AND f.blocked_by=$1'),"Blocked list must only return accounts blocked by the signed-in user");
+assert.ok(auth.includes('app.delete("/api/blocks/:username"'),"Existing authenticated unblock endpoint must remain available");
+assert.ok(css.includes(".blocked-user-card"),"Blocked account cards must be styled");
+assert.ok(css.includes(".blocked-empty-state"),"Empty blocked list must have a visible state");
+console.log("Settings page, preference persistence, shared CRT, home widget and blocked-account integration tests passed.");
 
 // Keep settings regression coverage in the main npm test chain.
