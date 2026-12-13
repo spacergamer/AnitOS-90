@@ -44,6 +44,12 @@
  .community-post-content{padding:9px 0;overflow-wrap:anywhere;line-height:1.25}
  .community-post-content img{max-width:100%;height:auto}
  .community-post-actions{display:flex;gap:7px;flex-wrap:wrap;padding-top:7px;border-top:1px solid #aaa}
+ .community-post-reactions{display:flex;gap:7px;flex-wrap:wrap;margin:5px 0}
+ .community-post-reaction{display:inline-flex;align-items:center;gap:3px;padding:2px 5px;background:#ddd;border:1px solid #aaa}
+ .community-post-reaction img,.post-reaction-own img{width:20px;height:20px;object-fit:contain}
+ .community-post-reaction-picker{position:absolute;z-index:10020;display:flex;gap:5px;padding:6px;background:#c0c0c0;border:2px outset #fff;box-shadow:2px 2px #555}
+ .community-post-reaction-picker button{display:grid;place-items:center;width:30px;height:30px;padding:2px}
+ .community-post-reaction-picker img{width:24px;height:24px;object-fit:contain}
  .community-post-replies{display:grid;gap:7px;margin-top:8px;padding:8px;background:#e5e5e5}
  .community-post-reply{padding:6px;background:#fff;border:1px solid #aaa}
  .community-post-reply-form{display:flex;gap:6px}
@@ -68,6 +74,15 @@
  function button(label,fn){const b=document.createElement("button");b.type="button";b.className="win-button";b.textContent=label;b.addEventListener("click",fn);return b;}
  function modal(title,content){const backdrop=document.createElement("div");backdrop.className="community-social-modal-backdrop";const window=document.createElement("section");window.className="community-social-modal";window.setAttribute("role","dialog");window.setAttribute("aria-modal","true");const bar=document.createElement("div");bar.className="community-social-title";const heading=document.createElement("strong");heading.textContent=title;const close=button("×",()=>backdrop.remove());bar.append(heading,close);window.append(bar,content);backdrop.append(window);backdrop.addEventListener("click",e=>{if(e.target===backdrop)backdrop.remove();});document.body.append(backdrop);return {backdrop,window};}
  function statusLine(host,message){host.textContent=message;}
+ const COMMUNITY_POST_REACTIONS=["smile","heart","LMAO","wub","cool","cry","shocked","wassat","VERY-ANGRY"];
+ function openCommunityPostReactionPicker(card,trigger,postId){
+  document.querySelectorAll(".community-post-reaction-picker").forEach(node=>node.remove());
+  const picker=document.createElement("div");picker.className="community-post-reaction-picker";
+  COMMUNITY_POST_REACTIONS.forEach(name=>{const option=document.createElement("button");option.type="button";option.title=name;const emoji=makeAnitopeEmoji(name);emoji.alt=name;option.append(emoji);option.addEventListener("click",async()=>{option.disabled=true;try{await api("/api/posts/"+encodeURIComponent(postId)+"/react",{method:"POST",body:JSON.stringify({reaction:name})});picker.remove();await loadPosts();}catch(error){notice(error.message);option.disabled=false;}});picker.append(option);});
+  trigger.parentElement.append(picker);
+  const close=event=>{if(!picker.contains(event.target)&&event.target!==trigger){picker.remove();document.removeEventListener("pointerdown",close);}};
+  setTimeout(()=>document.addEventListener("pointerdown",close),0);
+ }
  async function inviteFriends(){
   const content=document.createElement("div");content.className="community-social-content";const intro=document.createElement("p");intro.textContent="Selecione os amigos que deseja convidar para esta comunidade.";const list=document.createElement("div");list.className="community-social-friends";const feedback=document.createElement("p");feedback.className="community-social-feedback";const actions=document.createElement("div");actions.className="community-social-actions";const send=button("Enviar convites",async()=>{const ids=[...list.querySelectorAll('input[type="checkbox"]:checked')].map(input=>input.value);if(!ids.length){statusLine(feedback,"Selecione pelo menos um amigo.");return;}send.disabled=true;try{const result=await api("/api/communities/"+encodeURIComponent(id)+"/invitations",{method:"POST",body:JSON.stringify({friendIds:ids})});statusLine(feedback,result.sent+" convite(s) enviado(s) pelo Correio.");send.textContent="Enviado";}catch(error){statusLine(feedback,error.message);send.disabled=false;}});const cancel=button("Fechar",()=>backdrop.remove());actions.append(cancel,send);content.append(intro,list,feedback,actions);const {backdrop}=modal("convidar amigos",content);
   try{const result=await api("/api/communities/"+encodeURIComponent(id)+"/friends");if(!result.friends?.length){statusLine(feedback,"Você ainda não tem amigos disponíveis para convidar.");return;}result.friends.forEach(friend=>{const label=document.createElement("label");label.className="community-social-friend";const check=document.createElement("input");check.type="checkbox";check.value=friend.id;const image=document.createElement("img");image.src=friend.profile_photo_url||fallback;image.alt="";const name=document.createElement("span");name.textContent=friend.display_name+" (@"+friend.username+")";label.append(check,image,name);list.append(label);});}catch(error){statusLine(feedback,error.message);}
@@ -117,9 +132,15 @@
   if(post.subject){const subject=document.createElement("h3");subject.className="community-post-subject";subject.textContent=post.subject;card.append(head,subject);}else card.append(head);
   const body=document.createElement("div");body.className="community-post-content";body.innerHTML=post.poll?"":post.content||"";if(post.poll)body.hidden=true;card.append(body);
   if(post.poll){const pollCard=renderCommunityPoll(post.poll,post.community_id);if(pollCard)card.append(pollCard);}
+  const reactionBar=document.createElement("div");reactionBar.className="community-post-reactions";
+  (post.reaction_summary||[]).forEach(item=>{const entry=document.createElement("span");entry.className="community-post-reaction";const emoji=makeAnitopeEmoji(item.reaction);emoji.alt=item.reaction;const count=document.createElement("span");count.textContent=String(item.count);entry.append(emoji,count);reactionBar.append(entry);});
+  if(reactionBar.childElementCount)card.append(reactionBar);
   const actions=document.createElement("div");actions.className="community-post-actions";
-  const like=button("Curtir",async()=>{like.disabled=true;try{await api("/api/posts/"+encodeURIComponent(post.id)+"/react",{method:"POST",body:JSON.stringify({reaction:"heart"})});like.textContent="Curtido";}catch(error){notice(error.message);}finally{like.disabled=false;}});
-  const replies=button("Respostas ("+(post.reply_count||0)+")",()=>toggleReplies(card,post));actions.append(like,replies);
+  const reply=button("Responder",()=>toggleReplies(card,post));actions.append(reply);
+  const ownReaction=button("",async()=>{if(!post.user_reaction)return;ownReaction.disabled=true;try{await api("/api/posts/"+encodeURIComponent(post.id)+"/react",{method:"POST",body:JSON.stringify({reaction:post.user_reaction})});await loadPosts();}catch(error){notice(error.message);ownReaction.disabled=false;}});
+  ownReaction.className="post-reaction-own";ownReaction.title="Remover sua reação";ownReaction.hidden=!post.user_reaction;
+  if(post.user_reaction){const emoji=makeAnitopeEmoji(post.user_reaction);emoji.alt=post.user_reaction;ownReaction.append(emoji);}
+  const react=button("Reagir",()=>openCommunityPostReactionPicker(card,react,post.id));actions.append(ownReaction,react);
   if(post.user_id===window.communityCurrentUserId){
    if(!post.poll)actions.append(button("Editar",()=>openPostEditor(post)));
    actions.append(button("Excluir",async()=>{if(!confirm("Excluir esta publicação?"))return;try{await api("/api/posts/"+encodeURIComponent(post.id),{method:"DELETE"});await loadPosts();}catch(error){notice(error.message);}}));
