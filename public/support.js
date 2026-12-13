@@ -8,11 +8,11 @@
     event.preventDefault();
     if(!form.reportValidity())return;
     const payload={
-      name:form.elements.name.value,
-      email:form.elements.email.value,
-      subject:form.elements.subject.value,
-      message:form.elements.message.value,
-      website:form.elements.website.value
+      name:form.elements.namedItem("name").value,
+      email:form.elements.namedItem("email").value,
+      subject:form.elements.namedItem("subject").value,
+      message:form.elements.namedItem("message").value,
+      website:form.elements.namedItem("website").value
     };
     submit.disabled=true;
     feedback.className="support-feedback";
