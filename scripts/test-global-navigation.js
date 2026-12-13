@@ -83,7 +83,7 @@ for (const page of mobilePages) {
   assert.match(html, /@media\\(max-width:760px\\)[\\s\\S]*?\\.mobile-header-actions\\{display:flex/, page + " must activate the compact mobile header");
   assert.match(html, /@media\\(max-width:760px\\)[\\s\\S]*?\\.site-nav\\{display:none/, page + " must hide desktop navigation on mobile");
   assert.match(html, /@media\\(max-width:760px\\)[\\s\\S]*?\\.mobile-app-nav\\{display:grid/, page + " must activate the mobile app dock");
-  assert.ok(/html::before\\{z-index:2147483647|body::before\\{z-index:10040|body:before,body:after\\{[^}]*z-index:10030/.test(html), page + " CRT overlay must render above the mobile header");
+  assert.ok(/html::before\\{z-index:2147483647|body::before\\{z-index:10040|body:before\\{z-index:10040|body:before,body:after\\{[^}]*z-index:10030/.test(html), page + " CRT overlay must render above the mobile header");
   assert.ok(!html.includes(".mobile-app-nav::after{"), page + " mobile dock must not create a competing local CRT layer");
   const campaignsLink = mobileNav.split('<a href="/campaigns"')[1]?.split("</a>")[0] || "";
   assert.equal((campaignsLink.match(/<circle/g) || []).length, 5, page + " campaigns must use a five-pip dice icon");
