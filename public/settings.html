@@ -57,7 +57,7 @@
         <button class="settings-tab" type="button" data-settings-tab="home" aria-selected="false">Início</button>
         <button class="settings-tab" type="button" data-settings-tab="blocked" aria-selected="false">Bloqueados</button>
         <button class="settings-tab" type="button" data-settings-tab="password" aria-selected="false">Senha</button>
-        <button class="settings-tab future" type="button" disabled aria-disabled="true" title="Disponível em uma próxima etapa">Conta <small>Etapa futura</small></button>
+        <button class="settings-tab" type="button" data-settings-tab="account" aria-selected="false">Conta</button>
         <button class="settings-tab future" type="button" disabled aria-disabled="true" title="Disponível em uma próxima etapa">Privacidade <small>Etapa futura</small></button>
       </div>
     </nav>
@@ -135,6 +135,32 @@
             <p id="passwordChangeStatus" class="password-change-status" role="status" aria-live="polite"></p>
             <div class="password-change-actions"><button type="submit" class="win-button primary" id="passwordChangeSubmit">Alterar senha</button></div>
           </form>
+        </div>
+      </section>
+
+      <section class="settings-panel" data-settings-panel="account" hidden>
+        <div class="orkut-box-title">Conta</div>
+        <div class="orkut-box-content account-settings-content">
+          <section class="account-action-section">
+            <h2>Desativar conta</h2>
+            <p class="settings-description">A desativação é temporária. Seu perfil deixa de aparecer nas áreas públicas e suas sessões são encerradas. Suas informações permanecem guardadas. Para reativar, basta entrar novamente com seu nome de usuário e senha válidos.</p>
+            <form id="accountDeactivateForm" class="account-action-form" autocomplete="on">
+              <label class="password-field" for="deactivateAccountPassword"><span>Senha atual</span><input id="deactivateAccountPassword" name="currentPassword" type="password" autocomplete="current-password" minlength="8" maxlength="200" required></label>
+              <p id="accountDeactivateStatus" class="account-action-status" role="status" aria-live="polite"></p>
+              <button type="submit" class="win-button secondary" id="accountDeactivateSubmit">Desativar minha conta</button>
+            </form>
+          </section>
+          <section class="account-action-section account-delete-section">
+            <h2>Excluir conta permanentemente</h2>
+            <p class="settings-description">Esta ação é irreversível. A conta, as credenciais, as configurações, o Account Vault e os dados pessoais vinculados serão removidos. Conversas diretas E2EE que envolvam sua conta e mensagens que você enviou na Sala Global ou em grupos serão removidas. Mensagens recebidas no Correio serão apagadas; mensagens que você enviou podem permanecer na caixa dos destinatários, mas sem vínculo com sua conta. Publicações, respostas, reações e contribuições associadas à sua conta também serão removidas.</p>
+            <p class="settings-description"><strong>Espaços compartilhados:</strong> se você for proprietário de campanhas, comunidades ou grupos com membros ativos, a propriedade será transferida. Nas comunidades, moderadores ativos têm prioridade; nos demais espaços, assume o membro ativo elegível mais antigo. Espaços sem outro membro ativo serão excluídos. Conteúdos criados por sua conta serão removidos conforme as relações do banco.</p>
+            <form id="accountDeleteForm" class="account-action-form" autocomplete="off">
+              <label class="password-field" for="deleteAccountPassword"><span>Senha atual</span><input id="deleteAccountPassword" name="currentPassword" type="password" autocomplete="current-password" minlength="8" maxlength="200" required></label>
+              <label class="password-field" for="deleteAccountUsername"><span>Digite exatamente seu nome de usuário</span><input id="deleteAccountUsername" name="confirmUsername" type="text" autocomplete="off" minlength="2" maxlength="32" autocapitalize="none" spellcheck="false" required></label>
+              <p id="accountDeleteStatus" class="account-action-status" role="status" aria-live="polite"></p>
+              <button type="submit" class="win-button danger" id="accountDeleteSubmit">Excluir conta permanentemente</button>
+            </form>
+          </section>
         </div>
       </section>
       <div class="settings-actions" id="settingsActions">

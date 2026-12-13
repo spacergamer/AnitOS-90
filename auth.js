@@ -341,6 +341,8 @@ async function initializeAuthSchema(db) {
     WHERE source_key IS NOT NULL AND source_chapter_id IS NOT NULL`);
   await db.query("ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS recovery_code_expires_at timestamptz");
   await db.query("ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS moderation_status text NOT NULL DEFAULT 'active'");
+  await db.query("ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS account_status text NOT NULL DEFAULT 'active'");
+  await db.query("ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS deactivated_at timestamptz");
   await db.query("ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS suspended_until timestamptz");
   await db.query("ALTER TABLE anitos_users ADD COLUMN IF NOT EXISTS moderation_reason text");
   await db.query(`CREATE TABLE IF NOT EXISTS anitos_reports(
@@ -587,13 +589,14 @@ function registerAuthRoutes(app, express, db) {
       const token = readCookie(req, COOKIE);
       if (!/^[a-f0-9]{64}$/.test(token)) return sendError(res, 401, "Faça login para continuar.");
       const result = await db.query(
-        `SELECT u.id,u.display_name,u.employee_name,u.profile_photo_url,u.profile_banner_url,u.bio,u.profile_fields,u.profile_details,u.motivation,u.profile_complete,u.username,u.public_code,u.recovery_salt,u.recovery_hash,u.recovery_code_salt,u.recovery_code_hash,u.role,u.is_premium,u.is_dev,u.moderation_status,u.suspended_until,u.moderation_reason,u.created_at
+        `SELECT u.id,u.display_name,u.employee_name,u.profile_photo_url,u.profile_banner_url,u.bio,u.profile_fields,u.profile_details,u.motivation,u.profile_complete,u.username,u.public_code,u.recovery_salt,u.recovery_hash,u.recovery_code_salt,u.recovery_code_hash,u.role,u.is_premium,u.is_dev,u.moderation_status,u.account_status,u.suspended_until,u.moderation_reason,u.created_at
          FROM anitos_sessions s JOIN anitos_users u ON u.id=s.user_id
          WHERE s.token_hash=$1 AND s.expires_at>now()`,
         [tokenHash(token)]
       );
       if (!result.rows[0]) return sendError(res, 401, "Sua sessão expirou. Entre novamente.");
       const account=result.rows[0];
+      if(account.account_status==="deactivated")return sendError(res,403,"Esta conta está desativada. Entre novamente para reativá-la.");
       const moderationAccess=["/api/auth/me","/api/moderation/notices","/api/moderation/notices/pending"];
       const isDismissRoute=req.method==="POST"&&req.path.startsWith("/api/moderation/notices/")&&req.path.endsWith("/dismiss")&&req.path.split("/").length===6;
       const isModerationRead=moderationAccess.includes(req.path)||isDismissRoute;
@@ -667,12 +670,16 @@ function registerAuthRoutes(app, express, db) {
       const password=typeof req.body?.password==="string"?req.body.password:"";
       if(!username||!password){auditSecurity(req,"auth.login","failure",{identity:username,reason:"invalid_input"});return sendError(res,400,"Informe seu nome de usuário e senha.");}
       if(!/^[a-z0-9_.-]{2,32}$/.test(username)){auditSecurity(req,"auth.login","failure",{identity:username,reason:"invalid_input"});return sendError(res,400,"Informe um nome de usuário válido.");}
-      const result=await db.query("SELECT id,display_name,employee_name,profile_photo_url,profile_banner_url,bio,profile_fields,profile_details,motivation,profile_complete,role,is_premium,is_dev,username,moderation_status,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash,password_salt,password_hash FROM anitos_users WHERE lower(username)=$1",[username]);
+      const result=await db.query("SELECT id,display_name,employee_name,profile_photo_url,profile_banner_url,bio,profile_fields,profile_details,motivation,profile_complete,role,is_premium,is_dev,username,moderation_status,account_status,recovery_salt,recovery_hash,recovery_code_salt,recovery_code_hash,password_salt,password_hash FROM anitos_users WHERE lower(username)=$1",[username]);
       const user=result.rows[0];
       if(!user){auditSecurity(req,"auth.login","failure",{identity:username,reason:"invalid_credentials"});return sendError(res,401,"Nome de usuário ou senha incorretos.");}
       const candidate=await scrypt(password,user.password_salt,64),expected=Buffer.from(user.password_hash,"hex");
       if(candidate.length!==expected.length||!crypto.timingSafeEqual(candidate,expected)){auditSecurity(req,"auth.login","failure",{identity:username,userId:user.id,reason:"invalid_credentials"});return sendError(res,401,"Nome de usuário ou senha incorretos.");}
       if(user.moderation_status==="banned"){auditSecurity(req,"auth.login","blocked",{identity:username,userId:user.id,reason:"banned_account"});return sendError(res,403,"Esta conta foi banida pela equipe de moderação.");}
+      if(user.account_status==="deactivated"){
+        await db.query("UPDATE anitos_users SET account_status='active',deactivated_at=NULL WHERE id=$1 AND account_status='deactivated'",[user.id]);
+        auditSecurity(req,"auth.account_reactivated","success",{identity:username,userId:user.id,reason:"valid_login"});
+      }
       await createSession(user.id,res);
       try {
         await db.query("INSERT INTO anitos_private_messages(id,recipient_id,sender_id,title,content,message_type) VALUES($1,$2,NULL,$3,$4,'system')", [
@@ -919,7 +926,7 @@ function registerAuthRoutes(app, express, db) {
     const allowedReasons=["Ofensivo ou discurso de ódio","Assédio ou ameaça","Spam ou propaganda","Nudez ou conteúdo sexual","Violência","Outro motivo"];
     if(!/^[a-z0-9_.-]{2,32}$/.test(username)||!allowedReasons.includes(reason))return sendError(res,400,"Informe uma conta e um motivo válido para a denúncia.");
     try{
-      const target=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) LIMIT 1",[username]);
+      const target=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND account_status='active' LIMIT 1",[username]);
       if(!target.rows[0])return sendError(res,404,"Conta não encontrada.");
       if(target.rows[0].id===req.user.id)return sendError(res,400,"Você não pode denunciar sua própria conta.");
       const recent=await db.query("SELECT id FROM anitos_reports WHERE reporter_id=$1 AND target_id=$2 AND created_at>now()-interval '24 hours' LIMIT 1",[req.user.id,target.rows[0].id]);
@@ -1187,7 +1194,7 @@ function registerAuthRoutes(app, express, db) {
     if(!/^[a-z0-9_.-]{2,32}$/.test(username)||!title||!content)return sendError(res,400,"Informe destinatário, título e conteúdo válidos.");
     if(Array.from(getPostVisibleText(content)).length>12000)return sendError(res,400,"A mensagem deve ter no máximo 12.000 caracteres.");
     try {
-      const recipient=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) LIMIT 1",[username]);
+      const recipient=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND account_status='active' LIMIT 1",[username]);
       if(!recipient.rows[0])return sendError(res,404,"Destinatário não encontrado.");
       const id=crypto.randomUUID();
       const result=await db.query(`INSERT INTO anitos_private_messages(id,recipient_id,sender_id,title,content,message_type)
@@ -1355,18 +1362,96 @@ function registerAuthRoutes(app, express, db) {
     }
   });
 
-  app.post("/api/auth/delete-account", databaseRequired, requireAuth, limitAuthAttempts(db), async (req, res) => {
-    try {
-      // A confirmação atual é feita na interface; verificação por senha poderá ser adicionada futuramente.
-      // Cascading foreign keys remove the user's sessions and owned account data.
-      await db.query("DELETE FROM anitos_users WHERE id=$1", [req.user.id]);
+
+  app.post("/api/auth/deactivate-account",databaseRequired,requireAuth,limitAuthAttempts(db,{ipLimit:3,userLimit:3,windowMs:60*60*1000}),async(req,res)=>{
+    const password=typeof req.body?.currentPassword==="string"?req.body.currentPassword:"";
+    if(!hasOnlyKeys(req.body,["currentPassword"])||password.length<8||password.length>200)return sendError(res,400,"Informe sua senha atual para desativar a conta.");
+    if(!await consumeRateLimit(db,"auth:deactivate:"+req.user.id,3,60*60_000))return sendError(res,429,"Muitas tentativas de desativação. Aguarde antes de tentar novamente.");
+    const client=await db.connect();
+    try{
+      await client.query("BEGIN");
+      const found=await client.query("SELECT username,password_salt,password_hash,account_status FROM anitos_users WHERE id=$1 FOR UPDATE",[req.user.id]);
+      const account=found.rows[0];
+      if(!account){await client.query("ROLLBACK");return sendError(res,404,"Conta não encontrada.");}
+      const candidate=await scrypt(password,account.password_salt,64),expected=Buffer.from(account.password_hash,"hex");
+      if(candidate.length!==expected.length||!crypto.timingSafeEqual(candidate,expected)){await client.query("ROLLBACK");auditSecurity(req,"auth.account_deactivate","failure",{identity:account.username,userId:req.user.id,reason:"invalid_current_password"});return sendError(res,403,"A senha atual está incorreta.");}
+      if(account.account_status==="deactivated"){await client.query("ROLLBACK");return sendError(res,409,"Esta conta já está desativada.");}
+      await client.query("UPDATE anitos_users SET account_status='deactivated',deactivated_at=now() WHERE id=$1",[req.user.id]);
+      await client.query("DELETE FROM anitos_sessions WHERE user_id=$1",[req.user.id]);
+      await client.query("COMMIT");
+      auditSecurity(req,"auth.account_deactivate","success",{identity:account.username,userId:req.user.id,dataPreserved:true});
+      const io=req.app?.get("io");
+      if(io?.sockets?.sockets)for(const socket of io.sockets.sockets.values())if(socket.data?.userId===req.user.id)socket.disconnect(true);
       clearSessionCookie(res);
-      return res.json({ok:true});
-    } catch (err) {
-      console.error("[auth] Falha ao excluir conta:", err.message);
-      return sendError(res, 500, "Não foi possível excluir a conta. Nenhuma confirmação de exclusão foi emitida.");
-    }
+      return res.json({deactivated:true,reactivation:"login"});
+    }catch(err){
+      await client.query("ROLLBACK");
+      console.error("[auth] Falha ao desativar conta:",err.message);
+      return sendError(res,500,"Não foi possível desativar a conta. Nenhuma alteração foi confirmada.");
+    }finally{client.release();}
   });
+
+  app.post("/api/auth/delete-account",databaseRequired,requireAuth,limitAuthAttempts(db,{ipLimit:3,userLimit:3,windowMs:60*60*1000}),async(req,res)=>{
+    const currentPassword=typeof req.body?.currentPassword==="string"?req.body.currentPassword:"";
+    const confirmUsername=typeof req.body?.confirmUsername==="string"?req.body.confirmUsername:"";
+    if(!hasOnlyKeys(req.body,["currentPassword","confirmUsername"])||currentPassword.length<8||currentPassword.length>200||confirmUsername.length<2||confirmUsername.length>32)return sendError(res,400,"Informe sua senha atual e digite seu nome de usuário para confirmar a exclusão.");
+    if(!await consumeRateLimit(db,"auth:delete-account:"+req.user.id,3,60*60_000))return sendError(res,429,"Muitas tentativas de exclusão. Aguarde antes de tentar novamente.");
+    const client=await db.connect();
+    let transfers={campaigns:0,communities:0,groups:0};
+    try{
+      await client.query("BEGIN");
+      const found=await client.query("SELECT username,password_salt,password_hash FROM anitos_users WHERE id=$1 FOR UPDATE",[req.user.id]);
+      const account=found.rows[0];
+      if(!account){await client.query("ROLLBACK");return sendError(res,404,"Conta não encontrada.");}
+      if(confirmUsername!==account.username){await client.query("ROLLBACK");return sendError(res,400,"O nome de usuário digitado não corresponde exatamente à sua conta.");}
+      const candidate=await scrypt(currentPassword,account.password_salt,64),expected=Buffer.from(account.password_hash,"hex");
+      if(candidate.length!==expected.length||!crypto.timingSafeEqual(candidate,expected)){await client.query("ROLLBACK");auditSecurity(req,"auth.account_delete","failure",{identity:account.username,userId:req.user.id,reason:"invalid_current_password"});return sendError(res,403,"A senha atual está incorreta.");}
+
+      const campaigns=await client.query("SELECT id FROM anitos_campaigns WHERE owner_id=$1 FOR UPDATE",[req.user.id]);
+      for(const campaign of campaigns.rows){
+        const next=await client.query("SELECT m.user_id FROM anitos_campaign_members m JOIN anitos_users u ON u.id=m.user_id WHERE m.campaign_id=$1 AND m.user_id<>$2 AND u.account_status='active' AND u.moderation_status='active' ORDER BY m.joined_at,m.user_id LIMIT 1",[campaign.id,req.user.id]);
+        if(next.rows[0]){
+          await client.query("UPDATE anitos_campaigns SET owner_id=$2,updated_at=now() WHERE id=$1",[campaign.id,next.rows[0].user_id]);
+          await client.query("UPDATE anitos_characters SET owner_id=$2 WHERE campaign_id=$1 AND owner_id=$3",[campaign.id,next.rows[0].user_id,req.user.id]);
+          transfers.campaigns++;
+        }
+      }
+
+      const communities=await client.query("SELECT id FROM anitos_communities WHERE owner_id=$1 FOR UPDATE",[req.user.id]);
+      for(const community of communities.rows){
+        const next=await client.query("SELECT m.user_id FROM anitos_community_members m JOIN anitos_users u ON u.id=m.user_id WHERE m.community_id=$1 AND m.user_id<>$2 AND u.account_status='active' AND u.moderation_status='active' ORDER BY CASE m.role WHEN 'moderator' THEN 0 ELSE 1 END,m.joined_at,m.user_id LIMIT 1",[community.id,req.user.id]);
+        if(next.rows[0]){
+          await client.query("UPDATE anitos_communities SET owner_id=$2,updated_at=now() WHERE id=$1",[community.id,next.rows[0].user_id]);
+          await client.query("UPDATE anitos_community_members SET role='owner' WHERE community_id=$1 AND user_id=$2",[community.id,next.rows[0].user_id]);
+          transfers.communities++;
+        }
+      }
+
+      const groups=await client.query("SELECT id FROM anitos_chat_groups WHERE owner_id=$1 FOR UPDATE",[req.user.id]);
+      for(const group of groups.rows){
+        const next=await client.query("SELECT m.user_id FROM anitos_chat_group_members m JOIN anitos_users u ON u.id=m.user_id WHERE m.group_id=$1 AND m.user_id<>$2 AND u.account_status='active' AND u.moderation_status='active' ORDER BY m.joined_at,m.user_id LIMIT 1",[group.id,req.user.id]);
+        if(next.rows[0]){
+          await client.query("UPDATE anitos_chat_groups SET owner_id=$2,updated_at=now() WHERE id=$1",[group.id,next.rows[0].user_id]);
+          await client.query("UPDATE anitos_chat_group_members SET role='owner' WHERE group_id=$1 AND user_id=$2",[group.id,next.rows[0].user_id]);
+          transfers.groups++;
+        }
+      }
+
+      await client.query("DELETE FROM anitos_chat_device_pairings WHERE user_id=$1",[req.user.id]);
+      await client.query("DELETE FROM anitos_users WHERE id=$1",[req.user.id]);
+      await client.query("COMMIT");
+      auditSecurity(req,"auth.account_delete","success",{identity:account.username,userId:req.user.id,ownershipTransfers:transfers});
+      const io=req.app?.get("io");
+      if(io?.sockets?.sockets)for(const socket of io.sockets.sockets.values())if(socket.data?.userId===req.user.id)socket.disconnect(true);
+      clearSessionCookie(res);
+      return res.json({deleted:true,ownershipTransfers:transfers});
+    }catch(err){
+      await client.query("ROLLBACK");
+      console.error("[auth] Falha ao excluir conta:",err.message);
+      return sendError(res,500,"Não foi possível excluir a conta. Nenhuma alteração foi confirmada.");
+    }finally{client.release();}
+  });
+
 
   app.post("/api/auth/logout", databaseRequired, async (req, res) => {
     try {
@@ -1384,7 +1469,7 @@ function registerAuthRoutes(app, express, db) {
 
   // Relacionamentos sociais persistidos no Supabase.
   async function findSocialUser(username) {
-    const result=await db.query("SELECT id,username,display_name,employee_name,profile_photo_url FROM anitos_users WHERE lower(username)=lower($1) AND moderation_status<>'banned' LIMIT 1",[String(username||"").slice(0,32)]);
+    const result=await db.query("SELECT id,username,display_name,employee_name,profile_photo_url FROM anitos_users WHERE lower(username)=lower($1) AND account_status='active' AND moderation_status<>'banned' LIMIT 1",[String(username||"").slice(0,32)]);
     return result.rows[0]||null;
   }
   function orderedPair(a,b){return a<b?[a,b]:[b,a];}
@@ -1464,7 +1549,7 @@ function registerAuthRoutes(app, express, db) {
       const result=await db.query(
         "SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,u.profile_details,f.status,f.previous_status,f.blocked_by,f.created_at "+
         "FROM friendships f JOIN anitos_users u ON u.id=CASE WHEN f.user_id_1=$1 THEN f.user_id_2 ELSE f.user_id_1 END "+
-        "WHERE (f.user_id_1=$1 OR f.user_id_2=$1) AND "+condition+" ORDER BY f.updated_at DESC LIMIT 300",
+        "WHERE (f.user_id_1=$1 OR f.user_id_2=$1) AND u.account_status='active' AND "+condition+" ORDER BY f.updated_at DESC LIMIT 300",
         [req.user.id]
       );
       res.json({users:result.rows,view});
@@ -2139,7 +2224,7 @@ function registerAuthRoutes(app, express, db) {
         "SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,k.public_jwk,k.signing_jwk,k.fingerprint,(coalesce(p.last_seen>now()-interval '45 seconds',false) AND coalesce(p.presence_status,'available')<>'invisible') AS online,coalesce(p.presence_status,'available') AS presence "+
         "FROM friendships f JOIN anitos_users u ON u.id=CASE WHEN f.user_id_1=$1 THEN f.user_id_2 ELSE f.user_id_1 END "+
         "LEFT JOIN anitos_chat_keys k ON k.user_id=u.id LEFT JOIN anitos_chat_presence p ON p.user_id=u.id "+
-        "WHERE (f.user_id_1=$1 OR f.user_id_2=$1) AND f.status='accepted' "+
+        "WHERE (f.user_id_1=$1 OR f.user_id_2=$1) AND f.status='accepted' AND u.account_status='active' "+
         "ORDER BY online DESC,display_name ASC LIMIT 300",[req.user.id]
       );
       return res.json({contacts:result.rows,presence:ownPresence.rows[0]?.presence_status||"available"});
@@ -2223,7 +2308,7 @@ function registerAuthRoutes(app, express, db) {
         "SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,"+
         "(coalesce(p.last_seen>now()-interval '45 seconds',false) AND coalesce(p.presence_status,'available')<>'invisible') AS online,coalesce(p.presence_status,'available') AS presence "+
         "FROM anitos_users u LEFT JOIN anitos_chat_presence p ON p.user_id=u.id "+
-        "WHERE u.moderation_status='active' ORDER BY online DESC,display_name ASC LIMIT 500"
+        "WHERE u.account_status='active' AND u.moderation_status='active' ORDER BY online DESC,display_name ASC LIMIT 500"
       );
       const messages=await db.query(
         "SELECT id,sender_id,content,style,created_at FROM (SELECT id,sender_id,content,style,created_at FROM anitos_chat_global_messages ORDER BY created_at DESC LIMIT 200) recent ORDER BY created_at ASC"
@@ -2300,7 +2385,7 @@ function registerAuthRoutes(app, express, db) {
         "(coalesce(p.last_seen>now()-interval '45 seconds',false) AND coalesce(p.presence_status,'available')<>'invisible') AS online,coalesce(p.presence_status,'available') AS presence,m.role "+
         "FROM anitos_chat_group_members m JOIN anitos_users u ON u.id=m.user_id "+
         "LEFT JOIN anitos_chat_keys k ON k.user_id=u.id LEFT JOIN anitos_chat_presence p ON p.user_id=u.id "+
-        "WHERE m.group_id=$1 ORDER BY (m.role='owner') DESC,display_name ASC",[req.params.id]
+        "WHERE m.group_id=$1 AND u.account_status='active' ORDER BY (m.role='owner') DESC,display_name ASC",[req.params.id]
       );
       return res.json({group:group.rows[0],members:members.rows});
     }catch(err){console.error("[chat] Falha ao abrir grupo:",err.message);return sendError(res,500,"Não foi possível abrir o grupo.");}
@@ -2576,7 +2661,7 @@ function registerAuthRoutes(app, express, db) {
         "u.username,u.profile_photo_url,(SELECT count(*)::int FROM anitos_post_replies r WHERE r.post_id=p.id) AS reply_count,"+
         "(SELECT count(*)::int FROM anitos_post_reactions x WHERE x.post_id=p.id) AS reaction_count "+
         "FROM anitos_posts p JOIN anitos_users u ON u.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id "+
-        "WHERE p.user_id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members cm WHERE cm.community_id=c.id AND cm.user_id=$2)) AND (u.moderation_status='active' OR (u.moderation_status='suspended' AND u.suspended_until IS NOT NULL AND u.suspended_until<=now())) ORDER BY p.created_at DESC LIMIT 100",
+        "WHERE p.user_id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members cm WHERE cm.community_id=c.id AND cm.user_id=$2)) AND u.account_status='active' AND (u.moderation_status='active' OR (u.moderation_status='suspended' AND u.suspended_until IS NOT NULL AND u.suspended_until<=now())) ORDER BY p.created_at DESC LIMIT 100",
         [target.id,req.user.id]
       );
       res.json({posts:result.rows.map(post=>({...post,content:sanitizeProfileBiography(post.content)}))});
@@ -2615,7 +2700,7 @@ function registerAuthRoutes(app, express, db) {
          LEFT JOIN anitos_communities c ON c.id=p.community_id
          LEFT JOIN anitos_community_polls cp ON cp.post_id=p.id
          WHERE ${postFilter}
-           AND (u.moderation_status='active' OR (u.moderation_status='suspended' AND u.suspended_until IS NOT NULL AND u.suspended_until<=now()))
+           AND u.account_status='active' AND (u.moderation_status='active' OR (u.moderation_status='suspended' AND u.suspended_until IS NOT NULL AND u.suspended_until<=now()))
            AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$1 AND f.user_id_2=p.user_id) OR (f.user_id_2=$1 AND f.user_id_1=p.user_id)))
          ORDER BY p.created_at DESC ${req.query.scope === "own" ? "" : "LIMIT 40"}`,params
       );
@@ -2726,7 +2811,7 @@ function registerAuthRoutes(app, express, db) {
 
   app.get("/api/posts/:id/replies", requireAuth, async (req,res) => {
     try{
-      const visible=await db.query("SELECT p.id FROM anitos_posts p JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now())) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$2 AND f.user_id_2=p.user_id) OR (f.user_id_2=$2 AND f.user_id_1=p.user_id)))",[req.params.id,req.user.id]);
+      const visible=await db.query("SELECT p.id FROM anitos_posts p JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AND author.account_status='active' AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now())) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$2 AND f.user_id_2=p.user_id) OR (f.user_id_2=$2 AND f.user_id_1=p.user_id)))",[req.params.id,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Postagem não encontrada.");
       const result=await db.query(`SELECT r.id,r.content,r.created_at,r.user_id,r.parent_reply_id,
         coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,u.username,u.profile_photo_url,
@@ -2736,7 +2821,7 @@ function registerAuthRoutes(app, express, db) {
         ) summary),'{}'::jsonb) AS reaction_summary,
         (SELECT x.reaction FROM anitos_reply_reactions x WHERE x.reply_id=r.id AND x.user_id=$2) AS user_reaction
         FROM anitos_post_replies r JOIN anitos_users u ON u.id=r.user_id
-        WHERE r.post_id=$1 AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$2 AND f.user_id_2=r.user_id) OR (f.user_id_2=$2 AND f.user_id_1=r.user_id))) ORDER BY r.created_at ASC LIMIT 300`,[req.params.id,req.user.id]);
+        WHERE r.post_id=$1 AND u.account_status='active' AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$2 AND f.user_id_2=r.user_id) OR (f.user_id_2=$2 AND f.user_id_1=r.user_id))) ORDER BY r.created_at ASC LIMIT 300`,[req.params.id,req.user.id]);
       res.json({replies:result.rows});
     }catch(err){console.error("[posts] Falha ao listar respostas:",err.message);sendError(res,500,"Não foi possível carregar as respostas.");}
   });
@@ -2747,7 +2832,7 @@ function registerAuthRoutes(app, express, db) {
     if(!content)return sendError(res,400,"Escreva uma resposta.");
     if(content.length>1000)return sendError(res,400,"A resposta deve ter no máximo 1.000 caracteres.");
     try{
-      const visible=await db.query("SELECT p.id FROM anitos_posts p JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now())) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$2 AND f.user_id_2=p.user_id) OR (f.user_id_2=$2 AND f.user_id_1=p.user_id)))",[req.params.id,req.user.id]);
+      const visible=await db.query("SELECT p.id FROM anitos_posts p JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AND author.account_status='active' AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now())) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$2 AND f.user_id_2=p.user_id) OR (f.user_id_2=$2 AND f.user_id_1=p.user_id)))",[req.params.id,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Postagem não encontrada.");
       if(parentReplyId){const parent=await db.query("SELECT r.id FROM anitos_post_replies r WHERE r.id=$1 AND r.post_id=$2 AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$3 AND f.user_id_2=r.user_id) OR (f.user_id_2=$3 AND f.user_id_1=r.user_id)))",[parentReplyId,req.params.id,req.user.id]);if(!parent.rows[0])return sendError(res,400,"Resposta original não encontrada ou indisponível.");}
       const id=crypto.randomUUID();
@@ -2761,7 +2846,7 @@ function registerAuthRoutes(app, express, db) {
     const reaction=typeof req.body?.reaction==="string"?req.body.reaction:"smile";
     if(!allowed.includes(reaction))return sendError(res,400,"Reação inválida.");
     try{
-      const visible=await db.query("SELECT r.id FROM anitos_post_replies r JOIN anitos_posts p ON p.id=r.post_id JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE r.id=$1 AND p.id=$2 AND (p.visibility='public' OR p.user_id=$3) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$3 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$3)) AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now())) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$3 AND f.user_id_2=p.user_id) OR (f.user_id_2=$3 AND f.user_id_1=p.user_id) OR (f.user_id_1=$3 AND f.user_id_2=r.user_id) OR (f.user_id_2=$3 AND f.user_id_1=r.user_id)))",[req.params.replyId,req.params.postId,req.user.id]);
+      const visible=await db.query("SELECT r.id FROM anitos_post_replies r JOIN anitos_posts p ON p.id=r.post_id JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE r.id=$1 AND p.id=$2 AND (p.visibility='public' OR p.user_id=$3) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$3 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$3)) AND author.account_status='active' AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now())) AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.status='blocked' AND ((f.user_id_1=$3 AND f.user_id_2=p.user_id) OR (f.user_id_2=$3 AND f.user_id_1=p.user_id) OR (f.user_id_1=$3 AND f.user_id_2=r.user_id) OR (f.user_id_2=$3 AND f.user_id_1=r.user_id)))",[req.params.replyId,req.params.postId,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Resposta não encontrada.");
       const existing=await db.query("SELECT reaction FROM anitos_reply_reactions WHERE reply_id=$1 AND user_id=$2",[req.params.replyId,req.user.id]);
       if(existing.rows[0]?.reaction===reaction)await db.query("DELETE FROM anitos_reply_reactions WHERE reply_id=$1 AND user_id=$2",[req.params.replyId,req.user.id]);
@@ -2775,7 +2860,7 @@ function registerAuthRoutes(app, express, db) {
   app.get("/api/public-profile/:username",requireAuth,async(req,res)=>{
     try{
       const result=await db.query(`SELECT id,display_name,employee_name,username,profile_photo_url,profile_banner_url,profile_fields,profile_details,motivation,created_at
-        FROM anitos_users WHERE lower(username)=lower($1) AND moderation_status<>'banned' LIMIT 1`,[String(req.params.username||"").slice(0,32)]);
+        FROM anitos_users WHERE lower(username)=lower($1) AND account_status='active' AND moderation_status<>'banned' LIMIT 1`,[String(req.params.username||"").slice(0,32)]);
       if(!result.rows[0])return sendError(res,404,"Perfil não encontrado.");
       const row=result.rows[0];
       const displayName=(row.display_name&&row.display_name.trim())||row.employee_name||row.username||"Usuário";
@@ -2790,13 +2875,13 @@ function registerAuthRoutes(app, express, db) {
 
   app.get("/api/public-profile/:username/friends",requireAuth,async(req,res)=>{
     try{
-      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
+      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND account_status='active' AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
       if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
       const result=await db.query(
         `SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url
          FROM friendships f JOIN anitos_users u ON u.id=CASE WHEN f.user_id_1=$1 THEN f.user_id_2 ELSE f.user_id_1 END
          WHERE (f.user_id_1=$1 OR f.user_id_2=$1)
-           AND (f.status='accepted' OR (f.status='blocked' AND f.previous_status='accepted'))
+           AND (f.status='accepted' OR (f.status='blocked' AND f.previous_status='accepted')) AND u.account_status='active'
          ORDER BY f.updated_at DESC LIMIT 300`,
         [profile.rows[0].id]
       );
@@ -2806,7 +2891,7 @@ function registerAuthRoutes(app, express, db) {
 
   app.get("/api/public-profile/:username/campaigns",requireAuth,async(req,res)=>{
     try{
-      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
+      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND account_status='active' AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
       if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
       const result=await db.query(
         `SELECT c.id,c.title,(c.owner_id=$1) AS is_owner
@@ -2823,12 +2908,12 @@ function registerAuthRoutes(app, express, db) {
 
   app.get("/api/public-profile/:username/testimonials",requireAuth,async(req,res)=>{
     try{
-      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
+      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND account_status='active' AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
       if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
       const result=await db.query(`SELECT t.id,t.content,t.created_at,t.author_id,
         coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,u.username,u.profile_photo_url
         FROM anitos_profile_testimonials t JOIN anitos_users u ON u.id=t.author_id
-        WHERE t.profile_user_id=$1 ORDER BY t.created_at DESC LIMIT 100`,[profile.rows[0].id]);
+        WHERE t.profile_user_id=$1 AND u.account_status='active' ORDER BY t.created_at DESC LIMIT 100`,[profile.rows[0].id]);
       res.json({testimonials:result.rows});
     }catch(err){console.error("[profile] Falha ao listar depoimentos:",err.message);sendError(res,500,"Não foi possível carregar os depoimentos.");}
   });
@@ -2838,7 +2923,7 @@ function registerAuthRoutes(app, express, db) {
     if(!content)return sendError(res,400,"Escreva um depoimento.");
     if(content.length>1000)return sendError(res,400,"O depoimento deve ter no máximo 1.000 caracteres.");
     try{
-      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
+      const profile=await db.query("SELECT id FROM anitos_users WHERE lower(username)=lower($1) AND account_status='active' AND moderation_status<>'banned'",[String(req.params.username||"").slice(0,32)]);
       if(!profile.rows[0])return sendError(res,404,"Perfil não encontrado.");
       if(profile.rows[0].id===req.user.id)return sendError(res,400,"Você não pode deixar um depoimento no próprio perfil.");
       const id=crypto.randomUUID();
@@ -2852,7 +2937,7 @@ function registerAuthRoutes(app, express, db) {
     const reaction=typeof req.body?.reaction==="string"?req.body.reaction:"";
     if(!allowed.includes(reaction))return sendError(res,400,"Reação inválida.");
     try{
-      const visible=await db.query("SELECT p.id FROM anitos_posts p JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now()))",[req.params.id,req.user.id]);
+      const visible=await db.query("SELECT p.id FROM anitos_posts p JOIN anitos_users author ON author.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id WHERE p.id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2)) AND author.account_status='active' AND (author.moderation_status='active' OR (author.moderation_status='suspended' AND author.suspended_until IS NOT NULL AND author.suspended_until<=now()))",[req.params.id,req.user.id]);
       if(!visible.rows[0])return sendError(res,404,"Postagem não encontrada.");
       const existing=await db.query("SELECT reaction FROM anitos_post_reactions WHERE post_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
       let reacted=true;
@@ -3000,7 +3085,7 @@ function registerAuthRoutes(app, express, db) {
       const result = await db.query(
         `SELECT u.id,u.display_name,u.employee_name,u.username,u.public_code,u.role,m.joined_at
          FROM anitos_campaign_members m JOIN anitos_users u ON u.id=m.user_id
-         WHERE m.campaign_id=$1 ORDER BY m.joined_at`,
+         WHERE m.campaign_id=$1 AND u.account_status='active' ORDER BY m.joined_at`,
         [req.params.id]
       );
       res.json({members: result.rows});
@@ -3321,7 +3406,7 @@ function registerAuthRoutes(app, express, db) {
       if (playerId) {
         const member = await client.query(
           `SELECT u.id,u.display_name,u.username FROM anitos_users u
-           WHERE u.id=$2 AND (
+           WHERE u.id=$2 AND u.account_status='active' AND (
              (u.id=$3 OR EXISTS (
                SELECT 1 FROM anitos_campaign_members m
                WHERE m.user_id=u.id AND m.campaign_id=$1
@@ -3402,7 +3487,7 @@ function registerAuthRoutes(app, express, db) {
       }
       const result=await db.query(
         `SELECT c.id,c.name,c.slug,c.description,c.category,c.visibility,c.image_url,c.icon,c.owner_id,c.created_at,
-          (SELECT count(*)::int FROM anitos_community_members m WHERE m.community_id=c.id) AS member_count,
+          (SELECT count(*)::int FROM anitos_community_members m JOIN anitos_users active_member ON active_member.id=m.user_id WHERE m.community_id=c.id AND active_member.account_status='active') AS member_count,
           EXISTS(SELECT 1 FROM anitos_community_members me WHERE me.community_id=c.id AND me.user_id=$1) AS is_member,
           (c.owner_id=$1) AS is_owner,
           (SELECT r.status FROM anitos_community_requests r WHERE r.community_id=c.id AND r.user_id=$1) AS request_status
@@ -3446,12 +3531,12 @@ function registerAuthRoutes(app, express, db) {
     try{
       const result=await db.query(
         `SELECT c.id,c.name,c.slug,c.description,c.category,c.visibility,c.image_url,c.icon,c.owner_id,c.created_at,
-          (SELECT coalesce(nullif(trim(owner_user.display_name),''),owner_user.employee_name,owner_user.username) FROM anitos_users owner_user WHERE owner_user.id=c.owner_id) AS owner_display_name,
-          (SELECT owner_user.username FROM anitos_users owner_user WHERE owner_user.id=c.owner_id) AS owner_username,
+          (SELECT coalesce(nullif(trim(owner_user.display_name),''),owner_user.employee_name,owner_user.username) FROM anitos_users owner_user WHERE owner_user.id=c.owner_id AND owner_user.account_status='active') AS owner_display_name,
+          (SELECT owner_user.username FROM anitos_users owner_user WHERE owner_user.id=c.owner_id AND owner_user.account_status='active') AS owner_username,
           COALESCE((SELECT json_agg(json_build_object('username',moderator.username,'display_name',coalesce(nullif(trim(moderator.display_name),''),moderator.employee_name,moderator.username)) ORDER BY moderator_member.joined_at)
             FROM anitos_community_members moderator_member JOIN anitos_users moderator ON moderator.id=moderator_member.user_id
-            WHERE moderator_member.community_id=c.id AND moderator_member.role='moderator'),'[]'::json) AS moderators,
-          (SELECT count(*)::int FROM anitos_community_members m WHERE m.community_id=c.id) AS member_count,
+            WHERE moderator_member.community_id=c.id AND moderator_member.role='moderator' AND moderator.account_status='active'),'[]'::json) AS moderators,
+          (SELECT count(*)::int FROM anitos_community_members m JOIN anitos_users active_member ON active_member.id=m.user_id WHERE m.community_id=c.id AND active_member.account_status='active') AS member_count,
           EXISTS(SELECT 1 FROM anitos_community_members me WHERE me.community_id=c.id AND me.user_id=$1) AS is_member,
           (c.owner_id=$1) AS is_owner,
           (SELECT r.status FROM anitos_community_requests r WHERE r.community_id=c.id AND r.user_id=$1) AS request_status,
@@ -3469,7 +3554,7 @@ function registerAuthRoutes(app, express, db) {
       if(!access.rows[0])return sendError(res,403,"Somente participantes podem convidar amigos.");
       const result=await db.query(`SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url
         FROM friendships f JOIN anitos_users u ON u.id=CASE WHEN f.user_id_1=$1 THEN f.user_id_2 ELSE f.user_id_1 END
-        WHERE (f.user_id_1=$1 OR f.user_id_2=$1) AND f.status='accepted'
+        WHERE (f.user_id_1=$1 OR f.user_id_2=$1) AND f.status='accepted' AND u.account_status='active'
           AND NOT EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=$2 AND m.user_id=u.id)
         ORDER BY display_name LIMIT 300`,[req.user.id,req.params.id]);
       res.json({friends:result.rows});
@@ -3484,7 +3569,7 @@ function registerAuthRoutes(app, express, db) {
       const friendIds=[...new Set(req.body.friendIds)].slice(0,100);
       const friends=await db.query(`SELECT u.id,u.username FROM anitos_users u
         JOIN friendships f ON f.status='accepted' AND ((f.user_id_1=$1 AND f.user_id_2=u.id) OR (f.user_id_2=$1 AND f.user_id_1=u.id))
-        WHERE u.id=ANY($2::text[]) AND NOT EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=$3 AND m.user_id=u.id)`,[req.user.id,friendIds,community.id]);
+        WHERE u.id=ANY($2::text[]) AND u.account_status='active' AND NOT EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=$3 AND m.user_id=u.id)`,[req.user.id,friendIds,community.id]);
       if(!friends.rows.length)return sendError(res,400,"Nenhum dos amigos selecionados está disponível para convite.");
       const link="/community/"+encodeURIComponent(community.id);
       const sender=req.user.displayName||req.user.username||"Um amigo";
@@ -3576,7 +3661,7 @@ function registerAuthRoutes(app, express, db) {
       if(!access.rows[0])return sendError(res,404,"Comunidade não encontrada ou privada.");
       const result=await db.query(`SELECT u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,m.role,m.joined_at
         FROM anitos_community_members m JOIN anitos_users u ON u.id=m.user_id
-        WHERE m.community_id=$1 ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'moderator' THEN 1 ELSE 2 END,m.joined_at LIMIT 500`,[req.params.id]);
+        WHERE m.community_id=$1 AND u.account_status='active' ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'moderator' THEN 1 ELSE 2 END,m.joined_at LIMIT 500`,[req.params.id]);
       res.json({members:result.rows});
     }catch(err){console.error("[communities] Falha ao listar membros:",err.message);sendError(res,500,"Não foi possível carregar os membros.");}
   });
@@ -3588,7 +3673,7 @@ function registerAuthRoutes(app, express, db) {
       const result=await db.query(
         `SELECT u.id,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS display_name,u.profile_photo_url,r.created_at
          FROM anitos_community_requests r JOIN anitos_users u ON u.id=r.user_id
-         WHERE r.community_id=$1 AND r.status='pending' ORDER BY r.created_at`,[req.params.id]);
+         WHERE r.community_id=$1 AND r.status='pending' AND u.account_status='active' ORDER BY r.created_at`,[req.params.id]);
       res.json({requests:result.rows});
     }catch(err){console.error("[communities] Falha ao listar solicitações:",err.message);sendError(res,500,"Não foi possível carregar as solicitações.");}
   });
@@ -3642,7 +3727,7 @@ function registerAuthRoutes(app, express, db) {
         "SELECT p.id,p.question,p.options,p.ends_at,p.created_at,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS author_name,"+
         "(SELECT option_index FROM anitos_community_poll_votes v WHERE v.poll_id=p.id AND v.user_id=$2) AS my_vote,"+
         "COALESCE((SELECT json_agg(json_build_object('option_index',counts.option_index,'votes',counts.votes) ORDER BY counts.option_index) FROM (SELECT option_index,count(*)::int AS votes FROM anitos_community_poll_votes WHERE poll_id=p.id GROUP BY option_index) counts),'[]'::json) AS vote_counts "+
-        "FROM anitos_community_polls p JOIN anitos_users u ON u.id=p.author_id WHERE p.community_id=$1 ORDER BY p.created_at DESC LIMIT 100",
+        "FROM anitos_community_polls p JOIN anitos_users u ON u.id=p.author_id WHERE p.community_id=$1 AND u.account_status='active' ORDER BY p.created_at DESC LIMIT 100",
         [req.params.id,req.user.id]
       );
       res.json({polls:result.rows});
@@ -3684,7 +3769,7 @@ function registerAuthRoutes(app, express, db) {
         "(SELECT count(*)::int FROM anitos_community_event_attendees a WHERE a.event_id=e.id AND a.status='going') AS going_count,"+
         "(SELECT count(*)::int FROM anitos_community_event_attendees a WHERE a.event_id=e.id AND a.status='interested') AS interested_count,"+
         "(SELECT status FROM anitos_community_event_attendees a WHERE a.event_id=e.id AND a.user_id=$2) AS my_status,(e.creator_id=$2) AS is_creator "+
-        "FROM anitos_community_events e JOIN anitos_users u ON u.id=e.creator_id WHERE e.community_id=$1 ORDER BY e.starts_at ASC LIMIT 100",
+        "FROM anitos_community_events e JOIN anitos_users u ON u.id=e.creator_id WHERE e.community_id=$1 AND u.account_status='active' ORDER BY e.starts_at ASC LIMIT 100",
         [req.params.id,req.user.id]
       );
       res.json({events:result.rows});
@@ -3734,7 +3819,7 @@ function registerAuthRoutes(app, express, db) {
       const result=await db.query(
         "SELECT t.id,t.content,t.created_at,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS author_name,u.profile_photo_url,"+
         "(t.author_id=$2) AS is_author,$3::boolean AS is_owner "+
-        "FROM anitos_community_testimonials t JOIN anitos_users u ON u.id=t.author_id WHERE t.community_id=$1 ORDER BY t.created_at DESC LIMIT 100",
+        "FROM anitos_community_testimonials t JOIN anitos_users u ON u.id=t.author_id WHERE t.community_id=$1 AND u.account_status='active' ORDER BY t.created_at DESC LIMIT 100",
         [req.params.id,req.user.id,community.owner_id===req.user.id]
       );
       res.json({testimonials:result.rows});
