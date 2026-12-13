@@ -2793,7 +2793,6 @@ function registerAuthRoutes(app, express, db) {
 
   app.post("/api/campaigns", requireAuth, async (req, res) => {
     if (!hasOnlyKeys(req.body, ["title", "campaignPassword"]) || typeof req.body.title !== "string" || typeof req.body.campaignPassword !== "string") return sendError(res, 400, "Os dados da campanha são inválidos.");
-    if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem criar campanhas.");
     const title = String(req.body?.title || "").trim().replace(/\s+/g, " ").slice(0, 100);
     const campaignPassword = typeof req.body?.campaignPassword === "string" ? req.body.campaignPassword : "";
     if (title.length < 2) return sendError(res, 400, "O título deve ter pelo menos 2 caracteres.");
@@ -2815,7 +2814,6 @@ function registerAuthRoutes(app, express, db) {
 
   app.post("/api/campaigns/join", requireAuth, async (req, res) => {
     if (!hasOnlyKeys(req.body, ["joinCode", "campaignPassword"]) || typeof req.body.joinCode !== "string" || typeof req.body.campaignPassword !== "string") return sendError(res, 400, "Os dados de entrada na campanha são inválidos.");
-    if (req.user.role !== "player") return sendError(res, 403, "Somente Jogadores podem entrar em campanhas por código.");
     const joinCode = String(req.body?.joinCode || "").trim().toUpperCase();
     const campaignPassword = typeof req.body?.campaignPassword === "string" ? req.body.campaignPassword : "";
     if (!/^[A-F0-9]{8}$/.test(joinCode)) return sendError(res, 400, "Código de campanha inválido.");
@@ -2856,7 +2854,6 @@ function registerAuthRoutes(app, express, db) {
 
   app.patch("/api/campaigns/:id/password", requireAuth, async (req, res) => {
     if (!hasOnlyKeys(req.body, ["campaignPassword"]) || typeof req.body.campaignPassword !== "string") return sendError(res, 400, "A senha da campanha possui formato inválido.");
-    if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem alterar a senha da campanha.");
     const password = typeof req.body?.campaignPassword === "string" ? req.body.campaignPassword : "";
     if (password.length < 8 || password.length > 128) return sendError(res, 400, "A senha da campanha precisa ter entre 8 e 128 caracteres.");
     try {
@@ -2872,7 +2869,6 @@ function registerAuthRoutes(app, express, db) {
       if (!hasOnlyKeys(req.body, ["title", "data"]) || (!Object.hasOwn(req.body, "title") && !Object.hasOwn(req.body, "data"))) return sendError(res, 400, "Os campos enviados para a campanha são inválidos.");
       if (req.body.title !== undefined && (typeof req.body.title !== "string" || req.body.title.trim().length < 2 || req.body.title.length > 100)) return sendError(res, 400, "O título deve ter entre 2 e 100 caracteres.");
       if (req.body.data !== undefined) { try { validateCampaignData(req.body.data); } catch (validationError) { return sendError(res, 400, validationError.message); } }
-      if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem editar campanhas.");
       const title = req.body?.title === undefined ? null : String(req.body.title).trim().slice(0, 100);
       const data = req.body?.data;
       const result = await db.query(
@@ -2890,7 +2886,6 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.delete("/api/campaigns/:id", requireAuth, async (req, res) => {
-    if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem excluir campanhas.");
     try {
       const result = await db.query(
         "DELETE FROM anitos_campaigns WHERE id=$1 AND owner_id=$2 RETURNING id,title",
@@ -2906,7 +2901,6 @@ function registerAuthRoutes(app, express, db) {
   });
 
   app.get("/api/campaigns/:id/members", requireAuth, async (req, res) => {
-    if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem consultar a lista de jogadores.");
     try {
       const owner = await db.query("SELECT id FROM anitos_campaigns WHERE id=$1 AND owner_id=$2", [req.params.id, req.user.id]);
       if (!owner.rows[0]) return sendError(res, 404, "Campanha não encontrada ou sem permissão.");
@@ -2927,7 +2921,6 @@ function registerAuthRoutes(app, express, db) {
     const singleRequest = hasOnlyKeys(req.body, ["chapterId"]) && typeof req.body.chapterId === "string";
     const batchRequest = hasOnlyKeys(req.body, ["chapterIds"]) && Array.isArray(req.body.chapterIds);
     if (!singleRequest && !batchRequest) return sendError(res, 400, "Informe um capítulo ou uma lista válida de capítulos para sincronizar.");
-    if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem sincronizar fichas.");
 
     const requestedChapterIds = (singleRequest ? [req.body.chapterId] : req.body.chapterIds)
       .map(chapterId => typeof chapterId === "string" ? chapterId.trim() : "");
@@ -3057,7 +3050,6 @@ function registerAuthRoutes(app, express, db) {
 
   app.post("/api/campaigns/:id/reconcile-board-characters", requireAuth, async (req, res) => {
     if (!hasOnlyKeys(req.body, [])) return sendError(res, 400, "A solicitação de reconciliação é inválida.");
-    if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem reconciliar fichas.");
     let client;
     let transactionStarted = false;
     try {
@@ -3150,7 +3142,6 @@ function registerAuthRoutes(app, express, db) {
   app.post("/api/campaigns/:id/characters", requireAuth, async (req, res) => {
     if (!hasOnlyKeys(req.body, ["name", "data"]) || typeof req.body.name !== "string" || (req.body.data !== undefined && !isPlainObject(req.body.data))) return sendError(res, 400, "Os dados do personagem são inválidos.");
     if (req.body.data !== undefined) { try { validateJsonTree(req.body.data, {maxDepth: 20, maxNodes: 12000, maxArrayLength: 1000, maxStringLength: 20000}); } catch (error) { return sendError(res, 400, error.message); } }
-    if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem criar fichas.");
     const name = String(req.body?.name || "").trim().slice(0, 100);
     if (name.length < 1) return sendError(res, 400, "Informe o nome do personagem.");
     try {
@@ -3170,7 +3161,6 @@ function registerAuthRoutes(app, express, db) {
   app.patch("/api/characters/:id", requireAuth, async (req, res) => {
     if (!hasOnlyKeys(req.body, ["name", "data"]) || (!Object.hasOwn(req.body, "name") && !Object.hasOwn(req.body, "data")) || (req.body.name !== undefined && (typeof req.body.name !== "string" || req.body.name.trim().length < 1 || req.body.name.length > 100)) || (req.body.data !== undefined && !isPlainObject(req.body.data))) return sendError(res, 400, "Os dados enviados para a ficha são inválidos.");
     if (req.body.data !== undefined) { try { validateJsonTree(req.body.data, {maxDepth: 20, maxNodes: 12000, maxArrayLength: 1000, maxStringLength: 20000}); } catch (error) { return sendError(res, 400, error.message); } }
-    if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem editar fichas.");
     try {
       const name = req.body?.name === undefined ? null : String(req.body.name).trim().slice(0, 100);
       const data = req.body?.data;
@@ -3190,7 +3180,6 @@ function registerAuthRoutes(app, express, db) {
 
   app.post("/api/characters/:id/assign", requireAuth, async (req, res) => {
     if (!hasOnlyKeys(req.body, ["playerUsername", "playerHandle", "playerId"])) return sendError(res, 400, "Os dados de atribuição são inválidos.");
-    if (req.user.role !== "master") return sendError(res, 403, "Somente Mestres podem atribuir fichas.");
     const playerUsername = typeof req.body?.playerUsername === "string" ? req.body.playerUsername.trim().replace(/^@/, "").toLowerCase() : "";
     const playerHandle = typeof req.body?.playerHandle === "string" ? req.body.playerHandle.trim().replace(/^@/, "").toLowerCase() : "";
     const legacyPlayerId = String(req.body?.playerId || "");
@@ -3221,8 +3210,7 @@ function registerAuthRoutes(app, express, db) {
           `SELECT u.id,u.display_name,u.username FROM anitos_users u
            WHERE lower(u.username)=$2
              AND (
-               (u.role='master' AND u.id=$3)
-               OR (u.role='player' AND EXISTS (
+               (u.id=$3 OR EXISTS (
                  SELECT 1 FROM anitos_campaign_members m
                  WHERE m.user_id=u.id AND m.campaign_id=$1
                ))
@@ -3241,8 +3229,7 @@ function registerAuthRoutes(app, express, db) {
         const member = await client.query(
           `SELECT u.id,u.display_name,u.username FROM anitos_users u
            WHERE u.id=$2 AND (
-             (u.role='master' AND u.id=$3)
-             OR (u.role='player' AND EXISTS (
+             (u.id=$3 OR EXISTS (
                SELECT 1 FROM anitos_campaign_members m
                WHERE m.user_id=u.id AND m.campaign_id=$1
              ))
