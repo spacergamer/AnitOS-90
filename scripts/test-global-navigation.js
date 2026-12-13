@@ -118,7 +118,7 @@ assert.match(profilePage, /data-preview-toggle[\s\S]*?panel\.classList\.toggle\(
 assert.match(profilePage, /button\.dataset\.panelNav==="gerenciar amigos"\)\{location\.href="\/friends"/, "Friends Gerenciar must open the Amigos page");
 assert.match(profilePage, /button\.dataset\.panelNav==="gerenciar campanhas"\)\{location\.href="\/campaigns"/, "Campaigns Gerenciar must open the Campanhas page");
 const home = fs.readFileSync("public/home.html", "utf8");
-assert.ok(home.includes("body::before{z-index:10005"), "Home global CRT overlay must remain above the mobile dock");
+assert.ok(home.includes("body::before{z-index:10040"), "Home global CRT overlay must remain above the mobile dock");
 assert.match(home, /<a class="profile-menu-item" href="\/profiles" id="profileHomeButton">perfil<\/a>/, "Home Atalhos panel must retain Profile on desktop");
 const homeMobileStyles = home.match(/@media\(max-width:760px\)\{[\s\S]*?#profileHomeButton\{display:none!important\}[\s\S]*?\n\}/)?.[0] || "";
 assert.ok(homeMobileStyles, "Home Atalhos Profile shortcut must be hidden only in the mobile breakpoint");
