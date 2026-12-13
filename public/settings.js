@@ -133,9 +133,11 @@
    const users=Array.isArray(data.users)?data.users:[];
    renderBlockedUsers(users);
    setBlockedStatus(users.length===1?"1 conta bloqueada.":users.length+" contas bloqueadas.");
+   return true;
   }catch(error){
    if(requestId!==blockedRequestId)return;
    setBlockedStatus(error.message||"Não foi possível carregar a lista de bloqueados.","error");
+   return false;
   }finally{
    if(requestId===blockedRequestId){
     blockedLoading=false;
@@ -152,9 +154,9 @@
   try{
    const result=await request("/api/blocks/"+encodeURIComponent(username),{method:"DELETE"});
    if(result.blocked!==false)throw new Error("O servidor não confirmou o desbloqueio.");
-   await loadBlockedUsers();
+   const refreshed=await loadBlockedUsers();
    const relationship=result.relationship==="friends"?"A amizade anterior foi restaurada.":"O bloqueio foi removido.";
-   setBlockedStatus("@"+username+" foi desbloqueado. "+relationship,"success");
+   setBlockedStatus(refreshed?"@"+username+" foi desbloqueado. "+relationship:"@"+username+" foi desbloqueado, mas a lista não pôde ser atualizada.",refreshed?"success":"error");
   }catch(error){
    button.disabled=false;
    button.textContent="Desbloquear";
