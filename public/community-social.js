@@ -71,6 +71,21 @@
  .community-post-reply-tools .post-reaction-own img{width:21px;height:21px}
  .community-post-reply-form{display:flex;gap:6px}
  .community-post-reply-form input{flex:1;min-width:0;padding:5px;font:19px 'VT323',monospace}
+ .community-post-replies{margin-top:9px;padding:9px;background:#dedede;border:2px inset #888}
+ .post-reply-list{display:grid;gap:7px;margin-bottom:8px}
+ .post-reply-item{display:flex;gap:8px;align-items:flex-start}
+ .post-reply-avatar{width:34px;height:34px;flex:0 0 34px;object-fit:cover;border:1px solid #777}
+ .post-reply-copy{background:#fff;padding:5px 7px;min-width:0;overflow-wrap:anywhere}
+ .post-reply-copy strong{color:#000080}
+ .post-reply-form{display:flex;gap:6px}
+ .post-reply-input{flex:1;min-width:0;padding:5px;border:2px inset #888;font:18px 'VT323',monospace}
+ .reply-thread{margin-left:22px;padding-left:10px;border-left:2px solid #aaa}
+ .post-reply-tools{display:flex;align-items:center;gap:12px;margin-top:4px}
+ .post-reply-reaction-bar{margin:4px 0 0;gap:9px}
+ .post-reply-tools .post-reaction-own{margin-right:-8px}
+ .post-reply-tools .post-reaction-own img{width:21px;height:21px}
+ .post-reply-tools button{border:0;background:none;padding:0;color:var(--blue);font:17px 'VT323',monospace;text-decoration:underline;cursor:pointer}
+ .post-reply-children{display:grid;gap:7px;margin-top:7px}
  .community-social-modal-backdrop{position:fixed;inset:0;z-index:10010;background:#000b;display:flex;align-items:center;justify-content:center;padding:12px}
  .community-social-modal{width:min(520px,100%);max-height:90vh;overflow:auto;background:#c0c0c0;border:3px solid;border-color:#fff #000 #000 #fff;box-shadow:5px 5px #000;font:21px 'VT323',monospace;color:#111}
  .community-social-title{display:flex;justify-content:space-between;align-items:center;padding:6px 9px;background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font-size:25px}
