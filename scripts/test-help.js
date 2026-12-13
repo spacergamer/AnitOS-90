@@ -18,7 +18,7 @@ for (const topic of ["welcome", "account", "profile", "friends", "communities", 
 for (const behavior of [
   "function show(key)",
   "article.innerHTML=data[key][1]",
-  't.addEventListener("click",()=>render(t.dataset.mode))',
+  'tabs.forEach(t=>t.addEventListener("click",()=>render(t.dataset.mode)))',
   'input.addEventListener("input",update)',
   'addEventListener("click",search)',
   'addEventListener("keydown"'
