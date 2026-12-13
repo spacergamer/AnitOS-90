@@ -3566,6 +3566,7 @@ function registerAuthRoutes(app, express, db) {
       const result=await db.query(
         "SELECT e.id,e.title,e.description,e.starts_at,e.location,e.created_at,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS author_name,"+
         "(SELECT count(*)::int FROM anitos_community_event_attendees a WHERE a.event_id=e.id AND a.status='going') AS going_count,"+
+        "(SELECT count(*)::int FROM anitos_community_event_attendees a WHERE a.event_id=e.id AND a.status='interested') AS interested_count,"+
         "(SELECT status FROM anitos_community_event_attendees a WHERE a.event_id=e.id AND a.user_id=$2) AS my_status,(e.creator_id=$2) AS is_creator "+
         "FROM anitos_community_events e JOIN anitos_users u ON u.id=e.creator_id WHERE e.community_id=$1 ORDER BY e.starts_at ASC LIMIT 100",
         [req.params.id,req.user.id]
@@ -3579,8 +3580,9 @@ function registerAuthRoutes(app, express, db) {
     const title=typeof req.body.title==="string"?req.body.title.trim():"";
     const description=typeof req.body.description==="string"?req.body.description.trim():"";
     const location=typeof req.body.location==="string"?req.body.location.trim():"";
-    const startsAt=new Date(req.body.startsAt);
-    if(title.length<3||title.length>120||description.length>2000||location.length>180||Number.isNaN(startsAt.getTime())||startsAt.getTime()<=Date.now())return sendError(res,400,"Informe título, data futura e detalhes dentro dos limites.");
+    const hasExplicitTimeZone=typeof req.body.startsAt==="string"&&/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,3})?)?(?:Z|[+-]\\d{2}:\\d{2})$/.test(req.body.startsAt);
+    const startsAt=hasExplicitTimeZone?new Date(req.body.startsAt):new Date(NaN);
+    if(title.length<3||title.length>120||description.length>2000||location.length>180||Number.isNaN(startsAt.getTime())||startsAt.getTime()<=Date.now())return sendError(res,400,"Informe título, data futura e horário com fuso válido.");
     try{
       const community=await requireCommunityMember(req,res);if(!community)return;
       const id=crypto.randomUUID();
