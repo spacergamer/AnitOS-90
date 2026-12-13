@@ -3616,9 +3616,10 @@ function registerAuthRoutes(app, express, db) {
     try{
       const community=await readCommunityForFeature(req,res);if(!community)return;
       const result=await db.query(
-        "SELECT t.id,t.content,t.created_at,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS author_name,u.profile_photo_url "+
+        "SELECT t.id,t.content,t.created_at,u.username,coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username) AS author_name,u.profile_photo_url,"+
+        "(t.author_id=$2) AS is_author,$3::boolean AS is_owner "+
         "FROM anitos_community_testimonials t JOIN anitos_users u ON u.id=t.author_id WHERE t.community_id=$1 ORDER BY t.created_at DESC LIMIT 100",
-        [req.params.id]
+        [req.params.id,req.user.id,community.owner_id===req.user.id]
       );
       res.json({testimonials:result.rows});
     }catch(error){console.error("[communities] Falha ao listar depoimentos:",error.message);sendError(res,500,"Não foi possível carregar os depoimentos.");}
@@ -3631,7 +3632,7 @@ function registerAuthRoutes(app, express, db) {
     try{
       const community=await requireCommunityMember(req,res);if(!community)return;
       const result=await db.query(
-        "INSERT INTO anitos_community_testimonials(id,community_id,author_id,content) VALUES($1,$2,$3,$4) ON CONFLICT(community_id,author_id) DO UPDATE SET content=EXCLUDED.content,created_at=now() RETURNING id,content,created_at",
+        "INSERT INTO anitos_community_testimonials(id,community_id,author_id,content) VALUES($1,$2,$3,$4) RETURNING id,content,created_at",
         [crypto.randomUUID(),req.params.id,req.user.id,content]
       );
       res.status(201).json({testimonial:result.rows[0]});
