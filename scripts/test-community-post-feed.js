@@ -10,7 +10,9 @@ const navigation = read("public/community-profile-navigation.js");
 
 assert.match(social, /function installForum\(\)/, "community forum installer must exist");
 assert.match(social, /\$\("communityForumPanel"\)/, "forum must mount inside its dedicated panel");
-assert.match(social, /content\.append\(heading,intro,composer,list\)/, "forum must preserve its intro, composer and post list");
+assert.match(social, /content\.append\(heading,composer,list\)/, "forum must mount its heading, composer and post list without an intro paragraph");
+assert.doesNotMatch(social, /Compartilhe novidades, ideias e conversas com os participantes/, "forum intro copy must remain removed");
+assert.match(social, /Participe da comunidade para publicar\./, "non-members must receive a concise participation notice");
 assert.match(social, /api\("\/api\/posts\?community_id="/, "community forum must request posts scoped to its community");
 assert.match(social, /communityId:id/, "new community posts must retain their community association");
 assert.match(social, /openPostEditor\(post\)/, "existing post editor must support editing");
