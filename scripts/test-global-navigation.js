@@ -73,6 +73,8 @@ for (const page of mobilePages) {
   const html = fs.readFileSync("public/" + page + ".html", "utf8");
   const mobileNav = html.match(/<nav class="mobile-app-nav"[\s\S]*?<\/nav>/)?.[0] || "";
   assert.ok(mobileNav, page + " must contain the mobile navigation");
+  assert.ok(html.includes('href="/help.html"'), page + " must link to the Help center");
+  assert.ok(html.includes('href="/support.html"'), page + " must link to Support");
   assert.match(mobileNav, /href="\/profiles"/, page + " must retain Profile in the mobile footer");
   assert.equal((mobileNav.match(/<a\s/g) || []).length, 6, page + " must show six mobile footer links");
   const mobileOrder = [...mobileNav.matchAll(/<a href="([^"]+)"/g)].map(match => match[1]);
