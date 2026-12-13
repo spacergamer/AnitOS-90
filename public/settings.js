@@ -1,7 +1,7 @@
 "use strict";
 (()=>{
- const defaults={appearance:{crtEnabled:true},home:{summary:true,dailyPhrase:true,feed:true,friends:true,campaigns:true},privacy:{profileVisibility:"public",postsVisibility:"public",testimonialsVisibility:"public",friendsVisibility:"public",campaignsVisibility:"public",presenceVisibility:"friends",messagesFrom:"friends",friendRequestsFrom:"everyone",trackProfileVisits:true}};
- const fields={"appearance.crtEnabled":["appearance","crtEnabled"],"home.summary":["home","summary"],"home.dailyPhrase":["home","dailyPhrase"],"home.feed":["home","feed"],"home.friends":["home","friends"],"home.campaigns":["home","campaigns"],"privacy.profileVisibility":["privacy","profileVisibility"],"privacy.postsVisibility":["privacy","postsVisibility"],"privacy.testimonialsVisibility":["privacy","testimonialsVisibility"],"privacy.friendsVisibility":["privacy","friendsVisibility"],"privacy.campaignsVisibility":["privacy","campaignsVisibility"],"privacy.presenceVisibility":["privacy","presenceVisibility"],"privacy.messagesFrom":["privacy","messagesFrom"],"privacy.friendRequestsFrom":["privacy","friendRequestsFrom"],"privacy.trackProfileVisits":["privacy","trackProfileVisits"]};
+ const defaults={appearance:{crtEnabled:true},home:{summary:true,dailyPhrase:true,feed:true,friends:true,campaigns:true},privacy:{profileVisibility:"public",postsVisibility:"public",testimonialsVisibility:"public",friendsVisibility:"public",campaignsVisibility:"public",presenceVisibility:"friends",messagesFrom:"friends",friendRequestsFrom:"everyone",mentionsFrom:"everyone",trackProfileVisits:true}};
+ const fields={"appearance.crtEnabled":["appearance","crtEnabled"],"home.summary":["home","summary"],"home.dailyPhrase":["home","dailyPhrase"],"home.feed":["home","feed"],"home.friends":["home","friends"],"home.campaigns":["home","campaigns"],"privacy.profileVisibility":["privacy","profileVisibility"],"privacy.postsVisibility":["privacy","postsVisibility"],"privacy.testimonialsVisibility":["privacy","testimonialsVisibility"],"privacy.friendsVisibility":["privacy","friendsVisibility"],"privacy.campaignsVisibility":["privacy","campaignsVisibility"],"privacy.presenceVisibility":["privacy","presenceVisibility"],"privacy.messagesFrom":["privacy","messagesFrom"],"privacy.friendRequestsFrom":["privacy","friendRequestsFrom"],"privacy.mentionsFrom":["privacy","mentionsFrom"],"privacy.trackProfileVisits":["privacy","trackProfileVisits"]};
  const $=id=>document.getElementById(id);
  const feedback=$("settingsFeedback"),save=$("settingsSave");
  let saved=clone(defaults),dirty=false,loading=true,saving=false;
@@ -267,6 +267,27 @@
   }catch(error){status.textContent=error.message||"Não foi possível carregar visitantes.";}
   finally{visitorsLoading=false;}
  }
+
+ let mentionsLoading=false;
+ async function loadProfileMentions(){
+  if(mentionsLoading)return;mentionsLoading=true;
+  const list=$("profileMentionsList"),status=$("profileMentionsStatus");list.replaceChildren();status.textContent="Carregando menções...";
+  try{
+   const data=await request("/api/mentions"),mentions=Array.isArray(data.mentions)?data.mentions:[];
+   if(!mentions.length){status.textContent="Nenhuma menção recente.";return;}
+   status.textContent=mentions.length+" menção(ões) recente(s).";
+   for(const mention of mentions){
+    const item=document.createElement("article");item.className="privacy-mention-card"+(mention.read_at?" read":"");
+    const actor=document.createElement("a");actor.href="/profiles?user="+encodeURIComponent(mention.username);actor.textContent=(mention.display_name||mention.username)+" (@"+mention.username+")";
+    const preview=document.createElement("p");preview.textContent=mention.content_preview||"Você foi mencionado(a) em uma publicação ou resposta.";
+    const meta=document.createElement("time");meta.dateTime=mention.created_at;meta.textContent=new Date(mention.created_at).toLocaleString("pt-BR");
+    item.append(actor,preview,meta);
+    if(!mention.read_at){const mark=document.createElement("button");mark.type="button";mark.className="win-button secondary";mark.textContent="Marcar como lida";mark.addEventListener("click",async()=>{mark.disabled=true;try{await request("/api/mentions/"+encodeURIComponent(mention.id)+"/read",{method:"POST",body:"{}"});item.classList.add("read");mark.remove();}catch(error){mark.disabled=false;status.textContent=error.message||"Não foi possível atualizar a menção.";} });item.append(mark);}
+    list.append(item);
+   }
+  }catch(error){status.textContent=error.message||"Não foi possível carregar menções.";}
+  finally{mentionsLoading=false;}
+ }
  document.querySelectorAll("[data-settings-tab]").forEach(button=>button.addEventListener("click",()=>{
   if(button.disabled)return;
   const target=button.dataset.settingsTab;
@@ -274,7 +295,7 @@
   document.querySelectorAll("[data-settings-panel]").forEach(panel=>{panel.hidden=panel.dataset.settingsPanel!==target;});
   $("settingsActions").hidden=target==="password"||target==="account";
   if(target==="blocked")void loadBlockedUsers();
-  if(target==="privacy")void loadProfileVisitors();
+  if(target==="privacy"){void loadProfileVisitors();void loadProfileMentions();}
  }));
  document.querySelectorAll("[data-setting]").forEach(input=>input.addEventListener("change",()=>{updateDirty();setFeedback(dirty?"Existem alterações não salvas.":"Todas as alterações estão salvas.");}));
  save.addEventListener("click",saveSettings);
