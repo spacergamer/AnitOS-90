@@ -1006,7 +1006,7 @@ function registerAuthRoutes(app, express, db) {
       const email=typeof req.body.email==="string"?req.body.email.trim().toLowerCase().slice(0,254):"";
       const subject=typeof req.body.subject==="string"?req.body.subject.normalize("NFKC").trim().replace(/\s+/g," ").slice(0,120):"";
       const message=typeof req.body.message==="string"?req.body.message.normalize("NFKC").replace(/\r\n?/g,"\n").trim():"";
-      if(name.length<2||! /^[^\s@<>]+@[^\s@<>]+\\.[^\s@<>]{2,}$/.test(email)||subject.length<3||message.length<10||message.length>5000||/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(message))
+      if(name.length<2||! /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email)||subject.length<3||message.length<10||message.length>5000||/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(message))
         return sendError(res,400,"Confira nome, e-mail, assunto e mensagem. A mensagem deve ter entre 10 e 5.000 caracteres.");
       const id=crypto.randomUUID();
       await db.query("INSERT INTO anitos_support_requests(id,name,email,subject,message) VALUES($1,$2,$3,$4,$5)",[id,name,email,subject,message]);
