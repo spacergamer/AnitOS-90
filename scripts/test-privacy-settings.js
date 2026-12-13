@@ -1,8 +1,11 @@
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs");
 const auth=fs.readFileSync("auth.js","utf8"),html=fs.readFileSync("public/settings.html","utf8"),client=fs.readFileSync("public/settings.js","utf8"),css=fs.readFileSync("public/settings.css","utf8"),migration=fs.readFileSync("migrations/20261213_privacy_controls.sql","utf8"),schema=fs.readFileSync("supabase/schema.sql","utf8");
-for(const key of ["profileVisibility","postsVisibility","testimonialsVisibility","friendsVisibility","campaignsVisibility","presenceVisibility","messagesFrom","friendRequestsFrom","trackProfileVisits"])assert.ok(auth.includes(key),"Missing privacy preference "+key);
+for(const key of ["profileVisibility","postsVisibility","testimonialsVisibility","friendsVisibility","campaignsVisibility","presenceVisibility","messagesFrom","friendRequestsFrom","mentionsFrom","trackProfileVisits"])assert.ok(auth.includes(key),"Missing privacy preference "+key);
 assert.ok(auth.includes('app.get("/api/profile/visitors"'),"Visitor endpoint missing");
+assert.ok(auth.includes('app.get("/api/mentions"')&&auth.includes("notifyMentionTargets"),"Mention notifications must be generated and retrievable");
+assert.ok(migration.includes("anitos_user_mentions")&&schema.includes("anitos_user_mentions"),"Mention notification schema missing");
+assert.ok(html.includes('data-setting="privacy.mentionsFrom"')&&client.includes('request("/api/mentions")'),"Mention privacy control and notification list must be active");
 assert.ok(auth.includes("canViewProfile(row.id,req.user.id)"),"Profile access must be enforced");
 assert.ok(auth.includes("requestPrivacy.friendRequestsFrom"),"Friend request privacy must be enforced");
 assert.ok(auth.includes("recipientPrivacy.messagesFrom"),"Messenger privacy must be enforced");
