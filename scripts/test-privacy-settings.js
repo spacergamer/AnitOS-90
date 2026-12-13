@@ -20,5 +20,6 @@ assert.ok(migration.includes('"mentionsFrom":"everyone"')&&schema.includes('"men
 assert.ok(auth.includes("await notifyMentionTargets(client")&&auth.includes("await notifyMentionTargets(db,content"),"Both post and reply mentions must create notifications");
 assert.ok(auth.includes('app.post("/api/mentions/:id/read"'),"Mention notifications must be markable as read");
 assert.ok(auth.includes("canViewProfile(profile.rows[0].id,req.user.id)"),"Profile subresources must respect profile visibility");
+assert.ok(auth.includes("blockedBetween(req.user.id,row.id)")&&auth.includes("blockedBetween(req.user.id,profile.rows[0].id)"),"Blocked relationships must be honored across profile endpoints");
 assert.ok(auth.includes("presenceVisibility"),"Presence privacy must cover all messenger lists");
 console.log("Privacy settings and profile visitor checks passed.");
