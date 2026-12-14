@@ -363,6 +363,8 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       if (!ownerOnly(found.access,req.user.id)) return sendError(res,403,"Somente o Mestre proprietário pode excluir tiles.");
       const usage = await db.query("SELECT 1 FROM anitos_tabletop_map_objects WHERE asset_id=$1 LIMIT 1",[found.asset.id]);
       if (usage.rows.length) return sendError(res,409,"Este tile está sendo utilizado em um ou mais mapas.");
+      const spriteUsage = await db.query("SELECT 1 FROM anitos_tabletop_sprites WHERE asset_id=$1 LIMIT 1",[found.asset.id]);
+      if (spriteUsage.rows.length) return sendError(res,409,"Esta imagem está cadastrada como sprite. Remova o sprite dos personagens antes de excluir o arquivo.");
       await storageDelete(found.asset.storage_path);
       await db.query("DELETE FROM anitos_tabletop_assets WHERE id=$1",[found.asset.id]);
       return res.json({success:true});
