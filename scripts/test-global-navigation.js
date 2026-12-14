@@ -74,6 +74,7 @@ for (const page of pages) {
 
 for (const page of mobilePages) {
   const html = fs.readFileSync("public/" + page + ".html", "utf8");
+  const responsiveSource = html + (page === "settings" ? fs.readFileSync("public/settings.css", "utf8") : "");
   const mobileNav = html.match(/<nav class="mobile-app-nav"[\s\S]*?<\/nav>/)?.[0] || "";
   assert.ok(mobileNav, page + " must contain the mobile navigation");
   assert.ok(html.includes('href="/help.html"'), page + " must link to the Help center");
@@ -84,16 +85,16 @@ for (const page of mobilePages) {
   assert.equal((mobileNav.match(/<a\s/g) || []).length, 6, page + " must show six mobile footer links");
   const mobileOrder = [...mobileNav.matchAll(/<a href="([^"]+)"/g)].map(match => match[1]);
   assert.deepEqual(mobileOrder, ["/home", "/campaigns", "/mailbox", "/friends", "/community", "/profiles"], page + " must preserve the requested mobile navigation order");
-  assert.ok(html.includes(".mobile-app-nav{z-index:10000!important}"), page + " mobile dock must remain below the site's global CRT overlay");
-  assert.ok(html.includes("@media(max-width:760px)") && html.includes(".mobile-header-actions{display:flex"), page + " must activate the compact mobile header");
-  assert.ok(html.includes(".site-nav{display:none"), page + " must hide desktop navigation on mobile");
-  assert.ok(html.includes(".mobile-app-nav{display:grid"), page + " must activate the mobile app dock");
-  assert.ok(html.includes("html::before{z-index:2147483647") || html.includes("body::before{z-index:10040") || html.includes("body:before{z-index:10040") || (html.includes("body:before,body:after{") && html.includes("z-index:10030")), page + " CRT overlay must render above the mobile header");
+  assert.ok(responsiveSource.includes(".mobile-app-nav{z-index:10000!important}"), page + " mobile dock must remain below the site's global CRT overlay");
+  assert.ok(responsiveSource.includes("@media(max-width:760px)") && responsiveSource.includes(".mobile-header-actions{display:flex"), page + " must activate the compact mobile header");
+  assert.ok(responsiveSource.includes(".site-nav{display:none"), page + " must hide desktop navigation on mobile");
+  assert.ok(responsiveSource.includes(".mobile-app-nav{display:grid"), page + " must activate the mobile app dock");
+  assert.ok(responsiveSource.includes("html::before{z-index:2147483647") || responsiveSource.includes("body::before{z-index:10040") || responsiveSource.includes("body:before{z-index:10040") || (responsiveSource.includes("body:before,body:after{") && responsiveSource.includes("z-index:10030")), page + " CRT overlay must render above the mobile header");
   assert.ok(!html.includes(".mobile-app-nav::after{"), page + " mobile dock must not create a competing local CRT layer");
   const campaignsLink = mobileNav.split('<a href="/campaigns"')[1]?.split("</a>")[0] || "";
   assert.equal((campaignsLink.match(/<circle/g) || []).length, 5, page + " campaigns must use a five-pip dice icon");
-  assert.ok(html.includes(".site-footer{display:none!important}"), page + " institutional footer must be hidden on mobile");
-  assert.ok(!html.includes(".site-footer{position:fixed"), page + " institutional footer must never be fixed to the viewport");}
+  assert.ok(responsiveSource.includes(".site-footer{display:none!important}"), page + " institutional footer must be hidden on mobile");
+  assert.ok(!responsiveSource.includes(".site-footer{position:fixed"), page + " institutional footer must never be fixed to the viewport");}
 
 const profileMobileStyles = profilePage.match(/@media\(max-width:760px\)\{[\s\S]*?\n\}/g) || [];
 assert.ok(!profileMobileStyles.some(block => block.includes(".dashboard-grid>.profile-sidebar>.profile-panel:first-child{display:none!important}")), "Profile panel must remain visible on the mobile Profile tab");
