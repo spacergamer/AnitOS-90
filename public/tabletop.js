@@ -485,6 +485,7 @@
     let x=Number(point.x),y=Number(point.y);
     if(map.grid_enabled&&Number(map.grid_size)>0&&options.snapToGrid!==false){
       const step=Number(map.grid_size);
+      // A origem da grade é sempre o canto superior esquerdo do mapa.
       x=Math.round((x-width/2)/step)*step+width/2;
       y=Math.round((y-height/2)/step)*step+height/2;
     }
@@ -506,15 +507,20 @@
   }
   function brushPosition(point,drag) {
     let x=Number(point.x),y=Number(point.y);
-    if(drag.snap&&Number(drag.map.grid_size)>0){
-      const step=Number(drag.map.grid_size);
-      // Alinha o canto superior esquerdo do tile à grade, não apenas seu centro.
-      x=Math.round((x-drag.width/2)/step)*step+drag.width/2;
-      y=Math.round((y-drag.height/2)/step)*step+drag.height/2;
+    // Com a grade ativa, o pincel SEMPRE encaixa. A opção visual não pode
+    // permitir posições fora da malha e gerar tiles desalinhados.
+    if(drag.gridStep>0){
+      x=Math.round((x-drag.width/2)/drag.gridStep)*drag.gridStep+drag.width/2;
+      y=Math.round((y-drag.height/2)/drag.gridStep)*drag.gridStep+drag.height/2;
     }
     x=Math.max(drag.width/2,Math.min(Number(drag.map.width)-drag.width/2,x));
     y=Math.max(drag.height/2,Math.min(Number(drag.map.height)-drag.height/2,y));
     return {x:Math.round(x),y:Math.round(y)};
+  }
+  function brushSpacingWorld(drag) {
+    const base=Math.max(16,Math.min(drag.width,drag.height)*(drag.spacing/100));
+    // Quando encaixado, a distância entre marcas também é múltipla da grade.
+    return drag.gridStep>0?Math.max(drag.gridStep,Math.ceil(base/drag.gridStep)*drag.gridStep):base;
   }
   function enqueueBrushPoint(drag,point) {
     if(drag.placements.length>=250)return;
@@ -526,8 +532,7 @@
   }
   function enqueueBrushSegment(drag,point) {
     const dx=point.x-drag.lastRawPoint.x,dy=point.y-drag.lastRawPoint.y;
-    const distance=Math.hypot(dx,dy);
-    const spacing=Math.max(16,Math.min(drag.width,drag.height)*(drag.spacing/100));
+    const distance=Math.hypot(dx,dy),spacing=brushSpacingWorld(drag);
     if(distance>=spacing){
       const steps=Math.floor(distance/spacing),ux=dx/distance,uy=dy/distance;
       for(let i=1;i<=steps&&drag.placements.length<250;i++){
@@ -540,7 +545,8 @@
   function beginBrush(point) {
     const width=Number($("brushWidth").value),height=Number($("brushHeight").value),spacing=Number($("brushSpacing").value);
     if(!state.selectedAsset||!Number.isFinite(width)||!Number.isFinite(height)||width<16||height<16||width>4096||height>4096||width>state.map.width||height>state.map.height||![50,75,100].includes(spacing))return toast("Confira a imagem, as dimensões (mínimo 16 px e dentro do mapa) e o espaçamento do pincel.");
-    const drag={mode:"paint",mapId:state.map.id,map:state.map,asset:state.selectedAsset,layerId:layerFor(state.selectedAsset),width,height,spacing,snap:$("brushSnapToGrid").checked,lastRawPoint:{x:point.x,y:point.y},lastKey:null,placements:[]};
+    const gridStep=state.map.grid_enabled?Number(state.map.grid_size)||0:0;
+    const drag={mode:"paint",mapId:state.map.id,map:state.map,asset:state.selectedAsset,layerId:layerFor(state.selectedAsset),width,height,spacing,gridStep,lastRawPoint:{x:point.x,y:point.y},lastKey:null,placements:[]};
     enqueueBrushPoint(drag,point);
     return drag;
   }
@@ -618,8 +624,9 @@
     state.pointer=null;
     if(drag.mode==="paint"){
       if(state.map?.id===drag.mapId)enqueueBrushSegment(drag,screenToWorld(event.clientX,event.clientY));
-      const remaining=Math.hypot(screenToWorld(event.clientX,event.clientY).x-drag.lastRawPoint.x,screenToWorld(event.clientX,event.clientY).y-drag.lastRawPoint.y);
-      if(remaining>=Math.max(8,Math.min(drag.width,drag.height)*(drag.spacing/100)*.35))enqueueBrushPoint(drag,screenToWorld(event.clientX,event.clientY));
+      const endPoint=screenToWorld(event.clientX,event.clientY);
+      const remaining=Math.hypot(endPoint.x-drag.lastRawPoint.x,endPoint.y-drag.lastRawPoint.y);
+      if(remaining>=brushSpacingWorld(drag)*.35)enqueueBrushPoint(drag,endPoint);
       await commitBrush(drag);
       return;
     }
@@ -690,12 +697,13 @@
   async function blobFile(blob,name) {return new File([blob],name,{type:blob.type||"image/png"});}
   async function createChess() {
     if(state.readOnly)return;
-    const size=256,c=document.createElement("canvas");c.width=size;c.height=size;const cctx=c.getContext("2d"),a=$("chessColorA").value,b=$("chessColorB").value,cell=size/2;
-    // O tile-base é sempre 2×2: quatro quadrantes sólidos, alternados
-    // para que a repetição nas bordas continue em padrão xadrez.
-    for(let y=0;y<2;y++)for(let x=0;x<2;x++){cctx.fillStyle=(x+y)%2?a:b;cctx.fillRect(x*cell,y*cell,cell,cell);}
+    const size=256,c=document.createElement("canvas");c.width=size;c.height=size;const cctx=c.getContext("2d"),a=$("chessColorA").value,b=$("chessColorB").value,cell=128;
+    // Asset canônico: exatamente quatro áreas sólidas (128×128), sem
+    // linhas, subcélulas ou grade desenhada dentro da imagem.
+    cctx.fillStyle=a;cctx.fillRect(0,0,cell,cell);cctx.fillRect(cell,cell,cell,cell);
+    cctx.fillStyle=b;cctx.fillRect(cell,0,cell,cell);cctx.fillRect(0,cell,cell,cell);
     const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));
-    await uploadFile(await blobFile(blob,"padrao-xadrez-2x2.png"),"ground","square","Padrão Xadrez 2×2");
+    await uploadFile(await blobFile(blob,"padrao-xadrez-2x2-v2.png"),"ground","square","Padrão Xadrez 2×2 (256px)");
   }
   async function createCustomPattern() {
     if(state.readOnly)return;
