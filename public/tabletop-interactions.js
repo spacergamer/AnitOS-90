@@ -228,6 +228,8 @@
     if(!object)return;
     const event=data.events.find(x=>x.object_id===object.id);
     const container=data.containers.find(x=>x.object_id===object.id);
+    const ground=data.groundItems.find(x=>x.object_id===object.id);
+    if(ground)return takeGroundItem(ground,1);
     if(container){
       data.currentContainer=container;
       if(container.is_locked)return bridge.toast("Este baú está trancado.");
