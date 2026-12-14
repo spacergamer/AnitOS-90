@@ -41,6 +41,10 @@
     const empty=document.createElement("option");empty.value="";empty.textContent="Selecione o destino";dest.append(empty);
     for(const map of s.maps.filter(x=>x.id!==s.map?.id)){const o=document.createElement("option");o.value=map.id;o.textContent=map.name;dest.append(o);}
     if([...dest.options].some(x=>x.value===oldDest))dest.value=oldDest;
+    const previewSelect=$("eventPreviewMap"),oldPreview=previewSelect.value;previewSelect.replaceChildren();
+    const noPreview=document.createElement("option");noPreview.value="";noPreview.textContent="Selecione outro mapa";previewSelect.append(noPreview);
+    for(const map of s.maps.filter(x=>x.id!==s.map?.id)){const option=document.createElement("option");option.value=map.id;option.textContent=map.name;previewSelect.append(option);}
+    if([...previewSelect.options].some(x=>x.value===oldPreview))previewSelect.value=oldPreview;
     $("configureEvent").disabled=!owner||!s.map||!s.selectedObject;
     const inventorySelect=$("inventoryCharacter"),oldCharacter=inventorySelect.value;
     inventorySelect.replaceChildren();
@@ -76,13 +80,21 @@
     if(event){
       $("eventType").value=event.event_type;
       $("eventLocked").checked=Boolean(event.config?.locked);
-      if(event.event_type==="teleport"){
+      if(event.event_type==="teleport"||event.event_type==="door"&&event.config?.destination_map_id){
         if(!(data.teleportPointDirty&&data.teleportObjectId===object?.id)){
           data.teleportPoint={mapId:event.config.destination_map_id,x:Number(event.config.x),y:Number(event.config.y)};
           data.teleportObjectId=object?.id||null;
         }
         $("eventDestination").value=data.teleportPoint?.mapId||event.config.destination_map_id||"";
       }else{data.teleportPoint=null;data.teleportObjectId=null;data.teleportPointDirty=false;}
+      if(event.event_type==="window"){
+        $("eventPreviewMap").value=event.config?.preview_map_id||"";
+        $("eventPreviewX").value=event.config?.preview_x??0;
+        $("eventPreviewY").value=event.config?.preview_y??0;
+        $("eventPreviewWidth").value=event.config?.preview_width??256;
+        $("eventPreviewHeight").value=event.config?.preview_height??256;
+        $("eventPreviewZoom").value=event.config?.preview_zoom??1;
+      }
       if(event.event_type==="trigger")$("triggerMessage").value=event.config?.actions?.find(a=>a.type==="message")?.message||"";
     }
     if(!event&&data.teleportObjectId!==object?.id){data.teleportPoint=null;data.teleportObjectId=null;data.teleportPointDirty=false;}
@@ -129,9 +141,11 @@
   function updateEventFields(){
     const type=$("eventType").value;
     $("eventLocked").parentElement.hidden=type!=="door"&&type!=="window";
-    $("eventDestination").hidden=type!=="teleport";
-    $("eventDestination").previousElementSibling.hidden=type!=="teleport";
-    $("eventDestinationPicker").hidden=type!=="teleport";
+    const needsDestination=type==="teleport"||type==="door";
+    $("eventDestination").hidden=!needsDestination;
+    $("eventDestination").previousElementSibling.hidden=!needsDestination;
+    $("eventDestinationPicker").hidden=!needsDestination;
+    $("windowPreviewSettings").hidden=type!=="window";
     renderTeleportPoint();
     $("triggerMessage").hidden=type!=="trigger";
     $("triggerMessage").previousElementSibling.hidden=type!=="trigger";
@@ -201,7 +215,19 @@
     const s=state(),object=s.selectedObject,type=$("eventType").value;
     if(!object)return;
     let config={};
-    if(type==="door"||type==="window")config={open:false,locked:$("eventLocked").checked};
+    if(type==="door"){
+      const destinationMapId=$("eventDestination").value,point=data.teleportPoint;
+      if(!point||point.mapId!==destinationMapId)return bridge.toast("Escolha o ponto de chegada da porta no outro mapa.");
+      config={open:false,locked:$("eventLocked").checked,destination_map_id:destinationMapId,x:point.x,y:point.y};
+    }
+    if(type==="window"){
+      const previewMapId=$("eventPreviewMap").value;
+      const preview_x=Number($("eventPreviewX").value),preview_y=Number($("eventPreviewY").value);
+      const preview_width=Number($("eventPreviewWidth").value),preview_height=Number($("eventPreviewHeight").value);
+      const preview_zoom=Number($("eventPreviewZoom").value);
+      if(!previewMapId||![preview_x,preview_y,preview_width,preview_height,preview_zoom].every(Number.isFinite)||preview_x<0||preview_y<0||preview_width<1||preview_height<1||preview_zoom<0.25||preview_zoom>4)return bridge.toast("Confira o mapa, a região e o zoom da janela.");
+      config={open:false,locked:$("eventLocked").checked,preview_map_id:previewMapId,preview_x,preview_y,preview_width,preview_height,preview_zoom};
+    }
     if(type==="teleport"){
       const destinationMapId=$("eventDestination").value,point=data.teleportPoint;
       if(!point||point.mapId!==destinationMapId)return bridge.toast("Escolha o ponto de chegada no mapa de destino.");
@@ -240,8 +266,8 @@
     }
     if(!event)return bridge.toast("Este tile não possui uma interação configurada.");
     const body={};
-    if(event.event_type==="teleport"){
-      if(!s.selectedToken)return bridge.toast("Selecione seu personagem no mapa antes de usar o teletransporte.");
+    if(event.event_type==="teleport"||event.event_type==="door"&&event.config?.destination_map_id){
+      if(!s.selectedToken)return bridge.toast("Selecione seu personagem no mapa antes de atravessar a porta.");
       body.token_id=s.selectedToken.id;
     }
     if(event.event_type==="trigger"){
@@ -267,6 +293,7 @@
   $("eventPickDestination").addEventListener("click",pickTeleportDestination);
   $("eventDestination").addEventListener("change",()=>{if(data.teleportPoint?.mapId!==$("eventDestination").value){data.teleportPoint=null;data.teleportObjectId=null;data.teleportPointDirty=false;}renderTeleportPoint();});
   $("activateInteraction").addEventListener("click",activate);
+  window.addEventListener("anitope:tabletop:interact",activate);
   $("eventType").addEventListener("change",updateEventFields);
   $("inventoryCharacter").addEventListener("change",renderInventory);
   window.addEventListener("anitope:tabletop:selection",()=>{render();});
