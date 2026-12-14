@@ -86,13 +86,13 @@ a:hover{text-decoration:underline}
  .brand-subtitle{display:none}
  .mobile-header-actions{display:flex!important;align-items:center;justify-content:flex-end;gap:9px;flex:0 0 auto;margin-left:auto}
  .mobile-header-actions a,.mobile-header-actions button{display:grid;place-items:center;width:28px;height:32px;flex:0 0 28px;padding:0;color:#fff;text-decoration:none;background:transparent;border:0;font:26px VT323,monospace}
- .site-nav{gap:3px;padding:5px}
+ .site-nav{display:none}
  .site-tab{min-width:0;flex:1 1 30%;padding:6px 5px}
  .settings-main{width:100%;max-width:100%;padding:0 10px 14px}
  .settings-layout{grid-template-columns:minmax(0,1fr);gap:8px}
  .settings-tabs{margin-bottom:8px}
- .settings-tab-list{display:flex;gap:5px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding:7px;-webkit-overflow-scrolling:touch}
- .settings-tab{width:auto;min-width:max-content;min-height:42px;flex:0 0 auto;text-align:center;scroll-snap-align:start}
+ .settings-tab-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;overflow:visible;padding:7px}
+ .settings-tab{width:100%;min-width:0;min-height:42px;flex:initial;text-align:center}
  .settings-content{width:100%;min-width:0}
  .settings-panel .orkut-box-content{padding:10px}
  .setting-row{align-items:flex-start;padding:11px 6px}

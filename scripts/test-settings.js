@@ -60,6 +60,7 @@ assert.match(client,/loading\|\|saving\|\|loadFailed/,"Settings controls must st
 assert.match(client,/!\["general","home","privacy"\]\.includes\(target\)/,"Save/reset controls must only appear on preference tabs");
 assert.match(client,/retry\.addEventListener\("click"/,"Preference loading must be retryable");
 assert.match(css,/mobile-app-nav\{display:grid!important;position:fixed/,"Mobile navigation must use the shared six-column dock");
-assert.match(css,/overflow-x:auto;overscroll-behavior-x:contain/,"Mobile settings tabs must scroll horizontally without overflowing the page");
+assert.match(css,/\.site-nav\{display:none\}/,"Desktop navigation must be hidden on mobile settings");
+assert.match(css,/\.settings-tab-list\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\);gap:5px;overflow:visible/,"Mobile settings tabs must use the shared two-column layout without horizontal scrolling");
 assert.match(css,/body\{padding-bottom:66px\}/,"Mobile content must reserve space for the shared dock");
 assert.doesNotMatch(css,/@import url\(/,"VT323 must not be loaded twice");
