@@ -488,7 +488,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     if (steps > 600) return "Movimento muito longo. Divida o deslocamento em etapas menores.";
     const [obstaclesResult,tokensResult] = await Promise.all([
       db.query(
-        "SELECT o.x,o.y,o.width,o.height,o.rotation,a.category FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_assets a ON a.id=o.asset_id WHERE o.map_id=$1 AND a.category IN ('wall','door','window')",
+        "SELECT o.x,o.y,o.width,o.height,o.rotation,a.category FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_assets a ON a.id=o.asset_id LEFT JOIN anitos_tabletop_events e ON e.object_id=o.id WHERE o.map_id=$1 AND a.category IN ('wall','door','window') AND NOT (e.event_type IN ('door','window') AND COALESCE((e.config->>'open')::boolean,false))",
         [map.id]
       ),
       db.query(
