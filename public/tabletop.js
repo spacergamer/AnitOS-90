@@ -623,7 +623,8 @@
     const objects=(map.objects||[]).filter(object=>{
       if(layers.get(object.layer_id)?.visible===false)return false;
       const radius=Math.hypot(Number(object.width)||0,Number(object.height)||0)/2;
-      return Number(object.x)+radius>=visible.left&&Number(object.x)-radius<=visible.right&&Number(object.y)+radius>=visible.top&&Number(object.y)-radius<=visible.bottom;
+      const reach=object.metadata?.type==="light"?Math.max(radius,Number(object.metadata.radius)||320):radius;
+      return Number(object.x)+reach>=visible.left&&Number(object.x)-reach<=visible.right&&Number(object.y)+reach>=visible.top&&Number(object.y)-reach<=visible.bottom;
     });
     const lights=objects.filter(object=>object.metadata?.type==="light");
     for(const object of objects) {
@@ -661,7 +662,7 @@
         ctx.beginPath();polygonPath(ctx,preview.asset.shape||"square",placement.width,placement.height);ctx.clip();
         if(image&&typeof image.then!=="function")ctx.drawImage(image,-placement.width/2,-placement.height/2,placement.width,placement.height);
         else {ctx.fillStyle="#aaa";ctx.fillRect(-placement.width/2,-placement.height/2,placement.width,placement.height);}
-        if(preview.asset.category==="wall"&&/xadrez/i.test(preview.asset.name||""))drawWallDepth({width:placement.width,height:placement.height});
+        if(preview.asset.category==="wall"&&/xadrez/i.test(preview.asset.name||""))drawWallDepth({x:placement.x,y:placement.y,width:placement.width,height:placement.height},lights);
         ctx.restore();
       }
     }
@@ -1041,7 +1042,7 @@
     if(tokenHit) {
       state.selectedToken=tokenHit;state.selectedObject=null;state.selectedObjectIds.clear();state.selectedAsset=null;
       state.pointer={id:event.pointerId,mode:tokenHit.can_control?"moveToken":"select",startX:point.x,startY:point.y,originX:Number(tokenHit.x),originY:Number(tokenHit.y),moved:false};
-      renderCharacterTools();renderInspector();draw();return;
+      renderCharacterTools();renderInspector();activateInspectorTab("characters");draw();return;
     }
     if(state.brushEnabled&&state.selectedAsset&&!state.readOnly&&event.button===0){
       const brush=beginBrush(point);
@@ -1056,7 +1057,7 @@
         if(state.selectedObjectIds.has(hit.id))state.selectedObjectIds.delete(hit.id);else state.selectedObjectIds.add(hit.id);
         state.selectedObject=state.selectedObjectIds.has(hit.id)?hit:(state.map.objects.find(object=>state.selectedObjectIds.has(object.id))||null);
       }else{state.selectedObject=hit;state.selectedObjectIds=new Set([hit.id]);}
-      state.selectedAsset=null;state.pointer={id:event.pointerId,mode:"select",startX:point.x,startY:point.y,moved:false};
+      state.selectedAsset=null;state.selectedToken=null;state.pointer={id:event.pointerId,mode:"select",startX:point.x,startY:point.y,moved:false};
       renderLibrary();renderInspector();activateInspectorTab("tiles");draw();return;
     }
     if(state.selectedAsset&&!state.readOnly&&event.button===0) {
@@ -1310,9 +1311,9 @@
   $("brushHeight").addEventListener("change",event=>updateBrushDimension("height",Number(event.target.value)));
   $("brushSpacing").addEventListener("change",event=>{state.brushSpacing=Number(event.target.value);});
   $("brushSnapToGrid").addEventListener("change",event=>{state.brushSnapToGrid=event.target.checked;});
-  $("selectToolButton").addEventListener("click",()=>{state.activeTool="select";updateControls();setStatus("Selecionar: clique em um objeto para abrir suas propriedades; Ctrl+clique adiciona à seleção.");});
-  $("moveToolButton").addEventListener("click",()=>{if(!state.map)return;state.activeTool="move";updateControls();setStatus("Mover: arraste o mapa. Use as setas para mover a câmera ou a seleção.");});
-  $("addLightButton").addEventListener("click",()=>{if(!state.canEdit||!state.map)return;state.pendingLightPlacement=!state.pendingLightPlacement;state.activeTool="select";updateControls();setStatus(state.pendingLightPlacement?"Clique no mapa para posicionar a fonte de luz.":"Posicionamento de luz cancelado.");$("addLightButton").textContent=state.pendingLightPlacement?"CANCELAR LUZ":"ADICIONAR LUZ";});
+  $("selectToolButton").addEventListener("click",()=>{state.activeTool="select";state.brushEnabled=false;state.eraserEnabled=false;state.pendingLightPlacement=false;renderInspector();updateControls();setStatus("Selecionar: clique em um objeto para abrir suas propriedades; Ctrl+clique adiciona à seleção.");});
+  $("moveToolButton").addEventListener("click",()=>{if(!state.map)return;state.activeTool="move";state.brushEnabled=false;state.eraserEnabled=false;state.pendingLightPlacement=false;renderInspector();updateControls();setStatus("Mover: arraste o mapa. Use as setas para mover a câmera ou a seleção.");});
+  $("addLightButton").addEventListener("click",()=>{if(!state.canEdit||!state.map)return;state.pendingLightPlacement=!state.pendingLightPlacement;state.activeTool="select";state.brushEnabled=false;state.eraserEnabled=false;state.selectedAsset=null;renderLibrary();renderInspector();updateControls();setStatus(state.pendingLightPlacement?"Clique no mapa para posicionar a fonte de luz.":"Posicionamento de luz cancelado.");$("addLightButton").textContent=state.pendingLightPlacement?"CANCELAR LUZ":"ADICIONAR LUZ";});
   $("saveLightSettings").addEventListener("click",saveLightSettings);
   $("undoButton").addEventListener("click",undoEdit);
   $("deleteObject").addEventListener("click",deleteSelectedObject);
