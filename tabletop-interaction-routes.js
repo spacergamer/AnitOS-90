@@ -185,6 +185,29 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
     }
   });
 
+  app.patch("/api/tabletop/containers/:containerId",...auth,async(req,res)=>{
+    try{
+      const result=await db.query(
+        "SELECT c.*,m.campaign_id FROM anitos_tabletop_loot_containers c JOIN anitos_tabletop_maps m ON m.id=c.map_id WHERE c.id=$1 LIMIT 1",
+        [String(req.params.containerId||"")]
+      );
+      const container=result.rows[0];
+      if(!container)return fail(res,404,"Baú não encontrado.");
+      const access=await campaignAccess(container.campaign_id,req.user.id);
+      if(!access)return fail(res,404,"Baú não encontrado ou sem permissão.");
+      if(access.owner_id!==req.user.id)return fail(res,403,"Somente o Mestre pode configurar este baú.");
+      const name=Object.prototype.hasOwnProperty.call(req.body||{},"name")?cleanText(req.body.name,80):container.name;
+      if(!name)return fail(res,400,"O baú precisa ter um nome.");
+      const locked=Object.prototype.hasOwnProperty.call(req.body||{},"is_locked")?Boolean(req.body.is_locked):container.is_locked;
+      const saved=await db.query("UPDATE anitos_tabletop_loot_containers SET name=$2,is_locked=$3,updated_at=now() WHERE id=$1 RETURNING *",[container.id,name,locked]);
+      const io=app.get("io");if(io)io.to(campaignRoom(container.map_id)).emit("tabletop:loot:updated",{container_id:container.id});
+      return res.json({container:saved.rows[0]});
+    }catch(error){
+      console.error("[tabletop] Falha ao atualizar baú:",error.message);
+      return fail(res,500,"Não foi possível atualizar o baú.");
+    }
+  });
+
   app.put("/api/tabletop/containers/:containerId/items",...auth,async(req,res)=>{
     const client=await db.connect();
     try{
