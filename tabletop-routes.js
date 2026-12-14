@@ -481,7 +481,6 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     return result.rows.length === new Set(ids).size;
   };
   const checkTokenPath = async (map, token, targetX, targetY) => {
-    if (!token.collision_enabled) return null;
     const startX = Number(token.x), startY = Number(token.y);
     const distance = Math.hypot(targetX-startX,targetY-startY);
     const steps = Math.max(1,Math.ceil(distance/Math.max(8,Math.min(Number(token.width),Number(token.height))/3)));
@@ -506,8 +505,8 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         height:Number(token.height)
       };
       if (candidate.x-candidate.width/2<0 || candidate.y-candidate.height/2<0 || candidate.x+candidate.width/2>Number(map.width) || candidate.y+candidate.height/2>Number(map.height)) return "O personagem não pode sair dos limites do mapa.";
-      if (obstacles.some(obstacle=>boxesOverlap(candidate,obstacle))) return "Movimento bloqueado por uma parede, porta ou janela.";
-      if (blockers.some(other=>boxesOverlap(candidate,other))) return "Movimento bloqueado por outro personagem.";
+      if (token.collision_enabled && obstacles.some(obstacle=>boxesOverlap(candidate,obstacle))) return "Movimento bloqueado por uma parede, porta ou janela.";
+      if (token.collision_enabled && blockers.some(other=>boxesOverlap(candidate,other))) return "Movimento bloqueado por outro personagem.";
     }
     return null;
   };
@@ -602,11 +601,13 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const height=boundedNumber(req.body?.height,16,1024,Number(sprite.default_height)||64);
       if(!Number.isFinite(x)||!Number.isFinite(y)||x<width/2||y<height/2||x>Number(found.map.width)-width/2||y>Number(found.map.height)-height/2)return sendError(res,400,"A posição inicial precisa ficar dentro do mapa.");
       const displayName=normalizeName(req.body?.display_name,character?.name||sprite.name,100);
+      const visibilityMode=String(req.body?.visibility_mode||"everyone");
+      if(!["everyone","controller","selected"].includes(visibilityMode))return sendError(res,400,"Modo de visibilidade inválido.");
       const visibleUsers=Array.isArray(req.body?.visible_to_user_ids)?req.body.visible_to_user_ids:[];
       if(!await validateVisibilityUsers(found.map.campaign_id,visibleUsers))return sendError(res,400,"A lista de jogadores visíveis contém contas que não participam da campanha.");
       const inserted=await db.query(
         "INSERT INTO anitos_tabletop_tokens(id,campaign_id,map_id,sprite_id,character_id,display_name,x,y,width,height,collision_enabled,blocks_movement,visibility_mode,visible_to_user_ids,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,true,$12,$13::jsonb,$14) RETURNING *",
-        [crypto.randomUUID(),found.map.campaign_id,found.map.id,spriteId,characterId,displayName,x,y,width,height,sprite.collision_enabled!==false,req.body?.blocks_movement!==false,String(req.body?.visibility_mode||"everyone"),JSON.stringify(visibleUsers),req.user.id]
+        [crypto.randomUUID(),found.map.campaign_id,found.map.id,spriteId,characterId,displayName,x,y,width,height,sprite.collision_enabled!==false,req.body?.blocks_movement!==false,visibilityMode,JSON.stringify(visibleUsers),req.user.id]
       );
       const token=await readToken(inserted.rows[0].id);
       emitToken("tabletop:character:created",token,found.access.owner_id);
@@ -648,7 +649,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         if(!Object.prototype.hasOwnProperty.call(req.body||{},key))continue;
         const value=fields[key](req.body[key]);
         if(value===null||value===undefined||key==="sprite_id"&&!value)return sendError(res,400,"Valor inválido para "+key+".");
-        values.push(value);updates.push(key+"=$"+values.length+(key==="visible_to_user_ids"?"::jsonb":""));
+        values.push(key==="visible_to_user_ids"?JSON.stringify(value):value);updates.push(key+"=$"+values.length+(key==="visible_to_user_ids"?"::jsonb":""));
       }
       if(!updates.length)return sendError(res,400,"Nenhuma alteração válida foi enviada.");
       if(Object.prototype.hasOwnProperty.call(req.body||{},"sprite_id")){
@@ -659,8 +660,8 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       if(Object.prototype.hasOwnProperty.call(req.body||{},"visibility_mode")&&!["everyone","controller","selected"].includes(req.body.visibility_mode))return sendError(res,400,"Modo de visibilidade inválido.");
       const targetX=Object.hasOwn(req.body||{},"x")?Number(req.body.x):Number(token.x);
       const targetY=Object.hasOwn(req.body||{},"y")?Number(req.body.y):Number(token.y);
-      if(Object.hasOwn(req.body||{},"x")||Object.hasOwn(req.body||{},"y")){
-        const nextToken=Object.assign({},token,{x:targetX,y:targetY});
+      if(Object.hasOwn(req.body||{},"x")||Object.hasOwn(req.body||{},"y")||Object.hasOwn(req.body||{},"width")||Object.hasOwn(req.body||{},"height")||Object.hasOwn(req.body||{},"collision_enabled")){
+        const nextToken=Object.assign({},token,{x:targetX,y:targetY,width:Object.hasOwn(req.body||{},"width")?Number(req.body.width):Number(token.width),height:Object.hasOwn(req.body||{},"height")?Number(req.body.height):Number(token.height),collision_enabled:Object.hasOwn(req.body||{},"collision_enabled")?req.body.collision_enabled:token.collision_enabled});
         const collision=await checkTokenPath(found.map,nextToken,targetX,targetY);
         if(collision)return sendError(res,409,collision);
       }
