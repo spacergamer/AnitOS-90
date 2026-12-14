@@ -122,6 +122,7 @@
     $("canvasEmpty").hidden=Boolean(state.map);
     $("emptyCreateMap").hidden=!state.canEdit;
     renderMapSelect();renderLibrary();renderInspector();updateControls();fitMap();draw();
+    window.dispatchEvent(new CustomEvent("anitope:tabletop:map",{detail:{mapId:state.map?.id||null}}));
     if(state.map) { setStatus(state.readOnly?"Mapa carregado em modo de visualização.":"Mapa carregado. Selecione um tile para posicioná-lo."); loadMapCharacters(state.map.id); }
     else { state.tokens=[];state.sprites=[];state.characters=[];state.selectedToken=null;renderCharacterTools();draw(); }
   }
@@ -297,6 +298,7 @@
       $("selectedTileInfo").textContent=state.selectedAsset?"Biblioteca: "+state.selectedAsset.name:"Nenhum objeto selecionado.";
       $("objectWidth").value="";$("objectHeight").value="";$("objectRotation").value="";
     }
+    window.dispatchEvent(new CustomEvent("anitope:tabletop:selection",{detail:{mapId:state.map?.id||null,objectId:object?.id||null}}));
   }
   function fitMap() {
     if(!state.map)return;
@@ -589,7 +591,8 @@
     toast,
     currentMapUrl,
     refreshCharacters: () => state.map ? loadMapCharacters(state.map.id) : Promise.resolve(),
-    redraw: () => { renderInspector(); renderCharacterTools(); draw(); }
+    redraw: () => { renderInspector(); renderCharacterTools(); draw(); },
+    socket
   };
   resizeCanvas();load();
 })();
