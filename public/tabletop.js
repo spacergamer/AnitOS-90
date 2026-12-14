@@ -561,8 +561,9 @@
     if(state.cameraMode==="fixed"&&!state.canEdit&& !hitTestToken(screenToWorld(event.clientX,event.clientY)))return;
     const point=screenToWorld(event.clientX,event.clientY),tokenHit=hitTestToken(point);
     if(state.mapPointPicker&&event.button===0){
+      if(point.x<0||point.y<0||point.x>Number(state.map.width)||point.y>Number(state.map.height)){setStatus("CLIQUE DENTRO DOS LIMITES DO MAPA.");return;}
       const picker=state.mapPointPicker;state.mapPointPicker=null;
-      picker({x:Math.max(0,Math.min(Number(state.map.width),Math.round(point.x))),y:Math.max(0,Math.min(Number(state.map.height),Math.round(point.y))),mapId:state.map.id});
+      picker({x:Math.round(point.x),y:Math.round(point.y),mapId:state.map.id});
       return;
     }
     viewport.setPointerCapture(event.pointerId);
