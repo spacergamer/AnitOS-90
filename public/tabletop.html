@@ -14,6 +14,7 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="/tabletop.js" defer></script>
   <script src="/tabletop-interactions.js" defer></script>
+  <script src="/tabletop-audio.js" defer></script>
 </head>
 <body>
   <main class="tabletop-app">
@@ -171,9 +172,32 @@
           <div id="characterInventory" class="interaction-list"><p class="empty-state">Selecione uma ficha para ver o inventário.</p></div>
           <p class="hint">Triggers usam ações declarativas permitidas pelo servidor; nenhum código externo é executado.</p>
         </section>
+        <section class="inspector-section tabletop-audio-tools">
+          <strong>BIBLIOTECA DE TRILHAS</strong>
+          <div id="audioStatus" class="selected-info" aria-live="polite">Aguardando mapa...</div>
+          <button id="enableTableAudio" type="button">HABILITAR ÁUDIO NESTE DISPOSITIVO</button>
+          <label for="audioTrackTitle">Nome da trilha</label><input id="audioTrackTitle" maxlength="100" placeholder="Nome exibido na mesa">
+          <label for="audioFileInput">Arquivo de áudio (até 20 MB)</label><input id="audioFileInput" type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/webm,audio/mp4,audio/aac,.mp3,.wav,.ogg,.webm,.m4a,.aac">
+          <button id="uploadAudioTrack" type="button" disabled>IMPORTAR TRILHA</button>
+          <div class="interaction-subheading">TRILHAS DA CAMPANHA</div>
+          <div id="audioTrackList" class="interaction-list"><p class="interaction-empty">Nenhuma trilha cadastrada.</p></div>
+          <div class="audio-playback-controls">
+            <div id="audioNowPlaying" class="selected-info">Nenhuma trilha selecionada.</div>
+            <div class="audio-transport">
+              <button id="audioPlayPause" type="button" disabled>REPRODUZIR</button>
+              <button id="audioStop" type="button" disabled>PARAR</button>
+            </div>
+            <label for="audioSeek">Posição</label><input id="audioSeek" type="range" min="0" max="1000" value="0" disabled>
+            <label for="audioMasterVolume">Volume da mesa</label><input id="audioMasterVolume" type="range" min="0" max="100" value="70">
+            <label for="audioLocalVolume">Meu volume</label><input id="audioLocalVolume" type="range" min="0" max="100" value="100">
+            <label class="inline-check"><input id="audioRepeat" type="checkbox"> Repetir trilha</label>
+          </div>
+          <audio id="tabletopAudioPlayer" preload="metadata"></audio>
+          <p class="hint">A reprodução e o volume da mesa são sincronizados com os participantes. O volume local afeta somente este dispositivo.</p>
+        </section>
       </aside>
     </section>
-    <footer class="app-footer"><span>ANITOPE SCIENCE · ANIT0S '90</span><span>MAPAS · PERSONAGENS · LOOTS · EVENTOS</span></footer>
+    <footer class="app-footer"><span>ANITOPE SCIENCE · ANIT0S '90</span><span>MAPAS · PERSONAGENS · LOOTS · EVENTOS · ÁUDIO</span></footer>
   </main>
   <div id="importDialog" class="dialog-backdrop" hidden>
     <form id="importForm" class="dialog-window">

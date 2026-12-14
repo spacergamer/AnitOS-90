@@ -119,3 +119,14 @@ label{display:block;margin:6px 0 2px}
 .interaction-row button{justify-self:start}
 .interaction-empty{margin:0;padding:5px;color:#555}
 @media(max-width:700px){.interaction-list{max-height:260px}.event-coordinates{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr)}}
+
+.tabletop-audio-tools{align-content:start}
+.tabletop-audio-tools input[type="file"]{width:100%;min-width:0;font:16px 'VT323',monospace}
+.tabletop-audio-tools input[type="range"]{width:100%;min-width:0;accent-color:#000080}
+.audio-playback-controls{display:grid;gap:6px;margin-top:8px;padding:7px;background:#d4d0c8;border:2px inset #fff}
+.audio-transport,.audio-track-actions{display:flex;flex-wrap:wrap;gap:5px}
+.audio-track-actions button{font-size:15px}
+.audio-track-actions .danger{color:#800000}
+#tabletopAudioPlayer{display:none}
+.tabletop-audio-tools button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:700px){.audio-transport button{flex:1}.audio-track-actions button{flex:1}}

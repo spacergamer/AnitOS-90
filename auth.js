@@ -7,6 +7,7 @@ const {createSecurityAuditor} = require("./security-audit");
 const {protectApiRequest} = require("./http-security");
 const {registerTabletopRoutes} = require("./tabletop-routes");
 const {registerTabletopInteractionRoutes} = require("./tabletop-interaction-routes");
+const {registerTabletopAudioRoutes} = require("./tabletop-audio-routes");
 
 const scrypt = promisify(crypto.scrypt);
 const COOKIE = "anitos_session";
@@ -532,6 +533,7 @@ function resolveApiBodyLimit(req) {
   const method = String(req.method || "GET").toUpperCase();
   if (method === "POST" && route === "/communities") return "15mb";
   if (method === "POST" && /^\/campaigns\/[^/]+\/tabletop\/assets$/.test(route)) return "15mb";
+  if (method === "POST" && /^\/campaigns\/[^/]+\/tabletop\/audio$/.test(route)) return "28mb";
   if (method === "POST" && route === "/auth/profile") return "2mb";
   if (method === "POST" && route === "/posts") return "6mb";
   if (method === "PATCH" && route.startsWith("/posts")) return "1mb";
@@ -3894,6 +3896,7 @@ function registerAuthRoutes(app, express, db) {
 
   registerTabletopRoutes(app, express, db, requireAuth);
   registerTabletopInteractionRoutes(app, express, db, requireAuth);
+  registerTabletopAudioRoutes(app, express, db, requireAuth);
 
   app.use("/api", (error, _req, res, next) => {
     if (error?.type === "entity.too.large") return sendError(res, 413, "O corpo da requisição excede o limite permitido para esta rota.");
