@@ -146,10 +146,9 @@ function rotatedBounds(object) {
   };
 }
 function boxesOverlap(a, b) {
-  const leftA = Number(a.x) - Number(a.width) / 2, rightA = Number(a.x) + Number(a.width) / 2;
-  const topA = Number(a.y) - Number(a.height) / 2, bottomA = Number(a.y) + Number(a.height) / 2;
-  const bounds = b.left === undefined ? rotatedBounds(b) : b;
-  return leftA < bounds.right && rightA > bounds.left && topA < bounds.bottom && bottomA > bounds.top;
+  const boundsA = a.left === undefined ? rotatedBounds(a) : a;
+  const boundsB = b.left === undefined ? rotatedBounds(b) : b;
+  return boundsA.left < boundsB.right && boundsA.right > boundsB.left && boundsA.top < boundsB.bottom && boundsA.bottom > boundsB.top;
 }
 function tokenVisibleToUser(token, userId, ownerId) {
   if (userId === ownerId || token.visibility_mode === "everyone") return true;
@@ -457,7 +456,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
   const emitToken = (event, token, ownerId) => {
     const io = app.get("io");
     if (!io || !token) return;
-    const payload = Object.assign({},token);
+    const payload = Object.assign({},token,{file_url:"/api/tabletop/assets/"+token.asset_id+"/file"});
     if (token.visibility_mode === "everyone") io.to(tabletopRoom(token.map_id)).emit(event,payload);
     const recipients = new Set([ownerId]);
     if (token.visibility_mode === "controller" && token.assigned_player_id) recipients.add(token.assigned_player_id);
@@ -501,10 +500,10 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const candidate = {
         x:startX+(targetX-startX)*index/steps,
         y:startY+(targetY-startY)*index/steps,
-        width:Number(token.width),
-        height:Number(token.height)
+        width:Number(token.width),height:Number(token.height),rotation:Number(token.rotation||0)
       };
-      if (candidate.x-candidate.width/2<0 || candidate.y-candidate.height/2<0 || candidate.x+candidate.width/2>Number(map.width) || candidate.y+candidate.height/2>Number(map.height)) return "O personagem não pode sair dos limites do mapa.";
+      const bounds=rotatedBounds(candidate);
+      if (bounds.left<0 || bounds.top<0 || bounds.right>Number(map.width) || bounds.bottom>Number(map.height)) return "O personagem não pode sair dos limites do mapa.";
       if (token.collision_enabled && obstacles.some(obstacle=>boxesOverlap(candidate,obstacle))) return "Movimento bloqueado por uma parede, porta ou janela.";
       if (token.collision_enabled && blockers.some(other=>boxesOverlap(candidate,other))) return "Movimento bloqueado por outro personagem.";
     }
@@ -533,7 +532,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       return res.json({
         map:{id:found.map.id,campaign_id:found.map.campaign_id,camera_mode:found.map.camera_mode||"individual",fixed_camera_x:found.map.fixed_camera_x,fixed_camera_y:found.map.fixed_camera_y,fixed_camera_zoom:found.map.fixed_camera_zoom},
         sprites:spritesResult.rows.map(sprite=>Object.assign({},sprite,{file_url:"/api/tabletop/assets/"+sprite.asset_id+"/file"})),
-        tokens,characters:charactersResult.rows,players:playersResult.rows,camera:cameraResult.rows[0]||null,isOwner:owner
+        tokens,characters:charactersResult.rows,players:playersResult.rows,camera:cameraResult.rows[0]||null,isOwner:owner,userId:req.user.id
       });
     } catch(error) {
       console.error("[tabletop] Falha ao carregar personagens:",error.message);
@@ -690,7 +689,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       if(!ownerOnly(found.access,req.user.id))return sendError(res,403,"Somente o Mestre pode remover personagens do mapa.");
       await db.query("DELETE FROM anitos_tabletop_tokens WHERE id=$1",[token.id]);
       const io=app.get("io");
-      if(io)io.to(tabletopRoom(token.map_id)).emit("tabletop:character:removed",{id:token.id,map_id:token.map_id});
+      if(io&&token.visibility_mode==="everyone")io.to(tabletopRoom(token.map_id)).emit("tabletop:character:removed",{id:token.id,map_id:token.map_id});
       if(io&&token.visibility_mode!=="everyone"){
         const recipients=new Set([found.access.owner_id,token.assigned_player_id,...(token.visible_to_user_ids||[])]);
         for(const userId of recipients)if(userId)io.to(tabletopUserRoom(token.map_id,userId)).emit("tabletop:character:removed",{id:token.id,map_id:token.map_id});
