@@ -19,6 +19,7 @@ assert.match(app, /function renderMapList\(\)/);
 assert.match(app, /item\.addEventListener\("click",\(\)=>selectMap\(map\.id\)\)/);
 assert.match(audio, /const list=\$\("audioTrackList"\)/);
 assert.match(audio, /function renderTracks\(\)/);
+assert.match(audio, /audioTrackCount/);
 assert.match(panels, /aria-expanded/);
 assert.match(panels, /maps-panel-collapsed/);
 assert.match(panels, /audio-panel-collapsed/);
