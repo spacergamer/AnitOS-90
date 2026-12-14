@@ -385,6 +385,8 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
       }
       if(event.event_type==="trigger"){
         const characterId=String(req.body?.character_id||"");
+        const requiresCharacter=(config.actions||[]).some(action=>action.type==="give_item");
+        if(requiresCharacter&&!characterId)return fail(res,400,"Selecione uma ficha para receber o item do trigger.");
         const character=characterId?await canUseCharacter(event.campaign_id,characterId,req.user.id,owner):null;
         if(characterId&&!character)return fail(res,403,"A ficha escolhida não pertence à sua conta.");
         const client=await db.connect();
