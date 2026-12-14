@@ -4,6 +4,7 @@ const {registerTabletopRoutes} = require("../tabletop-routes");
 
 async function main() {
   const inserted = [];
+  const deletedIds = [];
   const map = {id:"map-1",campaign_id:"campaign-1",owner_id:"owner-1",width:2400,height:1600,grid_size:64};
   const db = {
     async query(sql,params=[]) {
@@ -14,6 +15,7 @@ async function main() {
       }
       if(query.startsWith("SELECT id,category FROM anitos_tabletop_assets")) return {rows:params[0]==="asset-1"&&params[1]==="campaign-1"?[{id:"asset-1",category:"ground"}]:[]};
       if(query.startsWith("SELECT id,category FROM anitos_tabletop_layers")) return {rows:params[0]==="layer-1"&&params[1]==="map-1"?[{id:"layer-1",category:"ground"}]:[]};
+      if(query.startsWith("DELETE FROM anitos_tabletop_map_objects")) { deletedIds.push(...params[1]); return {rows:params[1].map(id=>({id}))}; }
       if(query.startsWith("INSERT INTO anitos_tabletop_map_objects")) {
         const rows=[];
         for(let i=0;i<params.length;i+=11) {
@@ -58,6 +60,14 @@ async function main() {
     assert.equal((await request("owner-1",{asset_id:"asset-1",layer_id:"layer-1",placements:[{x:"invalid",y:10,width:64,height:64}]})).status,400,"invalid placements reject the complete batch");
     assert.equal((await request("owner-1",{asset_id:"missing",layer_id:"layer-1",placements:[{x:10,y:10,width:64,height:64}]})).status,400,"assets must belong to the campaign");
     assert.equal(inserted.length,2,"rejected batches do not persist partial objects");
+    const ids=["123e4567-e89b-42d3-a456-426614174000","123e4567-e89b-42d3-a456-426614174001"];
+    assert.equal((await request(null,{object_ids:ids},"DELETE")).status,401,"batch undo requires authentication");
+    assert.equal((await request("member-1",{object_ids:ids},"DELETE")).status,403,"campaign members cannot batch-delete map objects");
+    const undo=await request("owner-1",{object_ids:ids},"DELETE");
+    assert.equal(undo.status,200,"campaign owner can undo a brush stroke in one request");
+    assert.equal((await undo.json()).deleted,2,"batch undo reports the number of removed tiles");
+    assert.deepEqual(deletedIds,ids,"batch undo deletes only the requested objects from the map");
+    assert.equal((await request("owner-1",{object_ids:Array.from({length:251},(_,i)=>"123e4567-e89b-42d3-a456-"+String(i).padStart(12,"0"))},"DELETE")).status,400,"batch undo is capped at 250 objects");
     console.log("Tabletop batch object API tests passed.");
   } finally {
     await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
