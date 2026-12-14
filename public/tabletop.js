@@ -88,6 +88,7 @@
       const empty=document.createElement("p"); empty.className="empty-state"; empty.textContent=state.assets.length?"Nenhum tile nesta categoria.":"Importe uma imagem para iniciar sua biblioteca.";
       list.append(empty); return;
     }
+    for(const asset of state.assets) ensureImage(asset).then(draw).catch(()=>{});
     for(const asset of assets) {
       const card=document.createElement("button"); card.type="button"; card.className="tile-card"+(state.selectedAsset?.id===asset.id?" selected":"");
       const img=document.createElement("img"); img.src=asset.file_url; img.alt=""; img.loading="lazy";
@@ -103,7 +104,7 @@
     if(state.images.has(asset.id)) return state.images.get(asset.id);
     const promise=new Promise((resolve,reject)=>{
       const image=new Image();
-      image.onload=()=>resolve(image);
+      image.onload=()=>{state.images.set(asset.id,image);resolve(image);};
       image.onerror=()=>reject(new Error("Não foi possível carregar "+asset.name));
       image.src=asset.file_url;
     });
@@ -238,8 +239,8 @@
       state.selectedObject=hit;state.selectedAsset=null;state.pointer={id:event.pointerId,mode:state.readOnly?"select":"move",startX:point.x,startY:point.y,originX:Number(hit.x),originY:Number(hit.y),moved:false};
       renderLibrary();renderInspector();draw();return;
     }
-    if(state.selectedAsset&&!state.readOnly) {
-      state.pointer={id:event.pointerId,mode:"place",point};return;
+    if(state.selectedAsset&&!state.readOnly&&event.button===0) {
+      state.pointer={id:event.pointerId,mode:"place",point,startClientX:event.clientX,startClientY:event.clientY};return;
     }
     state.pointer={id:event.pointerId,mode:"pan",startClientX:event.clientX,startClientY:event.clientY,originPanX:state.panX,originPanY:state.panY};
   }
@@ -248,6 +249,7 @@
     const point=screenToWorld(event.clientX,event.clientY);
     $("cursorPosition").textContent="X: "+Math.round(point.x)+" · Y: "+Math.round(point.y);
     const drag=state.pointer;if(!drag||drag.id!==event.pointerId)return;
+    if(drag.mode==="place"&&Math.hypot(event.clientX-drag.startClientX,event.clientY-drag.startClientY)>8){drag.mode="pan";drag.startClientX=drag.startClientX;drag.startClientY=drag.startClientY;drag.originPanX=state.panX;drag.originPanY=state.panY;}
     if(drag.mode==="pan") {state.panX=drag.originPanX+(event.clientX-drag.startClientX);state.panY=drag.originPanY+(event.clientY-drag.startClientY);draw();}
     if(drag.mode==="move"&&state.selectedObject) {
       state.selectedObject.x=drag.originX+(point.x-drag.startX);state.selectedObject.y=drag.originY+(point.y-drag.startY);drag.moved=true;draw();
@@ -367,6 +369,7 @@
   $("cancelImport").addEventListener("click",closeImport);
   $("createChessPattern").addEventListener("click",createChess);
   $("createCustomPattern").addEventListener("click",createCustomPattern);
+  viewport.addEventListener("contextmenu",event=>event.preventDefault());
   viewport.addEventListener("pointerdown",pointerDown);
   viewport.addEventListener("pointermove",pointerMove);
   viewport.addEventListener("pointerup",pointerUp);
