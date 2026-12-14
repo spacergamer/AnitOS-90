@@ -133,8 +133,8 @@
             <p class="hint">Selecione uma imagem na biblioteca e ative o pincel para pintar arrastando pelo mapa.</p>
             <button id="tileBrushToggle" type="button" aria-pressed="false" disabled>PINCEL: OFF</button>
             <div class="brush-size-fields">
-              <div><label for="brushWidth">Largura</label><input id="brushWidth" type="number" min="16" max="4096" step="1" disabled></div>
-              <div><label for="brushHeight">Altura</label><input id="brushHeight" type="number" min="16" max="4096" step="1" disabled></div>
+              <div><label for="brushWidth">Largura (px)</label><input id="brushWidth" type="number" min="16" max="4096" step="1" disabled></div>
+              <div><label for="brushHeight">Altura (px)</label><input id="brushHeight" type="number" min="16" max="4096" step="1" disabled></div>
             </div>
             <label for="brushSpacing">Espaçamento</label>
             <select id="brushSpacing" disabled>
@@ -143,7 +143,7 @@
               <option value="100" selected>100% — padrão</option>
             </select>
             <label class="inline-check"><input id="brushSnapToGrid" type="checkbox" disabled> Alinhar ao centro da grade</label>
-            <p class="hint">Ao soltar, todas as peças são enviadas em uma única operação. Limite de 250 peças por traço.</p>
+            <p class="hint">Dimensões ajustadas a múltiplos da grade. Posicionamento e pincel usam a mesma malha; limite de 250 peças por traço.</p>
           </div>
         </section>
         <section class="inspector-section inspector-tab-panel tabletop-character-tools" id="inspectorPanelCharacters" role="tabpanel" aria-labelledby="inspectorTabCharacters" data-inspector-panel="characters" hidden>
