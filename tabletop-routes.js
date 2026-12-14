@@ -645,7 +645,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       };
       const bounds=rotatedBounds(candidate);
       if (bounds.left<0 || bounds.top<0 || bounds.right>Number(map.width) || bounds.bottom>Number(map.height)) return "O personagem não pode sair dos limites do mapa.";
-      if (obstacles.some(obstacle=>boxesOverlap(candidate,obstacle))) return "Movimento bloqueado por uma parede, porta ou janela.";
+      if (obstacles.some(obstacle=>boxesOverlap(candidate,obstacle))) return "Movimento bloqueado por uma parede ou janela.";
       if (token.collision_enabled && blockers.some(other=>boxesOverlap(candidate,other))) return "Movimento bloqueado por outro personagem.";
     }
     return null;
