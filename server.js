@@ -332,6 +332,30 @@ async function canAccessCampaign(userId,campaignId){
 }
 
 io.on("connection",s=>{
+ s.on("tabletop:join",async(payload,ack)=>{
+  if(!allowEvent(s,"tabletop:join",20,60_000))return;
+  if(!s.data.userId||!db){if(typeof ack==="function")ack({success:false,error:"Entre na sua conta para acessar a mesa."});return}
+  const mapId=String(payload?.mapId||"");
+  if(!/^[a-zA-Z0-9_-]{1,100}$/.test(mapId)){if(typeof ack==="function")ack({success:false,error:"Mapa inválido."});return}
+  try{
+   const result=await db.query("SELECT campaign_id FROM anitos_tabletop_maps WHERE id=$1 LIMIT 1",[mapId]);
+   const map=result.rows[0];
+   if(!map||!await canAccessCampaign(s.data.userId,map.campaign_id)){if(typeof ack==="function")ack({success:false,error:"Mapa não encontrado ou sem permissão."});return}
+   s.join("tabletop:map:"+mapId+":all");
+   s.join("tabletop:map:"+mapId+":user:"+s.data.userId);
+   if(typeof ack==="function")ack({success:true,mapId});
+  }catch(error){
+   console.error("[tabletop] Falha ao entrar no canal do mapa:",error.message);
+   if(typeof ack==="function")ack({success:false,error:"Não foi possível conectar à mesa."});
+  }
+ });
+ s.on("tabletop:leave",payload=>{
+  if(!allowEvent(s,"tabletop:leave",30,60_000))return;
+  const mapId=String(payload?.mapId||"");
+  if(!/^[a-zA-Z0-9_-]{1,100}$/.test(mapId))return;
+  s.leave("tabletop:map:"+mapId+":all");
+  if(s.data.userId)s.leave("tabletop:map:"+mapId+":user:"+s.data.userId);
+ });
  if(s.data.userId)s.join("chat:user:"+s.data.userId);
  s.on("system:ping",(_sentAt,ack)=>{if(!allowEvent(s,"system:ping",30,60_000))return;if(typeof ack==="function")ack(Date.now())});
  s.on("room:create",async p=>{
