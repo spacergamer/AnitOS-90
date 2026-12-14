@@ -78,9 +78,24 @@ function storageObjectUrl(config, storagePath) {
   return config.url + "/storage/v1/object/" + BUCKET + "/" + storagePath.split("/").map(encodeURIComponent).join("/");
 }
 
+async function ensureStorageBucket(config) {
+  const headers = {apikey:config.key,authorization:"Bearer "+config.key,"content-type":"application/json"};
+  const created = await fetch(config.url + "/storage/v1/bucket", {
+    method:"POST",
+    headers,
+    body:JSON.stringify({id:BUCKET,name:BUCKET,public:false,fileSizeLimit:MAX_ASSET_BYTES,allowedMimeTypes:Object.keys(MIME_EXTENSIONS)})
+  });
+  if (created.ok) return;
+  const existing = await fetch(config.url + "/storage/v1/bucket/" + encodeURIComponent(BUCKET), {headers});
+  if (existing.ok) return;
+  const detail = await created.text().catch(()=>"");
+  throw Object.assign(new Error("Não foi possível preparar o bucket privado do Tabletop. " + detail.slice(0,160)),{status:502});
+}
+
 async function storageUpload(storagePath, buffer, mime) {
   const config = storageConfig();
   if (!config) throw Object.assign(new Error("O armazenamento de arquivos ainda não foi configurado no servidor. Configure SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY."), {status:503});
+  await ensureStorageBucket(config);
   const response = await fetch(storageObjectUrl(config, storagePath), {
     method: "POST",
     headers: {apikey: config.key, authorization: "Bearer " + config.key, "content-type": mime, "x-upsert": "false", "cache-control": "3600"},
