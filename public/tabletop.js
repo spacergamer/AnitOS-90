@@ -4,7 +4,7 @@
   const campaignId = params.get("campaign") || "";
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null};
   const canvas = $("mapCanvas"), ctx = canvas.getContext("2d");
   const viewport = $("canvasViewport");
   const socket = typeof window.io === "function" ? window.io() : null;
@@ -456,6 +456,37 @@
     }
     context.closePath();
   }
+  function drawWindowPreview(object) {
+    const config=object.event_config||{};
+    if(state.hoveredObjectId!==object.id||!config.preview_map_id)return;
+    const previewMap=state.maps.find(item=>item.id===config.preview_map_id);
+    if(!previewMap)return;
+    const sourceX=Number(config.preview_x)||0,sourceY=Number(config.preview_y)||0;
+    const sourceWidth=Number(config.preview_width)||256,sourceHeight=Number(config.preview_height)||256;
+    const width=Number(object.width),height=Number(object.height),zoom=Math.max(.25,Math.min(4,Number(config.preview_zoom)||1));
+    const scale=Math.min(width/sourceWidth,height/sourceHeight)*zoom;
+    const layers=new Map((previewMap.layers||[]).map(layer=>[layer.id,layer]));
+    ctx.save();
+    ctx.translate(Number(object.x),Number(object.y));
+    ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
+    ctx.beginPath();ctx.rect(-width/2,-height/2,width,height);ctx.clip();
+    ctx.fillStyle="#101820";ctx.fillRect(-width/2,-height/2,width,height);
+    ctx.scale(scale,scale);
+    ctx.translate(-(sourceX+sourceWidth/2),-(sourceY+sourceHeight/2));
+    ctx.fillStyle=previewMap.background_color||"#fff";ctx.fillRect(0,0,Number(previewMap.width),Number(previewMap.height));
+    for(const tile of previewMap.objects||[]){
+      if(layers.get(tile.layer_id)?.visible===false||tile.asset_category==="background"||tile.object_type==="text"||tile.metadata?.type==="text")continue;
+      const image=state.images.get(tile.asset_id);
+      if(!image||typeof image.then==="function")continue;
+      ctx.save();ctx.translate(Number(tile.x),Number(tile.y));ctx.rotate((Number(tile.rotation)||0)*Math.PI/180);
+      ctx.beginPath();polygonPath(ctx,tile.asset_shape||"square",Number(tile.width),Number(tile.height));ctx.clip();
+      ctx.drawImage(image,-Number(tile.width)/2,-Number(tile.height)/2,Number(tile.width),Number(tile.height));
+      ctx.restore();
+    }
+    ctx.restore();
+    ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
+    ctx.strokeStyle="#b8f4ff";ctx.lineWidth=3/state.zoom;ctx.strokeRect(-width/2,-height/2,width,height);ctx.restore();
+  }
   function draw() {
     const rect=viewport.getBoundingClientRect(),dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
     if(canvas.width!==Math.round(rect.width*dpr)||canvas.height!==Math.round(rect.height*dpr)) {
@@ -465,7 +496,14 @@
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
     ctx.fillStyle="#666";ctx.fillRect(0,0,w,h);
     if(!state.map)return;
-    const map=state.map,rotation=(Number(map.rotation)||0)*Math.PI/180;
+    const map=state.map;
+    const backgroundObject=(map.objects||[]).find(object=>object.asset_category==="background");
+    const backgroundImage=backgroundObject?state.images.get(backgroundObject.asset_id):null;
+    if(backgroundImage&&typeof backgroundImage.then!=="function"){
+      const pattern=ctx.createPattern(backgroundImage,"repeat");
+      if(pattern){ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);}
+    }
+    const rotation=(Number(map.rotation)||0)*Math.PI/180;
     ctx.save();ctx.translate(w/2+state.panX,h/2+state.panY);ctx.scale(state.zoom,state.zoom);ctx.rotate(rotation);ctx.translate(-map.width/2,-map.height/2);
     ctx.fillStyle=map.background_color||"#fff";ctx.fillRect(0,0,map.width,map.height);
     if(map.grid_enabled) {
@@ -478,6 +516,7 @@
     const layers=new Map((map.layers||[]).map(layer=>[layer.id,layer]));
     const objects=(map.objects||[]).filter(object=>layers.get(object.layer_id)?.visible!==false);
     for(const object of objects) {
+      if(object.asset_category==="background")continue;
       if(object.object_type==="text"||object.metadata?.type==="text"){
         ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
         const meta=object.metadata||{},fontSize=Math.max(8,Math.min(256,Number(meta.fontSize)||32));
@@ -495,6 +534,7 @@
           ctx.restore();
         }
       }
+      if(object.asset_category==="window")drawWindowPreview(object);
       if(state.selectedObjectIds.has(object.id)||state.selectedObject?.id===object.id) {
         ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
         ctx.strokeStyle="#000080";ctx.lineWidth=3/state.zoom;ctx.setLineDash([7/state.zoom,4/state.zoom]);ctx.strokeRect(-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));ctx.restore();
@@ -758,6 +798,15 @@
     }
     viewport.setPointerCapture(event.pointerId);
     if(gameMode){
+      if(event.button===0&&!tokenHit){
+        const objectHit=hitTest(point);
+        if(objectHit&&(objectHit.asset_category==="door"||objectHit.asset_category==="window")){
+          state.selectedObject=objectHit;state.selectedObjectIds=new Set([objectHit.id]);
+          window.dispatchEvent(new Event("anitope:tabletop:selection"));
+          window.dispatchEvent(new Event("anitope:tabletop:interact"));
+          return;
+        }
+      }
       if(event.button!==0){
         state.pointer={id:event.pointerId,mode:"pan",startClientX:event.clientX,startClientY:event.clientY,originPanX:state.panX,originPanY:state.panY};
         return;
@@ -809,6 +858,10 @@
     if(!state.map)return;
     const point=screenToWorld(event.clientX,event.clientY);
     $("cursorPosition").textContent="X: "+Math.round(point.x)+" · Y: "+Math.round(point.y);
+    if(!state.pointer){
+      const hovered=hitTest(point),nextHovered=hovered?.asset_category==="window"?hovered.id:null;
+      if(state.hoveredObjectId!==nextHovered){state.hoveredObjectId=nextHovered;draw();}
+    }
     const drag=state.pointer;if(!drag||drag.id!==event.pointerId)return;
     if(drag.mode==="paint"){
       if(state.map?.id===drag.mapId)enqueueBrushSegment(drag,point);
@@ -1120,6 +1173,7 @@
   viewport.addEventListener("contextmenu",event=>event.preventDefault());
   viewport.addEventListener("pointerdown",pointerDown);
   viewport.addEventListener("pointermove",pointerMove);
+  viewport.addEventListener("pointerleave",()=>{if(state.hoveredObjectId){state.hoveredObjectId=null;draw();}});
   viewport.addEventListener("pointerup",pointerUp);
   viewport.addEventListener("pointercancel",event=>{if(state.pointer?.id===event.pointerId)state.pointer=null;});
   viewport.addEventListener("wheel",event=>{if(!state.map||(state.cameraMode==="fixed"&&!state.canEdit))return;event.preventDefault();zoomAt(event.deltaY<0?1.12:1/1.12,event.clientX,event.clientY);},{passive:false});
