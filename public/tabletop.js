@@ -739,7 +739,7 @@
     if(hit) {
       if(event.ctrlKey||event.metaKey){
         if(state.selectedObjectIds.has(hit.id))state.selectedObjectIds.delete(hit.id);else state.selectedObjectIds.add(hit.id);
-        state.selectedObject=state.map.objects.find(object=>state.selectedObjectIds.has(object.id))||null;
+        state.selectedObject=hit;
       }else{state.selectedObject=hit;state.selectedObjectIds=new Set([hit.id]);}
       state.selectedAsset=null;state.pointer={id:event.pointerId,mode:state.readOnly?"select":"move",startX:point.x,startY:point.y,originX:Number(hit.x),originY:Number(hit.y),moved:false,beforeObjects:JSON.parse(JSON.stringify(state.map.objects||[]))};
       renderLibrary();renderInspector();draw();return;
@@ -881,7 +881,7 @@
     const object=state.selectedObject;if(!object||state.readOnly)return;
     const width=Number($("objectWidth").value),height=Number($("objectHeight").value),rotation=Number($("objectRotation").value);
     if(![width,height,rotation].every(Number.isFinite)||width<16||height<16||width>4096||height>4096||rotation<0||rotation>359)return toast("Confira as dimensões e a rotação do tile.");
-    try {const g=snapObject(object,width,height);const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({x:Math.round(g.x),y:Math.round(g.y),width:g.width,height:g.height,rotation})});Object.assign(object,payload.object);renderInspector();draw();toast("Tile atualizado.");}
+    try {rememberObjects();const g=snapObject(object,width,height);const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({x:Math.round(g.x),y:Math.round(g.y),width:g.width,height:g.height,rotation})});Object.assign(object,payload.object);renderInspector();draw();toast("Tile atualizado.");}
     catch(error){toast(error.message);}
   }
   async function eraseObjectAt(point) {
