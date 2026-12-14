@@ -127,11 +127,11 @@
           <label for="objectHeight">Altura</label><input id="objectHeight" type="number" min="16" max="4096" disabled>
           <label for="objectRotation">Rotação</label><input id="objectRotation" type="number" min="0" max="359" disabled>
           <button id="saveObjectSettings" type="button" disabled>APLICAR TILE</button>
-          <button id="deleteObject" type="button" class="danger" disabled>REMOVER DO MAPA</button>
+          <button id="deleteObject" type="button" class="danger" disabled>EXCLUIR TILE SELECIONADO</button>
           <div class="tile-brush-tools">
             <strong>FERRAMENTA DE PINTURA</strong>
-            <p class="hint">Selecione uma imagem na biblioteca e ative o pincel para pintar arrastando pelo mapa.</p>
-            <button id="tileBrushToggle" type="button" aria-pressed="false" disabled>PINCEL: OFF</button>
+            <p class="hint">Selecione uma imagem e ative o pincel para pintar. Use a borracha para apagar tiles existentes clicando ou arrastando sobre eles. Também é possível selecionar um tile e excluí-lo pelo botão acima.</p>
+            <div class="tile-tool-actions"><button id="tileBrushToggle" type="button" aria-pressed="false" disabled>PINCEL: OFF</button><button id="tileEraserToggle" type="button" aria-pressed="false" disabled>BORRACHA: OFF</button></div>
             <div class="brush-size-fields">
               <div><label for="brushWidth">Largura</label><input id="brushWidth" type="number" min="16" max="4096" step="1" disabled></div>
               <div><label for="brushHeight">Altura</label><input id="brushHeight" type="number" min="16" max="4096" step="1" disabled></div>
