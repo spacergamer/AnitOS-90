@@ -69,6 +69,3 @@ ALTER TABLE anitos_tabletop_layers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE anitos_tabletop_assets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE anitos_tabletop_map_objects ENABLE ROW LEVEL SECURITY;
 
-INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
-VALUES ('anitos-tabletop-assets','anitos-tabletop-assets',false,10485760,ARRAY['image/png','image/jpeg','image/webp'])
-ON CONFLICT(id) DO UPDATE SET public=false,file_size_limit=10485760,allowed_mime_types=ARRAY['image/png','image/jpeg','image/webp'];
