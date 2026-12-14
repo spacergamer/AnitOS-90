@@ -30,7 +30,10 @@
   document.querySelectorAll("[data-setting]").forEach(input=>{input.disabled=loading||saving||loadFailed;});
  }
  function applyLocal(value){
-  document.body.classList.toggle("anitope-crt-disabled",!value.appearance.crtEnabled);
+  const crtEnabled=value.appearance.crtEnabled!==false;
+  document.documentElement.classList.toggle("anitope-crt-disabled",!crtEnabled);
+  document.body.classList.toggle("anitope-crt-disabled",!crtEnabled);
+  try{localStorage.setItem("anitope.crtEnabled",String(crtEnabled));}catch{}
   document.dispatchEvent(new CustomEvent("anitope:settings-updated",{detail:{preferences:value}}));
  }
  async function request(url,options={}){

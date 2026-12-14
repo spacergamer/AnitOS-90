@@ -5,7 +5,7 @@ body{margin:0;min-height:100vh;overflow-x:hidden;background:linear-gradient(180d
 body::before,body::after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.25) 50%);background-size:100% 4px}
 body::before{z-index:10040;animation:scroll-lines 8s linear infinite}
 body::after{z-index:10039}
-body.anitope-crt-disabled::before,body.anitope-crt-disabled::after{display:none!important}
+html.anitope-crt-disabled::before,html.anitope-crt-disabled::after,body.anitope-crt-disabled::before,body.anitope-crt-disabled::after{display:none!important}
 @keyframes scroll-lines{0%{background-position:0 0}100%{background-position:0 100%}}
 @media(prefers-reduced-motion:reduce){body::before{animation:none}}
 button,input{font:inherit}
@@ -89,12 +89,14 @@ a:hover{text-decoration:underline}
  .site-nav{gap:3px;padding:5px}
  .site-tab{min-width:0;flex:1 1 30%;padding:6px 5px}
  .settings-main{width:100%;max-width:100%;padding:0 10px 14px}
- .settings-heading{align-items:flex-start}
- .settings-heading h1{font-size:32px}
- .settings-version{display:none}
- .settings-layout{grid-template-columns:1fr;gap:8px}
- .settings-tab-list{grid-template-columns:repeat(2,minmax(0,1fr))}
- .settings-tab{min-height:42px}
+ .settings-layout{grid-template-columns:minmax(0,1fr);gap:8px}
+ .settings-tabs{margin-bottom:8px}
+ .settings-tab-list{display:flex;gap:5px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding:7px;-webkit-overflow-scrolling:touch}
+ .settings-tab{width:auto;min-width:max-content;min-height:42px;flex:0 0 auto;text-align:center;scroll-snap-align:start}
+ .settings-content{width:100%;min-width:0}
+ .settings-panel .orkut-box-content{padding:10px}
+ .setting-row{align-items:flex-start;padding:11px 6px}
+ .setting-copy{flex:1 1 auto}
  .settings-actions{align-items:flex-start}
  .settings-buttons{width:100%}
  .win-button{flex:1}
@@ -113,7 +115,10 @@ a:hover{text-decoration:underline}
  .mobile-header-actions a,.mobile-header-actions button{width:25px;height:29px;flex-basis:25px}
  .site-nav{gap:3px;padding:5px}
  .site-tab{font-size:20px;flex:1 1 42%;padding:6px 5px}
- .settings-tab{font-size:19px;padding:5px 6px}
+ .settings-tab{font-size:18px;padding:6px 9px}
+ .settings-tab-list{gap:4px;padding:6px}
+ .settings-panel h2{font-size:23px}
+ .settings-feedback{width:100%}
 }
 
 .blocked-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
