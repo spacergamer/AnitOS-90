@@ -319,7 +319,12 @@
     }
     if(!state.selectedSprite)return;
     const rect=viewport.getBoundingClientRect(),center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
-    const characterId=$("characterSheetSelect").value||null;
+    let characterId=$("characterSheetSelect").value||null;
+    if(!characterId){
+      const norm=value=>String(value||"").trim().toLocaleLowerCase("pt-BR"),tokenName=norm(state.selectedSprite.name);
+      const match=state.characters.find(character=>norm(character.name)===tokenName);
+      if(match&&confirm("Existe a ficha \""+match.name+"\" com o mesmo nome. Vincular este personagem a ela?"))characterId=match.id;
+    }
     try{
       const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/tokens",{method:"POST",body:JSON.stringify({sprite_id:state.selectedSprite.id,character_id:characterId,x:Math.round(center.x),y:Math.round(center.y),width:state.selectedSprite.default_width,height:state.selectedSprite.default_height})});
       state.tokens.push(payload.token);state.selectedToken=payload.token;ensureImage({id:payload.token.asset_id,file_url:payload.token.file_url,name:payload.token.sprite_name}).catch(()=>{});renderCharacterTools();draw();toast("Personagem adicionado ao mapa.");
