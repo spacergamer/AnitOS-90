@@ -95,10 +95,11 @@
   function updateEventFields(){
     const type=$("eventType").value;
     $("eventLocked").parentElement.hidden=type!=="door"&&type!=="window";
-    $("eventDestination").parentElement.hidden=type!=="teleport";
+    $("eventDestination").hidden=type!=="teleport";
+    $("eventDestination").previousElementSibling.hidden=type!=="teleport";
     $("eventX").parentElement.hidden=type!=="teleport";
-    $("eventY").parentElement.hidden=type!=="teleport";
-    $("triggerMessage").parentElement.hidden=type!=="trigger";
+    $("triggerMessage").hidden=type!=="trigger";
+    $("triggerMessage").previousElementSibling.hidden=type!=="trigger";
   }
   async function createItem(){
     const s=state(),name=$("lootItemName").value.trim();
@@ -193,7 +194,7 @@
   $("inventoryCharacter").addEventListener("change",renderInventory);
   window.addEventListener("anitope:tabletop:selection",()=>{render();});
   window.addEventListener("anitope:tabletop:map",()=>{data.currentContainer=null;refresh();});
-  const socket=window.io?.();
+  const socket=bridge.socket;
   if(socket){
     socket.on("tabletop:loot:updated",()=>refresh());
     socket.on("tabletop:interaction:updated",()=>refresh());
