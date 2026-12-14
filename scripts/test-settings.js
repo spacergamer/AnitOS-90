@@ -63,4 +63,7 @@ assert.match(css,/mobile-app-nav\{display:grid!important;position:fixed/,"Mobile
 assert.match(css,/\.site-nav\{display:none\}/,"Desktop navigation must be hidden on mobile settings");
 assert.match(css,/\.settings-tab-list\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\);gap:5px;overflow:visible/,"Mobile settings tabs must use the shared two-column layout without horizontal scrolling");
 assert.match(css,/body\{padding-bottom:66px\}/,"Mobile content must reserve space for the shared dock");
+assert.match(css,/\.site-footer\{display:none!important\}/,"Desktop institutional footer must be hidden on mobile settings");
+assert.match(css,/\.settings-tab,\.win-button\{border-width:1px/,"Mobile settings buttons must use the lighter shared control weight");
+assert.match(html,/class="messenger-header-button"[\s\S]*?<svg/,"Settings Messenger header control must use the shared message icon");
 assert.doesNotMatch(css,/@import url\(/,"VT323 must not be loaded twice");

@@ -14,6 +14,14 @@ function addNavigationControls(){
    button.style.cssText="display:grid;place-items:center;width:30px;height:32px;padding:0;border:0;background:transparent;color:inherit;cursor:pointer";
    if(oldLink)oldLink.replaceWith(button);else actions.prepend(button);
   }
+  const chatButton=document.getElementById("openChatHeaderButton");
+  if(chatButton){
+   chatButton.classList.add("messenger-header-button");
+   chatButton.setAttribute("aria-label","Abrir Anitope Live Messenger");
+   chatButton.title="Bate-papo";
+   chatButton.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>';
+   chatButton.removeAttribute("style");
+  }
  }
  const nav=document.querySelector(".site-nav .site-nav-left,.site-nav .site-nav-group");
  if(nav&&!nav.querySelector('a[href="/chat"]')){
