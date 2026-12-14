@@ -116,7 +116,7 @@
     const previousMapId=state.map?.id;
     if(previousMapId&&socket)socket.emit("tabletop:leave",{mapId:previousMapId});
     state.map=state.maps.find(map=>map.id===id)||null;
-    state.selectedObject=null;state.selectedAsset=null;state.zoom=1;state.panX=0;state.panY=0;
+    state.selectedObject=null;state.selectedAsset=null;state.selectedToken=null;state.zoom=1;state.panX=0;state.panY=0;
     $("canvasEmpty").hidden=Boolean(state.map);
     $("emptyCreateMap").hidden=!state.canEdit;
     renderMapSelect();renderLibrary();renderInspector();updateControls();fitMap();draw();
@@ -152,6 +152,8 @@
     const noSheet=document.createElement("option");noSheet.value="";noSheet.textContent="Sem ficha vinculada";sheetSelect.append(noSheet);
     state.characters.forEach(character=>{const option=document.createElement("option");option.value=character.id;option.textContent=character.name;sheetSelect.append(option);});
     if(state.characters.some(character=>character.id===oldSheet))sheetSelect.value=oldSheet;
+    state.selectedSprite=state.sprites.find(sprite=>sprite.id===state.selectedSprite?.id)||state.sprites[0]||null;
+    for(const token of state.tokens)ensureImage({id:token.asset_id,file_url:token.file_url,name:token.sprite_name}).then(draw).catch(()=>{});
     const list=$("spriteLibrary");list.replaceChildren();
     if(!state.sprites.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Cadastre uma imagem da biblioteca como sprite.";list.append(empty);}
     for(const sprite of state.sprites){
@@ -161,7 +163,7 @@
       card.append(img,label);card.addEventListener("click",()=>{state.selectedSprite=sprite;renderCharacterTools();});
       list.append(card);
     }
-    const selected=state.selectedToken,owner=state.canEdit,tokenCanControl=Boolean(selected?.can_control);
+    const selected=state.selectedToken,owner=state.canEdit;
     $("addTokenButton").disabled=!owner||!state.map||!state.selectedSprite;
     $("selectedTokenInfo").textContent=selected?(selected.display_name+" · "+(selected.sheet_name||"Sem ficha vinculada")):"Nenhum personagem selecionado.";
     for(const id of ["tokenWidth","tokenHeight","tokenRotation","tokenVisibility","tokenVisibleUsers","tokenCollision","tokenBlocksMovement","saveTokenButton","removeTokenButton"])$(id).disabled=!selected||!owner;
@@ -187,8 +189,9 @@
   }
   function applyCamera(mapSettings,camera) {
     const fixed=mapSettings.camera_mode==="fixed";
-    const x=fixed?Number(mapSettings.fixed_camera_x):Number(camera?.x??state.map.width/2);
-    const y=fixed?Number(mapSettings.fixed_camera_y):Number(camera?.y??state.map.height/2);
+    const followed=state.tokens.find(token=>token.id===camera?.target_token_id);
+    const x=fixed?Number(mapSettings.fixed_camera_x):Number(followed?.x??camera?.x??state.map.width/2);
+    const y=fixed?Number(mapSettings.fixed_camera_y):Number(followed?.y??camera?.y??state.map.height/2);
     const zoom=fixed?Number(mapSettings.fixed_camera_zoom):Number(camera?.zoom??state.zoom);
     setCameraCenter(x,y,zoom);
   }
