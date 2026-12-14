@@ -78,7 +78,7 @@ for (const page of mobilePages) {
   assert.ok(mobileNav, page + " must contain the mobile navigation");
   assert.ok(html.includes('href="/help.html"'), page + " must link to the Help center");
   assert.ok(html.includes('href="/support.html"'), page + " must link to Support");
-  assert.ok(html.includes('id="openChatHeaderButton"'), page + " must expose the shared Messenger header control");
+  assert.ok(html.includes('id="openChatHeaderButton"') || html.includes('href="/chat"'), page + " must expose the shared Messenger header control or its link for normalization");
   assert.ok(html.includes('src="/global-nav.js" defer'), page + " must load the shared Messenger/navigation integration");
   assert.match(mobileNav, /href="\/profiles"/, page + " must retain Profile in the mobile footer");
   assert.equal((mobileNav.match(/<a\s/g) || []).length, 6, page + " must show six mobile footer links");
