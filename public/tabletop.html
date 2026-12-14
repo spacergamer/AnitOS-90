@@ -219,6 +219,18 @@
           <label class="inline-check"><input id="eventLocked" type="checkbox"> Trancado (porta/janela)</label>
           <label for="eventDestination">Mapa de destino</label><select id="eventDestination"><option value="">Selecione o destino</option></select>
           <div id="eventDestinationPicker" class="event-destination-picker"><button id="eventPickDestination" type="button">ESCOLHER PONTO NO MAPA</button><output id="eventDestinationPoint" aria-live="polite">Nenhum ponto selecionado.</output></div>
+          <div id="windowPreviewSettings" class="window-preview-settings" hidden>
+            <strong>PRÉVIA DA JANELA</strong>
+            <label for="eventPreviewMap">Mapa observado</label><select id="eventPreviewMap"><option value="">Selecione outro mapa</option></select>
+            <div class="window-preview-coordinates">
+              <label for="eventPreviewX">X</label><input id="eventPreviewX" type="number" min="0" max="16384" value="0">
+              <label for="eventPreviewY">Y</label><input id="eventPreviewY" type="number" min="0" max="16384" value="0">
+              <label for="eventPreviewWidth">Largura</label><input id="eventPreviewWidth" type="number" min="1" max="16384" value="256">
+              <label for="eventPreviewHeight">Altura</label><input id="eventPreviewHeight" type="number" min="1" max="16384" value="256">
+            </div>
+            <label for="eventPreviewZoom">Zoom da prévia</label><input id="eventPreviewZoom" type="number" min="0.25" max="4" step="0.25" value="1">
+            <p class="hint">A região é exibida ao apontar para a janela. Ela não é uma segunda área jogável.</p>
+          </div>
           <label for="triggerMessage">Mensagem do trigger</label><input id="triggerMessage" maxlength="250" placeholder="Mensagem exibida aos participantes">
           <button id="configureEvent" type="button" disabled>CONFIGURAR EVENTO NO TILE</button>
           <button id="activateInteraction" type="button" disabled>INTERAGIR COM TILE SELECIONADO</button>
