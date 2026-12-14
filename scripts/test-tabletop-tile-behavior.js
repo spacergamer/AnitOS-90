@@ -10,7 +10,7 @@ const migration=fs.readFileSync("migrations/20261214000600_tabletop_tile_categor
 assert.match(routes,/a\.category IN \('wall','window'\)/,"only walls and windows block movement; doors remain traversable");
 assert.match(routes,/background_asset_id/,"map settings persist a selected Background asset");
 assert.match(routes,/category='background'/,"Background selection is restricted to Background assets");
-assert.match(routes,/asset\.rows\[0\]\.category === "door"/,"Door object creation enforces its dedicated geometry");
+assert.match(routes,/asset\.rows\[0\]\?\.category === "door"/,"Door object creation enforces its dedicated geometry");
 assert.match(routes,/object\.asset_category === "door"/,"Door geometry remains fixed when edited");
 assert.match(routes,/e\.config AS event_config/,"map objects expose authorized event configuration");
 assert.match(tabletop,/function drawWindowPreview\(object\)/,"windows render a map-region preview");
@@ -20,7 +20,7 @@ assert.match(tabletop,/width=isDoor\?Math\.max\(8,Math\.round\(step\/2\)\)/,"Doo
 assert.match(tabletop,/height=isDoor\?step/,"Door height is one full grid cell");
 assert.match(tabletop,/map\.background_asset_id/,"Void texture is selected from a map property");
 assert.doesNotMatch(tabletop,/backgroundObject=.*asset_category==="background"/,"Backgrounds are no longer rendered from map tile objects");
-assert.match(eventRoutes,/preview_map_id,preview_x,preview_y,preview_width,preview_height,preview_zoom/,"Window event stores a selected preview region");
+assert.match(eventRoutes,/return \{preview_map_id,preview_x,preview_y,preview_width,preview_height,preview_zoom\}/,"Window event requires and stores a selected preview region");
 assert.match(eventRoutes,/A prévia da janela aparece ao passar o cursor/,"Windows are previews, not openable doors");
 assert.match(interactions,/preview_map_id:previewMapId/,"window preview region is saved by the editor");
 assert.match(interactions,/destination_map_id:destinationMapId/,"door destination is saved by the editor");
