@@ -269,3 +269,7 @@ html.tabletop-embedded.tabletop-game-mode .workspace{height:calc(100% - 42px)}
 .window-preview-coordinates{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:5px;align-items:center}
 .window-preview-coordinates input{min-width:0;width:100%}
 @media(max-width:700px){.window-preview-coordinates{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr)}}
+
+/* Explicit editor tools */
+#selectToolButton[aria-pressed="true"],#moveToolButton[aria-pressed="true"]{background:#d9eaff;border-color:#000080 #fff #fff #000080;box-shadow:inset 1px 1px #8aa5c8;color:#000080}
+#undoButton{min-width:88px}
