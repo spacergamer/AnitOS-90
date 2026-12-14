@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const express = require("express");
 const {registerAuthRoutes} = require("../auth");
-const {getImageDimensions} = require("../tabletop-routes");
+const {getImageDimensions,ensureStorageBucket} = require("../tabletop-routes");
 
 async function main() {
   const ownerToken = "a".repeat(64);
@@ -102,6 +102,24 @@ async function main() {
       if(originalUrl===undefined)delete process.env.SUPABASE_URL;else process.env.SUPABASE_URL=originalUrl;
       if(originalKey===undefined)delete process.env.SUPABASE_SERVICE_ROLE_KEY;else process.env.SUPABASE_SERVICE_ROLE_KEY=originalKey;
       if(originalSecret===undefined)delete process.env.SUPABASE_SECRET_KEY;else process.env.SUPABASE_SECRET_KEY=originalSecret;
+    }
+
+    const originalFetch=global.fetch;
+    const storageCalls=[];
+    global.fetch=async(url,options={})=>{
+      storageCalls.push({url:String(url),method:options.method||"GET"});
+      if(options.method==="POST")return new Response("Bucket already exists",{status:409});
+      return new Response(JSON.stringify({public:false,file_size_limit:10485760}),{status:200,headers:{"content-type":"application/json"}});
+    };
+    try {
+      await ensureStorageBucket({url:"https://storage.example.test",key:"test-secret"});
+      assert.deepEqual(storageCalls.map(call=>call.method),["POST","GET"],"the private asset bucket is provisioned and checked through the Storage API");
+      assert.ok(storageCalls[0].url.endsWith("/storage/v1/bucket"));
+      storageCalls.length=0;
+      global.fetch=async(url,options={})=>options.method==="POST"?new Response("already exists",{status:409}):new Response(JSON.stringify({public:true,file_size_limit:10485760}),{status:200,headers:{"content-type":"application/json"}});
+      await assert.rejects(()=>ensureStorageBucket({url:"https://storage.example.test",key:"test-secret"}),error=>error.status===409,"a public bucket must never be accepted for campaign assets");
+    } finally {
+      global.fetch=originalFetch;
     }
 
     console.log("Tabletop map and tile API tests passed.");
