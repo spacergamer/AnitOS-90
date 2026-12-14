@@ -150,6 +150,7 @@
     const previousMapId=state.map?.id;
     if(previousMapId&&socket)socket.emit("tabletop:leave",{mapId:previousMapId});
     clearTimeout(state.cameraTimer);
+    state.mapPointPicker=null;
     state.map=state.maps.find(map=>map.id===id)||null;
     state.tokens=[];state.sprites=[];state.characters=[];state.players=[];state.camera=null;state.cameraMode="individual";
     state.selectedObject=null;state.selectedAsset=null;state.selectedToken=null;state.zoom=1;state.panX=0;state.panY=0;
@@ -785,7 +786,7 @@
     currentMapUrl,
     selectMap,
     selectObject: id => {const object=state.map?.objects?.find(item=>item.id===id)||null;state.selectedObject=object;state.selectedAsset=null;renderLibrary();renderInspector();draw();},
-    startMapPointPicker: callback => {if(typeof callback!=="function"||!state.map)return false;state.mapPointPicker=callback;setStatus("SELECIONE O PONTO DE DESTINO NO MAPA.");return true;},
+    startMapPointPicker: callback => {if(typeof callback!=="function"||!state.map||state.readOnly)return false;state.mapPointPicker=callback;setStatus("SELECIONE O PONTO DE DESTINO NO MAPA.");return true;},
     refreshCharacters: () => state.map ? loadMapCharacters(state.map.id) : Promise.resolve(),
     redraw: () => { renderInspector(); renderCharacterTools(); draw(); },
     socket
