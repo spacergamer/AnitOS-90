@@ -788,8 +788,10 @@
   }
   function pointerDown(event) {
     if(!state.map)return;
-    if(state.cameraMode==="fixed"&&!state.canEdit&& !hitTestToken(screenToWorld(event.clientX,event.clientY)))return;
     const point=screenToWorld(event.clientX,event.clientY),tokenHit=hitTestToken(point);
+    const objectAtPoint=hitTest(point);
+    const isDoorOrWindow=objectAtPoint?.asset_category==="door"||objectAtPoint?.asset_category==="window";
+    if(state.cameraMode==="fixed"&&!state.canEdit&&!tokenHit&&!isDoorOrWindow)return;
     if(state.mapPointPicker&&event.button===0){
       if(point.x<0||point.y<0||point.x>Number(state.map.width)||point.y>Number(state.map.height)){setStatus("CLIQUE DENTRO DOS LIMITES DO MAPA.");return;}
       const picker=state.mapPointPicker;state.mapPointPicker=null;
