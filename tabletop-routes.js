@@ -250,7 +250,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
           [id,campaignId,name,width,height,req.user.id,gridSize]
         );
         map = inserted.rows[0];
-        const defaults = [["Fundo","background",0],["Terreno","ground",1],["Paredes","wall",2],["Portas","door",3],["Janelas","window",4],["Decoração","decoration",5],["Personalizados","custom",6]];
+        const defaults = [["Terreno","ground",0],["Paredes","wall",1],["Portas","door",2],["Janelas","window",3],["Decoração","decoration",4],["Personalizados","custom",5]];
         for (const layer of defaults) await client.query(
           "INSERT INTO anitos_tabletop_layers(id,map_id,name,category,sort_order) VALUES($1,$2,$3,$4,$5)",
           [crypto.randomUUID(),id,layer[0],layer[1],layer[2]]
@@ -294,6 +294,18 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         if (value === null || value === undefined) return sendError(res, 400, "Valor inválido para " + key + ".");
         values.push(value);
         updates.push(key + "=$" + values.length);
+      }
+      if (Object.prototype.hasOwnProperty.call(req.body || {}, "background_asset_id")) {
+        const backgroundAssetId = req.body.background_asset_id ? String(req.body.background_asset_id) : null;
+        if (backgroundAssetId) {
+          const backgroundAsset = await db.query(
+            "SELECT id FROM anitos_tabletop_assets WHERE id=$1 AND campaign_id=$2 AND category='background' LIMIT 1",
+            [backgroundAssetId, found.map.campaign_id]
+          );
+          if (!backgroundAsset.rows[0]) return sendError(res, 400, "Escolha um Background da biblioteca desta campanha.");
+        }
+        values.push(backgroundAssetId);
+        updates.push("background_asset_id=$" + values.length);
       }
       if (!updates.length) return sendError(res, 400, "Nenhuma alteração válida foi enviada.");
       values.push(found.map.id);
@@ -426,18 +438,28 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const layerId = String(req.body?.layer_id || "");
       const metadata = req.body?.metadata && typeof req.body.metadata==="object" && !Array.isArray(req.body.metadata) ? req.body.metadata : {};
       const isText = metadata.type==="text";
-      const asset = assetId ? await db.query("SELECT id FROM anitos_tabletop_assets WHERE id=$1 AND campaign_id=$2",[assetId,found.map.campaign_id]) : {rows:[]};
-      const layer = await db.query("SELECT id FROM anitos_tabletop_layers WHERE id=$1 AND map_id=$2",[layerId,found.map.id]);
+      const asset = assetId ? await db.query("SELECT id,category FROM anitos_tabletop_assets WHERE id=$1 AND campaign_id=$2",[assetId,found.map.campaign_id]) : {rows:[]};
+      const layer = await db.query("SELECT id,category FROM anitos_tabletop_layers WHERE id=$1 AND map_id=$2",[layerId,found.map.id]);
       if ((!asset.rows[0]&&!isText) || !layer.rows[0]) return sendError(res,400,"Tile, texto ou camada inválida para este mapa.");
+      if (asset.rows[0]?.category === "background") return sendError(res,400,"Backgrounds são configurações do mapa, não tiles posicionáveis.");
+      if (asset.rows[0] && layer.rows[0].category !== asset.rows[0].category) return sendError(res,400,"A camada precisa corresponder à categoria do tile.");
       if(isText&&(typeof metadata.text!=="string"||!metadata.text.trim()||metadata.text.length>4000))return sendError(res,400,"O texto deve conter entre 1 e 4000 caracteres.");
-      const width = boundedNumber(req.body?.width,16,4096,null);
+      const minWidth = asset.rows[0]?.category === "door" ? 8 : 16;
+      const width = boundedNumber(req.body?.width,minWidth,4096,null);
       const height = boundedNumber(req.body?.height,16,4096,null);
       const x = Number(req.body?.x), y = Number(req.body?.y);
       const rotation = boundedNumber(req.body?.rotation,0,359,0);
       if (width === null || height === null || !Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x)>100000 || Math.abs(y)>100000) return sendError(res,400,"Posição ou dimensão do tile inválida.");
+      let objectX=x,objectY=y,objectWidth=width,objectHeight=height;
+      if (asset.rows[0]?.category === "door") {
+        const step=Math.max(1,Math.min(Number(found.map.grid_size)||64,Number(found.map.width),Number(found.map.height))),half=step/2;
+        objectWidth=Math.max(8,Math.round(half));objectHeight=step;
+        objectX=Math.round((x-objectWidth/2)/half)*half+objectWidth/2;
+        objectY=Math.round((y-objectHeight/2)/step)*step+objectHeight/2;
+      }
       const result = await db.query(
         "INSERT INTO anitos_tabletop_map_objects(id,map_id,layer_id,asset_id,x,y,width,height,rotation,z_index,created_by,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10,$11::jsonb) RETURNING *",
-        [req.body?.id && /^[0-9a-f-]{36}$/i.test(String(req.body.id)) ? String(req.body.id) : crypto.randomUUID(),found.map.id,layerId,assetId,x,y,width,height,rotation,req.user.id,JSON.stringify(metadata)]
+        [req.body?.id && /^[0-9a-f-]{36}$/i.test(String(req.body.id)) ? String(req.body.id) : crypto.randomUUID(),found.map.id,layerId,assetId,objectX,objectY,objectWidth,objectHeight,rotation,req.user.id,JSON.stringify(metadata)]
       );
       emitMapChange(found.map.id,"objects");
       return res.status(201).json({object:result.rows[0]});
@@ -457,17 +479,26 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const placements=req.body?.placements;
       if(!Array.isArray(placements)||placements.length<1||placements.length>250)return sendError(res,400,"O pincel precisa enviar entre 1 e 250 posições por operação.");
       const [asset,layer]=await Promise.all([
-        db.query("SELECT id FROM anitos_tabletop_assets WHERE id=$1 AND campaign_id=$2",[assetId,found.map.campaign_id]),
-        db.query("SELECT id FROM anitos_tabletop_layers WHERE id=$1 AND map_id=$2",[layerId,found.map.id])
+        db.query("SELECT id,category FROM anitos_tabletop_assets WHERE id=$1 AND campaign_id=$2",[assetId,found.map.campaign_id]),
+        db.query("SELECT id,category FROM anitos_tabletop_layers WHERE id=$1 AND map_id=$2",[layerId,found.map.id])
       ]);
       if(!asset.rows[0]||!layer.rows[0])return sendError(res,400,"Tile ou camada inválida para este mapa.");
+      if(asset.rows[0].category==="background")return sendError(res,400,"Backgrounds são configurações do mapa, não tiles posicionáveis.");
+      if(layer.rows[0].category!==asset.rows[0].category)return sendError(res,400,"A camada precisa corresponder à categoria do tile.");
       const rows=[];
       for(const placement of placements){
-        const width=boundedNumber(placement?.width,16,4096,null);
-        const height=boundedNumber(placement?.height,16,4096,null);
-        const x=Number(placement?.x),y=Number(placement?.y);
+        const minWidth=asset.rows[0].category==="door"?8:16;
+        let width=boundedNumber(placement?.width,minWidth,4096,null);
+        let height=boundedNumber(placement?.height,16,4096,null);
+        let x=Number(placement?.x),y=Number(placement?.y);
         const rotation=boundedNumber(placement?.rotation,0,359,0);
         if(width===null||height===null||!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>100000||Math.abs(y)>100000)return sendError(res,400,"Uma das posições ou dimensões do pincel é inválida.");
+        if(asset.rows[0].category==="door"){
+          const step=Math.max(1,Math.min(Number(found.map.grid_size)||64,Number(found.map.width),Number(found.map.height))),half=step/2;
+          width=Math.max(8,Math.round(half));height=step;
+          x=Math.round((x-width/2)/half)*half+width/2;
+          y=Math.round((y-height/2)/step)*step+height/2;
+        }
         rows.push([crypto.randomUUID(),found.map.id,layerId,assetId,x,y,width,height,rotation,0,req.user.id]);
       }
       const values=[];
@@ -490,7 +521,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
   app.patch("/api/tabletop/objects/:objectId", ...authenticated, async (req, res) => {
     try {
       const result = await db.query(
-        "SELECT o.*,m.campaign_id,c.owner_id FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_maps m ON m.id=o.map_id JOIN anitos_campaigns c ON c.id=m.campaign_id WHERE o.id=$1 LIMIT 1",
+        "SELECT o.*,m.campaign_id,m.grid_size,m.width AS map_width,m.height AS map_height,c.owner_id,a.category AS asset_category FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_maps m ON m.id=o.map_id JOIN anitos_campaigns c ON c.id=m.campaign_id LEFT JOIN anitos_tabletop_assets a ON a.id=o.asset_id WHERE o.id=$1 LIMIT 1",
         [String(req.params.objectId || "")]
       );
       const object = result.rows[0];
@@ -501,7 +532,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const fields = {
         x: value => Number.isFinite(Number(value)) && Math.abs(Number(value))<=100000 ? Number(value) : null,
         y: value => Number.isFinite(Number(value)) && Math.abs(Number(value))<=100000 ? Number(value) : null,
-        width: value => boundedNumber(value,16,4096,null),
+        width: value => boundedNumber(value,object.asset_category==="door"?8:16,4096,null),
         height: value => boundedNumber(value,16,4096,null),
         rotation: value => boundedNumber(value,0,359,null),
         z_index: value => boundedNumber(value,-10000,10000,null)
@@ -517,6 +548,19 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         const value = fields[key](req.body[key]);
         if (value === null) return sendError(res,400,"Valor inválido para " + key + ".");
         values.push(value); updates.push(key + "=$" + values.length);
+      }
+      if (object.asset_category === "door") {
+        const step=Math.max(1,Math.min(Number(object.grid_size)||64,Number(object.map_width),Number(object.map_height))),half=step/2,doorWidth=Math.max(8,Math.round(half));
+        values.push(doorWidth);updates.push("width=$"+values.length);
+        values.push(step);updates.push("height=$"+values.length);
+        if (Object.prototype.hasOwnProperty.call(req.body||{},"x")) {
+          const x=Number(req.body.x),snapped=Math.round((x-doorWidth/2)/half)*half+doorWidth/2;
+          values.push(snapped);updates.push("x=$"+values.length);
+        }
+        if (Object.prototype.hasOwnProperty.call(req.body||{},"y")) {
+          const y=Number(req.body.y),snapped=Math.round((y-step/2)/step)*step+step/2;
+          values.push(snapped);updates.push("y=$"+values.length);
+        }
       }
       if (!updates.length) return sendError(res,400,"Nenhuma alteração válida foi enviada.");
       values.push(object.id);
@@ -583,7 +627,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     if (steps > 600) return "Movimento muito longo. Divida o deslocamento em etapas menores.";
     const [obstaclesResult,tokensResult] = await Promise.all([
       db.query(
-        "SELECT o.x,o.y,o.width,o.height,o.rotation,a.category FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_assets a ON a.id=o.asset_id LEFT JOIN anitos_tabletop_events e ON e.object_id=o.id WHERE o.map_id=$1 AND a.category IN ('wall','door','window') AND NOT (e.event_type='door' AND COALESCE((e.config->>'open')::boolean,false))",
+        "SELECT o.x,o.y,o.width,o.height,o.rotation,a.category FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_assets a ON a.id=o.asset_id WHERE o.map_id=$1 AND a.category IN ('wall','window')",
         [map.id]
       ),
       db.query(
