@@ -12,6 +12,7 @@ assert.match(routes,/background_asset_id/,"map settings persist a selected Backg
 assert.match(routes,/category='background'/,"Background selection is restricted to Background assets");
 assert.match(routes,/asset\.rows\[0\]\?\.category === "door"/,"Door object creation enforces its dedicated geometry");
 assert.match(routes,/object\.asset_category === "door"/,"Door geometry remains fixed when edited");
+assert.match(routes,/UPDATE anitos_tabletop_map_objects AS o SET width=\$2,height=\$3/,"Door dimensions are recalculated when the map grid changes");
 assert.match(routes,/e\.config AS event_config/,"map objects expose authorized event configuration");
 assert.match(tabletop,/function drawWindowPreview\(object\)/,"windows render a map-region preview");
 assert.match(tabletop,/state\.hoveredObjectId!==object\.id/,"window previews are hover-activated");
