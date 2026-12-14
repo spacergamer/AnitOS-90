@@ -273,3 +273,12 @@ html.tabletop-embedded.tabletop-game-mode .workspace{height:calc(100% - 42px)}
 /* Explicit editor tools */
 #selectToolButton[aria-pressed="true"],#moveToolButton[aria-pressed="true"]{background:#d9eaff;border-color:#000080 #fff #fff #000080;box-shadow:inset 1px 1px #8aa5c8;color:#000080}
 #undoButton{min-width:88px}
+
+
+.light-settings{display:grid;gap:5px;padding:8px;background:#f5edcf;border:2px inset #b59b50}
+.light-settings[hidden]{display:none!important}
+.light-settings>strong{color:#805600;border-bottom:1px solid #cbb77d;padding-bottom:4px}
+#addLightButton{background:#fff1bd;border-color:#fff8d9 #8b6b1d #8b6b1d #fff8d9;color:#654500}
+#mapCanvas.tool-move{cursor:grab}
+#mapCanvas.tool-move:active{cursor:grabbing}
+#mapCanvas.tool-light{cursor:crosshair}
