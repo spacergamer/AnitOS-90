@@ -6,6 +6,8 @@
   const $ = id => document.getElementById(id);
   const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null};
   const canvas = $("mapCanvas"), ctx = canvas.getContext("2d");
+  const lightingCanvas = document.createElement("canvas");
+  const lightingCtx = lightingCanvas.getContext("2d");
   const viewport = $("canvasViewport");
   const socket = typeof window.io === "function" ? window.io() : null;
   const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
@@ -544,7 +546,8 @@
     const overlayWidth=Math.max(1,Math.ceil(width)),overlayHeight=Math.max(1,Math.ceil(height));
     if(lightingCanvas.width!==overlayWidth)lightingCanvas.width=overlayWidth;
     if(lightingCanvas.height!==overlayHeight)lightingCanvas.height=overlayHeight;
-    const lightCtx=lightingCanvas.getContext("2d");
+    const lightCtx=lightingCtx;
+    if(!lightCtx)return;
     lightCtx.setTransform(1,0,0,1,0,0);lightCtx.globalCompositeOperation="source-over";
     lightCtx.clearRect(0,0,overlayWidth,overlayHeight);
     lightCtx.fillStyle="rgba(0,0,0,.72)";lightCtx.fillRect(0,0,overlayWidth,overlayHeight);
