@@ -373,13 +373,14 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
         const moved=await db.query("UPDATE anitos_tabletop_tokens SET map_id=$2,x=$3,y=$4,updated_at=now() WHERE id=$1 RETURNING *",[token.id,target.id,config.x,config.y]);
         const io=app.get("io");
         if(io){
-          io.to(campaignRoom(event.map_id)).emit("tabletop:character:removed",{id:token.id,map_id:event.map_id});
+          const recipients=new Set([access.owner_id]);
+          if(token.visibility_mode==="controller"&&token.assigned_player_id)recipients.add(token.assigned_player_id);
+          if(token.visibility_mode==="selected"&&Array.isArray(token.visible_to_user_ids))token.visible_to_user_ids.forEach(userId=>recipients.add(userId));
+          if(token.visibility_mode==="everyone")io.to(campaignRoom(event.map_id)).emit("tabletop:character:removed",{id:token.id,map_id:event.map_id});
+          else for(const userId of recipients)if(userId)io.to("tabletop:map:"+event.map_id+":user:"+userId).emit("tabletop:character:removed",{id:token.id,map_id:event.map_id});
           const payload={...token,...moved.rows[0],map_id:target.id,asset_id:token.asset_id,sprite_name:token.sprite_name,file_url:"/api/tabletop/assets/"+token.asset_id+"/file"};
           if(token.visibility_mode==="everyone")io.to(campaignRoom(target.id)).emit("tabletop:character:created",payload);
-          else {
-            const recipients=new Set([access.owner_id,token.assigned_player_id,...(Array.isArray(token.visible_to_user_ids)?token.visible_to_user_ids:[])]);
-            for(const userId of recipients)if(userId)io.to("tabletop:map:"+target.id+":user:"+userId).emit("tabletop:character:created",payload);
-          }
+          else for(const userId of recipients)if(userId)io.to("tabletop:map:"+target.id+":user:"+userId).emit("tabletop:character:created",payload);
         }
         return res.json({success:true,map_id:target.id,token:moved.rows[0]});
       }
