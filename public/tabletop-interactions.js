@@ -3,7 +3,7 @@
   const bridge=window.ANITOPE_TABLETOP;
   if(!bridge)return;
   const $=id=>document.getElementById(id);
-  const data={containers:[],events:[],items:[],characters:[],inventory:[],currentContainer:null,teleportPoint:null,teleportObjectId:null,teleportPointDirty:false,pendingTeleportPick:null};
+  const data={containers:[],groundItems:[],events:[],[],items:[],characters:[],inventory:[],currentContainer:null,teleportPoint:null,teleportObjectId:null,teleportPointDirty:false,pendingTeleportPick:null};
   const state=()=>bridge.getState();
   const esc=value=>String(value??"");
   function setEmpty(el,message){el.replaceChildren();const p=document.createElement("p");p.className="interaction-empty";p.textContent=message;el.append(p);}
@@ -31,6 +31,7 @@
     if(data.items.some(x=>x.id===oldItem))itemSelect.value=oldItem;
     $("createLootItem").disabled=!owner||!s.map;
     $("configureContainer").disabled=!owner||!s.map||!s.selectedObject;
+    $("configureGroundItem").disabled=!owner||!s.map||!s.selectedObject||!itemSelect.value;
     $("addLootToContainer").disabled=!owner||!data.currentContainer||!itemSelect.value;
     const dest=$("eventDestination"),oldDest=dest.value;dest.replaceChildren();
     const empty=document.createElement("option");empty.value="";empty.textContent="Selecione o destino";dest.append(empty);
@@ -45,7 +46,7 @@
     $("addLootToContainer").disabled=!owner||!data.currentContainer||!itemSelect.value;
     const object=s.selectedObject;
     $("interactionObjectInfo").textContent=object?(object.asset_name||"Tile")+" · "+(object.asset_category||"objeto")+" · #"+object.id.slice(0,8):"Selecione um tile no mapa.";
-    $("activateInteraction").disabled=!object||!data.events.some(x=>x.object_id===object.id)&&!data.containers.some(x=>x.object_id===object.id);
+    $("activateInteraction").disabled=!object||!data.events.some(x=>x.object_id===object.id)&&!data.containers.some(x=>x.object_id===object.id)&&!data.groundItems.some(x=>x.object_id===object.id);
     const list=$("lootContainerList");list.replaceChildren();
     if(!data.containers.length)setEmpty(list,"Nenhum baú neste mapa.");
     for(const container of data.containers){
@@ -61,6 +62,9 @@
         }
       }
     }
+    const groundList=$("groundItemList");groundList.replaceChildren();
+    if(!data.groundItems.length)setEmpty(groundList,"Nenhum item no chão deste mapa.");
+    for(const ground of data.groundItems)addRow(groundList,ground.name,"Quantidade: "+ground.quantity+" · "+ground.item_type,"Recolher",()=>takeGroundItem(ground,1));
     renderInventory();
     const event=data.events.find(x=>x.object_id===object?.id);
     const container=data.containers.find(x=>x.object_id===object?.id);
@@ -102,6 +106,22 @@
       await bridge.api("/api/tabletop/containers/"+encodeURIComponent(container.id)+"/take",{method:"POST",body:JSON.stringify({item_id:item.item_id,quantity,character_id:characterId})});
       bridge.toast(item.name+" adicionado ao inventário.");
       await refresh();
+    }catch(error){bridge.toast(error.message);}
+  }
+  async function configureGroundItem(){
+    const s=state(),object=s.selectedObject,itemId=$("lootItemSelect").value,quantity=Number($("lootItemQuantity").value);
+    if(!object||!itemId||!Number.isInteger(quantity)||quantity<1||quantity>999)return bridge.toast("Selecione o tile, o item e uma quantidade válida.");
+    try{
+      await bridge.api("/api/tabletop/maps/"+encodeURIComponent(s.map.id)+"/ground-items",{method:"POST",body:JSON.stringify({object_id:object.id,item_id:itemId,quantity})});
+      bridge.toast("Item posicionado no chão.");await refresh();
+    }catch(error){bridge.toast(error.message);}
+  }
+  async function takeGroundItem(ground,quantity){
+    const characterId=$("inventoryCharacter").value;
+    if(!characterId)return bridge.toast("Selecione a ficha que receberá o item.");
+    try{
+      await bridge.api("/api/tabletop/ground-items/"+encodeURIComponent(ground.id)+"/take",{method:"POST",body:JSON.stringify({character_id:characterId,quantity})});
+      bridge.toast(ground.name+" recolhido.");await refresh();
     }catch(error){bridge.toast(error.message);}
   }
   function updateEventFields(){
@@ -236,6 +256,7 @@
   }
   $("createLootItem").addEventListener("click",createItem);
   $("configureContainer").addEventListener("click",configureContainer);
+  $("configureGroundItem").addEventListener("click",configureGroundItem);
   $("addLootToContainer").addEventListener("click",addItemToContainer);
   $("configureEvent").addEventListener("click",configureEvent);
   $("eventPickDestination").addEventListener("click",pickTeleportDestination);
