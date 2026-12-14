@@ -10,6 +10,23 @@ function bounded(value,min,max,fallback=null){const n=Number(value);return Numbe
 function cleanText(value,max=250){return String(value??"").replace(/\s+/g," ").trim().slice(0,max);}
 function campaignRoom(mapId){return "tabletop:map:"+mapId+":all";}
 
+function rotatedBounds(object){
+  const angle=Number(object.rotation||0)*Math.PI/180;
+  const cosine=Math.abs(Math.cos(angle)),sine=Math.abs(Math.sin(angle));
+  const halfWidth=Number(object.width)/2,halfHeight=Number(object.height)/2;
+  return {
+    left:Number(object.x)-cosine*halfWidth-sine*halfHeight,
+    right:Number(object.x)+cosine*halfWidth+sine*halfHeight,
+    top:Number(object.y)-sine*halfWidth-cosine*halfHeight,
+    bottom:Number(object.y)+sine*halfWidth+cosine*halfHeight
+  };
+}
+function boxesOverlap(a,b){
+  const aa=a.left===undefined?rotatedBounds(a):a;
+  const bb=b.left===undefined?rotatedBounds(b):b;
+  return aa.left<bb.right&&aa.right>bb.left&&aa.top<bb.bottom&&aa.bottom>bb.top;
+}
+
 function normalizeEventConfig(type,input){
   const config=input&&typeof input==="object"&&!Array.isArray(input)?input:{};
   if(type==="door"||type==="window")return {open:Boolean(config.open),locked:Boolean(config.locked)};
@@ -361,15 +378,15 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
         if(!owner&&token.assigned_player_id!==req.user.id)return fail(res,403,"Você só pode teletransportar o personagem atribuído à sua conta.");
         const dest=await db.query("SELECT id,width,height FROM anitos_tabletop_maps WHERE id=$1 AND campaign_id=$2 LIMIT 1",[config.destination_map_id,event.campaign_id]);
         const target=dest.rows[0];
-        if(!target||config.x<token.width/2||config.y<token.height/2||config.x>target.width-token.width/2||config.y>target.height-token.height/2)return fail(res,400,"O destino não comporta este personagem.");
+        if(!target)return fail(res,400,"O mapa de destino não está disponível.");
+        const box={x:config.x,y:config.y,width:token.width,height:token.height,rotation:token.rotation};
+        const bounds=rotatedBounds(box);
+        if(bounds.left<0||bounds.top<0||bounds.right>Number(target.width)||bounds.bottom>Number(target.height))return fail(res,400,"O destino não comporta este personagem.");
         const [obstacles,blockers]=await Promise.all([
           db.query("SELECT o.x,o.y,o.width,o.height,o.rotation,a.category FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_assets a ON a.id=o.asset_id LEFT JOIN anitos_tabletop_events e ON e.object_id=o.id WHERE o.map_id=$1 AND a.category IN ('wall','door','window') AND NOT (e.event_type IN ('door','window') AND COALESCE((e.config->>'open')::boolean,false))",[target.id]),
           db.query("SELECT x,y,width,height,rotation FROM anitos_tabletop_tokens WHERE map_id=$1 AND collision_enabled=true AND blocks_movement=true",[target.id])
         ]);
-        const box={x:config.x,y:config.y,width:token.width,height:token.height,rotation:token.rotation};
-        const bounds={left:box.x-box.width/2,right:box.x+box.width/2,top:box.y-box.height/2,bottom:box.y+box.height/2};
-        const overlap=other=>{const b={left:other.x-other.width/2,right:other.x+other.width/2,top:other.y-other.height/2,bottom:other.y+other.height/2};return bounds.left<b.right&&bounds.right>b.left&&bounds.top<b.bottom&&bounds.bottom>b.top;};
-        if(obstacles.rows.some(overlap)||blockers.rows.some(overlap))return fail(res,409,"O ponto de chegada está bloqueado.");
+        if(obstacles.rows.some(other=>boxesOverlap(box,other))||blockers.rows.some(other=>boxesOverlap(box,other)))return fail(res,409,"O ponto de chegada está bloqueado.");
         const moved=await db.query("UPDATE anitos_tabletop_tokens SET map_id=$2,x=$3,y=$4,updated_at=now() WHERE id=$1 RETURNING *",[token.id,target.id,config.x,config.y]);
         const io=app.get("io");
         if(io){
