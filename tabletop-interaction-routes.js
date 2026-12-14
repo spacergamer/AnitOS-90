@@ -141,8 +141,7 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
         db.query("SELECT gi.*,o.x,o.y,o.width,o.height,o.rotation,i.name,i.description,i.item_type,i.stackable,i.max_stack FROM anitos_tabletop_ground_items gi JOIN anitos_tabletop_map_objects o ON o.id=gi.object_id JOIN anitos_tabletop_items i ON i.id=gi.item_id WHERE gi.map_id=$1 ORDER BY gi.created_at",[found.map.id]),
         db.query("SELECT * FROM anitos_tabletop_events WHERE map_id=$1 ORDER BY created_at",[found.map.id]),
         db.query("SELECT id,name,description,item_type,stackable,max_stack FROM anitos_tabletop_items WHERE campaign_id=$1 ORDER BY name",[found.map.campaign_id]),
-        db.query("SELECT id,name,assigned_player_id FROM anitos_characters WHERE campaign_id=$1 AND ($2::boolean OR assigned_player_id=$3) ORDER BY name",[found.map.campaign_id,owner,req.user.id]),
-        db.query("SELECT g.*,i.name,i.description,i.item_type,o.x,o.y FROM anitos_tabletop_ground_items g JOIN anitos_tabletop_items i ON i.id=g.item_id JOIN anitos_tabletop_map_objects o ON o.id=g.object_id WHERE g.map_id=$1 ORDER BY g.created_at",[found.map.id])
+        db.query("SELECT id,name,assigned_player_id FROM anitos_characters WHERE campaign_id=$1 AND ($2::boolean OR assigned_player_id=$3) ORDER BY name",[found.map.campaign_id,owner,req.user.id])
       ]);
       const containerIds=containers.rows.map(x=>x.id);
       const stock=containerIds.length?await db.query(
