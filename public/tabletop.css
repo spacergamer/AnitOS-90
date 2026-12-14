@@ -262,3 +262,10 @@ html.tabletop-game-mode #mapCanvas{cursor:crosshair}
 html.tabletop-game-mode #canvasViewport{touch-action:none}
 html.tabletop-embedded.tabletop-game-mode .tabletop-app{height:100%;min-height:0}
 html.tabletop-embedded.tabletop-game-mode .workspace{height:calc(100% - 42px)}
+
+.window-preview-settings{display:grid;gap:5px;padding:7px;background:#e5e5e5;border:2px inset #888}
+.window-preview-settings[hidden]{display:none!important}
+.window-preview-settings>strong{color:#000080;border-bottom:1px solid #aaa;padding-bottom:4px}
+.window-preview-coordinates{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:5px;align-items:center}
+.window-preview-coordinates input{min-width:0;width:100%}
+@media(max-width:700px){.window-preview-coordinates{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr)}}

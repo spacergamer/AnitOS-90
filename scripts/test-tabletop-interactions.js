@@ -4,6 +4,9 @@ const {registerTabletopInteractionRoutes,normalizeEventConfig}=require("../table
 
 async function main(){
   assert.deepEqual(normalizeEventConfig("door",{open:true,locked:true}),{open:true,locked:true});
+  assert.deepEqual(normalizeEventConfig("door",{open:false,locked:true,destination_map_id:"map-2",x:40,y:80}),{open:false,locked:true,destination_map_id:"map-2",x:40,y:80});
+  assert.deepEqual(normalizeEventConfig("window",{open:false,locked:false,preview_map_id:"map-2",preview_x:64,preview_y:96,preview_width:320,preview_height:240,preview_zoom:1.5}),{open:false,locked:false,preview_map_id:"map-2",preview_x:64,preview_y:96,preview_width:320,preview_height:240,preview_zoom:1.5});
+  assert.equal(normalizeEventConfig("window",{preview_map_id:"map-2",preview_x:0,preview_y:0,preview_width:0,preview_height:240}),null);
   assert.equal(normalizeEventConfig("teleport",{destination_map_id:"map-2",x:100,y:200}).x,100);
   assert.equal(normalizeEventConfig("teleport",{destination_map_id:"",x:100,y:200}),null);
   assert.equal(normalizeEventConfig("trigger",{actions:[{type:"run_code",code:"alert(1)"}]}),null);

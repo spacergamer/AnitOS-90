@@ -29,7 +29,24 @@ function boxesOverlap(a,b){
 
 function normalizeEventConfig(type,input){
   const config=input&&typeof input==="object"&&!Array.isArray(input)?input:{};
-  if(type==="door"||type==="window")return {open:Boolean(config.open),locked:Boolean(config.locked)};
+  if(type==="door"){
+    const base={open:Boolean(config.open),locked:Boolean(config.locked)};
+    if(config.destination_map_id===undefined||config.destination_map_id==="")return base;
+    const destination_map_id=String(config.destination_map_id||"");
+    const x=bounded(config.x,0,16384,null),y=bounded(config.y,0,16384,null);
+    if(!id(destination_map_id)||x===null||y===null)return null;
+    return {...base,destination_map_id,x,y};
+  }
+  if(type==="window"){
+    const base={open:Boolean(config.open),locked:Boolean(config.locked)};
+    if(config.preview_map_id===undefined||config.preview_map_id==="")return base;
+    const preview_map_id=String(config.preview_map_id||"");
+    const preview_x=bounded(config.preview_x,0,16384,null),preview_y=bounded(config.preview_y,0,16384,null);
+    const preview_width=bounded(config.preview_width,1,16384,null),preview_height=bounded(config.preview_height,1,16384,null);
+    const preview_zoom=bounded(config.preview_zoom,0.25,4,1);
+    if(!id(preview_map_id)||preview_x===null||preview_y===null||preview_width===null||preview_height===null)return null;
+    return {...base,preview_map_id,preview_x,preview_y,preview_width,preview_height,preview_zoom};
+  }
   if(type==="teleport"){
     const destination_map_id=String(config.destination_map_id||"");
     const x=bounded(config.x,0,16384,null),y=bounded(config.y,0,16384,null);
@@ -417,10 +434,15 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
       if(eventType==="window"&&target.object.category!=="window")return fail(res,400,"Use um tile da categoria Window para configurar uma janela.");
       const config=normalizeEventConfig(eventType,req.body?.config);
       if(!config)return fail(res,400,"Configuração inválida para este evento.");
-      if(eventType==="teleport"){
+      if(eventType==="teleport"||(eventType==="door"&&config.destination_map_id)){
         const dest=await mapAccess(config.destination_map_id,req.user.id);
-        if(!dest||dest.map.campaign_id!==found.map.campaign_id)return fail(res,400,"O destino precisa ser outro mapa da mesma campanha.");
+        if(!dest||dest.map.campaign_id!==found.map.campaign_id||(eventType==="door"&&dest.map.id===found.map.id))return fail(res,400,"O destino precisa ser outro mapa da mesma campanha.");
         if(config.x>Number(dest.map.width)||config.y>Number(dest.map.height))return fail(res,400,"O destino está fora dos limites do mapa.");
+      }
+      if(eventType==="window"&&config.preview_map_id){
+        const preview=await mapAccess(config.preview_map_id,req.user.id);
+        if(!preview||preview.map.campaign_id!==found.map.campaign_id||preview.map.id===found.map.id)return fail(res,400,"A prévia precisa usar outro mapa da mesma campanha.");
+        if(config.preview_x+config.preview_width>Number(preview.map.width)||config.preview_y+config.preview_height>Number(preview.map.height))return fail(res,400,"A região da prévia está fora dos limites do mapa.");
       }
       if(eventType==="trigger"){
         const itemIds=config.actions.filter(a=>a.type==="give_item").map(a=>a.item_id);
@@ -458,13 +480,15 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
       if(!access)return fail(res,404,"Evento não encontrado ou sem permissão.");
       const owner=access.owner_id===req.user.id;
       const config=event.config||{};
-      if(event.event_type==="door"||event.event_type==="window"){
+      if(event.event_type==="door"&&config.destination_map_id){
+        if(config.locked&&!owner)return fail(res,423,"Esta porta está trancada.");
+      }else if(event.event_type==="door"||event.event_type==="window"){
         if(config.locked&&!owner)return fail(res,423,"Este acesso está trancado.");
         const updated=await db.query("UPDATE anitos_tabletop_events SET config=jsonb_set(config,'{open}',to_jsonb(NOT COALESCE((config->>'open')::boolean,false))),updated_at=now() WHERE id=$1 RETURNING *",[event.id]);
         await emitEvent(event.map_id,updated.rows[0]);
         return res.json({event:updated.rows[0]});
       }
-      if(event.event_type==="teleport"){
+      if(event.event_type==="teleport"||(event.event_type==="door"&&config.destination_map_id)){
         const tokenId=String(req.body?.token_id||"");
         const tokenResult=await db.query(
           "SELECT t.*,s.asset_id,s.name AS sprite_name,ch.assigned_player_id FROM anitos_tabletop_tokens t JOIN anitos_tabletop_sprites s ON s.id=t.sprite_id LEFT JOIN anitos_characters ch ON ch.id=t.character_id WHERE t.id=$1 AND t.map_id=$2 LIMIT 1",
@@ -480,7 +504,7 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
         const bounds=rotatedBounds(box);
         if(bounds.left<0||bounds.top<0||bounds.right>Number(target.width)||bounds.bottom>Number(target.height))return fail(res,400,"O destino não comporta este personagem.");
         const [obstacles,blockers]=await Promise.all([
-          db.query("SELECT o.x,o.y,o.width,o.height,o.rotation,a.category FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_assets a ON a.id=o.asset_id LEFT JOIN anitos_tabletop_events e ON e.object_id=o.id WHERE o.map_id=$1 AND a.category IN ('wall','door','window') AND NOT (e.event_type IN ('door','window') AND COALESCE((e.config->>'open')::boolean,false))",[target.id]),
+          db.query("SELECT o.x,o.y,o.width,o.height,o.rotation,a.category FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_assets a ON a.id=o.asset_id LEFT JOIN anitos_tabletop_events e ON e.object_id=o.id WHERE o.map_id=$1 AND a.category IN ('wall','door','window') AND NOT (e.event_type='door' AND COALESCE((e.config->>'open')::boolean,false))",[target.id]),
           db.query("SELECT x,y,width,height,rotation FROM anitos_tabletop_tokens WHERE map_id=$1 AND collision_enabled=true AND blocks_movement=true",[target.id])
         ]);
         if(obstacles.rows.some(other=>boxesOverlap(box,other))||blockers.rows.some(other=>boxesOverlap(box,other)))return fail(res,409,"O ponto de chegada está bloqueado.");
