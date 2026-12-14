@@ -309,11 +309,6 @@
       toast("Modo de câmera salvo.");
     }catch(error){toast(error.message);$("cameraModeSelect").value=state.cameraMode;}
   }
-  function onSocketToken(eventName,handler) {
-    if(!socket)return;
-    socket.on(eventName,handler);
-  }
-
   function updateControls() {
     const hasMap=Boolean(state.map);
     ["gridToggle","zoomOut","zoomIn","centerMap","rotateLeft","rotateRight","fullscreenButton","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","saveMapSettings"].forEach(id=>$(id).disabled=!hasMap||(state.readOnly&&["gridToggle","rotateLeft","rotateRight","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","saveMapSettings"].includes(id))||(!state.canEdit&&state.cameraMode==="fixed"&&["zoomOut","zoomIn","centerMap"].includes(id)));
