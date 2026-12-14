@@ -3,7 +3,7 @@
   const params = new URLSearchParams(location.search);
   const campaignId = params.get("campaign") || "";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null};
   const canvas = $("mapCanvas"), ctx = canvas.getContext("2d");
   const viewport = $("canvasViewport");
   const socket = typeof window.io === "function" ? window.io() : null;
@@ -451,13 +451,24 @@
     const layers=new Map((map.layers||[]).map(layer=>[layer.id,layer]));
     const objects=(map.objects||[]).filter(object=>layers.get(object.layer_id)?.visible!==false);
     for(const object of objects) {
-      const image=state.images.get(object.asset_id);
-      if(!image||typeof image.then==="function")continue;
-      ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
-      ctx.beginPath();polygonPath(ctx,object.asset_shape||"square",Number(object.width),Number(object.height));ctx.clip();
-      ctx.drawImage(image,-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));
-      ctx.restore();
-      if(state.selectedObject?.id===object.id) {
+      if(object.object_type==="text"||object.metadata?.type==="text"){
+        ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
+        const meta=object.metadata||{},fontSize=Math.max(8,Math.min(256,Number(meta.fontSize)||32));
+        ctx.font=(meta.bold?"bold ":"")+(meta.italic?"italic ":"")+fontSize+"px VT323";
+        ctx.textAlign=meta.align||"left";ctx.textBaseline="top";ctx.fillStyle=meta.color||"#111";
+        const lines=String(meta.text||"Texto").split("\\n");
+        lines.forEach((line,index)=>ctx.fillText(line,-Number(object.width)/2,-Number(object.height)/2+index*fontSize*1.15));
+        ctx.restore();
+      }else{
+        const image=state.images.get(object.asset_id);
+        if(image&&typeof image.then!=="function"){
+          ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
+          ctx.beginPath();polygonPath(ctx,object.asset_shape||"square",Number(object.width),Number(object.height));ctx.clip();
+          ctx.drawImage(image,-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));
+          ctx.restore();
+        }
+      }
+      if(state.selectedObjectIds.has(object.id)||state.selectedObject?.id===object.id) {
         ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
         ctx.strokeStyle="#000080";ctx.lineWidth=3/state.zoom;ctx.setLineDash([7/state.zoom,4/state.zoom]);ctx.strokeRect(-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));ctx.restore();
       }
@@ -518,6 +529,89 @@
     const left=Math.max(0,Math.min(maxLeft,Math.round((Number(point.x)-width/2)/stepX)*stepX));
     const top=Math.max(0,Math.min(maxTop,Math.round((Number(point.y)-height/2)/stepY)*stepY));
     return {x:left+width/2,y:top+height/2,width,height,gridStep:step};
+  }
+  function rememberObjects() {
+    if(!state.map)return;
+    state.undoStack.push({mapId:state.map.id,objects:JSON.parse(JSON.stringify(state.map.objects||[]))});
+    if(state.undoStack.length>40)state.undoStack.shift();
+  }
+  async function restoreObjects(snapshot) {
+    if(!state.map||snapshot.mapId!==state.map.id)return;
+    const current=(state.map.objects||[]).slice();
+    for(const object of current)await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"DELETE"});
+    state.map.objects=[];
+    for(const object of snapshot.objects){
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({asset_id:object.asset_id||null,layer_id:object.layer_id,x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,metadata:object.metadata||{}})});
+      const restored=Object.assign({},payload.object,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url});
+      state.map.objects.push(restored);
+    }
+    state.selectedObject=null;state.selectedObjectIds.clear();renderInspector();draw();
+  }
+  async function undoEdit() {
+    if(state.readOnly||!state.map||!state.undoStack.length)return;
+    const snapshot=state.undoStack.pop();
+    try{await restoreObjects(snapshot);setStatus("Última alteração desfeita.");}
+    catch(error){toast("Não foi possível desfazer: "+error.message);}
+  }
+  function selectedObjects() {
+    const ids=state.selectedObjectIds.size?state.selectedObjectIds:new Set(state.selectedObject?[state.selectedObject.id]:[]);
+    return (state.map?.objects||[]).filter(object=>ids.has(object.id));
+  }
+  function selectAllObjects() {
+    if(!state.map)return;
+    state.selectedObjectIds=new Set((state.map.objects||[]).map(object=>object.id));
+    state.selectedObject=selectedObjects()[0]||null;renderInspector();draw();
+  }
+  async function copySelection(cut=false) {
+    const objects=selectedObjects();
+    if(!objects.length)return;
+    state.clipboard=objects.map(object=>JSON.parse(JSON.stringify(object)));
+    if(cut)await deleteSelection(false);
+    else setStatus(objects.length+" objeto(s) copiado(s).");
+  }
+  async function pasteSelection() {
+    if(state.readOnly||!state.map||!state.clipboard.length)return;
+    rememberObjects();
+    const step=Number(state.map.grid_size)||64,created=[];
+    try{
+      for(const object of state.clipboard){
+        const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({asset_id:object.asset_id||null,layer_id:object.layer_id,x:Number(object.x)+step,y:Number(object.y)+step,width:object.width,height:object.height,rotation:object.rotation,metadata:object.metadata||{}})});
+        created.push(Object.assign({},payload.object,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url}));
+      }
+      state.map.objects.push(...created);state.selectedObjectIds=new Set(created.map(object=>object.id));state.selectedObject=created[0]||null;renderInspector();draw();setStatus(created.length+" objeto(s) colado(s).");
+    }catch(error){toast(error.message);}
+  }
+  async function deleteSelection(confirmFirst=true) {
+    const objects=selectedObjects();
+    if(!objects.length||state.readOnly)return;
+    if(confirmFirst&&!confirm("Excluir "+objects.length+" objeto(s) selecionado(s)?"))return;
+    rememberObjects();
+    try{
+      for(const object of objects)await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"DELETE"});
+      const ids=new Set(objects.map(object=>object.id));
+      state.map.objects=state.map.objects.filter(object=>!ids.has(object.id));state.selectedObject=null;state.selectedObjectIds.clear();renderInspector();draw();setStatus(objects.length+" objeto(s) excluído(s).");
+    }catch(error){toast(error.message);await loadMapAgain();}
+  }
+  async function createTextObject() {
+    if(state.readOnly||!state.map)return;
+    const text=prompt("Texto da caixa:","Novo texto");
+    if(text===null||!text.trim())return;
+    const step=Number(state.map.grid_size)||64,point=screenToWorld(viewport.getBoundingClientRect().left+viewport.clientWidth/2,viewport.getBoundingClientRect().top+viewport.clientHeight/2);
+    const layerId=state.map.layers?.[0]?.id;if(!layerId)return toast("Este mapa não possui uma camada.");
+    const lines=text.split("\\n"),fontSize=32,width=Math.max(step,Math.ceil(Math.max(...lines.map(line=>line.length),1)*fontSize*.55/step)*step),height=Math.max(step,Math.ceil(lines.length*fontSize*1.2/step)*step);
+    rememberObjects();
+    try{
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({asset_id:null,layer_id:layerId,x:Math.round(point.x),y:Math.round(point.y),width,height,rotation:0,metadata:{type:"text",text,fontSize,color:"#111111",align:"left"}})});
+      const object=Object.assign({},payload.object,{object_type:"text",metadata:{type:"text",text,fontSize,color:"#111111",align:"left"}});
+      state.map.objects.push(object);state.selectedObject=object;state.selectedObjectIds=new Set([object.id]);renderInspector();draw();setStatus("Caixa de texto criada.");
+    }catch(error){toast(error.message);}
+  }
+  async function editSelectedText() {
+    const object=state.selectedObject;if(!object||object.metadata?.type!=="text"||state.readOnly)return;
+    const text=prompt("Editar texto:",object.metadata.text||"");if(text===null)return;
+    rememberObjects();
+    try{const metadata=Object.assign({},object.metadata,{text});const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({metadata})});Object.assign(object,payload.object);renderInspector();draw();}
+    catch(error){toast(error.message);}
   }
   async function placeAsset(asset,point,options={}) {
     if(state.readOnly||!state.map)return null;
@@ -634,7 +728,11 @@
     }
     const hit=hitTest(point);
     if(hit) {
-      state.selectedObject=hit;state.selectedAsset=null;state.pointer={id:event.pointerId,mode:state.readOnly?"select":"move",startX:point.x,startY:point.y,originX:Number(hit.x),originY:Number(hit.y),moved:false};
+      if(event.ctrlKey||event.metaKey){
+        if(state.selectedObjectIds.has(hit.id))state.selectedObjectIds.delete(hit.id);else state.selectedObjectIds.add(hit.id);
+        state.selectedObject=state.map.objects.find(object=>state.selectedObjectIds.has(object.id))||null;
+      }else{state.selectedObject=hit;state.selectedObjectIds=new Set([hit.id]);}
+      state.selectedAsset=null;state.pointer={id:event.pointerId,mode:state.readOnly?"select":"move",startX:point.x,startY:point.y,originX:Number(hit.x),originY:Number(hit.y),moved:false};
       renderLibrary();renderInspector();draw();return;
     }
     if(state.selectedAsset&&!state.readOnly&&event.button===0) {
@@ -683,6 +781,7 @@
     }
     if(drag.mode==="pan")scheduleCameraSave();
     if(drag.mode==="move"&&drag.moved&&state.selectedObject) {
+      rememberObjects();
       try {const g=snapObject(state.selectedObject,Number(state.selectedObject.width),Number(state.selectedObject.height));const saved=await api("/api/tabletop/objects/"+encodeURIComponent(state.selectedObject.id),{method:"PATCH",body:JSON.stringify({x:Math.round(g.x),y:Math.round(g.y)})});Object.assign(state.selectedObject,saved.object);setStatus("Posição salva.");}
       catch(error){toast(error.message);await loadMapAgain();}
     }
@@ -790,11 +889,7 @@
     } catch(error) {toast(error.message);}
     finally {state.eraserPending.delete(object.id);}
   }
-  async function deleteSelectedObject() {
-    if(!state.selectedObject||state.readOnly||!confirm("Remover este tile do mapa?"))return;
-    try {await api("/api/tabletop/objects/"+encodeURIComponent(state.selectedObject.id),{method:"DELETE"});state.map.objects=state.map.objects.filter(item=>item.id!==state.selectedObject.id);state.selectedObject=null;renderInspector();draw();toast("Tile removido do mapa.");}
-    catch(error){toast(error.message);}
-  }
+  async function deleteSelectedObject() {return deleteSelection(true);}
   $("mapSelect").addEventListener("change",event=>selectMap(event.target.value));
   $("newMapButton").addEventListener("click",createMap);
   $("newMapForm").addEventListener("submit",submitNewMap);
@@ -840,6 +935,19 @@
   $("brushSpacing").addEventListener("change",event=>{state.brushSpacing=Number(event.target.value);});
   $("brushSnapToGrid").addEventListener("change",event=>{state.brushSnapToGrid=event.target.checked;});
   $("deleteObject").addEventListener("click",deleteSelectedObject);
+  $("editTextObject").addEventListener("click",editSelectedText);
+  document.addEventListener("keydown",event=>{
+    const target=event.target,typing=target&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+    if(typing)return;
+    const mod=event.ctrlKey||event.metaKey,key=event.key.toLowerCase();
+    if(mod&&key==="z"){event.preventDefault();undoEdit();}
+    else if(mod&&key==="c"){event.preventDefault();copySelection(false);}
+    else if(mod&&key==="x"){event.preventDefault();copySelection(true);}
+    else if(mod&&key==="v"){event.preventDefault();pasteSelection();}
+    else if(mod&&key==="a"){event.preventDefault();selectAllObjects();}
+    else if(mod&&key==="m"){event.preventDefault();createTextObject();}
+    else if(key==="delete"||key==="backspace"){event.preventDefault();deleteSelection(true);}
+  });
   $("categoryFilter").addEventListener("change",renderLibrary);
   $("importTileButton").addEventListener("click",()=>$("tileFileInput").click());
   $("tileFileInput").addEventListener("change",event=>{const file=event.target.files?.[0];if(file)openImport(file);event.target.value="";});
