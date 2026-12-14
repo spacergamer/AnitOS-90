@@ -233,3 +233,5 @@ html.tabletop-embedded .tabletop-app{width:100%;height:100vh;min-height:100vh}
 .brush-size-fields label{margin-top:2px}
 #tileBrushToggle[aria-pressed="true"]{background:#d9eaff;outline:2px solid var(--blue);color:var(--blue)}
 #mapCanvas.brush-active{cursor:crosshair}
+
+.event-destination-picker{display:grid;gap:5px;padding:6px;background:#e5e5e5;border:1px inset #888}.event-destination-picker output{font-size:16px;line-height:1.2;overflow-wrap:anywhere;color:#333}.event-destination-picker button{background:#dcecff}.event-destination-picker[hidden]{display:none}
