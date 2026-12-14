@@ -117,7 +117,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
   const authenticated = [requireAuth];
   const campaignAccess = async (campaignId, userId) => {
     const result = await db.query(
-      "SELECT c.owner_id, EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=c.id AND m.user_id=$2) AS is_member FROM anitos_campaigns c WHERE c.id=$1 LIMIT 1",
+      "SELECT c.owner_id,c.title,EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=c.id AND m.user_id=$2) AS is_member FROM anitos_campaigns c WHERE c.id=$1 LIMIT 1",
       [campaignId, userId]
     );
     const campaign = result.rows[0];
@@ -169,7 +169,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
           map.objects = objects.filter(object => object.map_id === map.id).map(object => Object.assign({}, object, {file_url:"/api/tabletop/assets/" + object.asset_id + "/file"}));
         }
       }
-      return res.json({campaignId, canEdit:access.owner_id === req.user.id, maps, assets:assetsResult.rows.map(asset => Object.assign({}, asset, {file_url:"/api/tabletop/assets/" + asset.id + "/file"}))});
+      return res.json({campaignId,campaignTitle:access.title,canEdit:access.owner_id === req.user.id,maps,assets:assetsResult.rows.map(asset => Object.assign({}, asset, {file_url:"/api/tabletop/assets/" + asset.id + "/file"}))});
     } catch (error) {
       console.error("[tabletop] Falha ao carregar mapas:", error.message);
       return sendError(res, 500, "Não foi possível carregar os mapas desta campanha.");
