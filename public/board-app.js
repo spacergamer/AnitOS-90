@@ -359,36 +359,65 @@
             reader.onload = (e) => {
                 try {
                     const parsed = JSON.parse(e.target.result);
-                    const importedData = parsed.appData || parsed;
-                    const isValid = importedData
-                        && Array.isArray(importedData.acts)
-                        && Array.isArray(importedData.chapters)
-                        && importedData.snapshots
-                        && typeof importedData.snapshots === 'object';
+                    const chapterExport = parsed?.type === 'LIGHT_FADE_CHAPTER' && parsed.version === 1
+                        && Array.isArray(parsed.snapshot);
+                    let importedData;
+                    let importedChapterId = null;
 
-                    if (!isValid) throw new Error('Formato inválido.');
-                    if (!confirm('Importar este backup e substituir a campanha atual?')) return;
+                    if (chapterExport) {
+                        const now = Date.now();
+                        const actId = 'a_imported_' + now;
+                        const originalId = String(parsed.chapter?.originalId || '');
+                        importedChapterId = /^[a-zA-Z0-9_-]{1,100}$/.test(originalId) ? originalId : 'c_imported_' + now;
+                        const chapterName = String(parsed.chapter?.name || file.name.replace(/\\.json$/i, '') || 'Capítulo importado').slice(0, 120);
+                        const actName = String(parsed.chapter?.actName || 'Ato importado').slice(0, 120);
+                        importedData = {
+                            acts: [{ id: actId, name: actName }],
+                            chapters: [{ id: importedChapterId, actId, name: chapterName }],
+                            snapshots: { [importedChapterId]: parsed.snapshot },
+                            extraFriends: [],
+                            extraEnemies: [],
+                            extraPets: [],
+                            shops: []
+                        };
+                    } else {
+                        importedData = parsed.appData || parsed;
+                        const isValid = importedData
+                            && Array.isArray(importedData.acts)
+                            && Array.isArray(importedData.chapters)
+                            && importedData.snapshots
+                            && typeof importedData.snapshots === 'object'
+                            && !Array.isArray(importedData.snapshots);
+                        if (!isValid) throw new Error('O arquivo não é um backup de campanha nem um capítulo LIGHT_FADE_CHAPTER v1.');
+                    }
+
+                    if (!confirm(chapterExport
+                        ? 'Este arquivo contém um capítulo (' + importedData.chapters[0].name + ') com ' + parsed.snapshot.length + ' personagem(ns). Importá-lo como uma nova campanha e substituir os dados atuais?'
+                        : 'Importar este backup e substituir a campanha atual?')) return;
 
                     importedData.extraFriends = normalizeExtraList(importedData.extraFriends || [], 'Amigo');
                     importedData.extraEnemies = normalizeExtraList(importedData.extraEnemies || [], 'Inimigo');
                     importedData.extraPets = normalizeExtraList(importedData.extraPets || [], 'Pet');
-                    importedData.shops = importedData.shops || [];
+                    importedData.shops = Array.isArray(importedData.shops) ? importedData.shops : [];
                     appData = importedData;
+                    remoteDirtyChapters.clear();
                     Object.keys(appData.snapshots || {}).forEach(chapterId => {
                         if (Array.isArray(appData.snapshots[chapterId])) remoteDirtyChapters.add(chapterId);
                     });
                     activeAct = appData.acts[0] ? appData.acts[0].id : null;
-                    activeChap = null;
+                    activeChap = importedChapterId;
                     activeTab = 'resumo';
                     activeExtraTab = 'som';
                     saveData();
                     saveUiState();
                     renderSidebar();
-                    closeMainWindow();
-                    logMsg('Backup importado com sucesso.');
+                    if (activeChap) openMainWindow();
+                    else closeMainWindow();
+                    logMsg(chapterExport ? 'Capítulo antigo importado como nova campanha.' : 'Backup importado com sucesso.');
                     showLog();
                 } catch (err) {
-                    alert('Não foi possível importar este backup JSON.');
+                    console.error('[ANITOPEBOARD] Falha ao importar JSON:', err);
+                    alert('Não foi possível importar o JSON: ' + (err.message || 'arquivo inválido.'));
                 } finally {
                     event.target.value = '';
                 }
