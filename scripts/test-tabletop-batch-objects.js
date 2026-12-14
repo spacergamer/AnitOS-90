@@ -38,9 +38,9 @@ async function main() {
   registerTabletopRoutes(app,express,db,requireAuth);
   const server=await new Promise(resolve=>{const listener=app.listen(0,"127.0.0.1",()=>resolve(listener));});
   const base="http://127.0.0.1:"+server.address().port;
-  async function request(user,body) {
+  async function request(user,body,method="POST") {
     return fetch(base+"/api/tabletop/maps/map-1/objects/batch",{
-      method:"POST",headers:Object.assign({"content-type":"application/json"},user?{"x-test-user":user}:{}),body:JSON.stringify(body)
+      method,headers:Object.assign({"content-type":"application/json"},user?{"x-test-user":user}:{}),body:JSON.stringify(body)
     });
   }
   try {
