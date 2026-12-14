@@ -22,10 +22,12 @@ function addNavigationControls(){
 }
 
 async function applyUserPreferences(preferences){
- if(!document.getElementById("anitope-preferences-css")){const style=document.createElement("style");style.id="anitope-preferences-css";style.textContent="body.anitope-crt-disabled::before,body.anitope-crt-disabled::after{display:none!important}";document.head.append(style);}
  const value=preferences||{};
  const appearance=value.appearance||{},home=value.home||{};
- document.body.classList.toggle("anitope-crt-disabled",appearance.crtEnabled===false);
+ const crtEnabled=appearance.crtEnabled!==false;
+ document.documentElement.classList.toggle("anitope-crt-disabled",!crtEnabled);
+ document.body.classList.toggle("anitope-crt-disabled",!crtEnabled);
+ try{localStorage.setItem("anitope.crtEnabled",String(crtEnabled));}catch{}
  if(location.pathname!=="/home")return;
  const setVisible=(id,visible)=>{const element=document.getElementById(id);if(element)element.hidden=!visible;};
  setVisible("summaryPanel",home.summary!==false);
