@@ -123,8 +123,9 @@
     $("libraryTileWidth").disabled=!libraryEditable||fixedDoor;$("libraryTileHeight").disabled=!libraryEditable||fixedDoor;
     $("saveLibraryTileSize").disabled=!libraryEditable||fixedDoor;$("deleteLibraryTile").disabled=!libraryEditable;
     if(selected){
-      if(document.activeElement!==$("libraryTileWidth"))$("libraryTileWidth").value=selected.metadata?.tile_width||selected.width;
-      if(document.activeElement!==$("libraryTileHeight"))$("libraryTileHeight").value=selected.metadata?.tile_height||selected.height;
+      const step=Math.max(1,Math.min(Number(state.map?.grid_size)||64,Number(state.map?.width)||64,Number(state.map?.height)||64));
+      if(document.activeElement!==$("libraryTileWidth"))$("libraryTileWidth").value=selected.category==="door"?Math.max(8,step/2):(selected.metadata?.tile_width||selected.width);
+      if(document.activeElement!==$("libraryTileHeight"))$("libraryTileHeight").value=selected.category==="door"?step:(selected.metadata?.tile_height||selected.height);
     }
     const filter=$("categoryFilter").value;
     const assets=state.assets.filter(asset=>filter==="all"||asset.category===filter);
@@ -503,7 +504,12 @@
     for(const tile of previewMap.objects||[]){
       if(layers.get(tile.layer_id)?.visible===false||tile.asset_category==="background"||tile.object_type==="text"||tile.metadata?.type==="text")continue;
       const image=state.images.get(tile.asset_id);
-      if(!image||typeof image.then==="function")continue;
+      if(!image){
+        const asset=state.assets.find(item=>item.id===tile.asset_id);
+        if(asset)ensureImage(asset).then(draw).catch(()=>{});
+        continue;
+      }
+      if(typeof image.then==="function")continue;
       ctx.save();ctx.translate(Number(tile.x),Number(tile.y));ctx.rotate((Number(tile.rotation)||0)*Math.PI/180);
       ctx.beginPath();polygonPath(ctx,tile.asset_shape||"square",Number(tile.width),Number(tile.height));ctx.clip();
       ctx.drawImage(image,-Number(tile.width)/2,-Number(tile.height)/2,Number(tile.width),Number(tile.height));
