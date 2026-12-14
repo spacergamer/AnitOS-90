@@ -410,7 +410,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       if (width === null || height === null || !Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x)>100000 || Math.abs(y)>100000) return sendError(res,400,"Posição ou dimensão do tile inválida.");
       const result = await db.query(
         "INSERT INTO anitos_tabletop_map_objects(id,map_id,layer_id,asset_id,x,y,width,height,rotation,z_index,created_by,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10,$11::jsonb) RETURNING *",
-        [crypto.randomUUID(),found.map.id,layerId,assetId,x,y,width,height,rotation,req.user.id,JSON.stringify(metadata)]
+        [req.body?.id && /^[0-9a-f-]{36}$/i.test(String(req.body.id)) ? String(req.body.id) : crypto.randomUUID(),found.map.id,layerId,assetId,x,y,width,height,rotation,req.user.id,JSON.stringify(metadata)]
       );
       emitMapChange(found.map.id,"objects");
       return res.status(201).json({object:result.rows[0]});
