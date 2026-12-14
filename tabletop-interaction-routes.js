@@ -318,6 +318,8 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
       if(!id(objectId)||!id(itemId)||quantity===null)return fail(res,400,"Objeto, item ou quantidade inválida.");
       const target=await objectAccess(objectId,req.user.id);
       if(!target||target.object.map_id!==found.map.id)return fail(res,400,"Selecione um objeto deste mapa.");
+      const occupied=await db.query("SELECT EXISTS(SELECT 1 FROM anitos_tabletop_loot_containers WHERE object_id=$1) OR EXISTS(SELECT 1 FROM anitos_tabletop_events WHERE object_id=$1) OR EXISTS(SELECT 1 FROM anitos_tabletop_ground_items WHERE object_id=$1) AS occupied",[objectId]);
+      if(occupied.rows[0]?.occupied)return fail(res,409,"Este tile já está associado a uma interação.");
       const item=await db.query("SELECT id,stackable,max_stack FROM anitos_tabletop_items WHERE id=$1 AND campaign_id=$2 LIMIT 1",[itemId,found.map.campaign_id]);
       if(!item.rows[0])return fail(res,400,"O item não pertence a esta campanha.");
       if(quantity>(item.rows[0].stackable?Number(item.rows[0].max_stack):1))return fail(res,400,"A quantidade excede o limite deste item.");
@@ -343,7 +345,8 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
       const characterId=String(req.body?.character_id||"");
       const character=await canUseCharacter(ground.campaign_id,characterId,req.user.id,access.owner_id===req.user.id);
       if(!character){await client.query("ROLLBACK");return fail(res,403,"Escolha uma ficha vinculada à sua conta para receber o item.");}
-      const quantity=bounded(req.body?.quantity,1,Number(ground.quantity),1);
+      const requested=req.body?.quantity===undefined?1:req.body.quantity;
+      const quantity=bounded(requested,1,Number(ground.quantity),null);
       if(quantity===null){await client.query("ROLLBACK");return fail(res,400,"Quantidade inválida.");}
       await grantItem(client,ground.campaign_id,characterId,null,ground.item_id,quantity);
       const remaining=Number(ground.quantity)-quantity;
