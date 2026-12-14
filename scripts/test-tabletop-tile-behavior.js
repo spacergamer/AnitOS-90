@@ -18,6 +18,8 @@ assert.match(tabletop,/function drawWindowPreview\(object\)/,"windows render a m
 assert.match(tabletop,/function drawWallDepth\(object\)[\s\S]*?rgba\(0,0,0,\.34\)/,"chess-pattern walls receive a bevel shadow");
 assert.match(tabletop,/object\.asset_category==="wall"&&\/xadrez\/i\.test\(object\.asset_name\|\|""\)/,"wall depth effect is limited to chess-pattern walls");
 assert.match(tabletop,/function scheduleDraw\(\)[\s\S]*?requestAnimationFrame/,"pointer rendering is coalesced into animation frames");
+assert.match(tabletop,/const screenCorners=\[[\s\S]*?screenToWorld\(rect\.left,rect\.bottom\)/,"renderer calculates visible map bounds");
+assert.match(tabletop,/const objects=\(map\.objects\|\|\[\]\)\.filter\(object=>\{[\s\S]*?visible\.right/,"renderer skips objects outside the viewport");
 assert.match(tabletop,/state\.pointer\?\.mode==="paint"[\s\S]*?preview\.placements/,"paint strokes render a live tile preview");
 assert.match(tabletop,/state\.activeTool==="move"/,"moving tiles requires the explicit Move tool");
 assert.match(tabletop,/state\.undoStack\.push\(\{kind:"delete",mapId:drag\.mapId,objectIds:/,"brush strokes use compact undo history");
