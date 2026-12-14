@@ -90,6 +90,7 @@
       list.append(empty); return;
     }
     for(const asset of state.assets) ensureImage(asset).then(draw).catch(()=>{});
+    for(const token of state.tokens) ensureImage({id:token.asset_id,file_url:token.file_url,name:token.sprite_name}).then(draw).catch(()=>{});
     for(const asset of assets) {
       const card=document.createElement("button"); card.type="button"; card.className="tile-card"+(state.selectedAsset?.id===asset.id?" selected":"");
       const img=document.createElement("img"); img.src=asset.file_url; img.alt=""; img.loading="lazy";
@@ -112,6 +113,8 @@
     state.images.set(asset.id,promise); return promise;
   }
   function selectMap(id) {
+    const previousMapId=state.map?.id;
+    if(previousMapId&&socket)socket.emit("tabletop:leave",{mapId:previousMapId});
     state.map=state.maps.find(map=>map.id===id)||null;
     state.selectedObject=null;state.selectedAsset=null;state.zoom=1;state.panX=0;state.panY=0;
     $("canvasEmpty").hidden=Boolean(state.map);
@@ -345,6 +348,15 @@
         ctx.strokeStyle="#000080";ctx.lineWidth=3/state.zoom;ctx.setLineDash([7/state.zoom,4/state.zoom]);ctx.strokeRect(-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));ctx.restore();
       }
     }
+    for(const token of state.tokens) {
+      const image=state.images.get(token.asset_id);
+      ctx.save();ctx.translate(Number(token.x),Number(token.y));ctx.rotate((Number(token.rotation)||0)*Math.PI/180);
+      if(image&&typeof image.then!=="function")ctx.drawImage(image,-Number(token.width)/2,-Number(token.height)/2,Number(token.width),Number(token.height));
+      else {ctx.fillStyle="#d8d8d8";ctx.strokeStyle="#000080";ctx.lineWidth=2/state.zoom;ctx.fillRect(-Number(token.width)/2,-Number(token.height)/2,Number(token.width),Number(token.height));ctx.strokeRect(-Number(token.width)/2,-Number(token.height)/2,Number(token.width),Number(token.height));}
+      if(state.selectedToken?.id===token.id){ctx.strokeStyle="#05ffa1";ctx.lineWidth=3/state.zoom;ctx.setLineDash([6/state.zoom,3/state.zoom]);ctx.strokeRect(-Number(token.width)/2,-Number(token.height)/2,Number(token.width),Number(token.height));}
+      ctx.restore();
+      ctx.save();ctx.fillStyle="#fff";ctx.strokeStyle="#000";ctx.lineWidth=3/state.zoom;ctx.font=(14/state.zoom)+"px VT323";ctx.textAlign="center";ctx.strokeText(token.display_name,Number(token.x),Number(token.y)+Number(token.height)/2+16/state.zoom);ctx.fillText(token.display_name,Number(token.x),Number(token.y)+Number(token.height)/2+16/state.zoom);ctx.restore();
+    }
     ctx.strokeStyle="#111";ctx.lineWidth=2/state.zoom;ctx.strokeRect(0,0,map.width,map.height);
     ctx.restore();
     updateControls();
@@ -358,6 +370,10 @@
     const rect=viewport.getBoundingClientRect(),angle=(Number(state.map.rotation)||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
     const x=point.x-state.map.width/2,y=point.y-state.map.height/2;
     return {x:rect.left+rect.width/2+state.panX+state.zoom*(c*x-s*y),y:rect.top+rect.height/2+state.panY+state.zoom*(s*x+c*y)};
+  }
+  function hitTestToken(point) {
+    if(!state.map)return null;
+    return state.tokens.slice().reverse().find(token=>Math.abs(point.x-Number(token.x))<=Number(token.width)/2&&Math.abs(point.y-Number(token.y))<=Number(token.height)/2)||null;
   }
   function hitTest(point) {
     if(!state.map)return null;
@@ -379,8 +395,14 @@
   }
   function pointerDown(event) {
     if(!state.map)return;
-    const point=screenToWorld(event.clientX,event.clientY),hit=hitTest(point);
+    const point=screenToWorld(event.clientX,event.clientY),tokenHit=hitTestToken(point);
     viewport.setPointerCapture(event.pointerId);
+    if(tokenHit) {
+      state.selectedToken=tokenHit;state.selectedObject=null;state.selectedAsset=null;
+      state.pointer={id:event.pointerId,mode:tokenHit.can_control?"moveToken":"select",startX:point.x,startY:point.y,originX:Number(tokenHit.x),originY:Number(tokenHit.y),moved:false};
+      renderCharacterTools();renderInspector();draw();return;
+    }
+    const hit=hitTest(point);
     if(hit) {
       state.selectedObject=hit;state.selectedAsset=null;state.pointer={id:event.pointerId,mode:state.readOnly?"select":"move",startX:point.x,startY:point.y,originX:Number(hit.x),originY:Number(hit.y),moved:false};
       renderLibrary();renderInspector();draw();return;
@@ -400,11 +422,21 @@
     if(drag.mode==="move"&&state.selectedObject) {
       state.selectedObject.x=drag.originX+(point.x-drag.startX);state.selectedObject.y=drag.originY+(point.y-drag.startY);drag.moved=true;draw();
     }
+    if(drag.mode==="moveToken"&&state.selectedToken) {
+      state.selectedToken.x=drag.originX+(point.x-drag.startX);state.selectedToken.y=drag.originY+(point.y-drag.startY);drag.moved=true;draw();
+    }
   }
   async function pointerUp(event) {
     const drag=state.pointer;if(!drag||drag.id!==event.pointerId)return;
     state.pointer=null;
     if(drag.mode==="place"&&state.selectedAsset) {await placeAsset(state.selectedAsset,drag.point);return;}
+    if(drag.mode==="moveToken"&&drag.moved&&state.selectedToken) {
+      try {
+        const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(state.selectedToken.id),{method:"PATCH",body:JSON.stringify({x:Math.round(state.selectedToken.x),y:Math.round(state.selectedToken.y)})});
+        Object.assign(state.selectedToken,saved.token);setStatus("Personagem movimentado.");
+      } catch(error) {toast(error.message);await loadMapCharacters(state.map.id);}
+    }
+    if(drag.mode==="pan")scheduleCameraSave();
     if(drag.mode==="move"&&drag.moved&&state.selectedObject) {
       try {const saved=await api("/api/tabletop/objects/"+encodeURIComponent(state.selectedObject.id),{method:"PATCH",body:JSON.stringify({x:Math.round(state.selectedObject.x),y:Math.round(state.selectedObject.y)})});Object.assign(state.selectedObject,saved.object);setStatus("Posição salva.");}
       catch(error){toast(error.message);await loadMapAgain();}
@@ -422,7 +454,7 @@
     const x=before.x-state.map.width/2,y=before.y-state.map.height/2;
     const rotatedX=c*x-s*y,rotatedY=s*x+c*y;
     state.zoom=next;state.panX=clientX-rect.left-rect.width/2-next*rotatedX;state.panY=clientY-rect.top-rect.height/2-next*rotatedY;
-    updateControls();draw();
+    updateControls();draw();scheduleCameraSave();
   }
   async function createMap() {
     if(state.readOnly)return;
@@ -515,6 +547,24 @@
   $("cancelImport").addEventListener("click",closeImport);
   $("createChessPattern").addEventListener("click",createChess);
   $("createCustomPattern").addEventListener("click",createCustomPattern);
+
+  $("registerSpriteButton").addEventListener("click",registerSprite);
+  $("spriteAssetSelect").addEventListener("change",()=>{$("registerSpriteButton").disabled=!state.canEdit||!$("spriteAssetSelect").value;});
+  $("addTokenButton").addEventListener("click",addToken);
+  $("saveTokenButton").addEventListener("click",saveTokenSettings);
+  $("removeTokenButton").addEventListener("click",removeToken);
+  $("tokenVisibility").addEventListener("change",()=>{$("tokenVisibleUsers").disabled=!state.selectedToken||!state.canEdit||$("tokenVisibility").value!=="selected";});
+  $("cameraModeSelect").addEventListener("change",()=>{$("saveCameraButton").disabled=!state.canEdit;});
+  $("saveCameraButton").addEventListener("click",saveCameraMode);
+  $("cameraFollowSelect").addEventListener("change",scheduleCameraSave);
+  if(socket){
+    socket.on("connect",()=>{if(state.map)socket.emit("tabletop:join",{mapId:state.map.id});});
+    socket.on("tabletop:character:created",token=>{if(!state.map||token.map_id!==state.map.id)return;if(!state.tokens.some(item=>item.id===token.id)){state.tokens.push(Object.assign({},token,{file_url:"/api/tabletop/assets/"+token.asset_id+"/file"}));ensureImage({id:token.asset_id,file_url:"/api/tabletop/assets/"+token.asset_id+"/file",name:token.sprite_name}).catch(()=>{});renderCharacterTools();draw();}});
+    socket.on("tabletop:character:updated",token=>{if(!state.map||token.map_id!==state.map.id)return;const existing=state.tokens.find(item=>item.id===token.id);if(existing){Object.assign(existing,token);if(state.selectedToken?.id===token.id)state.selectedToken=existing;}else state.tokens.push(token);renderCharacterTools();draw();});
+    socket.on("tabletop:character:removed",payload=>{if(!state.map||payload.map_id!==state.map.id)return;state.tokens=state.tokens.filter(token=>token.id!==payload.id);if(state.selectedToken?.id===payload.id)state.selectedToken=null;renderCharacterTools();draw();});
+    socket.on("tabletop:camera:mode",settings=>{if(!state.map)return;state.cameraMode=settings.camera_mode;state.map.camera_mode=settings.camera_mode;state.map.fixed_camera_x=settings.fixed_camera_x;state.map.fixed_camera_y=settings.fixed_camera_y;state.map.fixed_camera_zoom=settings.fixed_camera_zoom;if(state.cameraMode==="fixed")applyCamera(settings,null);renderCharacterTools();});
+  }
+
   viewport.addEventListener("contextmenu",event=>event.preventDefault());
   viewport.addEventListener("pointerdown",pointerDown);
   viewport.addEventListener("pointermove",pointerMove);
