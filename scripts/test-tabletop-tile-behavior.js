@@ -15,6 +15,7 @@ assert.match(routes,/object\.asset_category === "door"/,"Door geometry remains f
 assert.match(routes,/UPDATE anitos_tabletop_map_objects AS o SET width=\$2,height=\$3/,"Door dimensions are recalculated when the map grid changes");
 assert.match(routes,/e\.config AS event_config/,"map objects expose authorized event configuration");
 assert.match(tabletop,/function drawWindowPreview\(object\)/,"windows render a map-region preview");
+assert.match(tabletop,/const lightingCanvas = document\.createElement\("canvas"\);[\s\S]*?const lightingCtx = lightingCanvas\.getContext\("2d"\);/,"offscreen lighting canvas and context are initialized before rendering");
 assert.match(tabletop,/function drawTileLighting\(object,lights=\[\]\)[\s\S]*?rgba\(0,0,0,\.72\)[\s\S]*?destination-out[\s\S]*?createRadialGradient/,"tiles are darkened by default and light softly removes darkness within its reach");
 assert.match(tabletop,/const shadowRange=Math\.max\(1,Number\(state\.map\?\.grid_size\)\|\|64\)\*64[\s\S]*?distance<=shadowRange[\s\S]*?nearestDistance/,"every Wall uses the nearest light within 64 grid quadrants for its directional shadow");
 assert.doesNotMatch(tabletop,/tint\.addColorStop/,"lights do not brighten tile colors");
