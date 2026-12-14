@@ -492,7 +492,17 @@
       else {ctx.fillStyle="#d8d8d8";ctx.strokeStyle="#000080";ctx.lineWidth=2/state.zoom;ctx.fillRect(-Number(token.width)/2,-Number(token.height)/2,Number(token.width),Number(token.height));ctx.strokeRect(-Number(token.width)/2,-Number(token.height)/2,Number(token.width),Number(token.height));}
       if(state.selectedToken?.id===token.id){ctx.strokeStyle="#05ffa1";ctx.lineWidth=3/state.zoom;ctx.setLineDash([6/state.zoom,3/state.zoom]);ctx.strokeRect(-Number(token.width)/2,-Number(token.height)/2,Number(token.width),Number(token.height));}
       ctx.restore();
-      ctx.save();ctx.fillStyle="#fff";ctx.strokeStyle="#000";ctx.lineWidth=3/state.zoom;ctx.font=(14/state.zoom)+"px VT323";ctx.textAlign="center";ctx.strokeText(token.display_name,Number(token.x),Number(token.y)+Number(token.height)/2+16/state.zoom);ctx.fillText(token.display_name,Number(token.x),Number(token.y)+Number(token.height)/2+16/state.zoom);ctx.restore();
+      const characterLabel=String(token.sheet_name||token.display_name||token.sprite_name||"Personagem").trim();
+      const nickname=String(token.display_name||"").trim();
+      ctx.save();ctx.textAlign="center";ctx.lineJoin="round";ctx.font=(14/state.zoom)+"px VT323";
+      if(nickname&&nickname.toLocaleLowerCase("pt-BR")!==characterLabel.toLocaleLowerCase("pt-BR")){
+        const nickY=Number(token.y)-Number(token.height)/2-7/state.zoom;
+        ctx.lineWidth=3/state.zoom;ctx.strokeStyle="#000";ctx.fillStyle="#fff";
+        ctx.strokeText(nickname,Number(token.x),nickY);ctx.fillText(nickname,Number(token.x),nickY);
+      }
+      const nameY=Number(token.y)+Number(token.height)/2+16/state.zoom;
+      ctx.lineWidth=3/state.zoom;ctx.strokeStyle="#000";ctx.fillStyle="#fff";
+      ctx.strokeText(characterLabel,Number(token.x),nameY);ctx.fillText(characterLabel,Number(token.x),nameY);ctx.restore();
     }
     ctx.strokeStyle="#111";ctx.lineWidth=2/state.zoom;ctx.strokeRect(0,0,map.width,map.height);
     ctx.restore();
