@@ -42,11 +42,16 @@ const SCRIPT_HASHES = [
   "'sha256-HiT3RZYdT2LgUe3MxrtVwwJNCCvKHAyihoUL5qzJvMI='",
   "'sha256-Xk45LMvMyJ360G5phq/XJ1qvkbi1ie7Z/VVacoa+gJc='",
   "'sha256-O/MZdeBaqhkucP4vjKAb59EVoi6gwQuMMxFlUvjsG9A='",
-  "'sha256-J7ds5e91IUyLCYpL+5wOOB7T26jzMH8sNQHoRQpoGRE='"
+  "'sha256-J7ds5e91IUyLCYpL+5wOOB7T26jzMH8sNQHoRQpoGRE='",
+  "'sha256-BzvlJFT+pVhHkRws7C+/hIs+eC0cojXS5MK6P5R6vdY='"
 ];
 
 function isBoardDocument(pathname) {
   return pathname === "/board.html" || pathname === "/anitopeboard/" || pathname === "/anitopeboard";
+}
+
+function isTabletopDocument(pathname) {
+  return pathname === "/tabletop.html";
 }
 
 function buildContentSecurityPolicy(req = {}) {
@@ -54,7 +59,7 @@ function buildContentSecurityPolicy(req = {}) {
     "default-src 'self'",
     "base-uri 'self'",
     "object-src 'none'",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${isTabletopDocument(req.path) ? "'self'" : "'none'"}`,
     "form-action 'self'",
     `script-src 'self' ${SCRIPT_HASHES.join(" ")}`,
     `script-src-attr ${isBoardDocument(req.path) ? "'unsafe-inline'" : "'none'"}`,
@@ -63,7 +68,7 @@ function buildContentSecurityPolicy(req = {}) {
     "img-src 'self' data: blob: https:",
     "media-src 'self' data: blob: https:",
     "connect-src 'self' ws: wss:",
-    "frame-src https://www.youtube-nocookie.com",
+    "frame-src 'self' https://www.youtube-nocookie.com",
     "manifest-src 'self'"
   ];
   return directives.join("; ");
@@ -74,7 +79,7 @@ function applyHttpSecurity(app) {
   app.use((req, res, next) => {
     res.setHeader("Content-Security-Policy", buildContentSecurityPolicy(req));
     res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("X-Frame-Options", isTabletopDocument(req.path) ? "SAMEORIGIN" : "DENY");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
     if (req.secure || process.env.NODE_ENV === "production" || process.env.RENDER === "true") {
@@ -141,6 +146,7 @@ function allowSocketOrigin(req, callback) {
 module.exports = {
   SCRIPT_HASHES,
   isBoardDocument,
+  isTabletopDocument,
   buildContentSecurityPolicy,
   applyHttpSecurity,
   protectApiRequest,
