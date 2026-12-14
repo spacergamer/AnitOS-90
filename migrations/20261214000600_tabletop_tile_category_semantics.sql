@@ -37,8 +37,11 @@ ALTER TABLE anitos_tabletop_map_objects
 
 UPDATE anitos_tabletop_map_objects AS o
 SET width = GREATEST(8, ROUND(LEAST(m.grid_size, m.width, m.height) / 2.0)::integer),
-    height = LEAST(m.grid_size, m.width, m.height)
-FROM anitos_tabletop_maps AS m
-JOIN anitos_tabletop_assets AS a ON a.id = o.asset_id
-WHERE o.map_id = m.id AND a.category = 'door';
+    height = LEAST(m.grid_size, m.width, m.height),
+    x = ROUND((o.x - LEAST(m.grid_size, m.width, m.height) / 4.0) / (LEAST(m.grid_size, m.width, m.height) / 2.0))
+        * (LEAST(m.grid_size, m.width, m.height) / 2.0) + LEAST(m.grid_size, m.width, m.height) / 4.0,
+    y = ROUND((o.y - LEAST(m.grid_size, m.width, m.height) / 2.0) / LEAST(m.grid_size, m.width, m.height))
+        * LEAST(m.grid_size, m.width, m.height) + LEAST(m.grid_size, m.width, m.height) / 2.0
+FROM anitos_tabletop_maps AS m, anitos_tabletop_assets AS a
+WHERE o.map_id = m.id AND a.id = o.asset_id AND a.category = 'door';
 
