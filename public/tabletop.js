@@ -475,11 +475,13 @@
     return state.map.layers?.find(layer=>layer.category===asset.category)?.id||state.map.layers?.[0]?.id;
   }
   function tileGridGeometry(point,requestedWidth,requestedHeight,map) {
-    const step=Math.max(1,Number(map?.grid_size)||64);
-    // Dimensões inteiras de células: evita que o tile atravesse a malha
-    // e crie bordas que nunca coincidem com a grade.
-    const width=Math.max(step,Math.round(Number(requestedWidth)/step)*step);
-    const height=Math.max(step,Math.round(Number(requestedHeight)/step)*step);
+    const step=Math.max(1,Math.min(Number(map?.grid_size)||64,Number(map.width),Number(map.height)));
+    // Dimensões inteiras de células, limitadas ao maior retângulo que cabe
+    // no mapa. Isso mantém as bordas na malha mesmo em mapas pequenos.
+    const maxWidth=Math.max(step,Math.floor(Number(map.width)/step)*step);
+    const maxHeight=Math.max(step,Math.floor(Number(map.height)/step)*step);
+    const width=Math.min(maxWidth,Math.max(step,Math.round(Number(requestedWidth)/step)*step));
+    const height=Math.min(maxHeight,Math.max(step,Math.round(Number(requestedHeight)/step)*step));
     const maxLeft=Math.max(0,Math.floor((Number(map.width)-width)/step)*step);
     const maxTop=Math.max(0,Math.floor((Number(map.height)-height)/step)*step);
     const left=Math.max(0,Math.min(maxLeft,Math.round((Number(point.x)-width/2)/step)*step));
