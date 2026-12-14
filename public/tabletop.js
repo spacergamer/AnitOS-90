@@ -540,7 +540,7 @@
   }
   function drawWallDepth(object,lights=[]) {
     const width=Number(object.width),height=Number(object.height),cellWidth=width/2,cellHeight=height/2;
-    const nearest=lights.slice().sort((a,b)=>Math.hypot(Number(a.x)-Number(object.x),Number(a.y)-Number(object.y))-Math.hypot(Number(b.x)-Number(object.x),Number(b.y)-Number(object.y)))[0];
+    const nearest=lights.filter(light=>Math.hypot(Number(light.x)-Number(object.x),Number(light.y)-Number(object.y))<=(Number(light.metadata?.radius)||320)).sort((a,b)=>Math.hypot(Number(a.x)-Number(object.x),Number(a.y)-Number(object.y))-Math.hypot(Number(b.x)-Number(object.x),Number(b.y)-Number(object.y)))[0];
     const rotation=(Number(object.rotation)||0)*Math.PI/180,dx=nearest?Number(nearest.x)-Number(object.x):1,dy=nearest?Number(nearest.y)-Number(object.y):1;
     const directionX=Math.cos(rotation)*dx+Math.sin(rotation)*dy,directionY=-Math.sin(rotation)*dx+Math.cos(rotation)*dy;
     const length=Math.max(1,Math.hypot(directionX,directionY)),lx=directionX/length,ly=directionY/length;
@@ -569,7 +569,7 @@
     if(!gameMode||!lights.length)return;
     if(lightingCanvas.width!==canvas.width)lightingCanvas.width=canvas.width;
     if(lightingCanvas.height!==canvas.height)lightingCanvas.height=canvas.height;
-    const lightCtx=lightingCanvas.getContext("2d");lightCtx.clearRect(0,0,lightingCanvas.width,lightingCanvas.height);
+    const lightCtx=lightingCanvas.getContext("2d");lightCtx.setTransform(1,0,0,1,0,0);lightCtx.globalCompositeOperation="source-over";lightCtx.clearRect(0,0,lightingCanvas.width,lightingCanvas.height);
     lightCtx.setTransform(dpr,0,0,dpr,0,0);
     lightCtx.translate(w/2+state.panX,h/2+state.panY);lightCtx.scale(state.zoom,state.zoom);lightCtx.rotate(rotation);lightCtx.translate(-map.width/2,-map.height/2);
     lightCtx.fillStyle="rgba(0,0,0,.82)";lightCtx.fillRect(0,0,map.width,map.height);
