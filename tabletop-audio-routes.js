@@ -215,8 +215,11 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
         if(!track.rows[0])return fail(res,400,"A trilha selecionada não pertence a esta campanha.");
         duration=Number(track.rows[0].duration_seconds)||0;
       }
-      if(duration>0)input.position_seconds=Math.min(input.position_seconds,duration);
-      if(!input.is_playing)input.position_seconds=duration>0?Math.min(input.position_seconds,duration):input.position_seconds;
+      if(duration>0){
+        if(input.repeat_enabled)input.position_seconds%=duration;
+        else if(input.is_playing&&input.position_seconds>=duration)input.position_seconds=0;
+        else input.position_seconds=Math.min(input.position_seconds,duration);
+      }
       const saved=await db.query(
         "INSERT INTO anitos_tabletop_audio_playback(map_id,campaign_id,track_id,is_playing,position_seconds,playback_started_at,volume,repeat_enabled,updated_by) VALUES($1,$2,$3,$4,$5,CASE WHEN $4 THEN now() ELSE NULL END,$6,$7,$8) ON CONFLICT(map_id) DO UPDATE SET campaign_id=EXCLUDED.campaign_id,track_id=EXCLUDED.track_id,is_playing=EXCLUDED.is_playing,position_seconds=EXCLUDED.position_seconds,playback_started_at=EXCLUDED.playback_started_at,volume=EXCLUDED.volume,repeat_enabled=EXCLUDED.repeat_enabled,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING *,now() AS server_now",
         [found.map.id,found.map.campaign_id,input.track_id,input.is_playing,input.position_seconds,input.volume,input.repeat_enabled,req.user.id]
