@@ -57,6 +57,10 @@
         };
 
         const remoteCampaignId = new URLSearchParams(window.location.search).get('campaign');
+        const boardMesaTab = document.getElementById('boardMesaTab');
+        if (boardMesaTab && remoteCampaignId) {
+            boardMesaTab.href = '/tabletop.html?campaign=' + encodeURIComponent(remoteCampaignId);
+        }
         const campaignLocalKey = remoteCampaignId ? 'MGR_DATA_CAMPAIGN_' + remoteCampaignId : 'MGR_DATA';
         let appData = JSON.parse(localStorage.getItem(campaignLocalKey)) || {
             acts: [],
