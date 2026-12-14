@@ -86,7 +86,7 @@
     const point=data.teleportPoint;
     const map=point?state().maps.find(item=>item.id===point.mapId):null;
     $("eventDestinationPoint").textContent=point&&map?map.name+" · X: "+point.x+" · Y: "+point.y:"Nenhum ponto selecionado.";
-    $("eventPickDestination").disabled=!data.isOwner||!state().map||!$("eventDestination").value;
+    $("eventPickDestination").disabled=!data.isOwner||!state().map||!state().selectedObject||!$("eventDestination").value;
   }
   function renderInventory(){
     const characterId=$("inventoryCharacter").value,list=$("characterInventory");list.replaceChildren();
