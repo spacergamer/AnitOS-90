@@ -3,12 +3,13 @@
   const params = new URLSearchParams(location.search);
   const campaignId = params.get("campaign") || "";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null};
   const canvas = $("mapCanvas"), ctx = canvas.getContext("2d");
   const viewport = $("canvasViewport");
+  const socket = typeof window.io === "function" ? window.io() : null;
   const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
   const shapeNames = {square:"Quadrado",rectangle:"Retângulo",circle:"Círculo",triangle:"Triângulo",pentagon:"Pentágono",hexagon:"Hexágono",heptagon:"Heptágono",octagon:"Octógono"};
-  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","importTileButton","createChessPattern","createCustomPattern","tileFileInput"];
+  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","importTileButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","saveCameraButton"];
   const setStatus = message => { $("mapStatus").textContent = message; };
   function toast(message) {
     const el=$("toast"); el.textContent=message; el.classList.add("visible");
@@ -116,8 +117,151 @@
     $("canvasEmpty").hidden=Boolean(state.map);
     $("emptyCreateMap").hidden=!state.canEdit;
     renderMapSelect();renderLibrary();renderInspector();updateControls();fitMap();draw();
-    if(state.map) setStatus(state.readOnly?"Mapa carregado em modo de visualização.":"Mapa carregado. Selecione um tile para posicioná-lo.");
+    if(state.map) { setStatus(state.readOnly?"Mapa carregado em modo de visualização.":"Mapa carregado. Selecione um tile para posicioná-lo."); loadMapCharacters(state.map.id); }
+    else { state.tokens=[];state.sprites=[];state.characters=[];state.selectedToken=null;renderCharacterTools();draw(); }
   }
+
+  async function loadMapCharacters(mapId) {
+    try {
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/characters");
+      if(!state.map||state.map.id!==mapId)return;
+      state.sprites=payload.sprites||[];
+      state.tokens=payload.tokens||[];
+      state.characters=payload.characters||[];
+      state.players=payload.players||[];
+      state.camera=payload.camera||null;
+      state.cameraMode=payload.map?.camera_mode||"individual";
+      renderCharacterTools();
+      applyCamera(payload.map||{},payload.camera||null);
+      if(socket&&socket.connected)socket.emit("tabletop:join",{mapId},response=>{if(!response?.success)toast(response?.error||"Não foi possível sincronizar a mesa.");});
+      draw();
+    } catch(error) {toast(error.message);}
+  }
+  function renderCharacterTools() {
+    const spriteSelect=$("spriteAssetSelect"),oldAsset=spriteSelect.value;
+    spriteSelect.replaceChildren();
+    const emptyAsset=document.createElement("option");emptyAsset.value="";emptyAsset.textContent="Selecione uma imagem";spriteSelect.append(emptyAsset);
+    state.assets.forEach(asset=>{const option=document.createElement("option");option.value=asset.id;option.textContent=asset.name;spriteSelect.append(option);});
+    if(state.assets.some(asset=>asset.id===oldAsset))spriteSelect.value=oldAsset;
+    $("registerSpriteButton").disabled=!state.canEdit||!spriteSelect.value;
+    const sheetSelect=$("characterSheetSelect"),oldSheet=sheetSelect.value;
+    sheetSelect.replaceChildren();
+    const noSheet=document.createElement("option");noSheet.value="";noSheet.textContent="Sem ficha vinculada";sheetSelect.append(noSheet);
+    state.characters.forEach(character=>{const option=document.createElement("option");option.value=character.id;option.textContent=character.name;sheetSelect.append(option);});
+    if(state.characters.some(character=>character.id===oldSheet))sheetSelect.value=oldSheet;
+    const list=$("spriteLibrary");list.replaceChildren();
+    if(!state.sprites.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Cadastre uma imagem da biblioteca como sprite.";list.append(empty);}
+    for(const sprite of state.sprites){
+      const card=document.createElement("button");card.type="button";card.className="sprite-card"+(state.selectedSprite?.id===sprite.id?" selected":"");
+      const img=document.createElement("img");img.src=sprite.file_url;img.alt="";img.loading="lazy";
+      const label=document.createElement("span");label.textContent=sprite.name;
+      card.append(img,label);card.addEventListener("click",()=>{state.selectedSprite=sprite;renderCharacterTools();});
+      list.append(card);
+    }
+    const selected=state.selectedToken,owner=state.canEdit,tokenCanControl=Boolean(selected?.can_control);
+    $("addTokenButton").disabled=!owner||!state.map||!state.selectedSprite;
+    $("selectedTokenInfo").textContent=selected?(selected.display_name+" · "+(selected.sheet_name||"Sem ficha vinculada")):"Nenhum personagem selecionado.";
+    for(const id of ["tokenWidth","tokenHeight","tokenRotation","tokenVisibility","tokenVisibleUsers","tokenCollision","tokenBlocksMovement","saveTokenButton","removeTokenButton"])$(id).disabled=!selected||!owner;
+    if(selected){
+      $("tokenWidth").value=selected.width;$("tokenHeight").value=selected.height;$("tokenRotation").value=selected.rotation;
+      $("tokenVisibility").value=selected.visibility_mode||"everyone";
+      $("tokenCollision").checked=Boolean(selected.collision_enabled);$("tokenBlocksMovement").checked=Boolean(selected.blocks_movement);
+    }else{
+      $("tokenWidth").value="";$("tokenHeight").value="";$("tokenRotation").value="";
+    }
+    const visibleSelect=$("tokenVisibleUsers"),previous=[...visibleSelect.selectedOptions].map(option=>option.value);
+    visibleSelect.replaceChildren();
+    state.players.forEach(player=>{const option=document.createElement("option");option.value=player.id;option.textContent=player.display_name||player.username;option.selected=selected?(selected.visible_to_user_ids||[]).includes(player.id):previous.includes(player.id);visibleSelect.append(option);});
+    visibleSelect.disabled=!selected||!owner||$("tokenVisibility").value!=="selected";
+    const follow=$("cameraFollowSelect"),oldFollow=follow.value;follow.replaceChildren();
+    const noFollow=document.createElement("option");noFollow.value="";noFollow.textContent="Não seguir";follow.append(noFollow);
+    state.tokens.forEach(token=>{const option=document.createElement("option");option.value=token.id;option.textContent=token.display_name;follow.append(option);});
+    follow.value=state.camera?.target_token_id||oldFollow||"";
+    $("cameraModeSelect").value=state.cameraMode;
+    $("cameraModeSelect").disabled=!owner||!state.map;
+    $("saveCameraButton").disabled=!state.map||(state.cameraMode==="fixed"&&!owner);
+    $("cameraFollowSelect").disabled=!state.map||state.cameraMode==="fixed";
+  }
+  function applyCamera(mapSettings,camera) {
+    const fixed=mapSettings.camera_mode==="fixed";
+    const x=fixed?Number(mapSettings.fixed_camera_x):Number(camera?.x??state.map.width/2);
+    const y=fixed?Number(mapSettings.fixed_camera_y):Number(camera?.y??state.map.height/2);
+    const zoom=fixed?Number(mapSettings.fixed_camera_zoom):Number(camera?.zoom??state.zoom);
+    setCameraCenter(x,y,zoom);
+  }
+  function setCameraCenter(x,y,zoom) {
+    if(!state.map)return;
+    const angle=(Number(state.map.rotation)||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+    const dx=x-state.map.width/2,dy=y-state.map.height/2;
+    state.zoom=Math.max(.08,Math.min(4,Number(zoom)||1));
+    state.panX=-state.zoom*(c*dx-s*dy);state.panY=-state.zoom*(s*dx+c*dy);
+    updateControls();draw();
+  }
+  function scheduleCameraSave() {
+    if(!state.map||state.cameraMode==="fixed")return;
+    clearTimeout(state.cameraTimer);
+    state.cameraTimer=setTimeout(async()=>{
+      const rect=viewport.getBoundingClientRect(),center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
+      try{
+        const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/camera",{method:"PATCH",body:JSON.stringify({x:center.x,y:center.y,zoom:state.zoom,target_token_id:$("cameraFollowSelect").value||null})});
+        state.camera=payload.camera;
+      }catch(error){setStatus(error.message);}
+    },450);
+  }
+  async function registerSprite() {
+    const asset=state.assets.find(item=>item.id===$("spriteAssetSelect").value);
+    if(!asset)return toast("Selecione uma imagem da biblioteca.");
+    try{
+      const payload=await api(campaignUrl("/sprites"),{method:"POST",body:JSON.stringify({asset_id:asset.id,name:asset.name,width:Math.min(1024,asset.width),height:Math.min(1024,asset.height)})});
+      state.sprites.unshift(Object.assign({},payload.sprite,{asset_id:asset.id,file_url:asset.file_url}));
+      state.selectedSprite=state.sprites[0];renderCharacterTools();toast("Sprite cadastrado.");
+    }catch(error){toast(error.message);}
+  }
+  async function addToken() {
+    if(!state.selectedSprite||!state.map)return;
+    const rect=viewport.getBoundingClientRect(),center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
+    const characterId=$("characterSheetSelect").value||null;
+    try{
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/tokens",{method:"POST",body:JSON.stringify({sprite_id:state.selectedSprite.id,character_id:characterId,x:Math.round(center.x),y:Math.round(center.y),width:state.selectedSprite.default_width,height:state.selectedSprite.default_height})});
+      state.tokens.push(payload.token);state.selectedToken=payload.token;ensureImage({id:payload.token.asset_id,file_url:payload.token.file_url,name:payload.token.sprite_name}).catch(()=>{});renderCharacterTools();draw();toast("Personagem adicionado ao mapa.");
+    }catch(error){toast(error.message);}
+  }
+  async function saveTokenSettings() {
+    const token=state.selectedToken;if(!token||!state.canEdit)return;
+    const width=Number($("tokenWidth").value),height=Number($("tokenHeight").value),rotation=Number($("tokenRotation").value);
+    if(![width,height,rotation].every(Number.isFinite)||width<16||height<16||width>1024||height>1024||rotation<0||rotation>359)return toast("Confira as dimensões e a rotação do personagem.");
+    const visible=[...$("tokenVisibleUsers").selectedOptions].map(option=>option.value);
+    try{
+      const payload=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({width,height,rotation,visibility_mode:$("tokenVisibility").value,visible_to_user_ids:visible,collision_enabled:$("tokenCollision").checked,blocks_movement:$("tokenBlocksMovement").checked})});
+      Object.assign(token,payload.token);renderCharacterTools();draw();toast("Personagem atualizado.");
+    }catch(error){toast(error.message);await loadMapCharacters(state.map.id);}
+  }
+  async function removeToken() {
+    const token=state.selectedToken;if(!token||!state.canEdit||!confirm("Remover este personagem do mapa?"))return;
+    try{
+      await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"DELETE"});
+      state.tokens=state.tokens.filter(item=>item.id!==token.id);state.selectedToken=null;renderCharacterTools();draw();toast("Personagem removido.");
+    }catch(error){toast(error.message);}
+  }
+  async function saveCameraMode() {
+    if(!state.map||!state.canEdit)return;
+    const mode=$("cameraModeSelect").value;
+    try{
+      let payload;
+      if(mode==="fixed"){
+        const rect=viewport.getBoundingClientRect(),center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
+        payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/camera",{method:"PATCH",body:JSON.stringify({mode:"fixed",x:center.x,y:center.y,zoom:state.zoom})});
+      }else payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/camera",{method:"PATCH",body:JSON.stringify({mode:"individual"})});
+      state.cameraMode=payload.map.camera_mode;renderCharacterTools();
+      if(state.cameraMode==="fixed")applyCamera(payload.map,null);
+      toast("Modo de câmera salvo.");
+    }catch(error){toast(error.message);$("cameraModeSelect").value=state.cameraMode;}
+  }
+  function onSocketToken(eventName,handler) {
+    if(!socket)return;
+    socket.on(eventName,handler);
+  }
+
   function updateControls() {
     const hasMap=Boolean(state.map);
     ["gridToggle","zoomOut","zoomIn","centerMap","rotateLeft","rotateRight","fullscreenButton","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","saveMapSettings"].forEach(id=>$(id).disabled=!hasMap||(state.readOnly&&["gridToggle","rotateLeft","rotateRight","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","saveMapSettings"].includes(id)));
