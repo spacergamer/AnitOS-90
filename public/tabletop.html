@@ -135,8 +135,17 @@
           <button id="saveMapSettings" type="button" disabled>APLICAR CONFIGURAÇÕES</button>
         </section>
         <section class="inspector-section inspector-tab-panel" id="inspectorPanelTiles" role="tabpanel" aria-labelledby="inspectorTabTiles" data-inspector-panel="tiles" hidden>
-          <strong>TILE SELECIONADO</strong>
-          <div id="selectedTileInfo" class="selected-info">Nenhum objeto selecionado.</div>
+          <strong>OBJETO SELECIONADO</strong>
+          <div id="selectedTileInfo" class="selected-info">Nenhum objeto selecionado. Clique em Selecionar e depois no objeto.</div>
+          <button id="addLightButton" type="button" disabled>ADICIONAR LUZ</button>
+          <p class="hint">Adicione uma fonte de luz e clique no mapa para posicioná-la. No Modo Jogo, ela ilumina a área ao redor e define a direção do relevo dos Walls xadrez.</p>
+          <div id="lightFields" class="light-settings" hidden>
+            <strong>FONTE DE LUZ</strong>
+            <label for="lightRadius">Alcance (px)</label><input id="lightRadius" type="number" min="16" max="8192" step="16" value="320" disabled>
+            <label for="lightIntensity">Intensidade</label><input id="lightIntensity" type="number" min="0.05" max="1" step="0.05" value="0.85" disabled>
+            <label for="lightColor">Cor da luz</label><input id="lightColor" type="color" value="#fff2c2" disabled>
+            <button id="saveLightSettings" type="button" disabled>APLICAR LUZ</button>
+          </div>
           <div id="objectFields" hidden>
           <label for="objectWidth">Largura</label><input id="objectWidth" type="number" min="8" max="4096" disabled>
           <label for="objectHeight">Altura</label><input id="objectHeight" type="number" min="16" max="4096" disabled>
