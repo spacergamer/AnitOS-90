@@ -210,6 +210,11 @@
           <label for="triggerMessage">Mensagem do trigger</label><input id="triggerMessage" maxlength="250" placeholder="Mensagem exibida aos participantes">
           <button id="configureEvent" type="button" disabled>CONFIGURAR EVENTO NO TILE</button>
           <button id="activateInteraction" type="button" disabled>INTERAGIR COM TILE SELECIONADO</button>
+          <div class="interaction-subheading">ITEM NO CHÃO — TILE SELECIONADO</div>
+          <label for="groundItemSelect">Item</label><select id="groundItemSelect"><option value="">Selecione um item</option></select>
+          <label for="groundItemQuantity">Quantidade</label><input id="groundItemQuantity" type="number" min="1" max="999" value="1">
+          <button id="placeGroundItem" type="button" disabled>POSICIONAR ITEM NO CHÃO</button>
+          <div class="interaction-subheading">ITENS NO CHÃO</div><div id="groundItemList" class="interaction-list"><p class="empty-state">Nenhum item no chão.</p></div>
           <div class="interaction-subheading">BAÚS DESTE MAPA</div>
           <div id="lootContainerList" class="interaction-list"><p class="empty-state">Nenhum baú neste mapa.</p></div>
           <div class="interaction-subheading">INVENTÁRIO DAS FICHAS</div>
