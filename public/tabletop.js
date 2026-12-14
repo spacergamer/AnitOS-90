@@ -583,5 +583,13 @@
   viewport.addEventListener("wheel",event=>{if(!state.map||(state.cameraMode==="fixed"&&!state.canEdit))return;event.preventDefault();zoomAt(event.deltaY<0?1.12:1/1.12,event.clientX,event.clientY);},{passive:false});
   window.addEventListener("resize",resizeCanvas);
   document.addEventListener("fullscreenchange",()=>setTimeout(resizeCanvas,40));
+  window.ANITOPE_TABLETOP = {
+    getState: () => state,
+    api,
+    toast,
+    currentMapUrl,
+    refreshCharacters: () => state.map ? loadMapCharacters(state.map.id) : Promise.resolve(),
+    redraw: () => { renderInspector(); renderCharacterTools(); draw(); }
+  };
   resizeCanvas();load();
 })();
