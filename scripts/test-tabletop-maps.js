@@ -12,6 +12,7 @@ async function main() {
   const playerHash = crypto.createHash("sha256").update(playerToken).digest("hex");
   const outsiderHash = crypto.createHash("sha256").update(outsiderToken).digest("hex");
   const createdLayers = [];
+  const batchObjects = [];
   const queries = [];
   const mapRecord = {id:"map-1",campaign_id:"campaign-1",name:"Mapa de Teste",width:2400,height:1600,grid_enabled:true,grid_size:64,grid_color:"#9aa0a6",background_color:"#ffffff",rotation:0};
   const db = {
@@ -28,6 +29,17 @@ async function main() {
         if(params[1]==="owner-1") return {rows:[{owner_id:"owner-1",title:"Campanha de Teste",is_member:false}]};
         if(params[1]==="player-1") return {rows:[{owner_id:"owner-1",title:"Campanha de Teste",is_member:true}]};
         return {rows:[]};
+      }
+      if(normalized.startsWith("SELECT m.*,c.owner_id FROM anitos_tabletop_maps")) return {rows:params[0]==="map-1"?[Object.assign({},mapRecord,{owner_id:"owner-1"})]:[]};
+      if(normalized.startsWith("SELECT id FROM anitos_tabletop_assets")) return {rows:params[0]==="asset-1"&&params[1]==="campaign-1"?[{id:"asset-1"}]:[]};
+      if(normalized.startsWith("SELECT id FROM anitos_tabletop_layers")) return {rows:params[0]==="layer-ground"&&params[1]==="map-1"?[{id:"layer-ground"}]:[]};
+      if(normalized.startsWith("INSERT INTO anitos_tabletop_map_objects")) {
+        const inserted=[];
+        for(let i=0;i<params.length;i+=11){
+          const row={id:params[i],map_id:params[i+1],layer_id:params[i+2],asset_id:params[i+3],x:params[i+4],y:params[i+5],width:params[i+6],height:params[i+7],rotation:params[i+8],z_index:params[i+9],created_by:params[i+10]};
+          batchObjects.push(row);inserted.push(row);
+        }
+        return {rows:inserted};
       }
       if(normalized.startsWith("SELECT * FROM anitos_tabletop_maps")) return {rows:[]};
       if(normalized.startsWith("SELECT id,campaign_id,name,category,mime_type")) return {rows:[]};
@@ -83,6 +95,12 @@ async function main() {
     assert.equal(createdLayers.length,7,"a new map receives its seven category layers");
     assert.ok(queries.some(entry=>entry.sql==="COMMIT"),"map and default layers are committed together");
 
+    const ownerBatch=await request("/api/tabletop/maps/map-1/objects/batch",ownerToken,"POST",{asset_id:"asset-1",layer_id:"layer-ground",placements:[{x:100,y:100,width:64,height:64},{x:164,y:100,width:64,height:64}]});
+    assert.equal(ownerBatch.status,201,"campaign owner can submit a batched brush stroke");
+    assert.equal((await ownerBatch.json()).objects.length,2,"the batch endpoint returns all inserted map objects");
+    assert.equal(batchObjects.length,2,"the brush stroke is persisted as one SQL insert");
+    const invalidBatch=await request("/api/tabletop/maps/map-1/objects/batch",ownerToken,"POST",{asset_id:"asset-1",layer_id:"layer-ground",placements:[{x:"bad",y:100,width:64,height:64}]});
+    assert.equal(invalidBatch.status,400,"invalid placement data rejects the complete batch");
     const playerBatch=await request("/api/tabletop/maps/map-1/objects/batch",playerToken,"POST",{asset_id:"asset-1",layer_id:"layer-ground",placements:[{x:100,y:100,width:64,height:64}]});
     assert.equal(playerBatch.status,403,"campaign members cannot paint or add map objects");
     const tooMany=await request("/api/tabletop/maps/map-1/objects/batch",ownerToken,"POST",{asset_id:"asset-1",layer_id:"layer-ground",placements:Array.from({length:251},(_,i)=>({x:i,y:i,width:64,height:64}))});
