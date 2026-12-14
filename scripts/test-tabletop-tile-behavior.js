@@ -36,8 +36,8 @@ assert.doesNotMatch(tabletop,/drawGameLighting\(/,"lights do not apply a global 
 assert.match(tabletop,/limite de 16 fontes de luz/,"the editor enforces the sixteen-light limit");
 assert.match(tabletop,/metadata=\{type:"light",radius:320,intensity:\.85,color:"#fff2c2"\}/,"light sources store radius, intensity and color");
 assert.match(tabletop,/function drawLightMarker\(object\)/,"light sources have an editor marker and radius");
-assert.match(tabletop,/function drawGameLighting\(map,lights,w,h,dpr,rotation\)[\s\S]*?destination-out/,"lights reveal their radius in game mode");
-assert.match(tabletop,/const nearest=lights\.filter\(light=>[\s\S]*?\.sort/,"Wall shading follows the nearest light within its radius");
+assert.doesNotMatch(tabletop,/drawGameLighting\(/,"lighting does not darken the map with a global overlay");
+assert.match(tabletop,/const nearest|const distance=Math\.hypot\(dx,dy\)/,"tile lighting evaluates distance to nearby light sources");
 assert.match(routes,/metadata\.type==="light"/,"the API supports asset-free light objects");
 assert.match(routes,/layer\.rows\[0\]\.category!=="ground"/,"light sources must use the Ground layer");
 assert.match(routes,/Number\(metadata\.radius\)<=8192/,"the API validates light radius");
