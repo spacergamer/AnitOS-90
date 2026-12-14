@@ -30,12 +30,10 @@ function boxesOverlap(a,b){
 function normalizeEventConfig(type,input){
   const config=input&&typeof input==="object"&&!Array.isArray(input)?input:{};
   if(type==="door"){
-    const base={open:Boolean(config.open),locked:Boolean(config.locked)};
-    if(config.destination_map_id===undefined||config.destination_map_id==="")return base;
     const destination_map_id=String(config.destination_map_id||"");
     const x=bounded(config.x,0,16384,null),y=bounded(config.y,0,16384,null);
     if(!id(destination_map_id)||x===null||y===null)return null;
-    return {...base,destination_map_id,x,y};
+    return {open:Boolean(config.open),locked:Boolean(config.locked),destination_map_id,x,y};
   }
   if(type==="window"){
     const base={open:Boolean(config.open),locked:Boolean(config.locked)};
@@ -452,7 +450,7 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
         }
         const doorIds=config.actions.filter(a=>a.type==="door_toggle").map(a=>a.event_id);
         if(doorIds.length){
-          const valid=await db.query("SELECT id FROM anitos_tabletop_events WHERE campaign_id=$1 AND id=ANY($2::text[]) AND event_type IN ('door','window')",[found.map.campaign_id,doorIds]);
+          const valid=await db.query("SELECT id FROM anitos_tabletop_events WHERE campaign_id=$1 AND id=ANY($2::text[]) AND event_type='door'",[found.map.campaign_id,doorIds]);
           if(valid.rows.length!==new Set(doorIds).size)return fail(res,400,"O trigger referencia uma porta ou janela inválida.");
         }
       }
@@ -482,8 +480,10 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
       const config=event.config||{};
       if(event.event_type==="door"&&config.destination_map_id){
         if(config.locked&&!owner)return fail(res,423,"Esta porta está trancada.");
-      }else if(event.event_type==="door"||event.event_type==="window"){
-        if(config.locked&&!owner)return fail(res,423,"Este acesso está trancado.");
+      }else if(event.event_type==="window"){
+        return fail(res,400,"A prévia da janela aparece ao passar o cursor; ela não precisa ser aberta.");
+      }else if(event.event_type==="door"){
+        if(config.locked&&!owner)return fail(res,423,"Esta porta está trancada.");
         const updated=await db.query("UPDATE anitos_tabletop_events SET config=jsonb_set(config,'{open}',to_jsonb(NOT COALESCE((config->>'open')::boolean,false))),updated_at=now() WHERE id=$1 RETURNING *",[event.id]);
         await emitEvent(event.map_id,updated.rows[0]);
         return res.json({event:updated.rows[0]});
@@ -504,7 +504,7 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
         const bounds=rotatedBounds(box);
         if(bounds.left<0||bounds.top<0||bounds.right>Number(target.width)||bounds.bottom>Number(target.height))return fail(res,400,"O destino não comporta este personagem.");
         const [obstacles,blockers]=await Promise.all([
-          db.query("SELECT o.x,o.y,o.width,o.height,o.rotation,a.category FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_assets a ON a.id=o.asset_id LEFT JOIN anitos_tabletop_events e ON e.object_id=o.id WHERE o.map_id=$1 AND a.category IN ('wall','door','window') AND NOT (e.event_type='door' AND COALESCE((e.config->>'open')::boolean,false))",[target.id]),
+          db.query("SELECT o.x,o.y,o.width,o.height,o.rotation,a.category FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_assets a ON a.id=o.asset_id WHERE o.map_id=$1 AND a.category IN ('wall','window')",[target.id]),
           db.query("SELECT x,y,width,height,rotation FROM anitos_tabletop_tokens WHERE map_id=$1 AND collision_enabled=true AND blocks_movement=true",[target.id])
         ]);
         if(obstacles.rows.some(other=>boxesOverlap(box,other))||blockers.rows.some(other=>boxesOverlap(box,other)))return fail(res,409,"O ponto de chegada está bloqueado.");
