@@ -4,13 +4,13 @@
   const campaignId = params.get("campaign") || "";
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null};
   const canvas = $("mapCanvas"), ctx = canvas.getContext("2d");
   const viewport = $("canvasViewport");
   const socket = typeof window.io === "function" ? window.io() : null;
   const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
   const shapeNames = {square:"Quadrado",rectangle:"Retângulo",circle:"Círculo",triangle:"Triângulo",pentagon:"Pentágono",hexagon:"Hexágono",heptagon:"Heptágono",octagon:"Octógono"};
-  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","moveToolButton","undoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","saveCameraButton"];
+  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","undoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","saveCameraButton"];
   const setStatus = message => { $("mapStatus").textContent = message; };
   function toast(message) {
     const el=$("toast"); el.textContent=message; el.classList.add("visible");
@@ -416,7 +416,7 @@
     $("zoomValue").textContent=Math.round(state.zoom*100)+"%";
     $("selectToolButton").setAttribute("aria-pressed",String(state.activeTool==="select"));
     $("moveToolButton").setAttribute("aria-pressed",String(state.activeTool==="move"));
-    $("moveToolButton").disabled=!hasMap||state.readOnly;
+    $("moveToolButton").disabled=!hasMap;
     $("undoButton").disabled=state.readOnly||!hasMap||!state.undoStack.length;
   }
   function renderInspector() {
@@ -431,18 +431,24 @@
     backgroundSelect.value=previousBackground;backgroundSelect.disabled=!map||state.readOnly;
     const gridSelect=$("gridSize");if(map&&![...gridSelect.options].some(option=>Number(option.value)===Number(map.grid_size))){const extra=document.createElement("option");extra.value=map.grid_size;extra.textContent=map.grid_size+" px";gridSelect.append(extra);gridSelect.value=map.grid_size;}
     const object=state.selectedObject;
+    const isLight=object?.metadata?.type==="light";
     const enabled=Boolean(object)&&!state.readOnly;
     const fixedDoor=object?.asset_category==="door";
     ["objectWidth","objectHeight","objectRotation","saveObjectSettings","deleteObject"].forEach(id=>$(id).disabled=!enabled);
     $("objectWidth").disabled=!enabled||fixedDoor;$("objectHeight").disabled=!enabled||fixedDoor;
     $("editTextObject").disabled=!enabled||object?.metadata?.type!=="text";
     $("objectFields").hidden=!object;
+    $("lightFields").hidden=!isLight;
+    $("lightRadius").disabled=!isLight||!enabled;$("lightIntensity").disabled=!isLight||!enabled;$("lightColor").disabled=!isLight||!enabled;$("saveLightSettings").disabled=!isLight||!enabled;
+    $("addLightButton").disabled=!state.canEdit||!map;
+    $("addLightButton").textContent=state.pendingLightPlacement?"CANCELAR LUZ":"ADICIONAR LUZ";
     if(object) {
-      $("selectedTileInfo").textContent=object.metadata?.type==="text"?"Caixa de texto · "+String(object.metadata.text||"").slice(0,80):(object.asset_name||"Tile")+" · "+(object.asset_category?categories[object.asset_category]:"Objeto");
+      $("selectedTileInfo").textContent=isLight?"Fonte de Luz · "+Math.round(Number(object.metadata.radius)||320)+" px":object.metadata?.type==="text"?"Caixa de texto · "+String(object.metadata.text||"").slice(0,80):(object.asset_name||"Tile")+" · "+(object.asset_category?categories[object.asset_category]:"Objeto");
       $("objectWidth").value=object.width;$("objectHeight").value=object.height;$("objectRotation").value=object.rotation;
+      $("lightRadius").value=isLight?(Number(object.metadata.radius)||320):320;$("lightIntensity").value=isLight?(Number(object.metadata.intensity)||.85):.85;$("lightColor").value=isLight&&/^#[0-9a-f]{6}$/i.test(object.metadata.color||"")?object.metadata.color:"#fff2c2";
     } else {
       $("selectedTileInfo").textContent=state.selectedAsset?"Biblioteca: "+state.selectedAsset.name+". Clique no mapa ou use o pincel para colocar. Para editar tamanho e rotação, clique num tile já colocado.":"Nenhum tile selecionado. Clique num tile do mapa para editar.";
-      $("objectWidth").value="";$("objectHeight").value="";$("objectRotation").value="";
+      $("objectWidth").value="";$("objectHeight").value="";$("objectRotation").value="";$("lightRadius").value=320;$("lightIntensity").value=.85;$("lightColor").value="#fff2c2";
     }
     const brushAvailable=Boolean(state.selectedAsset)&&state.selectedAsset.category!=="background"&&!state.readOnly&&Boolean(state.map);
     const doorBrush=state.selectedAsset?.category==="door";
@@ -530,17 +536,48 @@
     drawFramePending=true;
     requestAnimationFrame(()=>{drawFramePending=false;draw();});
   }
-  function drawWallDepth(object) {
+  function drawWallDepth(object,lights=[]) {
     const width=Number(object.width),height=Number(object.height),cellWidth=width/2,cellHeight=height/2;
+    const nearest=lights.slice().sort((a,b)=>Math.hypot(Number(a.x)-Number(object.x),Number(a.y)-Number(object.y))-Math.hypot(Number(b.x)-Number(object.x),Number(b.y)-Number(object.y)))[0];
+    const rotation=(Number(object.rotation)||0)*Math.PI/180,dx=nearest?Number(nearest.x)-Number(object.x):1,dy=nearest?Number(nearest.y)-Number(object.y):1;
+    const directionX=Math.cos(rotation)*dx+Math.sin(rotation)*dy,directionY=-Math.sin(rotation)*dx+Math.cos(rotation)*dy;
+    const length=Math.max(1,Math.hypot(directionX,directionY)),lx=directionX/length,ly=directionY/length;
+    const intensity=nearest?Math.max(.15,Math.min(1,Number(nearest.metadata?.intensity)||.85)):.65;
     for(let row=0;row<2;row++)for(let column=0;column<2;column++){
-      const x=-width/2+column*cellWidth,y=-height/2+row*cellHeight;
+      const x=-width/2+column*cellWidth,y=-height/2+row*cellHeight,reach=Math.hypot(cellWidth,cellHeight)*.7;
       ctx.save();
-      const shade=ctx.createLinearGradient(x,y,x+cellWidth,y+cellHeight);
-      shade.addColorStop(0,"rgba(255,255,255,.26)");shade.addColorStop(.42,"rgba(255,255,255,0)");shade.addColorStop(1,"rgba(0,0,0,.34)");
+      const shade=ctx.createLinearGradient(x+cellWidth/2+lx*reach,y+cellHeight/2+ly*reach,x+cellWidth/2-lx*reach,y+cellHeight/2-ly*reach);
+      shade.addColorStop(0,"rgba(255,255,255,"+(.16+.2*intensity)+")");shade.addColorStop(.48,"rgba(255,255,255,0)");shade.addColorStop(1,"rgba(0,0,0,"+(.2+.28*intensity)+")");
       ctx.fillStyle=shade;ctx.fillRect(x,y,cellWidth,cellHeight);
       ctx.strokeStyle="rgba(0,0,0,.28)";ctx.lineWidth=Math.max(1,1.5/state.zoom);ctx.strokeRect(x,y,cellWidth,cellHeight);
       ctx.restore();
     }
+  }
+  function drawLightMarker(object) {
+    const radius=Math.max(16,Number(object.metadata?.radius)||320);
+    ctx.save();ctx.translate(Number(object.x),Number(object.y));
+    ctx.fillStyle="rgba(255,220,120,.10)";ctx.strokeStyle="rgba(255,210,90,.65)";ctx.lineWidth=2/state.zoom;ctx.setLineDash([8/state.zoom,5/state.zoom]);
+    ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=object.metadata?.color||"#fff2c2";ctx.strokeStyle="#3b2b00";ctx.lineWidth=2/state.zoom;
+    ctx.beginPath();ctx.arc(0,0,9/state.zoom,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-5/state.zoom,11/state.zoom);ctx.lineTo(5/state.zoom,11/state.zoom);ctx.moveTo(-4/state.zoom,14/state.zoom);ctx.lineTo(4/state.zoom,14/state.zoom);ctx.stroke();
+    ctx.restore();
+  }
+  function drawGameLighting(map,lights,w,h,dpr,rotation) {
+    if(!gameMode||!lights.length)return;
+    const layer=document.createElement("canvas");layer.width=canvas.width;layer.height=canvas.height;
+    const lightCtx=layer.getContext("2d");
+    lightCtx.setTransform(dpr,0,0,dpr,0,0);
+    lightCtx.translate(w/2+state.panX,h/2+state.panY);lightCtx.scale(state.zoom,state.zoom);lightCtx.rotate(rotation);lightCtx.translate(-map.width/2,-map.height/2);
+    lightCtx.fillStyle="rgba(0,0,0,.82)";lightCtx.fillRect(0,0,map.width,map.height);
+    lightCtx.globalCompositeOperation="destination-out";
+    for(const light of lights){
+      const radius=Math.max(16,Math.min(8192,Number(light.metadata?.radius)||320)),intensity=Math.max(0,Math.min(1,Number(light.metadata?.intensity)||.85));
+      const gradient=lightCtx.createRadialGradient(Number(light.x),Number(light.y),0,Number(light.x),Number(light.y),radius);
+      gradient.addColorStop(0,"rgba(0,0,0,"+intensity+")");gradient.addColorStop(.72,"rgba(0,0,0,"+(intensity*.45)+")");gradient.addColorStop(1,"rgba(0,0,0,0)");
+      lightCtx.fillStyle=gradient;lightCtx.beginPath();lightCtx.arc(Number(light.x),Number(light.y),radius,0,Math.PI*2);lightCtx.fill();
+    }
+    ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.drawImage(layer,0,0,w,h);ctx.restore();
   }
   function draw() {
     const rect=viewport.getBoundingClientRect(),dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
@@ -588,9 +625,11 @@
       const radius=Math.hypot(Number(object.width)||0,Number(object.height)||0)/2;
       return Number(object.x)+radius>=visible.left&&Number(object.x)-radius<=visible.right&&Number(object.y)+radius>=visible.top&&Number(object.y)-radius<=visible.bottom;
     });
+    const lights=objects.filter(object=>object.metadata?.type==="light");
     for(const object of objects) {
       if(object.asset_category==="background")continue;
-      if(object.object_type==="text"||object.metadata?.type==="text"){
+      if(object.metadata?.type==="light"){if(!gameMode)drawLightMarker(object);}
+      else if(object.object_type==="text"||object.metadata?.type==="text"){
         ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
         const meta=object.metadata||{},fontSize=Math.max(8,Math.min(256,Number(meta.fontSize)||32));
         ctx.font=(meta.bold?"bold ":"")+(meta.italic?"italic ":"")+fontSize+"px VT323";
@@ -604,7 +643,7 @@
           ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
           ctx.beginPath();polygonPath(ctx,object.asset_shape||"square",Number(object.width),Number(object.height));ctx.clip();
           ctx.drawImage(image,-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));
-          if(object.asset_category==="wall"&&/xadrez/i.test(object.asset_name||""))drawWallDepth(object);
+          if(object.asset_category==="wall"&&/xadrez/i.test(object.asset_name||""))drawWallDepth(object,lights);
           ctx.restore();
         }
       }
@@ -647,6 +686,7 @@
       ctx.lineWidth=3/state.zoom;ctx.strokeStyle="#000";ctx.fillStyle="#fff";
       ctx.strokeText(characterLabel,Number(token.x),nameY);ctx.fillText(characterLabel,Number(token.x),nameY);ctx.restore();
     }
+    drawGameLighting(map,lights,w,h,dpr,rotation);
     ctx.strokeStyle="#111";ctx.lineWidth=2/state.zoom;ctx.strokeRect(0,0,map.width,map.height);
     ctx.restore();
     updateControls();
@@ -667,8 +707,18 @@
   }
   function hitTest(point) {
     if(!state.map)return null;
+    const layers=new Map((state.map.layers||[]).map(layer=>[layer.id,layer]));
     const objects=(state.map.objects||[]).slice().reverse();
-    return objects.find(object=>Math.abs(point.x-Number(object.x))<=Number(object.width)/2&&Math.abs(point.y-Number(object.y))<=Number(object.height)/2)||null;
+    return objects.find(object=>{
+      if(layers.get(object.layer_id)?.visible===false)return false;
+      const dx=point.x-Number(object.x),dy=point.y-Number(object.y),angle=-(Number(object.rotation)||0)*Math.PI/180;
+      const localX=Math.cos(angle)*dx-Math.sin(angle)*dy,localY=Math.sin(angle)*dx+Math.cos(angle)*dy;
+      return Math.abs(localX)<=Number(object.width)/2&&Math.abs(localY)<=Number(object.height)/2;
+    })||null;
+  }
+  function activateInspectorTab(key) {
+    const tab=document.querySelector('[data-inspector-tab="'+key+'"]');
+    if(tab)tab.click();
   }
   function layerFor(asset) {
     return state.map.layers?.find(layer=>layer.category===asset.category)?.id||state.map.layers?.[0]?.id;
@@ -738,6 +788,35 @@
     const ids=state.selectedObjectIds.size?state.selectedObjectIds:new Set(state.selectedObject?[state.selectedObject.id]:[]);
     return (state.map?.objects||[]).filter(object=>ids.has(object.id));
   }
+  async function nudgeSelection(screenDx,screenDy) {
+    if(!state.map)return;
+    const selected=selectedObjects(),token=state.selectedToken;
+    if(selected.length&&state.canEdit&&!state.readOnly){
+      const step=eventStep();const theta=(Number(state.map.rotation)||0)*Math.PI/180;
+      const dx=(Math.cos(theta)*screenDx+Math.sin(theta)*screenDy)*step,dy=(-Math.sin(theta)*screenDx+Math.cos(theta)*screenDy)*step;
+      const snapshot={mapId:state.map.id,objects:(state.map.objects||[]).map(object=>Object.assign({},object,{metadata:object.metadata&&typeof object.metadata==="object"?Object.assign({},object.metadata):object.metadata}))};
+      state.undoStack.push(snapshot);if(state.undoStack.length>40)state.undoStack.shift();updateControls();
+      const updates=selected.map(object=>{
+        if(object.metadata?.type==="light")return {object,x:Number(object.x)+dx,y:Number(object.y)+dy};
+        const geometry=snapObject({x:Number(object.x)+dx,y:Number(object.y)+dy,asset_id:object.asset_id,asset_name:object.asset_name,asset_category:object.asset_category},Number(object.width),Number(object.height));
+        return {object,x:geometry.x,y:geometry.y};
+      });
+      for(const item of updates){item.object.x=item.x;item.object.y=item.y;}
+      draw();
+      try{await Promise.all(updates.map(item=>api("/api/tabletop/objects/"+encodeURIComponent(item.object.id),{method:"PATCH",body:JSON.stringify({x:Math.round(item.x),y:Math.round(item.y)})})));setStatus(selected.length+" objeto(s) movido(s).");}
+      catch(error){await restoreObjects(snapshot);toast("Não foi possível mover a seleção: "+error.message);}
+      return;
+    }
+    if(token&&token.can_control&&state.canEdit){
+      const theta=(Number(state.map.rotation)||0)*Math.PI/180,step=eventStep(),dx=(Math.cos(theta)*screenDx+Math.sin(theta)*screenDy)*step,dy=(-Math.sin(theta)*screenDx+Math.cos(theta)*screenDy)*step;
+      const x=Number(token.x)+dx,y=Number(token.y)+dy;token.x=x;token.y=y;draw();
+      try{const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({x:Math.round(x),y:Math.round(y)})});Object.assign(token,saved.token);}
+      catch(error){toast(error.message);await loadMapCharacters(state.map.id);}
+      return;
+    }
+    state.panX+=screenDx*48;state.panY+=screenDy*48;draw();scheduleCameraSave();
+  }
+  function eventStep(){return Math.max(1,Number(state.map?.grid_size)||64);}
   function selectAllObjects() {
     if(!state.map)return;
     state.selectedObjectIds=new Set((state.map.objects||[]).map(object=>object.id));
@@ -773,6 +852,28 @@
       const ids=new Set(objects.map(object=>object.id));
       state.map.objects=state.map.objects.filter(object=>!ids.has(object.id));state.selectedObject=null;state.selectedObjectIds.clear();renderInspector();draw();setStatus(objects.length+" objeto(s) excluído(s).");
     }catch(error){toast(error.message);await loadMapAgain();}
+  }
+  async function createLightAt(point) {
+    if(state.readOnly||!state.map||!state.canEdit)return;
+    const layerId=layerFor({category:"ground"});
+    if(!layerId)return toast("Este mapa não possui uma camada Ground para a fonte de luz.");
+    const geometry=tileGridGeometry(point,24,24,state.map,{name:"Luz"});
+    const metadata={type:"light",radius:320,intensity:.85,color:"#fff2c2"};
+    rememberObjects();
+    try{
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({asset_id:null,layer_id:layerId,x:geometry.x,y:geometry.y,width:24,height:24,rotation:0,metadata})});
+      const object=Object.assign({},payload.object,{object_type:"light",asset_name:"Luz",metadata});
+      state.map.objects.push(object);state.selectedObject=object;state.selectedObjectIds=new Set([object.id]);state.pendingLightPlacement=false;
+      renderInspector();activateInspectorTab("tiles");draw();setStatus("Fonte de luz adicionada. Ajuste alcance e intensidade nas propriedades.");
+    }catch(error){state.pendingLightPlacement=false;renderInspector();toast(error.message);}
+  }
+  async function saveLightSettings() {
+    const object=state.selectedObject;if(!object||object.metadata?.type!=="light"||state.readOnly)return;
+    const radius=Number($("lightRadius").value),intensity=Number($("lightIntensity").value),color=$("lightColor").value;
+    if(!Number.isFinite(radius)||radius<16||radius>8192||!Number.isFinite(intensity)||intensity<.05||intensity>1||!/^#[0-9a-f]{6}$/i.test(color))return toast("Alcance (16–8192) ou intensidade (0,05–1) inválidos.");
+    const metadata=Object.assign({},object.metadata,{radius,intensity,color});
+    try{rememberObjects();const saved=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({metadata})});Object.assign(object,saved.object,{metadata});draw();renderInspector();setStatus("Fonte de luz atualizada.");}
+    catch(error){toast(error.message);}
   }
   async function createTextObject() {
     if(state.readOnly||!state.map)return;
@@ -928,6 +1029,10 @@
       state.pointer={id:event.pointerId,mode:"pan",startClientX:event.clientX,startClientY:event.clientY,originPanX:state.panX,originPanY:state.panY};
       return;
     }
+    if(state.pendingLightPlacement&&event.button===0&&!state.readOnly){state.pendingLightPlacement=false;createLightAt(point);return;}
+    if(event.button!==0||state.activeTool==="move"){
+      state.pointer={id:event.pointerId,mode:"pan",startClientX:event.clientX,startClientY:event.clientY,originPanX:state.panX,originPanY:state.panY};return;
+    }
     if(state.eraserEnabled&&!state.readOnly&&event.button===0){
       state.pointer={id:event.pointerId,mode:"erase"};
       eraseObjectAt(point);
@@ -951,13 +1056,13 @@
         if(state.selectedObjectIds.has(hit.id))state.selectedObjectIds.delete(hit.id);else state.selectedObjectIds.add(hit.id);
         state.selectedObject=state.selectedObjectIds.has(hit.id)?hit:(state.map.objects.find(object=>state.selectedObjectIds.has(object.id))||null);
       }else{state.selectedObject=hit;state.selectedObjectIds=new Set([hit.id]);}
-      state.selectedAsset=null;state.pointer={id:event.pointerId,mode:state.activeTool==="move"&&!state.readOnly?"move":"select",startX:point.x,startY:point.y,originX:Number(hit.x),originY:Number(hit.y),moved:false,beforeObjects:state.activeTool==="move"&&!state.readOnly?JSON.parse(JSON.stringify(state.map.objects||[])):null};
-      renderLibrary();renderInspector();draw();return;
+      state.selectedAsset=null;state.pointer={id:event.pointerId,mode:"select",startX:point.x,startY:point.y,moved:false};
+      renderLibrary();renderInspector();activateInspectorTab("tiles");draw();return;
     }
     if(state.selectedAsset&&!state.readOnly&&event.button===0) {
       state.pointer={id:event.pointerId,mode:"place",point,startClientX:event.clientX,startClientY:event.clientY};return;
     }
-    state.pointer={id:event.pointerId,mode:"pan",startClientX:event.clientX,startClientY:event.clientY,originPanX:state.panX,originPanY:state.panY};
+    state.selectedObject=null;state.selectedObjectIds.clear();state.selectedToken=null;renderInspector();renderCharacterTools();draw();
   }
   function pointerMove(event) {
     if(!state.map)return;
@@ -1010,11 +1115,6 @@
       } catch(error) {toast(error.message);await loadMapCharacters(state.map.id);}
     }
     if(drag.mode==="pan")scheduleCameraSave();
-    if(drag.mode==="move"&&drag.moved&&state.selectedObject) {
-      state.undoStack.push({mapId:state.map.id,objects:drag.beforeObjects||[]});if(state.undoStack.length>40)state.undoStack.shift();
-      try {const g=snapObject(state.selectedObject,Number(state.selectedObject.width),Number(state.selectedObject.height));const saved=await api("/api/tabletop/objects/"+encodeURIComponent(state.selectedObject.id),{method:"PATCH",body:JSON.stringify({x:Math.round(g.x),y:Math.round(g.y)})});Object.assign(state.selectedObject,saved.object);setStatus("Posição salva.");}
-      catch(error){toast(error.message);await loadMapAgain();}
-    }
     draw();
   }
   function animateTokenPosition(token,targetX,targetY,duration=420) {
@@ -1210,8 +1310,10 @@
   $("brushHeight").addEventListener("change",event=>updateBrushDimension("height",Number(event.target.value)));
   $("brushSpacing").addEventListener("change",event=>{state.brushSpacing=Number(event.target.value);});
   $("brushSnapToGrid").addEventListener("change",event=>{state.brushSnapToGrid=event.target.checked;});
-  $("selectToolButton").addEventListener("click",()=>{state.activeTool="select";updateControls();setStatus("Ferramenta Selecionar: clique em um tile para selecioná-lo.");});
-  $("moveToolButton").addEventListener("click",()=>{if(state.readOnly||!state.map)return;state.activeTool="move";updateControls();setStatus("Ferramenta Mover: arraste um tile selecionado para reposicioná-lo.");});
+  $("selectToolButton").addEventListener("click",()=>{state.activeTool="select";updateControls();setStatus("Selecionar: clique em um objeto para abrir suas propriedades; Ctrl+clique adiciona à seleção.");});
+  $("moveToolButton").addEventListener("click",()=>{if(!state.map)return;state.activeTool="move";updateControls();setStatus("Mover: arraste o mapa. Use as setas para mover a câmera ou a seleção.");});
+  $("addLightButton").addEventListener("click",()=>{if(!state.canEdit||!state.map)return;state.pendingLightPlacement=!state.pendingLightPlacement;state.activeTool="select";updateControls();setStatus(state.pendingLightPlacement?"Clique no mapa para posicionar a fonte de luz.":"Posicionamento de luz cancelado.");$("addLightButton").textContent=state.pendingLightPlacement?"CANCELAR LUZ":"ADICIONAR LUZ";});
+  $("saveLightSettings").addEventListener("click",saveLightSettings);
   $("undoButton").addEventListener("click",undoEdit);
   $("deleteObject").addEventListener("click",deleteSelectedObject);
   $("editTextObject").addEventListener("click",editSelectedText);
@@ -1226,6 +1328,7 @@
     else if(mod&&key==="a"){event.preventDefault();selectAllObjects();}
     else if(mod&&key==="m"){event.preventDefault();createTextObject();}
     else if(key==="delete"||key==="backspace"){event.preventDefault();deleteSelection(true);}
+    else if(["arrowleft","arrowright","arrowup","arrowdown"].includes(key)&&state.map){event.preventDefault();const delta={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[key];nudgeSelection(delta[0],delta[1]);}
   });
   async function saveLibraryTileSize(){
     const asset=state.selectedAsset;if(!asset||state.readOnly||!state.canEdit)return;
