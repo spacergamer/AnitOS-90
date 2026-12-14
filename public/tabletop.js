@@ -374,11 +374,11 @@
     $("brushWidth").disabled=!brushAvailable;
     $("brushHeight").disabled=!brushAvailable;
     $("brushSpacing").disabled=!brushAvailable;
-    $("brushSnapToGrid").disabled=!brushAvailable;
+    $("brushSnapToGrid").disabled=true;
     if(document.activeElement!==$("brushWidth"))$("brushWidth").value=state.selectedAsset?(state.brushWidth||state.selectedAsset.width):"";
     if(document.activeElement!==$("brushHeight"))$("brushHeight").value=state.selectedAsset?(state.brushHeight||state.selectedAsset.height):"";
     $("brushSpacing").value=String(state.brushSpacing);
-    $("brushSnapToGrid").checked=state.brushSnapToGrid;
+    $("brushSnapToGrid").checked=Boolean(map&&Number(map.grid_size)>0);
     window.dispatchEvent(new CustomEvent("anitope:tabletop:selection",{detail:{mapId:state.map?.id||null,objectId:object?.id||null}}));
   }
   function fitMap() {
@@ -483,9 +483,9 @@
     if(!layerId)throw new Error("Este mapa não possui uma camada disponível.");
     const width=Number(options.width)||Number(asset.width),height=Number(options.height)||Number(asset.height);
     let x=Number(point.x),y=Number(point.y);
-    if(map.grid_enabled&&Number(map.grid_size)>0&&options.snapToGrid!==false){
+    if(Number(map.grid_size)>0){
       const step=Number(map.grid_size);
-      // A origem da grade é sempre o canto superior esquerdo do mapa.
+      // A grade define a malha física do mapa; ocultá-la só afeta a exibição.
       x=Math.round((x-width/2)/step)*step+width/2;
       y=Math.round((y-height/2)/step)*step+height/2;
     }
@@ -545,7 +545,7 @@
   function beginBrush(point) {
     const width=Number($("brushWidth").value),height=Number($("brushHeight").value),spacing=Number($("brushSpacing").value);
     if(!state.selectedAsset||!Number.isFinite(width)||!Number.isFinite(height)||width<16||height<16||width>4096||height>4096||width>state.map.width||height>state.map.height||![50,75,100].includes(spacing))return toast("Confira a imagem, as dimensões (mínimo 16 px e dentro do mapa) e o espaçamento do pincel.");
-    const gridStep=state.map.grid_enabled?Number(state.map.grid_size)||0:0;
+    const gridStep=Number(state.map.grid_size)||64;
     const drag={mode:"paint",mapId:state.map.id,map:state.map,asset:state.selectedAsset,layerId:layerFor(state.selectedAsset),width,height,spacing,gridStep,lastRawPoint:{x:point.x,y:point.y},lastKey:null,placements:[]};
     enqueueBrushPoint(drag,point);
     return drag;
