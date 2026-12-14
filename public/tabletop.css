@@ -135,3 +135,25 @@ label{display:block;margin:6px 0 2px}
 html.tabletop-embedded,html.tabletop-embedded body{width:100%;height:100%;min-height:100%;overflow:hidden}
 html.tabletop-embedded .app-titlebar,html.tabletop-embedded .app-footer{display:none!important}
 html.tabletop-embedded .tabletop-app{width:100%;height:100vh;min-height:100vh}
+
+
+/* Inspector tabs: keep one tool group visible without changing its controls or state. */
+.inspector-tabs{display:flex;gap:4px;flex-wrap:wrap;padding:6px;background:#b8b8b8;border-bottom:1px solid #777}
+.inspector-tab{min-height:32px;padding:3px 8px;font-size:17px}
+.inspector-tab[aria-selected="true"]{background:#dcecff;border-color:#000080 #fff #fff #000080;box-shadow:inset 1px 1px #8aa5c8}
+.inspector-tab-panel[hidden]{display:none!important}
+.inspector-panel{display:flex;flex-direction:column;min-height:0;overflow:hidden;max-height:calc(100vh - 150px)}
+.inspector-tab-panel{display:grid;align-content:start;gap:5px;overflow-y:auto;min-height:0;max-height:calc(100vh - 260px)}
+@media(max-width:1100px){
+ .inspector-panel{grid-column:1/-1;display:flex;max-height:520px}
+ .inspector-tab-panel{max-height:420px}
+}
+@media(max-width:700px){
+ .inspector-panel{order:3;display:flex;max-height:55vh;min-height:260px}
+ .inspector-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .inspector-tab{min-width:0;padding:4px 2px;font-size:16px;white-space:normal}
+ .inspector-tab-panel{max-height:calc(55vh - 92px);overflow-y:auto}
+}
+@media(max-width:390px){
+ .inspector-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
