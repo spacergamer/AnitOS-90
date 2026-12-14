@@ -1,0 +1,20 @@
+const fs=require("node:fs"),assert=require("node:assert/strict"),vm=require("node:vm");
+const app=fs.readFileSync("public/tabletop.js","utf8"),html=fs.readFileSync("public/tabletop.html","utf8");
+const grab=n=>{const m=app.match(new RegExp("function "+n+"\\([\\s\\S]*?\\n  }\\n"));assert(m,n);return m[0].replace(/^function/,"function");};
+const ctx={};vm.createContext(ctx);
+vm.runInContext(app.match(/function isChessAsset[^\n]*/)[0]+"\n"+grab("tileGridGeometry"),ctx);
+const map={width:2048,height:2048,grid_size:64},chess={name:"Padrão Xadrez 2×2 (256px)"};
+// cor de cada quadrante de 128px, tiles de 256 colocados por cliques arbitrários
+const colour=new Map();
+for(const [x,y] of [[300,300],[470,310],[130,300],[300,500],[600,610],[90,90]]){
+  const g=ctx.tileGridGeometry({x,y},256,256,map,chess);
+  assert.equal((g.x-g.width/2)%256,0,"xadrez deve encaixar no período do tile");
+  assert.equal((g.y-g.height/2)%256,0);
+}
+// tile 512: quadrantes de 256, período 512
+const g=ctx.tileGridGeometry({x:700,y:700},512,512,map,chess);assert.equal((g.x-256)%512,0);
+// outros tiles continuam na grade de 64
+const w=ctx.tileGridGeometry({x:300,y:300},256,256,map,{name:"Parede"});assert.equal((w.x-128)%64,0);
+assert.match(html,/<select id="gridSize"/);
+for(const v of [16,32,64,128,256,512])assert.match(html,new RegExp('<option value="'+v+'">'));
+console.log("Tabletop chess/grid checks passed.");

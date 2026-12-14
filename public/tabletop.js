@@ -357,6 +357,7 @@
   function renderInspector() {
     const map=state.map;
     for(const [id,key] of [["mapWidth","width"],["mapHeight","height"],["gridSize","grid_size"],["gridColor","grid_color"],["backgroundColor","background_color"]]) $(id).value=map?map[key]:"";
+    const gridSelect=$("gridSize");if(map&&![...gridSelect.options].some(option=>Number(option.value)===Number(map.grid_size))){const extra=document.createElement("option");extra.value=map.grid_size;extra.textContent=map.grid_size+" px";gridSelect.append(extra);gridSelect.value=map.grid_size;}
     const object=state.selectedObject;
     const enabled=Boolean(object)&&!state.readOnly;
     ["objectWidth","objectHeight","objectRotation","saveObjectSettings","deleteObject"].forEach(id=>$(id).disabled=!enabled);
@@ -477,7 +478,8 @@
   function layerFor(asset) {
     return state.map.layers?.find(layer=>layer.category===asset.category)?.id||state.map.layers?.[0]?.id;
   }
-  function tileGridGeometry(point,requestedWidth,requestedHeight,map) {
+  function isChessAsset(asset) {return /xadrez/i.test(String(asset?.name||""));}
+  function tileGridGeometry(point,requestedWidth,requestedHeight,map,asset) {
     const step=Math.max(1,Math.min(Number(map?.grid_size)||64,Number(map.width),Number(map.height)));
     // Dimensões inteiras de células, limitadas ao maior retângulo que cabe
     // no mapa. Isso mantém as bordas na malha mesmo em mapas pequenos.
@@ -485,10 +487,13 @@
     const maxHeight=Math.max(step,Math.floor(Number(map.height)/step)*step);
     const width=Math.min(maxWidth,Math.max(step,Math.round(Number(requestedWidth)/step)*step));
     const height=Math.min(maxHeight,Math.max(step,Math.round(Number(requestedHeight)/step)*step));
-    const maxLeft=Math.max(0,Math.floor((Number(map.width)-width)/step)*step);
-    const maxTop=Math.max(0,Math.floor((Number(map.height)-height)/step)*step);
-    const left=Math.max(0,Math.min(maxLeft,Math.round((Number(point.x)-width/2)/step)*step));
-    const top=Math.max(0,Math.min(maxTop,Math.round((Number(point.y)-height/2)/step)*step));
+    // Xadrez 2×2: o período do padrão é o próprio tamanho do tile. Encaixar
+    // em múltiplos da largura/altura mantém a alternância A B A B entre vizinhos.
+    const stepX=isChessAsset(asset)?width:step,stepY=isChessAsset(asset)?height:step;
+    const maxLeft=Math.max(0,Math.floor((Number(map.width)-width)/stepX)*stepX);
+    const maxTop=Math.max(0,Math.floor((Number(map.height)-height)/stepY)*stepY);
+    const left=Math.max(0,Math.min(maxLeft,Math.round((Number(point.x)-width/2)/stepX)*stepX));
+    const top=Math.max(0,Math.min(maxTop,Math.round((Number(point.y)-height/2)/stepY)*stepY));
     return {x:left+width/2,y:top+height/2,width,height,gridStep:step};
   }
   async function placeAsset(asset,point,options={}) {
@@ -500,7 +505,7 @@
     if(!layerId)throw new Error("Este mapa não possui uma camada disponível.");
     const requestedWidth=Number(options.width)||(state.selectedAsset?.id===asset.id?Number(state.brushWidth):0)||Number(asset.width);
     const requestedHeight=Number(options.height)||(state.selectedAsset?.id===asset.id?Number(state.brushHeight):0)||Number(asset.height);
-    const geometry=tileGridGeometry(point,requestedWidth,requestedHeight,map);
+    const geometry=tileGridGeometry(point,requestedWidth,requestedHeight,map,asset);
     const {x,y,width,height}=geometry;
     try {
       const payload=await api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/objects",{method:"POST",body:JSON.stringify({asset_id:asset.id,layer_id:layerId,x:Math.round(x),y:Math.round(y),width,height,rotation:0})});
@@ -519,7 +524,7 @@
     }
   }
   function brushPosition(point,drag) {
-    const geometry=tileGridGeometry(point,drag.width,drag.height,drag.map);
+    const geometry=tileGridGeometry(point,drag.width,drag.height,drag.map,drag.asset);
     return {x:Math.round(geometry.x),y:Math.round(geometry.y)};
   }
   function brushSpacingWorld(drag) {
@@ -550,7 +555,7 @@
   function beginBrush(point) {
     const width=Number($("brushWidth").value),height=Number($("brushHeight").value),spacing=Number($("brushSpacing").value);
     if(!state.selectedAsset||!Number.isFinite(width)||!Number.isFinite(height)||width<16||height<16||width>4096||height>4096||width>state.map.width||height>state.map.height||![50,75,100].includes(spacing))return toast("Confira a imagem, as dimensões (mínimo 16 px e dentro do mapa) e o espaçamento do pincel.");
-    const geometry=tileGridGeometry(point,width,height,state.map);
+    const geometry=tileGridGeometry(point,width,height,state.map,state.selectedAsset);
     const gridStep=geometry.gridStep;
     const drag={mode:"paint",mapId:state.map.id,map:state.map,asset:state.selectedAsset,layerId:layerFor(state.selectedAsset),width:geometry.width,height:geometry.height,spacing,gridStep,lastRawPoint:{x:point.x,y:point.y},lastKey:null,placements:[]};
     state.brushWidth=geometry.width;state.brushHeight=geometry.height;
