@@ -278,7 +278,8 @@ html.tabletop-embedded.tabletop-game-mode .workspace{height:calc(100% - 42px)}
 .light-settings{display:grid;gap:5px;padding:8px;background:#f5edcf;border:2px inset #b59b50}
 .light-settings[hidden]{display:none!important}
 .light-settings>strong{color:#805600;border-bottom:1px solid #cbb77d;padding-bottom:4px}
-#addLightButton{background:#fff1bd;border-color:#fff8d9 #8b6b1d #8b6b1d #fff8d9;color:#654500}
+#lightToolButton{background:#fff1bd;border-color:#fff8d9 #8b6b1d #8b6b1d #fff8d9;color:#654500}
+#lightToolButton[aria-pressed="true"]{background:#ffe18a;outline:2px solid #8b6b1d;outline-offset:1px}
 #mapCanvas.tool-move{cursor:grab}
 #mapCanvas.tool-move:active{cursor:grabbing}
-#mapCanvas.tool-light{cursor:crosshair}
+#mapCanvas.tool-light{cursor:grab}#mapCanvas.tool-light:active{cursor:grabbing}

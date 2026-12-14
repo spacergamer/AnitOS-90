@@ -40,6 +40,7 @@
       </div>
       <div class="toolbar-group view-tools">
         <button id="selectToolButton" type="button" aria-pressed="true">SELECIONAR</button>
+        <button id="lightToolButton" type="button" aria-pressed="false" disabled>LUZ</button>
         <button id="moveToolButton" type="button" aria-pressed="false" disabled>MOVER</button>
         <button id="undoButton" type="button" disabled>DESFAZER</button>
         <button id="gridToggle" type="button" aria-pressed="true" disabled>GRADE: ON</button>
@@ -137,8 +138,7 @@
         <section class="inspector-section inspector-tab-panel" id="inspectorPanelTiles" role="tabpanel" aria-labelledby="inspectorTabTiles" data-inspector-panel="tiles" hidden>
           <strong>OBJETO SELECIONADO</strong>
           <div id="selectedTileInfo" class="selected-info">Nenhum objeto selecionado. Clique em Selecionar e depois no objeto.</div>
-          <button id="addLightButton" type="button" disabled>ADICIONAR LUZ</button>
-          <p class="hint">Adicione uma fonte de luz e clique no mapa para posicioná-la. No Modo Jogo, ela ilumina a área ao redor e define a direção do relevo dos Walls xadrez.</p>
+          <p class="hint">Use a ferramenta LUZ ao lado de Selecionar. Clique e arraste para criar uma esfera; arraste uma esfera existente para reposicioná-la. Cada mapa aceita até 16 fontes. A esfera aparece somente no editor.</p>
           <div id="lightFields" class="light-settings" hidden>
             <strong>FONTE DE LUZ</strong>
             <label for="lightRadius">Alcance (px)</label><input id="lightRadius" type="number" min="16" max="8192" step="16" value="320" disabled>
