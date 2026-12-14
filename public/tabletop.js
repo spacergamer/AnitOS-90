@@ -538,30 +538,51 @@
     requestAnimationFrame(()=>{drawFramePending=false;draw();});
   }
   function drawTileLighting(object,lights=[]) {
-    const width=Number(object.width),height=Number(object.height),rotation=(Number(object.rotation)||0)*Math.PI/180;
-    const cos=Math.cos(rotation),sin=Math.sin(rotation),isWall=object.asset_category==="wall";
+    const width=Math.max(1,Number(object.width)),height=Math.max(1,Number(object.height));
+    const rotation=(Number(object.rotation)||0)*Math.PI/180,cos=Math.cos(rotation),sin=Math.sin(rotation);
+    const isWall=object.asset_category==="wall";
+    const overlayWidth=Math.max(1,Math.ceil(width)),overlayHeight=Math.max(1,Math.ceil(height));
+    if(lightingCanvas.width!==overlayWidth)lightingCanvas.width=overlayWidth;
+    if(lightingCanvas.height!==overlayHeight)lightingCanvas.height=overlayHeight;
+    const lightCtx=lightingCanvas.getContext("2d");
+    lightCtx.setTransform(1,0,0,1,0,0);lightCtx.globalCompositeOperation="source-over";
+    lightCtx.clearRect(0,0,overlayWidth,overlayHeight);
+    lightCtx.fillStyle="rgba(0,0,0,.72)";lightCtx.fillRect(0,0,overlayWidth,overlayHeight);
+    lightCtx.globalCompositeOperation="destination-out";
     for(const light of lights){
       const dx=Number(light.x)-Number(object.x),dy=Number(light.y)-Number(object.y);
       const radius=Math.max(16,Number(light.metadata?.radius)||320),distance=Math.hypot(dx,dy);
-      if(distance>radius+Math.hypot(width,height)/2)continue;
-      const localX=cos*dx+sin*dy,localY=-sin*dx+cos*dy;
-      const falloff=Math.max(0,1-distance/radius),intensity=Math.max(.05,Math.min(1,Number(light.metadata?.intensity)||.85))*falloff;
-      const hex=String(light.metadata?.color||"#fff2c2").replace("#","");
-      const rgb=[parseInt(hex.slice(0,2),16),parseInt(hex.slice(2,4),16),parseInt(hex.slice(4,6),16)];
-      const tint=ctx.createRadialGradient(localX,localY,0,localX,localY,radius);
-      tint.addColorStop(0,"rgba("+rgb.join(",")+","+(intensity*.30)+")");
-      tint.addColorStop(.55,"rgba("+rgb.join(",")+","+(intensity*.12)+")");
-      tint.addColorStop(1,"rgba("+rgb.join(",")+",0)");
-      ctx.fillStyle=tint;ctx.fillRect(-width/2,-height/2,width,height);
-      if(isWall){
-        const shadow=ctx.createLinearGradient(localX,localY,-localX,-localY);
-        shadow.addColorStop(0,"rgba(255,255,255,"+(.10*intensity)+")");
-        shadow.addColorStop(.42,"rgba(255,255,255,0)");
-        shadow.addColorStop(.58,"rgba(0,0,0,0)");
-        shadow.addColorStop(1,"rgba(0,0,0,"+(.34*intensity)+")");
-        ctx.fillStyle=shadow;ctx.fillRect(-width/2,-height/2,width,height);
-      }
+      if(distance>=radius+Math.hypot(width,height)/2)continue;
+      const localX=overlayWidth/2+cos*dx+sin*dy,localY=overlayHeight/2-sin*dx+cos*dy;
+      const intensity=Math.max(.05,Math.min(1,Number(light.metadata?.intensity)||.85));
+      const reveal=lightCtx.createRadialGradient(localX,localY,0,localX,localY,radius);
+      reveal.addColorStop(0,"rgba(255,255,255,"+intensity+")");
+      reveal.addColorStop(.55,"rgba(255,255,255,"+(intensity*.82)+")");
+      reveal.addColorStop(.82,"rgba(255,255,255,"+(intensity*.34)+")");
+      reveal.addColorStop(1,"rgba(255,255,255,0)");
+      lightCtx.fillStyle=reveal;lightCtx.fillRect(0,0,overlayWidth,overlayHeight);
     }
+    lightCtx.globalCompositeOperation="source-over";
+    ctx.drawImage(lightingCanvas,-width/2,-height/2,width,height);
+    if(!isWall||!lights.length)return;
+    const shadowRange=Math.max(1,Number(state.map?.grid_size)||64)*64;
+    let nearest=null,nearestDistance=Infinity;
+    for(const light of lights){
+      const dx=Number(light.x)-Number(object.x),dy=Number(light.y)-Number(object.y),distance=Math.hypot(dx,dy);
+      if(distance<=shadowRange&&distance<nearestDistance){nearest=light;nearestDistance=distance;}
+    }
+    if(!nearest)return;
+    const dx=Number(nearest.x)-Number(object.x),dy=Number(nearest.y)-Number(object.y);
+    const localX=cos*dx+sin*dy,localY=-sin*dx+cos*dy,length=Math.hypot(localX,localY);
+    if(length<1)return;
+    const ux=localX/length,uy=localY/length,extent=Math.max(width,height)*1.5;
+    const intensity=Math.max(.05,Math.min(1,Number(nearest.metadata?.intensity)||.85));
+    const shadow=ctx.createLinearGradient(ux*extent,uy*extent,-ux*extent,-uy*extent);
+    shadow.addColorStop(0,"rgba(0,0,0,0)");
+    shadow.addColorStop(.35,"rgba(0,0,0,0)");
+    shadow.addColorStop(.68,"rgba(0,0,0,"+(.18*intensity)+")");
+    shadow.addColorStop(1,"rgba(0,0,0,"+(.48*intensity)+")");
+    ctx.fillStyle=shadow;ctx.fillRect(-width/2,-height/2,width,height);
   }
   function drawLightMarker(object) {
     ctx.save();ctx.translate(Number(object.x),Number(object.y));
@@ -619,7 +640,7 @@
     const objects=(map.objects||[]).filter(object=>{
       if(layers.get(object.layer_id)?.visible===false)return false;
       const radius=Math.hypot(Number(object.width)||0,Number(object.height)||0)/2;
-      const reach=object.metadata?.type==="light"?Math.max(radius,Number(object.metadata.radius)||320):radius;
+      const reach=object.metadata?.type==="light"?Math.max(radius,Number(object.metadata.radius)||320,(Number(map.grid_size)||64)*64):radius;
       return Number(object.x)+reach>=visible.left&&Number(object.x)-reach<=visible.right&&Number(object.y)+reach>=visible.top&&Number(object.y)-reach<=visible.bottom;
     });
     const lights=objects.filter(object=>object.metadata?.type==="light");
