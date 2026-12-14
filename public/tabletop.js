@@ -810,7 +810,7 @@
       const snapshot={mapId:state.map.id,objects:(state.map.objects||[]).map(object=>Object.assign({},object,{metadata:object.metadata&&typeof object.metadata==="object"?Object.assign({},object.metadata):object.metadata}))};
       state.undoStack.push(snapshot);if(state.undoStack.length>40)state.undoStack.shift();updateControls();
       const updates=selected.map(object=>{
-        if(object.metadata?.type==="light")return {object,x:Number(object.x)+dx,y:Number(object.y)+dy};
+        if(object.metadata?.type==="light")return {object,x:Math.max(0,Math.min(Number(state.map.width),Number(object.x)+dx)),y:Math.max(0,Math.min(Number(state.map.height),Number(object.y)+dy))};
         const geometry=snapObject({x:Number(object.x)+dx,y:Number(object.y)+dy,asset_id:object.asset_id,asset_name:object.asset_name,asset_category:object.asset_category},Number(object.width),Number(object.height));
         return {object,x:geometry.x,y:geometry.y};
       });
@@ -820,7 +820,7 @@
       catch(error){await restoreObjects(snapshot);toast("Não foi possível mover a seleção: "+error.message);}
       return;
     }
-    if(token&&token.can_control&&state.canEdit){
+    if(token&&token.can_control){
       const theta=(Number(state.map.rotation)||0)*Math.PI/180,step=eventStep(),dx=(Math.cos(theta)*screenDx+Math.sin(theta)*screenDy)*step,dy=(-Math.sin(theta)*screenDx+Math.cos(theta)*screenDy)*step;
       const x=Number(token.x)+dx,y=Number(token.y)+dy;token.x=x;token.y=y;draw();
       try{const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({x:Math.round(x),y:Math.round(y)})});Object.assign(token,saved.token);}
@@ -1053,7 +1053,7 @@
     }
     if(tokenHit) {
       state.selectedToken=tokenHit;state.selectedObject=null;state.selectedObjectIds.clear();state.selectedAsset=null;
-      state.pointer={id:event.pointerId,mode:tokenHit.can_control?"moveToken":"select",startX:point.x,startY:point.y,originX:Number(tokenHit.x),originY:Number(tokenHit.y),moved:false};
+      state.pointer={id:event.pointerId,mode:"select",startX:point.x,startY:point.y,moved:false};
       renderCharacterTools();renderInspector();activateInspectorTab("characters");draw();return;
     }
     if(state.brushEnabled&&state.selectedAsset&&!state.readOnly&&event.button===0){
