@@ -509,15 +509,12 @@
     return {x:Math.round(x),y:Math.round(y)};
   }
   function enqueueBrushPoint(drag,point) {
-    if(drag.scheduled>=250)return;
+    if(drag.placements.length>=250)return;
     const position=brushPosition(point,drag);
     const key=position.x+":"+position.y;
     if(drag.lastKey===key)return;
     drag.lastKey=key;
-    drag.scheduled++;
-    drag.queue=drag.queue.then(()=>placeAsset(drag.asset,position,{mapId:drag.mapId,width:drag.width,height:drag.height,select:false,render:false,silent:true})).catch(error=>{
-      drag.error=drag.error||error;
-    });
+    drag.placements.push({x:position.x,y:position.y,width:drag.width,height:drag.height,rotation:0});
   }
   function enqueueBrushSegment(drag,point) {
     const dx=point.x-drag.lastRawPoint.x,dy=point.y-drag.lastRawPoint.y;
@@ -535,9 +532,28 @@
   function beginBrush(point) {
     const width=Number($("brushWidth").value),height=Number($("brushHeight").value),spacing=Number($("brushSpacing").value);
     if(!state.selectedAsset||!Number.isFinite(width)||!Number.isFinite(height)||width<16||height<16||width>4096||height>4096||width>state.map.width||height>state.map.height||![50,75,100].includes(spacing))return toast("Confira a imagem, as dimensões (mínimo 16 px e dentro do mapa) e o espaçamento do pincel.");
-    const drag={mode:"paint",mapId:state.map.id,map:state.map,asset:state.selectedAsset,width,height,spacing,snap:$("brushSnapToGrid").checked,lastRawPoint:{x:point.x,y:point.y},lastKey:null,scheduled:0,queue:Promise.resolve(),error:null};
+    const drag={mode:"paint",mapId:state.map.id,map:state.map,asset:state.selectedAsset,layerId:layerFor(state.selectedAsset),width,height,spacing,snap:$("brushSnapToGrid").checked,lastRawPoint:{x:point.x,y:point.y},lastKey:null,placements:[]};
     enqueueBrushPoint(drag,point);
     return drag;
+  }
+  async function commitBrush(drag) {
+    if(!drag.placements.length)return setStatus("Nenhuma peça foi aplicada.");
+    if(state.map?.id!==drag.mapId)return;
+    if(!drag.layerId)return toast("Este mapa não possui uma camada disponível.");
+    try {
+      const result=await api("/api/tabletop/maps/"+encodeURIComponent(drag.mapId)+"/objects/batch",{
+        method:"POST",
+        body:JSON.stringify({asset_id:drag.asset.id,layer_id:drag.layerId,placements:drag.placements})
+      });
+      if(state.map?.id===drag.mapId){
+        for(const row of result.objects||[]){
+          const object=Object.assign({},row,{asset_name:drag.asset.name,asset_category:drag.asset.category,asset_shape:drag.asset.shape});
+          if(!state.map.objects.some(item=>item.id===object.id))state.map.objects.push(object);
+        }
+        draw();
+      }
+      setStatus("Pincel aplicado: "+(result.objects||[]).length+" peças.");
+    }catch(error){toast(error.message);setStatus("Não foi possível aplicar o pincel.");}
   }
   function pointerDown(event) {
     if(!state.map)return;
@@ -590,10 +606,7 @@
       if(state.map?.id===drag.mapId)enqueueBrushSegment(drag,screenToWorld(event.clientX,event.clientY));
       const remaining=Math.hypot(screenToWorld(event.clientX,event.clientY).x-drag.lastRawPoint.x,screenToWorld(event.clientX,event.clientY).y-drag.lastRawPoint.y);
       if(remaining>=Math.max(8,Math.min(drag.width,drag.height)*(drag.spacing/100)*.35))enqueueBrushPoint(drag,screenToWorld(event.clientX,event.clientY));
-      await drag.queue;
-      if(drag.error)toast("Pincel interrompido: "+drag.error.message);
-      if(state.map?.id===drag.mapId)draw();
-      setStatus("Pincel aplicado: "+(drag.scheduled-(drag.error?1:0))+" peças.");
+      await commitBrush(drag);
       return;
     }
     if(drag.mode==="place"&&state.selectedAsset) {await placeAsset(state.selectedAsset,drag.point);return;}
@@ -756,7 +769,7 @@
   viewport.addEventListener("pointerdown",pointerDown);
   viewport.addEventListener("pointermove",pointerMove);
   viewport.addEventListener("pointerup",pointerUp);
-  viewport.addEventListener("pointercancel",event=>{const drag=state.pointer;if(drag?.id===event.pointerId&&drag.mode==="paint")drag.queue.then(()=>{if(drag.error)toast("Pincel interrompido: "+drag.error.message);});state.pointer=null;});
+  viewport.addEventListener("pointercancel",event=>{if(state.pointer?.id===event.pointerId)state.pointer=null;});
   viewport.addEventListener("wheel",event=>{if(!state.map||(state.cameraMode==="fixed"&&!state.canEdit))return;event.preventDefault();zoomAt(event.deltaY<0?1.12:1/1.12,event.clientX,event.clientY);},{passive:false});
   window.addEventListener("resize",resizeCanvas);
   document.addEventListener("fullscreenchange",()=>setTimeout(resizeCanvas,40));
