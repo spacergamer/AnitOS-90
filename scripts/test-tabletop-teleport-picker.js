@@ -22,4 +22,6 @@ assert.match(interactions,/bridge\.selectObject\(pending\.objectId\)/,"source ev
 assert.match(interactions,/config=\{destination_map_id:destinationMapId,x:point\.x,y:point\.y\}/,"saved teleport config uses the clicked coordinates");
 assert.match(interactions,/data\.teleportObjectId===object\?\.id/,"picked coordinates stay associated with the event tile");
 
+assert.match(interactions,/teleportPointDirty/,"a newly picked point is not overwritten by an in-flight refresh");
+
 console.log("Tabletop teleport map picker tests passed.");
