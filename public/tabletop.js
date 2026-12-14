@@ -497,7 +497,7 @@
     ctx.fillStyle="#666";ctx.fillRect(0,0,w,h);
     if(!state.map)return;
     const map=state.map;
-    const backgroundObject=(map.objects||[]).find(object=>object.asset_category==="background");
+    const backgroundObject=(map.objects||[]).find(object=>object.asset_category==="background"&&map.layers?.find(layer=>layer.id===object.layer_id)?.visible!==false);
     const backgroundImage=backgroundObject?state.images.get(backgroundObject.asset_id):null;
     if(backgroundImage&&typeof backgroundImage.then!=="function"){
       const pattern=ctx.createPattern(backgroundImage,"repeat");
