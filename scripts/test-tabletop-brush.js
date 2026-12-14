@@ -12,10 +12,10 @@ for (const id of ["tileBrushToggle", "brushWidth", "brushHeight", "brushSpacing"
 assert.match(app, /function beginBrush\(point\)/);
 assert.match(app, /function enqueueBrushPoint\(drag,point\)/);
 assert.match(app, /function enqueueBrushSegment\(drag,point\)/);
-assert.match(app, /drag\.scheduled>=250/, "a stroke must have a bounded placement count");
-assert.match(app, /drag\.queue=drag\.queue\.then\(\(\)=>placeAsset/, "brush requests must be serialized");
+assert.match(app, /drag\.placements\.length>=250/, "a stroke must have a bounded placement count");
+assert.match(app, /objects\\/batch/, "brush strokes are sent through the batch endpoint");
 assert.match(app, /mode==="paint"/);
-assert.match(app, /async function commitBrush\\(drag\\)/);
+assert.match(app, /async function commitBrush\(drag\)/);
 assert.match(app, /state\.brushEnabled&&state\.selectedAsset/);
 assert.match(app, /brushSnapToGrid/);
 assert.match(app, /brushWidth/);
