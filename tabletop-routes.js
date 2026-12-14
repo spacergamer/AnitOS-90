@@ -372,6 +372,25 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     }
   });
 
+  app.patch("/api/tabletop/assets/:assetId", ...authenticated, async (req,res) => {
+    try{
+      const found=await assetAccess(String(req.params.assetId||""),req.user.id);
+      if(!found)return sendError(res,404,"Tile não encontrado ou sem permissão.");
+      if(!ownerOnly(found.access,req.user.id))return sendError(res,403,"Somente o Mestre proprietário pode alterar tiles.");
+      const metadata=req.body?.metadata;
+      if(!metadata||typeof metadata!=="object"||Array.isArray(metadata))return sendError(res,400,"Configurações do tile inválidas.");
+      const width=boundedNumber(metadata.tile_width,16,4096,null),height=boundedNumber(metadata.tile_height,16,4096,null);
+      if(width===null||height===null||!Number.isInteger(width)||!Number.isInteger(height))return sendError(res,400,"O tamanho padrão deve ficar entre 16 e 4096 pixels.");
+      const safeMetadata=Object.assign({},found.asset.metadata||{},{tile_width:width,tile_height:height});
+      const result=await db.query("UPDATE anitos_tabletop_assets SET metadata=$1::jsonb WHERE id=$2 RETURNING id,campaign_id,name,category,mime_type,file_size,width,height,shape,metadata,created_by,created_at",[JSON.stringify(safeMetadata),found.asset.id]);
+      emitCampaignChange(found.asset.campaign_id,"assets");
+      return res.json({asset:Object.assign({},result.rows[0],{file_url:"/api/tabletop/assets/"+found.asset.id+"/file"})});
+    }catch(error){
+      console.error("[tabletop] Falha ao atualizar configurações do tile:",error.message);
+      return sendError(res,500,"Não foi possível atualizar o tamanho padrão do tile.");
+    }
+  });
+
   app.delete("/api/tabletop/assets/:assetId", ...authenticated, async (req, res) => {
     try {
       const found = await assetAccess(String(req.params.assetId || ""),req.user.id);
