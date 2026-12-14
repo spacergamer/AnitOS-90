@@ -141,7 +141,8 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
         db.query("SELECT gi.*,o.x,o.y,o.width,o.height,o.rotation,i.name,i.description,i.item_type,i.stackable,i.max_stack FROM anitos_tabletop_ground_items gi JOIN anitos_tabletop_map_objects o ON o.id=gi.object_id JOIN anitos_tabletop_items i ON i.id=gi.item_id WHERE gi.map_id=$1 ORDER BY gi.created_at",[found.map.id]),
         db.query("SELECT * FROM anitos_tabletop_events WHERE map_id=$1 ORDER BY created_at",[found.map.id]),
         db.query("SELECT id,name,description,item_type,stackable,max_stack FROM anitos_tabletop_items WHERE campaign_id=$1 ORDER BY name",[found.map.campaign_id]),
-        db.query("SELECT id,name,assigned_player_id FROM anitos_characters WHERE campaign_id=$1 AND ($2::boolean OR assigned_player_id=$3) ORDER BY name",[found.map.campaign_id,owner,req.user.id])
+        db.query("SELECT id,name,assigned_player_id FROM anitos_characters WHERE campaign_id=$1 AND ($2::boolean OR assigned_player_id=$3) ORDER BY name",[found.map.campaign_id,owner,req.user.id]),
+        db.query("SELECT g.*,i.name,i.description,i.item_type,o.x,o.y FROM anitos_tabletop_ground_items g JOIN anitos_tabletop_items i ON i.id=g.item_id JOIN anitos_tabletop_map_objects o ON o.id=g.object_id WHERE g.map_id=$1 ORDER BY g.created_at",[found.map.id])
       ]);
       const containerIds=containers.rows.map(x=>x.id);
       const stock=containerIds.length?await db.query(
@@ -153,7 +154,7 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
         "SELECT inv.character_id,ii.item_id,ii.quantity,i.name,i.description,i.item_type FROM anitos_tabletop_inventories inv JOIN anitos_tabletop_inventory_items ii ON ii.inventory_id=inv.id JOIN anitos_tabletop_items i ON i.id=ii.item_id WHERE inv.campaign_id=$1 AND (inv.user_id=$2 OR inv.character_id=ANY($3::text[])) ORDER BY i.name",
         [found.map.campaign_id,req.user.id,charIds]
       ): {rows:[]};
-      return res.json({containers:containers.rows.map(c=>({...c,items:stock.rows.filter(x=>x.container_id===c.id)})),groundItems:groundItems.rows,events:events.rows,items:items.rows,characters:characters.rows,inventory:inventory.rows,isOwner:owner,userId:req.user.id});
+      return res.json({containers:containers.rows.map(c=>({...c,items:stock.rows.filter(x=>x.container_id===c.id)})),groundItems:groundItems.rows,events:events.rows,items:items.rows,characters:characters.rows,inventory:inventory.rows,groundItems:groundItems.rows,isOwner:owner,userId:req.user.id});
     }catch(error){
       console.error("[tabletop] Falha ao carregar loots e eventos:",error.message);
       return fail(res,500,"Não foi possível carregar os loots e eventos deste mapa.");
@@ -361,6 +362,47 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
       console.error("[tabletop] Falha ao recolher item do chão:",error.message);
       return fail(res,500,"Não foi possível recolher o item.");
     }finally{client.release();}
+  });
+
+  app.post("/api/tabletop/maps/:mapId/ground-items",...auth,async(req,res)=>{
+    try{
+      const found=await mapAccess(String(req.params.mapId||""),req.user.id);
+      if(!found)return fail(res,404,"Mapa não encontrado ou sem permissão.");
+      if(!isOwner(found,req.user.id))return fail(res,403,"Somente o Mestre pode posicionar itens no chão.");
+      const objectId=String(req.body?.object_id||""),itemId=String(req.body?.item_id||""),quantity=bounded(req.body?.quantity,1,999,null);
+      const target=await objectAccess(objectId,req.user.id);
+      if(!target||target.object.map_id!==found.map.id)return fail(res,400,"Selecione um objeto deste mapa.");
+      if(!id(itemId)||quantity===null)return fail(res,400,"Item ou quantidade inválida.");
+      const valid=await db.query("SELECT id FROM anitos_tabletop_items WHERE id=$1 AND campaign_id=$2",[itemId,found.map.campaign_id]);
+      if(!valid.rows[0])return fail(res,400,"Item de outra campanha.");
+      const saved=await db.query("INSERT INTO anitos_tabletop_ground_items(id,campaign_id,map_id,object_id,item_id,quantity,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(object_id) DO UPDATE SET item_id=EXCLUDED.item_id,quantity=EXCLUDED.quantity,updated_at=now() RETURNING *",[crypto.randomUUID(),found.map.campaign_id,found.map.id,objectId,itemId,quantity,req.user.id]);
+      const io=app.get("io");if(io)io.to(campaignRoom(found.map.id)).emit("tabletop:ground-item:updated",{map_id:found.map.id});
+      return res.status(201).json({groundItem:saved.rows[0]});
+    }catch(error){console.error("[tabletop] Falha ao posicionar item no chão:",error.message);return fail(res,500,"Não foi possível posicionar o item.");}
+  });
+
+  app.post("/api/tabletop/ground-items/:groundItemId/take",...auth,async(req,res)=>{
+    const client=await db.connect();
+    try{
+      await client.query("BEGIN");
+      const r=await client.query("SELECT g.*,m.campaign_id FROM anitos_tabletop_ground_items g JOIN anitos_tabletop_maps m ON m.id=g.map_id WHERE g.id=$1 FOR UPDATE OF g",[String(req.params.groundItemId||"")]);
+      const ground=r.rows[0];
+      if(!ground){await client.query("ROLLBACK");return fail(res,404,"Item não encontrado.");}
+      const access=await campaignAccess(ground.campaign_id,req.user.id);
+      if(!access){await client.query("ROLLBACK");return fail(res,404,"Item não encontrado ou sem permissão.");}
+      const characterId=String(req.body?.character_id||""),character=await canUseCharacter(ground.campaign_id,characterId,req.user.id,access.owner_id===req.user.id);
+      if(!character){await client.query("ROLLBACK");return fail(res,403,"Escolha uma ficha vinculada à sua conta.");}
+      const quantity=bounded(req.body?.quantity,1,99,1);
+      if(quantity===null||quantity>Number(ground.quantity)){await client.query("ROLLBACK");return fail(res,409,"Quantidade indisponível no chão.");}
+      await grantItem(client,ground.campaign_id,characterId,null,ground.item_id,quantity);
+      const remaining=Number(ground.quantity)-quantity;
+      if(remaining)await client.query("UPDATE anitos_tabletop_ground_items SET quantity=$2,updated_at=now() WHERE id=$1",[ground.id,remaining]);
+      else await client.query("DELETE FROM anitos_tabletop_ground_items WHERE id=$1",[ground.id]);
+      await client.query("COMMIT");
+      const io=app.get("io");if(io)io.to(campaignRoom(ground.map_id)).emit("tabletop:ground-item:updated",{map_id:ground.map_id});
+      return res.json({success:true,quantity,remaining});
+    }catch(error){await client.query("ROLLBACK").catch(()=>{});if(error.status)return fail(res,error.status,error.message);console.error("[tabletop] Falha ao recolher item:",error.message);return fail(res,500,"Não foi possível recolher o item.");}
+    finally{client.release();}
   });
 
   app.post("/api/tabletop/maps/:mapId/events",...auth,async(req,res)=>{
