@@ -23,7 +23,8 @@ const htmlFiles = [
   "public/home_old.html",
   "public/account.html",
   "public/help.html",
-  "public/support.html"
+  "public/support.html",
+  "public/tabletop.html"
 ];
 
 for (const path of htmlFiles) {
@@ -39,6 +40,7 @@ for (const path of htmlFiles) {
 
 const normalPolicy = buildContentSecurityPolicy({path: "/home"});
 const boardPolicy = buildContentSecurityPolicy({path: "/anitopeboard/"});
+const tabletopPolicy = buildContentSecurityPolicy({path: "/tabletop.html"});
 assert.match(normalPolicy, /script-src 'self'/);
 assert.doesNotMatch(normalPolicy.split(";").find(part => part.trim().startsWith("script-src ")), /unsafe-inline/);
 assert.match(normalPolicy, /script-src-attr 'none'/);
@@ -46,8 +48,10 @@ assert.match(boardPolicy, /script-src-attr 'unsafe-inline'/);
 assert.match(normalPolicy, /object-src 'none'/);
 assert.match(normalPolicy, /frame-ancestors 'none'/);
 assert.match(normalPolicy, /base-uri 'self'/);
-assert.match(normalPolicy, /frame-src https:\/\/www\.youtube-nocookie\.com/);
-assert.equal(SCRIPT_HASHES.length, 42);
+assert.match(normalPolicy, /frame-src 'self' https:\/\/www\.youtube-nocookie\.com/);
+assert.match(tabletopPolicy, /frame-ancestors 'self'/);
+assert.doesNotMatch(tabletopPolicy, /frame-ancestors 'none'/);
+assert.equal(SCRIPT_HASHES.length, 43);
 
 async function main() {
   const app = express();
@@ -56,6 +60,7 @@ async function main() {
   app.use("/api", protectApiRequest);
   app.get("/home", (_req, res) => res.send("home"));
   app.get("/anitopeboard/", (_req, res) => res.send("board"));
+  app.get("/tabletop.html", (_req, res) => res.send("tabletop"));
   app.post("/api/mutate", (_req, res) => res.json({ok: true}));
 
   const server = await new Promise(resolve => {
@@ -74,6 +79,10 @@ async function main() {
 
     const board = await fetch(base + "/anitopeboard/");
     assert.match(board.headers.get("content-security-policy") || "", /script-src-attr 'unsafe-inline'/);
+
+    const tabletop = await fetch(base + "/tabletop.html");
+    assert.equal(tabletop.headers.get("x-frame-options"), "SAMEORIGIN");
+    assert.match(tabletop.headers.get("content-security-policy") || "", /frame-ancestors 'self'/);
 
     const sameOrigin = await fetch(base + "/api/mutate", {
       method: "POST",
