@@ -59,7 +59,8 @@
     $("addLootToContainer").disabled=!owner||!data.currentContainer||!itemSelect.value;
     const object=s.selectedObject;
     $("interactionObjectInfo").textContent=object?(object.asset_name||"Tile")+" · "+(object.asset_category||"objeto")+" · #"+object.id.slice(0,8):"Selecione um tile no mapa.";
-    $("activateInteraction").disabled=!object||!data.events.some(x=>x.object_id===object.id)&&!data.containers.some(x=>x.object_id===object.id)&&!data.groundItems.some(x=>x.object_id===object.id);
+    const selectedEvent=data.events.find(x=>x.object_id===object?.id);
+    $("activateInteraction").disabled=!object||selectedEvent?.event_type==="window"||!selectedEvent&&!data.containers.some(x=>x.object_id===object.id)&&!data.groundItems.some(x=>x.object_id===object.id);
     const groundList=$("groundItemList");groundList.replaceChildren();
     if(!data.groundItems?.length)setEmpty(groundList,"Nenhum item no chão.");
     for(const item of data.groundItems||[])addRow(groundList,item.name,"Quantidade: "+item.quantity+" · X "+Math.round(item.x)+" / Y "+Math.round(item.y),"Recolher 1",()=>takeGroundItem(item,1));
@@ -145,7 +146,7 @@
   }
   function updateEventFields(){
     const type=$("eventType").value;
-    $("eventLocked").parentElement.hidden=type!=="door"&&type!=="window";
+    $("eventLocked").parentElement.hidden=type!=="door";
     const needsDestination=type==="teleport"||type==="door";
     $("eventDestination").hidden=!needsDestination;
     $("eventDestination").previousElementSibling.hidden=!needsDestination;
@@ -231,7 +232,7 @@
       const preview_width=Number($("eventPreviewWidth").value),preview_height=Number($("eventPreviewHeight").value);
       const preview_zoom=Number($("eventPreviewZoom").value);
       if(!previewMapId||![preview_x,preview_y,preview_width,preview_height,preview_zoom].every(Number.isFinite)||preview_x<0||preview_y<0||preview_width<1||preview_height<1||preview_zoom<0.25||preview_zoom>4)return bridge.toast("Confira o mapa, a região e o zoom da janela.");
-      config={open:false,locked:$("eventLocked").checked,preview_map_id:previewMapId,preview_x,preview_y,preview_width,preview_height,preview_zoom};
+      config={preview_map_id:previewMapId,preview_x,preview_y,preview_width,preview_height,preview_zoom};
     }
     if(type==="teleport"){
       const destinationMapId=$("eventDestination").value,point=data.teleportPoint;
@@ -270,6 +271,7 @@
       return bridge.toast("Baú selecionado. Escolha uma ficha e retire os itens disponíveis.");
     }
     if(!event)return bridge.toast("Este tile não possui uma interação configurada.");
+    if(event.event_type==="window")return bridge.toast("A prévia da janela aparece ao passar o cursor.");
     const body={};
     if(event.event_type==="teleport"||event.event_type==="door"&&event.config?.destination_map_id){
       const token=s.selectedToken||s.tokens.find(item=>item.id===s.gameSelectedTokenId);
@@ -285,7 +287,7 @@
       if(result.map_id){
         const mapSelect=$("mapSelect");mapSelect.value=result.map_id;mapSelect.dispatchEvent(new Event("change"));
       }else{
-        bridge.toast(event.event_type==="door"||event.event_type==="window"?(result.event.config.open?"Acesso aberto.":"Acesso fechado."):"Trigger executado.");
+        bridge.toast(event.event_type==="door"?(result.event.config.open?"Porta aberta.":"Porta fechada."):"Trigger executado.");
         await refresh();
       }
     }catch(error){bridge.toast(error.message);}
