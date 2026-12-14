@@ -123,11 +123,13 @@
         <section class="inspector-section inspector-tab-panel" id="inspectorPanelTiles" role="tabpanel" aria-labelledby="inspectorTabTiles" data-inspector-panel="tiles" hidden>
           <strong>TILE SELECIONADO</strong>
           <div id="selectedTileInfo" class="selected-info">Nenhum objeto selecionado.</div>
+          <div id="objectFields" hidden>
           <label for="objectWidth">Largura</label><input id="objectWidth" type="number" min="16" max="4096" disabled>
           <label for="objectHeight">Altura</label><input id="objectHeight" type="number" min="16" max="4096" disabled>
           <label for="objectRotation">Rotação</label><input id="objectRotation" type="number" min="0" max="359" disabled>
           <button id="saveObjectSettings" type="button" disabled>APLICAR TILE</button>
           <button id="deleteObject" type="button" class="danger" disabled>EXCLUIR TILE SELECIONADO</button>
+          </div>
           <div class="tile-brush-tools">
             <strong>FERRAMENTA DE PINTURA</strong>
             <p class="hint">Selecione uma imagem e ative o pincel para pintar. Use a borracha para apagar tiles existentes clicando ou arrastando sobre eles. Também é possível selecionar um tile e excluí-lo pelo botão acima.</p>
@@ -150,11 +152,11 @@
           <strong>SPRITES E PERSONAGENS</strong>
           <label for="spriteAssetSelect">Imagem da biblioteca</label>
           <select id="spriteAssetSelect"><option value="">Selecione uma imagem</option></select>
-          <button id="registerSpriteButton" type="button" disabled>CADASTRAR COMO SPRITE</button>
+          <button id="registerSpriteButton" type="button" disabled>SALVAR SÓ COMO SPRITE</button>
           <div id="spriteLibrary" class="sprite-library"><p class="empty-state">Nenhum sprite cadastrado.</p></div>
           <label for="characterSheetSelect">Ficha vinculada</label>
           <select id="characterSheetSelect"><option value="">Sem ficha vinculada</option></select>
-          <button id="addTokenButton" type="button" disabled>ADICIONAR AO MAPA</button>
+          <button id="addTokenButton" type="button" disabled>COLOCAR PERSONAGEM NO MAPA</button>
           <div class="selected-info" id="selectedTokenInfo">Nenhum personagem selecionado.</div>
           <label for="tokenWidth">Largura do personagem</label><input id="tokenWidth" type="number" min="16" max="1024" disabled>
           <label for="tokenHeight">Altura do personagem</label><input id="tokenHeight" type="number" min="16" max="1024" disabled>

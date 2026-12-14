@@ -244,7 +244,7 @@
       list.append(card);
     }
     const selected=state.selectedToken,owner=state.canEdit;
-    $("addTokenButton").disabled=!owner||!state.map||!state.selectedSprite;
+    $("addTokenButton").disabled=!owner||!state.map||!(state.selectedSprite||spriteSelect.value);
     $("selectedTokenInfo").textContent=selected?(selected.display_name+" · "+(selected.sheet_name||"Sem ficha vinculada")):"Nenhum personagem selecionado.";
     for(const id of ["tokenWidth","tokenHeight","tokenRotation","tokenVisibility","tokenVisibleUsers","tokenCollision","tokenBlocksMovement","saveTokenButton","removeTokenButton"])$(id).disabled=!selected||!owner;
     if(selected){
@@ -304,7 +304,20 @@
     }catch(error){toast(error.message);}
   }
   async function addToken() {
-    if(!state.selectedSprite||!state.map)return;
+    if(!state.map)return;
+    const pickedAsset=state.assets.find(item=>item.id===$("spriteAssetSelect").value);
+    if(pickedAsset){
+      let sprite=state.sprites.find(item=>item.asset_id===pickedAsset.id);
+      if(!sprite){
+        const cell=Math.max(16,Math.min(1024,Number(state.map.grid_size)||64));
+        try{
+          const created=await api(campaignUrl("/sprites"),{method:"POST",body:JSON.stringify({asset_id:pickedAsset.id,name:pickedAsset.name,width:cell,height:cell})});
+          sprite=Object.assign({},created.sprite,{asset_id:pickedAsset.id,file_url:pickedAsset.file_url});state.sprites.unshift(sprite);
+        }catch(error){return toast(error.message);}
+      }
+      state.selectedSprite=sprite;
+    }
+    if(!state.selectedSprite)return;
     const rect=viewport.getBoundingClientRect(),center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
     const characterId=$("characterSheetSelect").value||null;
     try{
@@ -361,11 +374,12 @@
     const object=state.selectedObject;
     const enabled=Boolean(object)&&!state.readOnly;
     ["objectWidth","objectHeight","objectRotation","saveObjectSettings","deleteObject"].forEach(id=>$(id).disabled=!enabled);
+    $("objectFields").hidden=!object;
     if(object) {
       $("selectedTileInfo").textContent=(object.asset_name||"Tile")+" · "+(object.asset_category?categories[object.asset_category]:"Objeto");
       $("objectWidth").value=object.width;$("objectHeight").value=object.height;$("objectRotation").value=object.rotation;
     } else {
-      $("selectedTileInfo").textContent=state.selectedAsset?"Biblioteca: "+state.selectedAsset.name:"Nenhum objeto selecionado.";
+      $("selectedTileInfo").textContent=state.selectedAsset?"Biblioteca: "+state.selectedAsset.name+". Clique no mapa ou use o pincel para colocar. Para editar tamanho e rotação, clique num tile já colocado.":"Nenhum tile selecionado. Clique num tile do mapa para editar.";
       $("objectWidth").value="";$("objectHeight").value="";$("objectRotation").value="";
     }
     const brushAvailable=Boolean(state.selectedAsset)&&!state.readOnly&&Boolean(state.map);
@@ -477,6 +491,10 @@
   }
   function layerFor(asset) {
     return state.map.layers?.find(layer=>layer.category===asset.category)?.id||state.map.layers?.[0]?.id;
+  }
+  function snapObject(object,width,height) {
+    const asset=state.assets.find(item=>item.id===object.asset_id)||{name:object.asset_name};
+    return tileGridGeometry({x:Number(object.x),y:Number(object.y)},width,height,state.map,asset);
   }
   function isChessAsset(asset) {return /xadrez/i.test(String(asset?.name||""));}
   function tileGridGeometry(point,requestedWidth,requestedHeight,map,asset) {
@@ -660,7 +678,7 @@
     }
     if(drag.mode==="pan")scheduleCameraSave();
     if(drag.mode==="move"&&drag.moved&&state.selectedObject) {
-      try {const saved=await api("/api/tabletop/objects/"+encodeURIComponent(state.selectedObject.id),{method:"PATCH",body:JSON.stringify({x:Math.round(state.selectedObject.x),y:Math.round(state.selectedObject.y)})});Object.assign(state.selectedObject,saved.object);setStatus("Posição salva.");}
+      try {const g=snapObject(state.selectedObject,Number(state.selectedObject.width),Number(state.selectedObject.height));const saved=await api("/api/tabletop/objects/"+encodeURIComponent(state.selectedObject.id),{method:"PATCH",body:JSON.stringify({x:Math.round(g.x),y:Math.round(g.y)})});Object.assign(state.selectedObject,saved.object);setStatus("Posição salva.");}
       catch(error){toast(error.message);await loadMapAgain();}
     }
     draw();
@@ -742,7 +760,7 @@
     const object=state.selectedObject;if(!object||state.readOnly)return;
     const width=Number($("objectWidth").value),height=Number($("objectHeight").value),rotation=Number($("objectRotation").value);
     if(![width,height,rotation].every(Number.isFinite)||width<16||height<16||width>4096||height>4096||rotation<0||rotation>359)return toast("Confira as dimensões e a rotação do tile.");
-    try {const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({width,height,rotation})});Object.assign(object,payload.object);renderInspector();draw();toast("Tile atualizado.");}
+    try {const g=snapObject(object,width,height);const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({x:Math.round(g.x),y:Math.round(g.y),width:g.width,height:g.height,rotation})});Object.assign(object,payload.object);renderInspector();draw();toast("Tile atualizado.");}
     catch(error){toast(error.message);}
   }
   async function eraseObjectAt(point) {
@@ -816,7 +834,7 @@
   $("createCustomPattern").addEventListener("click",createCustomPattern);
 
   $("registerSpriteButton").addEventListener("click",registerSprite);
-  $("spriteAssetSelect").addEventListener("change",()=>{$("registerSpriteButton").disabled=!state.canEdit||!$("spriteAssetSelect").value;});
+  $("spriteAssetSelect").addEventListener("change",()=>{$("registerSpriteButton").disabled=!state.canEdit||!$("spriteAssetSelect").value;$("addTokenButton").disabled=!state.canEdit||!state.map||!($("spriteAssetSelect").value||state.selectedSprite);});
   $("addTokenButton").addEventListener("click",addToken);
   $("saveTokenButton").addEventListener("click",saveTokenSettings);
   $("removeTokenButton").addEventListener("click",removeToken);
