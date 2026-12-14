@@ -2,8 +2,9 @@
   "use strict";
   const params = new URLSearchParams(location.search);
   const campaignId = params.get("campaign") || "";
+  let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null};
   const canvas = $("mapCanvas"), ctx = canvas.getContext("2d");
   const viewport = $("canvasViewport");
   const socket = typeof window.io === "function" ? window.io() : null;
@@ -23,6 +24,15 @@
   }
   function campaignUrl(suffix) { return "/api/campaigns/"+encodeURIComponent(campaignId)+"/tabletop"+(suffix||""); }
   function currentMapUrl(suffix) { return "/api/tabletop/maps/"+encodeURIComponent(state.map.id)+(suffix||""); }
+  function setGameMode(enabled) {
+    gameMode=Boolean(enabled);
+    document.documentElement.classList.toggle("tabletop-game-mode",gameMode);
+    const button=$("gameModeButton");
+    if(button){button.hidden=!state.canEdit;button.textContent=gameMode?"VOLTAR AO EDITOR":"MODO JOGO";button.setAttribute("aria-pressed",String(gameMode));}
+    if(gameMode){state.selectedAsset=null;state.brushEnabled=false;state.eraserEnabled=false;state.selectedObject=null;state.selectedObjectIds.clear();renderLibrary();renderInspector();}
+    draw();
+    requestAnimationFrame(resizeCanvas);
+  }
   function setEditingEnabled(enabled) {
     state.readOnly=!enabled;
     for(const id of editableControls) if($(id)) $(id).disabled=!enabled;
@@ -46,6 +56,7 @@
       state.canEdit=Boolean(payload.canEdit);
       $("campaignTitle").textContent=payload.campaignTitle||("CAMPANHA "+campaignId);
       setEditingEnabled(state.canEdit);
+      setGameMode(gameMode);
       renderMapSelect();
       renderLibrary();
       if(state.maps.length) selectMap(state.maps[0].id);
@@ -187,7 +198,11 @@
       state.camera=payload.camera||null;
       state.cameraMode=payload.map?.camera_mode||"individual";
       renderCharacterTools();
-      applyCamera(payload.map||{},payload.camera||null);
+      if(gameMode&&!state.canEdit){
+        const assigned=state.tokens.find(token=>token.character_id&&token.assigned_player_id===state.userId);
+        if(assigned){state.gameSelectedTokenId=assigned.id;setCameraCenter(assigned.x,assigned.y,state.zoom);}
+        else applyCamera(payload.map||{},payload.camera||null);
+      }else applyCamera(payload.map||{},payload.camera||null);
       if(socket&&socket.connected)socket.emit("tabletop:join",{mapId},response=>{if(!response?.success)toast(response?.error||"Não foi possível sincronizar a mesa.");});
       draw();
     } catch(error) {toast(error.message);}
@@ -742,6 +757,20 @@
       return;
     }
     viewport.setPointerCapture(event.pointerId);
+    if(gameMode){
+      if(tokenHit){
+        state.selectedToken=tokenHit;
+        if(state.canEdit)state.gameSelectedTokenId=tokenHit.id;
+        state.pointer={id:event.pointerId,mode:"game-token",tokenId:tokenHit.id,startClientX:event.clientX,startClientY:event.clientY};
+        renderCharacterTools();draw();return;
+      }
+      if(state.canEdit&&state.gameSelectedTokenId&&event.button===0){
+        state.pointer={id:event.pointerId,mode:"game-destination",tokenId:state.gameSelectedTokenId,destination:point,startClientX:event.clientX,startClientY:event.clientY};
+        return;
+      }
+      state.pointer={id:event.pointerId,mode:"pan",startClientX:event.clientX,startClientY:event.clientY,originPanX:state.panX,originPanY:state.panY};
+      return;
+    }
     if(state.eraserEnabled&&!state.readOnly&&event.button===0){
       state.pointer={id:event.pointerId,mode:"erase"};
       eraseObjectAt(point);
@@ -794,6 +823,13 @@
   async function pointerUp(event) {
     const drag=state.pointer;if(!drag||drag.id!==event.pointerId)return;
     state.pointer=null;
+    if(drag.mode==="game-token")return;
+    if(drag.mode==="game-destination"){
+      if(Math.hypot(event.clientX-drag.startClientX,event.clientY-drag.startClientY)>8)return;
+      const token=state.tokens.find(item=>item.id===drag.tokenId);
+      if(token)await moveGameToken(token,drag.destination);
+      return;
+    }
     if(drag.mode==="paint"){
       if(state.map?.id===drag.mapId)enqueueBrushSegment(drag,screenToWorld(event.clientX,event.clientY));
       const endPoint=screenToWorld(event.clientX,event.clientY);
@@ -818,6 +854,35 @@
       catch(error){toast(error.message);await loadMapAgain();}
     }
     draw();
+  }
+  function animateTokenPosition(token,targetX,targetY,duration=420) {
+    return new Promise(resolve=>{
+      const startX=Number(token.x),startY=Number(token.y),started=performance.now();
+      state.animatingTokenIds.add(token.id);
+      const frame=now=>{
+        const progress=Math.min(1,(now-started)/duration),eased=progress<.5?2*progress*progress:1-Math.pow(-2*progress+2,2)/2;
+        token.x=startX+(targetX-startX)*eased;token.y=startY+(targetY-startY)*eased;draw();
+        if(progress<1)requestAnimationFrame(frame);else resolve();
+      };
+      requestAnimationFrame(frame);
+    });
+  }
+  async function moveGameToken(token,point) {
+    if(!state.canEdit||!token)return;
+    const targetX=Math.max(Number(token.width)/2,Math.min(Number(state.map.width)-Number(token.width)/2,Math.round(point.x)));
+    const targetY=Math.max(Number(token.height)/2,Math.min(Number(state.map.height)-Number(token.height)/2,Math.round(point.y)));
+    const original={x:Number(token.x),y:Number(token.y)};
+    if(Math.hypot(targetX-original.x,targetY-original.y)<1)return;
+    setStatus("MOVENDO "+(token.display_name||token.sheet_name||"PERSONAGEM")+"...");
+    try{
+      const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({x:targetX,y:targetY})});
+      await animateTokenPosition(token,Number(saved.token.x),Number(saved.token.y));
+      Object.assign(token,saved.token);state.animatingTokenIds.delete(token.id);
+      state.selectedToken=token;state.gameSelectedTokenId=token.id;renderCharacterTools();draw();setStatus("MOVIMENTO CONCLUÍDO.");
+    }catch(error){
+      await animateTokenPosition(token,original.x,original.y);state.animatingTokenIds.delete(token.id);
+      toast(error.message);setStatus("MOVIMENTO NÃO REALIZADO.");
+    }
   }
   async function loadMapAgain() {
     try {const payload=await api(campaignUrl());state.maps=payload.maps||[];state.assets=payload.assets||[];const id=state.map?.id;renderMapSelect();renderLibrary();if(id)selectMap(id);}
@@ -1036,7 +1101,7 @@
       if(payload?.map_id===state.map?.id)refreshCampaignData(false);
     });
     socket.on("tabletop:character:created",token=>{if(!state.map||token.map_id!==state.map.id)return;if(!state.tokens.some(item=>item.id===token.id)){state.tokens.push(Object.assign({},token,{can_control:state.canEdit||token.assigned_player_id===state.userId,file_url:"/api/tabletop/assets/"+token.asset_id+"/file"}));ensureImage({id:token.asset_id,file_url:"/api/tabletop/assets/"+token.asset_id+"/file",name:token.sprite_name}).catch(()=>{});renderCharacterTools();draw();}});
-    socket.on("tabletop:character:updated",token=>{if(!state.map||token.map_id!==state.map.id)return;const existing=state.tokens.find(item=>item.id===token.id);if(existing){Object.assign(existing,token,{can_control:state.canEdit||token.assigned_player_id===state.userId});if(state.selectedToken?.id===token.id)state.selectedToken=existing;}else state.tokens.push(Object.assign({},token,{can_control:state.canEdit||token.assigned_player_id===state.userId}));if(state.camera?.target_token_id===token.id)setCameraCenter(token.x,token.y,state.zoom);renderCharacterTools();draw();});
+    socket.on("tabletop:character:updated",token=>{if(!state.map||token.map_id!==state.map.id)return;const existing=state.tokens.find(item=>item.id===token.id);if(existing){const animated=state.animatingTokenIds.has(token.id);const position=animated?{x:existing.x,y:existing.y}:null;Object.assign(existing,token,{can_control:state.canEdit||token.assigned_player_id===state.userId});if(position){existing.x=position.x;existing.y=position.y;}if(state.selectedToken?.id===token.id)state.selectedToken=existing;}else state.tokens.push(Object.assign({},token,{can_control:state.canEdit||token.assigned_player_id===state.userId}));if(gameMode&&!state.canEdit&&token.assigned_player_id===state.userId&&token.character_id){state.gameSelectedTokenId=token.id;if(!state.animatingTokenIds.has(token.id))setCameraCenter(token.x,token.y,state.zoom);}else if(state.camera?.target_token_id===token.id)setCameraCenter(token.x,token.y,state.zoom);renderCharacterTools();draw();});
     socket.on("tabletop:character:removed",payload=>{if(!state.map||payload.map_id!==state.map.id)return;state.tokens=state.tokens.filter(token=>token.id!==payload.id);if(state.selectedToken?.id===payload.id)state.selectedToken=null;renderCharacterTools();draw();});
     socket.on("tabletop:character:visibility-check",payload=>{if(state.map&&payload.map_id===state.map.id)loadMapCharacters(state.map.id);});
     socket.on("tabletop:camera:mode",settings=>{if(!state.map)return;state.cameraMode=settings.camera_mode;state.map.camera_mode=settings.camera_mode;state.map.fixed_camera_x=settings.fixed_camera_x;state.map.fixed_camera_y=settings.fixed_camera_y;state.map.fixed_camera_zoom=settings.fixed_camera_zoom;if(state.cameraMode==="fixed")applyCamera(settings,null);renderCharacterTools();});
@@ -1060,6 +1125,7 @@
     startMapPointPicker: callback => {if(typeof callback!=="function"||!state.map||state.readOnly)return false;state.mapPointPicker=callback;setStatus("SELECIONE O PONTO DE DESTINO NO MAPA.");return true;},
     refreshCharacters: () => state.map ? loadMapCharacters(state.map.id) : Promise.resolve(),
     redraw: () => { renderInspector(); renderCharacterTools(); draw(); },
+    setGameMode,
     socket
   };
   resizeCanvas();load();
