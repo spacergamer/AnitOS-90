@@ -608,7 +608,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const placementCollision=await checkTokenPath(found.map,candidate,x,y);
       if(placementCollision)return sendError(res,409,placementCollision);
       const inserted=await db.query(
-        "INSERT INTO anitos_tabletop_tokens(id,campaign_id,map_id,sprite_id,character_id,display_name,x,y,width,height,collision_enabled,blocks_movement,visibility_mode,visible_to_user_ids,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,true,$12,$13::jsonb,$14) RETURNING *",
+        "INSERT INTO anitos_tabletop_tokens(id,campaign_id,map_id,sprite_id,character_id,display_name,x,y,width,height,collision_enabled,blocks_movement,visibility_mode,visible_to_user_ids,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15) RETURNING *",
         [crypto.randomUUID(),found.map.campaign_id,found.map.id,spriteId,characterId,displayName,x,y,width,height,sprite.collision_enabled!==false,req.body?.blocks_movement!==false,visibilityMode,JSON.stringify(visibleUsers),req.user.id]
       );
       const token=await readToken(inserted.rows[0].id);
