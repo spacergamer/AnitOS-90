@@ -16,6 +16,7 @@ assert.match(tabletop,/state\.hoveredObjectId!==object\.id/,"window previews are
 assert.match(tabletop,/event\.event_type==="door"&&config\.destination_map_id/,"configured doors use the map-transition path");
 assert.match(interactions,/preview_map_id:previewMapId/,"window preview region is saved by the editor");
 assert.match(interactions,/destination_map_id:destinationMapId/,"door destination is saved by the editor");
+assert.match(interactions,/s\.tokens\.find\(item=>item\.id===s\.gameSelectedTokenId\)/,"players can use their assigned character at a door in game mode");
 assert.match(html,/id="eventPreviewZoom"/,"window zoom has an editor control");
 
 console.log("Tabletop tile behavior tests passed.");
