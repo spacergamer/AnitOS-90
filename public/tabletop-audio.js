@@ -251,6 +251,13 @@
     if(payload?.map_id!==data.mapId)return;
     syncPlayback(payload,true);
   });
+  setInterval(()=>{
+    if(!data.unlocked||!data.playback?.is_playing||audio.paused||!Number.isFinite(audio.currentTime))return;
+    const target=targetPosition(data.playback);
+    if(Math.abs(audio.currentTime-target)>0.9){
+      try{audio.currentTime=target;}catch{}
+    }
+  },8000);
   renderTracks();
   if(bridge.getState().map)refresh();
 })();
