@@ -25,7 +25,7 @@ assert.match(tabletop,/state\.activeTool==="move"/,"moving tiles requires the ex
 assert.match(tabletop,/function activateInspectorTab\(key\)/,"selecting an object opens the matching inspector tab");
 assert.match(tabletop,/renderLibrary\(\);renderInspector\(\);activateInspectorTab\("tiles"\);draw\(\)/,"tile selection immediately reveals its properties");
 assert.match(tabletop,/function hitTest\(point\)[\s\S]*?const localX=/,"hit testing accounts for rotated objects and visible layers");
-assert.match(tabletop,/state\.activeTool==="move"\)\{\s*state\.pointer=\{id:event\.pointerId,mode:"pan"/,"Move tool pans the camera instead of dragging objects");
+assert.match(tabletop,/event\\.button!==0\\|\\|state\\.activeTool==="move"\\)\\{\\s*state\\.pointer=\\{id:event\\.pointerId,mode:"pan"/,"Move tool pans the camera instead of dragging objects");
 assert.match(tabletop,/\["arrowleft","arrowright","arrowup","arrowdown"\][\s\S]*?nudgeSelection/,"arrow keys move the camera or selected objects");
 assert.match(tabletop,/async function nudgeSelection\(screenDx,screenDy\)/,"keyboard nudging supports multi-selection");
 assert.match(tabletop,/async function createLightAt\(point\)/,"the editor can place a light source");
