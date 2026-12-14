@@ -474,6 +474,20 @@
   function layerFor(asset) {
     return state.map.layers?.find(layer=>layer.category===asset.category)?.id||state.map.layers?.[0]?.id;
   }
+  function tileGridGeometry(point,requestedWidth,requestedHeight,map) {
+    const step=Math.max(1,Math.min(Number(map?.grid_size)||64,Number(map.width),Number(map.height)));
+    // Dimensões inteiras de células, limitadas ao maior retângulo que cabe
+    // no mapa. Isso mantém as bordas na malha mesmo em mapas pequenos.
+    const maxWidth=Math.max(step,Math.floor(Number(map.width)/step)*step);
+    const maxHeight=Math.max(step,Math.floor(Number(map.height)/step)*step);
+    const width=Math.min(maxWidth,Math.max(step,Math.round(Number(requestedWidth)/step)*step));
+    const height=Math.min(maxHeight,Math.max(step,Math.round(Number(requestedHeight)/step)*step));
+    const maxLeft=Math.max(0,Math.floor((Number(map.width)-width)/step)*step);
+    const maxTop=Math.max(0,Math.floor((Number(map.height)-height)/step)*step);
+    const left=Math.max(0,Math.min(maxLeft,Math.round((Number(point.x)-width/2)/step)*step));
+    const top=Math.max(0,Math.min(maxTop,Math.round((Number(point.y)-height/2)/step)*step));
+    return {x:left+width/2,y:top+height/2,width,height,gridStep:step};
+  }
   async function placeAsset(asset,point,options={}) {
     if(state.readOnly||!state.map)return null;
     const mapId=options.mapId||state.map.id;
@@ -481,14 +495,10 @@
     if(!map)return null;
     const layerId=map.layers?.find(layer=>layer.category===asset.category)?.id||map.layers?.[0]?.id;
     if(!layerId)throw new Error("Este mapa não possui uma camada disponível.");
-    const width=Number(options.width)||Number(asset.width),height=Number(options.height)||Number(asset.height);
-    let x=Number(point.x),y=Number(point.y);
-    if(Number(map.grid_size)>0){
-      const step=Number(map.grid_size);
-      // A grade define a malha física do mapa; ocultá-la só afeta a exibição.
-      x=Math.round((x-width/2)/step)*step+width/2;
-      y=Math.round((y-height/2)/step)*step+height/2;
-    }
+    const requestedWidth=Number(options.width)||(state.selectedAsset?.id===asset.id?Number(state.brushWidth):0)||Number(asset.width);
+    const requestedHeight=Number(options.height)||(state.selectedAsset?.id===asset.id?Number(state.brushHeight):0)||Number(asset.height);
+    const geometry=tileGridGeometry(point,requestedWidth,requestedHeight,map);
+    const {x,y,width,height}=geometry;
     try {
       const payload=await api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/objects",{method:"POST",body:JSON.stringify({asset_id:asset.id,layer_id:layerId,x:Math.round(x),y:Math.round(y),width,height,rotation:0})});
       const object=Object.assign({},payload.object,{asset_name:asset.name,asset_category:asset.category,asset_shape:asset.shape});
@@ -506,16 +516,8 @@
     }
   }
   function brushPosition(point,drag) {
-    let x=Number(point.x),y=Number(point.y);
-    // Com a grade ativa, o pincel SEMPRE encaixa. A opção visual não pode
-    // permitir posições fora da malha e gerar tiles desalinhados.
-    if(drag.gridStep>0){
-      x=Math.round((x-drag.width/2)/drag.gridStep)*drag.gridStep+drag.width/2;
-      y=Math.round((y-drag.height/2)/drag.gridStep)*drag.gridStep+drag.height/2;
-    }
-    x=Math.max(drag.width/2,Math.min(Number(drag.map.width)-drag.width/2,x));
-    y=Math.max(drag.height/2,Math.min(Number(drag.map.height)-drag.height/2,y));
-    return {x:Math.round(x),y:Math.round(y)};
+    const geometry=tileGridGeometry(point,drag.width,drag.height,drag.map);
+    return {x:Math.round(geometry.x),y:Math.round(geometry.y)};
   }
   function brushSpacingWorld(drag) {
     const base=Math.max(16,Math.min(drag.width,drag.height)*(drag.spacing/100));
@@ -545,8 +547,11 @@
   function beginBrush(point) {
     const width=Number($("brushWidth").value),height=Number($("brushHeight").value),spacing=Number($("brushSpacing").value);
     if(!state.selectedAsset||!Number.isFinite(width)||!Number.isFinite(height)||width<16||height<16||width>4096||height>4096||width>state.map.width||height>state.map.height||![50,75,100].includes(spacing))return toast("Confira a imagem, as dimensões (mínimo 16 px e dentro do mapa) e o espaçamento do pincel.");
-    const gridStep=Number(state.map.grid_size)||64;
-    const drag={mode:"paint",mapId:state.map.id,map:state.map,asset:state.selectedAsset,layerId:layerFor(state.selectedAsset),width,height,spacing,gridStep,lastRawPoint:{x:point.x,y:point.y},lastKey:null,placements:[]};
+    const geometry=tileGridGeometry(point,width,height,state.map);
+    const gridStep=geometry.gridStep;
+    const drag={mode:"paint",mapId:state.map.id,map:state.map,asset:state.selectedAsset,layerId:layerFor(state.selectedAsset),width:geometry.width,height:geometry.height,spacing,gridStep,lastRawPoint:{x:point.x,y:point.y},lastKey:null,placements:[]};
+    state.brushWidth=geometry.width;state.brushHeight=geometry.height;
+    $("brushWidth").value=geometry.width;$("brushHeight").value=geometry.height;
     enqueueBrushPoint(drag,point);
     return drag;
   }
@@ -630,7 +635,9 @@
       await commitBrush(drag);
       return;
     }
-    if(drag.mode==="place"&&state.selectedAsset) {await placeAsset(state.selectedAsset,drag.point);return;}
+    if(drag.mode==="place"&&state.selectedAsset) {
+      await placeAsset(state.selectedAsset,drag.point,{width:state.brushWidth||state.selectedAsset.width,height:state.brushHeight||state.selectedAsset.height});return;
+    }
     if(drag.mode==="moveToken"&&drag.moved&&state.selectedToken) {
       try {
         const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(state.selectedToken.id),{method:"PATCH",body:JSON.stringify({x:Math.round(state.selectedToken.x),y:Math.round(state.selectedToken.y)})});
@@ -749,8 +756,18 @@
     renderInspector();
     setStatus(state.brushEnabled?"Pincel ativado. Arraste no mapa para pintar.":"Pincel desativado.");
   });
-  $("brushWidth").addEventListener("change",event=>{const value=Number(event.target.value);if(Number.isFinite(value)&&value>=16&&value<=4096)state.brushWidth=value;else{event.target.value=state.brushWidth||state.selectedAsset?.width||64;toast("A largura deve ficar entre 16 e 4096 pixels.");}});
-  $("brushHeight").addEventListener("change",event=>{const value=Number(event.target.value);if(Number.isFinite(value)&&value>=16&&value<=4096)state.brushHeight=value;else{event.target.value=state.brushHeight||state.selectedAsset?.height||64;toast("A altura deve ficar entre 16 e 4096 pixels.");}});
+  function updateBrushDimension(axis,value) {
+    const input=axis==="width"?$("brushWidth"):$("brushHeight");
+    const key=axis==="width"?"brushWidth":"brushHeight";
+    const fallback=Number(state.selectedAsset?.[axis])||64;
+    if(!Number.isFinite(value)||value<16||value>4096){input.value=state[key]||fallback;toast("A dimensão deve ficar entre 16 e 4096 pixels.");return;}
+    const step=Math.max(1,Number(state.map?.grid_size)||64);
+    const snapped=Math.max(step,Math.round(value/step)*step);
+    state[key]=snapped;input.value=snapped;
+    if(snapped!==value)toast("Dimensão ajustada para "+snapped+" px para coincidir com a grade de "+step+" px.");
+  }
+  $("brushWidth").addEventListener("change",event=>updateBrushDimension("width",Number(event.target.value)));
+  $("brushHeight").addEventListener("change",event=>updateBrushDimension("height",Number(event.target.value)));
   $("brushSpacing").addEventListener("change",event=>{state.brushSpacing=Number(event.target.value);});
   $("brushSnapToGrid").addEventListener("change",event=>{state.brushSnapToGrid=event.target.checked;});
   $("deleteObject").addEventListener("click",deleteSelectedObject);
