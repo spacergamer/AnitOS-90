@@ -69,6 +69,8 @@
   }
   function renderTracks(){
     const list=$("audioTrackList");list.replaceChildren();
+    const count=$("audioTrackCount");
+    if(count)count.textContent=String(data.tracks.length);
     if(!data.tracks.length){
       const p=document.createElement("p");p.className="interaction-empty";p.textContent="Nenhuma trilha cadastrada.";list.append(p);
     }
