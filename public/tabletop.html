@@ -16,6 +16,7 @@
   <script src="/tabletop.js" defer></script>
   <script src="/tabletop-interactions.js" defer></script>
   <script src="/tabletop-audio.js" defer></script>
+  <script src="/tabletop-tabs.js" defer></script>
 </head>
 <body>
   <main class="tabletop-app">
@@ -88,7 +89,15 @@
 
       <aside class="inspector-panel panel">
         <div class="panel-heading"><strong>PROPRIEDADES</strong></div>
-        <section class="inspector-section">
+        <div class="inspector-tabs" role="tablist" aria-label="Ferramentas da mesa">
+          <button type="button" class="inspector-tab" id="inspectorTabMap" role="tab" aria-selected="true" aria-controls="inspectorPanelMap" tabindex="0" data-inspector-tab="map">MAPA</button>
+          <button type="button" class="inspector-tab" id="inspectorTabTiles" role="tab" aria-selected="false" aria-controls="inspectorPanelTiles" tabindex="-1" data-inspector-tab="tiles">TILES</button>
+          <button type="button" class="inspector-tab" id="inspectorTabCharacters" role="tab" aria-selected="false" aria-controls="inspectorPanelCharacters" tabindex="-1" data-inspector-tab="characters">PERSONAGENS</button>
+          <button type="button" class="inspector-tab" id="inspectorTabCamera" role="tab" aria-selected="false" aria-controls="inspectorPanelCamera" tabindex="-1" data-inspector-tab="camera">CÂMERA</button>
+          <button type="button" class="inspector-tab" id="inspectorTabInteractions" role="tab" aria-selected="false" aria-controls="inspectorPanelInteractions" tabindex="-1" data-inspector-tab="interactions">LOOTS / EVENTOS</button>
+          <button type="button" class="inspector-tab" id="inspectorTabAudio" role="tab" aria-selected="false" aria-controls="inspectorPanelAudio" tabindex="-1" data-inspector-tab="audio">ÁUDIO</button>
+        </div>
+        <section class="inspector-section inspector-tab-panel" id="inspectorPanelMap" role="tabpanel" aria-labelledby="inspectorTabMap" data-inspector-panel="map">
           <strong>MAPA</strong>
           <label for="mapWidth">Largura</label><input id="mapWidth" type="number" min="256" max="16384" step="1" disabled>
           <label for="mapHeight">Altura</label><input id="mapHeight" type="number" min="256" max="16384" step="1" disabled>
@@ -97,7 +106,7 @@
           <label for="backgroundColor">Fundo</label><input id="backgroundColor" type="color" value="#ffffff" disabled>
           <button id="saveMapSettings" type="button" disabled>APLICAR CONFIGURAÇÕES</button>
         </section>
-        <section class="inspector-section">
+        <section class="inspector-section inspector-tab-panel" id="inspectorPanelTiles" role="tabpanel" aria-labelledby="inspectorTabTiles" data-inspector-panel="tiles" hidden>
           <strong>TILE SELECIONADO</strong>
           <div id="selectedTileInfo" class="selected-info">Nenhum objeto selecionado.</div>
           <label for="objectWidth">Largura</label><input id="objectWidth" type="number" min="16" max="4096" disabled>
@@ -106,7 +115,7 @@
           <button id="saveObjectSettings" type="button" disabled>APLICAR TILE</button>
           <button id="deleteObject" type="button" class="danger" disabled>REMOVER DO MAPA</button>
         </section>
-        <section class="inspector-section tabletop-character-tools">
+        <section class="inspector-section inspector-tab-panel tabletop-character-tools" id="inspectorPanelCharacters" role="tabpanel" aria-labelledby="inspectorTabCharacters" data-inspector-panel="characters" hidden>
           <strong>SPRITES E PERSONAGENS</strong>
           <label for="spriteAssetSelect">Imagem da biblioteca</label>
           <select id="spriteAssetSelect"><option value="">Selecione uma imagem</option></select>
@@ -132,7 +141,7 @@
           <button id="saveTokenButton" type="button" disabled>APLICAR PERSONAGEM</button>
           <button id="removeTokenButton" type="button" class="danger" disabled>REMOVER DO MAPA</button>
         </section>
-        <section class="inspector-section tabletop-camera-tools">
+        <section class="inspector-section inspector-tab-panel tabletop-camera-tools" id="inspectorPanelCamera" role="tabpanel" aria-labelledby="inspectorTabCamera" data-inspector-panel="camera" hidden>
           <strong>CÂMERA</strong>
           <label for="cameraModeSelect">Modo da mesa</label>
           <select id="cameraModeSelect" disabled>
@@ -144,7 +153,7 @@
           <button id="saveCameraButton" type="button" disabled>SALVAR CÂMERA</button>
           <p class="hint">No modo individual, cada participante controla sua própria visão. No modo fixo, todos acompanham a posição definida pelo Mestre.</p>
         </section>
-        <section class="inspector-section tabletop-interaction-tools">
+        <section class="inspector-section inspector-tab-panel tabletop-interaction-tools" id="inspectorPanelInteractions" role="tabpanel" aria-labelledby="inspectorTabInteractions" data-inspector-panel="interactions" hidden>
           <strong>LOOTS E EVENTOS</strong>
           <div id="interactionObjectInfo" class="selected-info">Selecione um tile no mapa.</div>
           <label for="containerName">Nome do baú</label><input id="containerName" maxlength="80" value="Baú">
@@ -173,7 +182,7 @@
           <div id="characterInventory" class="interaction-list"><p class="empty-state">Selecione uma ficha para ver o inventário.</p></div>
           <p class="hint">Triggers usam ações declarativas permitidas pelo servidor; nenhum código externo é executado.</p>
         </section>
-        <section class="inspector-section tabletop-audio-tools">
+        <section class="inspector-section inspector-tab-panel tabletop-audio-tools" id="inspectorPanelAudio" role="tabpanel" aria-labelledby="inspectorTabAudio" data-inspector-panel="audio" hidden>
           <strong>BIBLIOTECA DE TRILHAS</strong>
           <div id="audioStatus" class="selected-info" aria-live="polite">Aguardando mapa...</div>
           <button id="enableTableAudio" type="button">HABILITAR ÁUDIO NESTE DISPOSITIVO</button>
