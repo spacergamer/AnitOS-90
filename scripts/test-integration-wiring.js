@@ -30,7 +30,7 @@ assert.match(auth, /u\.username AS assigned_player_handle/);
 assert.doesNotMatch(auth, /u\.display_name AS assigned_player_handle/);
 assert.match(auth, /assignedPlayerHandle = member\.rows\[0\]\.username/);
 assert.match(room, /\.\.\.\(campaignId\?\{campaignId\}:\{\}\)/);
-assert.match(room, /setInterval\(\(\)=>\{if\(room\)refreshCampaignSheet\(\)\},100\)/);
+assert.match(room, /setInterval\(\(\)=>\{if\(room&&\$\("roomTabSheet"\)\.classList\.contains\("active"\)\)refreshCampaignSheet\(\)\},5000\)/);
 assert.match(room, /id="roomTabs"/);
 assert.match(room, /id="roomPaneData"/);
 assert.match(room, /id="roomPaneSheet"/);
