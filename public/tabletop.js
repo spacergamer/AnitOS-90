@@ -482,8 +482,14 @@
     const layerId=map.layers?.find(layer=>layer.category===asset.category)?.id||map.layers?.[0]?.id;
     if(!layerId)throw new Error("Este mapa não possui uma camada disponível.");
     const width=Number(options.width)||Number(asset.width),height=Number(options.height)||Number(asset.height);
+    let x=Number(point.x),y=Number(point.y);
+    if(map.grid_enabled&&Number(map.grid_size)>0&&options.snapToGrid!==false){
+      const step=Number(map.grid_size);
+      x=Math.round((x-width/2)/step)*step+width/2;
+      y=Math.round((y-height/2)/step)*step+height/2;
+    }
     try {
-      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/objects",{method:"POST",body:JSON.stringify({asset_id:asset.id,layer_id:layerId,x:Math.round(point.x),y:Math.round(point.y),width,height,rotation:0})});
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/objects",{method:"POST",body:JSON.stringify({asset_id:asset.id,layer_id:layerId,x:Math.round(x),y:Math.round(y),width,height,rotation:0})});
       const object=Object.assign({},payload.object,{asset_name:asset.name,asset_category:asset.category,asset_shape:asset.shape});
       if(state.map?.id===mapId){
         if(!state.map.objects.some(item=>item.id===object.id))state.map.objects.push(object);
@@ -502,8 +508,9 @@
     let x=Number(point.x),y=Number(point.y);
     if(drag.snap&&Number(drag.map.grid_size)>0){
       const step=Number(drag.map.grid_size);
-      x=(Math.floor(x/step)+.5)*step;
-      y=(Math.floor(y/step)+.5)*step;
+      // Alinha o canto superior esquerdo do tile à grade, não apenas seu centro.
+      x=Math.round((x-drag.width/2)/step)*step+drag.width/2;
+      y=Math.round((y-drag.height/2)/step)*step+drag.height/2;
     }
     x=Math.max(drag.width/2,Math.min(Number(drag.map.width)-drag.width/2,x));
     y=Math.max(drag.height/2,Math.min(Number(drag.map.height)-drag.height/2,y));
@@ -688,7 +695,7 @@
     // para que a repetição nas bordas continue em padrão xadrez.
     for(let y=0;y<2;y++)for(let x=0;x<2;x++){cctx.fillStyle=(x+y)%2?a:b;cctx.fillRect(x*cell,y*cell,cell,cell);}
     const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));
-    await uploadFile(await blobFile(blob,"padrao-xadrez.png"),"ground","square","Padrão Xadrez");
+    await uploadFile(await blobFile(blob,"padrao-xadrez-2x2.png"),"ground","square","Padrão Xadrez 2×2");
   }
   async function createCustomPattern() {
     if(state.readOnly)return;
