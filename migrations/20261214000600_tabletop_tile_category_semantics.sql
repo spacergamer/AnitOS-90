@@ -21,10 +21,17 @@ WHERE m.background_asset_id IS NULL
     WHERE o.map_id = m.id AND a.category = 'background'
   );
 
--- Remove Background placements and their map layer; the asset itself remains in the library.
+-- Remove Background placements and move any legacy text/other objects off the old Background layer.
 DELETE FROM anitos_tabletop_map_objects AS o
 USING anitos_tabletop_assets AS a
 WHERE o.asset_id = a.id AND a.category = 'background';
+
+UPDATE anitos_tabletop_map_objects AS o
+SET layer_id = ground_layer.id
+FROM anitos_tabletop_layers AS old_layer
+JOIN anitos_tabletop_layers AS ground_layer
+  ON ground_layer.map_id = old_layer.map_id AND ground_layer.category = 'ground'
+WHERE o.layer_id = old_layer.id AND old_layer.category = 'background';
 
 DELETE FROM anitos_tabletop_layers WHERE category = 'background';
 
