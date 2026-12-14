@@ -129,7 +129,9 @@
       const payload=await api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/characters");
       if(!state.map||state.map.id!==mapId)return;
       state.sprites=payload.sprites||[];
+      const previousTokenId=state.selectedToken?.id;
       state.tokens=payload.tokens||[];
+      state.selectedToken=state.tokens.find(token=>token.id===previousTokenId)||null;
       state.characters=payload.characters||[];
       state.players=payload.players||[];
       state.camera=payload.camera||null;
@@ -259,7 +261,7 @@
         payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/camera",{method:"PATCH",body:JSON.stringify({mode:"fixed",x:center.x,y:center.y,zoom:state.zoom})});
       }else payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/camera",{method:"PATCH",body:JSON.stringify({mode:"individual"})});
       state.cameraMode=payload.map.camera_mode;renderCharacterTools();
-      if(state.cameraMode==="fixed")applyCamera(payload.map,null);
+      if(state.cameraMode==="fixed")applyCamera(payload.map,null);else scheduleCameraSave();
       toast("Modo de câmera salvo.");
     }catch(error){toast(error.message);$("cameraModeSelect").value=state.cameraMode;}
   }
@@ -270,7 +272,7 @@
 
   function updateControls() {
     const hasMap=Boolean(state.map);
-    ["gridToggle","zoomOut","zoomIn","centerMap","rotateLeft","rotateRight","fullscreenButton","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","saveMapSettings"].forEach(id=>$(id).disabled=!hasMap||(state.readOnly&&["gridToggle","rotateLeft","rotateRight","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","saveMapSettings"].includes(id)));
+    ["gridToggle","zoomOut","zoomIn","centerMap","rotateLeft","rotateRight","fullscreenButton","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","saveMapSettings"].forEach(id=>$(id).disabled=!hasMap||(state.readOnly&&["gridToggle","rotateLeft","rotateRight","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","saveMapSettings"].includes(id))||(!state.canEdit&&state.cameraMode==="fixed"&&["zoomOut","zoomIn","centerMap"].includes(id)));
     $("renameMapButton").disabled=!hasMap||state.readOnly;
     $("deleteMapButton").disabled=!hasMap||state.readOnly;
     $("mapHeading").textContent=hasMap?state.map.name.toUpperCase():"VISUALIZADOR DE MAPAS";
@@ -398,6 +400,7 @@
   }
   function pointerDown(event) {
     if(!state.map)return;
+    if(state.cameraMode==="fixed"&&!state.canEdit&& !hitTestToken(screenToWorld(event.clientX,event.clientY)))return;
     const point=screenToWorld(event.clientX,event.clientY),tokenHit=hitTestToken(point);
     viewport.setPointerCapture(event.pointerId);
     if(tokenHit) {
@@ -421,7 +424,7 @@
     $("cursorPosition").textContent="X: "+Math.round(point.x)+" · Y: "+Math.round(point.y);
     const drag=state.pointer;if(!drag||drag.id!==event.pointerId)return;
     if(drag.mode==="place"&&Math.hypot(event.clientX-drag.startClientX,event.clientY-drag.startClientY)>8){drag.mode="pan";drag.startClientX=drag.startClientX;drag.startClientY=drag.startClientY;drag.originPanX=state.panX;drag.originPanY=state.panY;}
-    if(drag.mode==="pan") {state.panX=drag.originPanX+(event.clientX-drag.startClientX);state.panY=drag.originPanY+(event.clientY-drag.startClientY);draw();}
+    if(drag.mode==="pan"&&(state.cameraMode!=="fixed"||state.canEdit)) {state.panX=drag.originPanX+(event.clientX-drag.startClientX);state.panY=drag.originPanY+(event.clientY-drag.startClientY);draw();}
     if(drag.mode==="move"&&state.selectedObject) {
       state.selectedObject.x=drag.originX+(point.x-drag.startX);state.selectedObject.y=drag.originY+(point.y-drag.startY);drag.moved=true;draw();
     }
@@ -559,12 +562,13 @@
   $("tokenVisibility").addEventListener("change",()=>{$("tokenVisibleUsers").disabled=!state.selectedToken||!state.canEdit||$("tokenVisibility").value!=="selected";});
   $("cameraModeSelect").addEventListener("change",()=>{$("saveCameraButton").disabled=!state.canEdit;});
   $("saveCameraButton").addEventListener("click",saveCameraMode);
-  $("cameraFollowSelect").addEventListener("change",scheduleCameraSave);
+  $("cameraFollowSelect").addEventListener("change",()=>{const token=state.tokens.find(item=>item.id===$("cameraFollowSelect").value);if(token)setCameraCenter(token.x,token.y,state.zoom);scheduleCameraSave();});
   if(socket){
     socket.on("connect",()=>{if(state.map)socket.emit("tabletop:join",{mapId:state.map.id});});
     socket.on("tabletop:character:created",token=>{if(!state.map||token.map_id!==state.map.id)return;if(!state.tokens.some(item=>item.id===token.id)){state.tokens.push(Object.assign({},token,{file_url:"/api/tabletop/assets/"+token.asset_id+"/file"}));ensureImage({id:token.asset_id,file_url:"/api/tabletop/assets/"+token.asset_id+"/file",name:token.sprite_name}).catch(()=>{});renderCharacterTools();draw();}});
-    socket.on("tabletop:character:updated",token=>{if(!state.map||token.map_id!==state.map.id)return;const existing=state.tokens.find(item=>item.id===token.id);if(existing){Object.assign(existing,token);if(state.selectedToken?.id===token.id)state.selectedToken=existing;}else state.tokens.push(token);renderCharacterTools();draw();});
+    socket.on("tabletop:character:updated",token=>{if(!state.map||token.map_id!==state.map.id)return;const existing=state.tokens.find(item=>item.id===token.id);if(existing){Object.assign(existing,token);if(state.selectedToken?.id===token.id)state.selectedToken=existing;}else state.tokens.push(token);if(state.camera?.target_token_id===token.id)setCameraCenter(token.x,token.y,state.zoom);renderCharacterTools();draw();});
     socket.on("tabletop:character:removed",payload=>{if(!state.map||payload.map_id!==state.map.id)return;state.tokens=state.tokens.filter(token=>token.id!==payload.id);if(state.selectedToken?.id===payload.id)state.selectedToken=null;renderCharacterTools();draw();});
+    socket.on("tabletop:character:visibility-check",payload=>{if(state.map&&payload.map_id===state.map.id)loadMapCharacters(state.map.id);});
     socket.on("tabletop:camera:mode",settings=>{if(!state.map)return;state.cameraMode=settings.camera_mode;state.map.camera_mode=settings.camera_mode;state.map.fixed_camera_x=settings.fixed_camera_x;state.map.fixed_camera_y=settings.fixed_camera_y;state.map.fixed_camera_zoom=settings.fixed_camera_zoom;if(state.cameraMode==="fixed")applyCamera(settings,null);renderCharacterTools();});
   }
 
@@ -573,7 +577,7 @@
   viewport.addEventListener("pointermove",pointerMove);
   viewport.addEventListener("pointerup",pointerUp);
   viewport.addEventListener("pointercancel",()=>{state.pointer=null;});
-  viewport.addEventListener("wheel",event=>{if(!state.map)return;event.preventDefault();zoomAt(event.deltaY<0?1.12:1/1.12,event.clientX,event.clientY);},{passive:false});
+  viewport.addEventListener("wheel",event=>{if(!state.map||(state.cameraMode==="fixed"&&!state.canEdit))return;event.preventDefault();zoomAt(event.deltaY<0?1.12:1/1.12,event.clientX,event.clientY);},{passive:false});
   window.addEventListener("resize",resizeCanvas);
   document.addEventListener("fullscreenchange",()=>setTimeout(resizeCanvas,40));
   resizeCanvas();load();
