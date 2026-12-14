@@ -6,6 +6,7 @@ const {promisify} = require("node:util");
 const {createSecurityAuditor} = require("./security-audit");
 const {protectApiRequest} = require("./http-security");
 const {registerTabletopRoutes} = require("./tabletop-routes");
+const {registerTabletopInteractionRoutes} = require("./tabletop-interaction-routes");
 
 const scrypt = promisify(crypto.scrypt);
 const COOKIE = "anitos_session";
@@ -3892,6 +3893,7 @@ function registerAuthRoutes(app, express, db) {
   });
 
   registerTabletopRoutes(app, express, db, requireAuth);
+  registerTabletopInteractionRoutes(app, express, db, requireAuth);
 
   app.use("/api", (error, _req, res, next) => {
     if (error?.type === "entity.too.large") return sendError(res, 413, "O corpo da requisição excede o limite permitido para esta rota.");
