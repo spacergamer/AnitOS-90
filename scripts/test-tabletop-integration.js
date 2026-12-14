@@ -21,7 +21,7 @@ assert.match(tabletop,/tabletop-embedded/);
 assert.match(tabletopCss,/\.tabletop-embedded \.app-titlebar/);
 assert.match(server,/app\.get\("\/tabletop\.html",async\(q,r\)=>/);
 assert.match(server,/anitos_campaign_members m ON m\.campaign_id=c\.id AND m\.user_id=\$1/);
-assert.match(tabletopRoutes,/function campaignAccess\(campaignId, userId\)/);
+assert.match(tabletopRoutes,/const campaignAccess = async \(campaignId, userId\) =>/);
 assert.match(tabletopRoutes,/access\.owner_id === req\.user\.id/);
 assert.match(tabletopRoutes,/token\.assigned_player_id===req\.user\.id/);
 assert.match(auth,/ON CONFLICT \(campaign_id,source_chapter_id,source_key\)/);
