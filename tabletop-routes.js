@@ -212,7 +212,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         const ids = maps.map(map => map.id);
         const [layersResult, objectsResult] = await Promise.all([
           db.query("SELECT * FROM anitos_tabletop_layers WHERE map_id=ANY($1::text[]) ORDER BY sort_order", [ids]),
-          db.query("SELECT o.*,a.name AS asset_name,a.category AS asset_category,a.shape AS asset_shape,a.width AS asset_width,a.height AS asset_height FROM anitos_tabletop_map_objects o LEFT JOIN anitos_tabletop_assets a ON a.id=o.asset_id WHERE o.map_id=ANY($1::text[]) ORDER BY o.z_index,o.created_at", [ids])
+          db.query("SELECT o.*,a.name AS asset_name,a.category AS asset_category,a.shape AS asset_shape,a.width AS asset_width,a.height AS asset_height,e.event_type,e.config AS event_config FROM anitos_tabletop_map_objects o LEFT JOIN anitos_tabletop_assets a ON a.id=o.asset_id LEFT JOIN anitos_tabletop_events e ON e.object_id=o.id WHERE o.map_id=ANY($1::text[]) ORDER BY o.z_index,o.created_at", [ids])
         ]);
         const layers = layersResult.rows;
         const objects = objectsResult.rows;
@@ -583,7 +583,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     if (steps > 600) return "Movimento muito longo. Divida o deslocamento em etapas menores.";
     const [obstaclesResult,tokensResult] = await Promise.all([
       db.query(
-        "SELECT o.x,o.y,o.width,o.height,o.rotation,a.category FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_assets a ON a.id=o.asset_id LEFT JOIN anitos_tabletop_events e ON e.object_id=o.id WHERE o.map_id=$1 AND a.category IN ('wall','door','window') AND NOT (e.event_type IN ('door','window') AND COALESCE((e.config->>'open')::boolean,false))",
+        "SELECT o.x,o.y,o.width,o.height,o.rotation,a.category FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_assets a ON a.id=o.asset_id LEFT JOIN anitos_tabletop_events e ON e.object_id=o.id WHERE o.map_id=$1 AND a.category IN ('wall','door','window') AND NOT (e.event_type='door' AND COALESCE((e.config->>'open')::boolean,false))",
         [map.id]
       ),
       db.query(
@@ -601,7 +601,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       };
       const bounds=rotatedBounds(candidate);
       if (bounds.left<0 || bounds.top<0 || bounds.right>Number(map.width) || bounds.bottom>Number(map.height)) return "O personagem não pode sair dos limites do mapa.";
-      if (token.collision_enabled && obstacles.some(obstacle=>boxesOverlap(candidate,obstacle))) return "Movimento bloqueado por uma parede, porta ou janela.";
+      if (obstacles.some(obstacle=>boxesOverlap(candidate,obstacle))) return "Movimento bloqueado por uma parede, porta ou janela.";
       if (token.collision_enabled && blockers.some(other=>boxesOverlap(candidate,other))) return "Movimento bloqueado por outro personagem.";
     }
     return null;
