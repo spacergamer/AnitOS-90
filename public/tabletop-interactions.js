@@ -70,9 +70,6 @@
         }
       }
     }
-    const groundList=$("groundItemList");groundList.replaceChildren();
-    if(!data.groundItems.length)setEmpty(groundList,"Nenhum item no chão deste mapa.");
-    for(const ground of data.groundItems)addRow(groundList,ground.name,"Quantidade: "+ground.quantity+" · "+ground.item_type,"Recolher",()=>takeGroundItem(ground,1));
     renderInventory();
     const event=data.events.find(x=>x.object_id===object?.id);
     const container=data.containers.find(x=>x.object_id===object?.id);
