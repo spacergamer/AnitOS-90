@@ -127,14 +127,15 @@
           <label for="mapHeight">Altura</label><input id="mapHeight" type="number" min="256" max="16384" step="1" disabled>
           <label for="gridSize">Tamanho da grade</label><select id="gridSize" disabled><option value="16">16 px</option><option value="32">32 px</option><option value="64">64 px</option><option value="128">128 px</option><option value="256">256 px</option><option value="512">512 px</option></select>
           <label for="gridColor">Cor da grade</label><input id="gridColor" type="color" value="#9aa0a6" disabled>
-          <label for="backgroundColor">Fundo</label><input id="backgroundColor" type="color" value="#ffffff" disabled>
+          <label for="backgroundColor">Cor do piso</label><input id="backgroundColor" type="color" value="#ffffff" disabled>
+          <label for="backgroundAssetSelect">Textura do Void (Background)</label><select id="backgroundAssetSelect" disabled><option value="">Sem textura de Void</option></select>
           <button id="saveMapSettings" type="button" disabled>APLICAR CONFIGURAÇÕES</button>
         </section>
         <section class="inspector-section inspector-tab-panel" id="inspectorPanelTiles" role="tabpanel" aria-labelledby="inspectorTabTiles" data-inspector-panel="tiles" hidden>
           <strong>TILE SELECIONADO</strong>
           <div id="selectedTileInfo" class="selected-info">Nenhum objeto selecionado.</div>
           <div id="objectFields" hidden>
-          <label for="objectWidth">Largura</label><input id="objectWidth" type="number" min="16" max="4096" disabled>
+          <label for="objectWidth">Largura</label><input id="objectWidth" type="number" min="8" max="4096" disabled>
           <label for="objectHeight">Altura</label><input id="objectHeight" type="number" min="16" max="4096" disabled>
           <label for="objectRotation">Rotação</label><input id="objectRotation" type="number" min="0" max="359" disabled>
           <button id="saveObjectSettings" type="button" disabled>APLICAR TILE</button>
@@ -147,7 +148,7 @@
             <p class="hint">Selecione uma imagem e ative o pincel para pintar. Use a borracha para apagar tiles existentes clicando ou arrastando sobre eles. Também é possível selecionar um tile e excluí-lo pelo botão acima.</p>
             <div class="tile-tool-actions"><button id="tileBrushToggle" type="button" aria-pressed="false" disabled>PINCEL: OFF</button><button id="tileEraserToggle" type="button" aria-pressed="false" disabled>BORRACHA: OFF</button></div>
             <div class="brush-size-fields">
-              <div><label for="brushWidth">Largura (px)</label><input id="brushWidth" type="number" min="16" max="4096" step="1" disabled></div>
+              <div><label for="brushWidth">Largura (px)</label><input id="brushWidth" type="number" min="8" max="4096" step="1" disabled></div>
               <div><label for="brushHeight">Altura (px)</label><input id="brushHeight" type="number" min="16" max="4096" step="1" disabled></div>
             </div>
             <label for="brushSpacing">Espaçamento</label>
@@ -216,7 +217,7 @@
           <button id="addLootToContainer" type="button" disabled>Adicionar ao baú selecionado</button>
           <label for="eventType">Evento do tile</label>
           <select id="eventType"><option value="door">Porta</option><option value="window">Janela</option><option value="teleport">Teletransporte</option><option value="trigger">Trigger</option></select>
-          <label class="inline-check"><input id="eventLocked" type="checkbox"> Trancado (porta/janela)</label>
+          <label class="inline-check"><input id="eventLocked" type="checkbox"> Trancado (porta)</label>
           <label for="eventDestination">Mapa de destino</label><select id="eventDestination"><option value="">Selecione o destino</option></select>
           <div id="eventDestinationPicker" class="event-destination-picker"><button id="eventPickDestination" type="button">ESCOLHER PONTO NO MAPA</button><output id="eventDestinationPoint" aria-live="polite">Nenhum ponto selecionado.</output></div>
           <div id="windowPreviewSettings" class="window-preview-settings" hidden>
