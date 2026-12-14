@@ -522,7 +522,7 @@
     const spacing=Math.max(16,Math.min(drag.width,drag.height)*(drag.spacing/100));
     if(distance>=spacing){
       const steps=Math.floor(distance/spacing),ux=dx/distance,uy=dy/distance;
-      for(let i=1;i<=steps&&drag.scheduled<250;i++){
+      for(let i=1;i<=steps&&drag.placements.length<250;i++){
         const offset=spacing*i;
         enqueueBrushPoint(drag,{x:drag.lastRawPoint.x+ux*offset,y:drag.lastRawPoint.y+uy*offset});
       }
