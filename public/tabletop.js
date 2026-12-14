@@ -40,6 +40,7 @@
     }
     try {
       const payload=await api(campaignUrl());
+      joinCampaignRoom();
       state.maps=payload.maps||[];
       state.assets=payload.assets||[];
       state.canEdit=Boolean(payload.canEdit);
@@ -145,6 +146,45 @@
       if(socket&&socket.connected)socket.emit("tabletop:join",{mapId},response=>{if(!response?.success)toast(response?.error||"Não foi possível sincronizar a mesa.");});
       draw();
     } catch(error) {toast(error.message);}
+  }
+
+  function joinCampaignRoom() {
+    if(socket&&socket.connected&&campaignId)socket.emit("tabletop:campaign:join",{campaignId},response=>{
+      if(!response?.success)toast(response?.error||"Não foi possível sincronizar a campanha.");
+    });
+  }
+
+  let campaignRefreshPromise=null;
+  async function refreshCampaignData(refreshCharacters=false) {
+    if(campaignRefreshPromise)return campaignRefreshPromise;
+    campaignRefreshPromise=(async()=>{
+      const currentMapId=state.map?.id||null;
+      const selectedObjectId=state.selectedObject?.id||null;
+      const selectedAssetId=state.selectedAsset?.id||null;
+      const payload=await api(campaignUrl());
+      state.maps=payload.maps||[];
+      state.assets=payload.assets||[];
+      state.canEdit=Boolean(payload.canEdit);
+      state.campaignTitle=payload.campaignTitle||"";
+      $("campaignTitle").textContent=state.campaignTitle||("CAMPANHA "+campaignId);
+      setEditingEnabled(state.canEdit);
+      const nextMap=state.maps.find(map=>map.id===currentMapId)||null;
+      if(!nextMap){
+        if(state.maps.length){selectMap(state.maps[0].id);return;}
+        if(state.map){selectMap("");return;}
+        state.selectedAsset=null;
+        renderMapSelect();renderLibrary();renderInspector();updateControls();draw();
+        return;
+      }
+      state.map=nextMap;
+      state.selectedObject=(nextMap.objects||[]).find(object=>object.id===selectedObjectId)||null;
+      state.selectedAsset=state.assets.find(asset=>asset.id===selectedAssetId)||null;
+      renderMapSelect();renderLibrary();renderInspector();updateControls();draw();
+      if(refreshCharacters)await loadMapCharacters(nextMap.id);
+    })();
+    try{return await campaignRefreshPromise;}
+    catch(error){toast(error.message);}
+    finally{campaignRefreshPromise=null;}
   }
   function renderCharacterTools() {
     const spriteSelect=$("spriteAssetSelect"),oldAsset=spriteSelect.value;
@@ -569,7 +609,16 @@
   $("saveCameraButton").addEventListener("click",saveCameraMode);
   $("cameraFollowSelect").addEventListener("change",()=>{const token=state.tokens.find(item=>item.id===$("cameraFollowSelect").value);if(token)setCameraCenter(token.x,token.y,state.zoom);scheduleCameraSave();});
   if(socket){
-    socket.on("connect",()=>{if(state.map)socket.emit("tabletop:join",{mapId:state.map.id});});
+    socket.on("connect",()=>{
+      joinCampaignRoom();
+      if(state.map)refreshCampaignData(true).then(()=>window.dispatchEvent(new Event("anitope:tabletop:sync")));
+    });
+    socket.on("tabletop:campaign:changed",payload=>{
+      if(payload?.campaign_id===campaignId)refreshCampaignData(false);
+    });
+    socket.on("tabletop:map:changed",payload=>{
+      if(payload?.map_id===state.map?.id)refreshCampaignData(false);
+    });
     socket.on("tabletop:character:created",token=>{if(!state.map||token.map_id!==state.map.id)return;if(!state.tokens.some(item=>item.id===token.id)){state.tokens.push(Object.assign({},token,{can_control:state.canEdit||token.assigned_player_id===state.userId,file_url:"/api/tabletop/assets/"+token.asset_id+"/file"}));ensureImage({id:token.asset_id,file_url:"/api/tabletop/assets/"+token.asset_id+"/file",name:token.sprite_name}).catch(()=>{});renderCharacterTools();draw();}});
     socket.on("tabletop:character:updated",token=>{if(!state.map||token.map_id!==state.map.id)return;const existing=state.tokens.find(item=>item.id===token.id);if(existing){Object.assign(existing,token,{can_control:state.canEdit||token.assigned_player_id===state.userId});if(state.selectedToken?.id===token.id)state.selectedToken=existing;}else state.tokens.push(Object.assign({},token,{can_control:state.canEdit||token.assigned_player_id===state.userId}));if(state.camera?.target_token_id===token.id)setCameraCenter(token.x,token.y,state.zoom);renderCharacterTools();draw();});
     socket.on("tabletop:character:removed",payload=>{if(!state.map||payload.map_id!==state.map.id)return;state.tokens=state.tokens.filter(token=>token.id!==payload.id);if(state.selectedToken?.id===payload.id)state.selectedToken=null;renderCharacterTools();draw();});
