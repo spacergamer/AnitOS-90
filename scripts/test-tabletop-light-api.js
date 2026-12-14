@@ -4,6 +4,7 @@ const {registerTabletopRoutes}=require("../tabletop-routes");
 
 async function main(){
   const inserted=[];
+  let forcedLightCount=null;
   const map={id:"map-1",campaign_id:"campaign-1",owner_id:"owner-1",width:2400,height:1600,grid_size:64};
   const db={
     async query(sql,params=[]){
@@ -11,6 +12,7 @@ async function main(){
       if(query.startsWith("SELECT m.*,c.owner_id FROM anitos_tabletop_maps"))return {rows:[map]};
       if(query.startsWith("SELECT c.owner_id,c.title,EXISTS"))return {rows:[{owner_id:"owner-1",title:"Mesa teste",is_member:params[1]==="member-1"}]};
       if(query.startsWith("SELECT id,category FROM anitos_tabletop_layers"))return {rows:[{id:params[0],category:params[0]==="ground-layer"?"ground":"wall"}]};
+      if(query.startsWith("SELECT COUNT(*)::int AS count FROM anitos_tabletop_map_objects"))return {rows:[{count:forcedLightCount===null?inserted.filter(row=>row.metadata.type==="light").length:forcedLightCount}]};
       if(query.startsWith("INSERT INTO anitos_tabletop_map_objects")){
         const row={id:params[0],map_id:params[1],layer_id:params[2],asset_id:params[3],x:params[4],y:params[5],width:params[6],height:params[7],rotation:params[8],created_by:params[9],metadata:JSON.parse(params[10])};
         inserted.push(row);return {rows:[row]};
@@ -42,6 +44,8 @@ async function main(){
     assert.equal(result.object.asset_id,null,"a light is a native object, not a library image");
     assert.equal(result.object.metadata.type,"light","light metadata is persisted");
     assert.equal(inserted.length,1,"only the valid light is inserted");
+    forcedLightCount=16;
+    assert.equal((await create("owner-1",light)).status,409,"a map cannot exceed sixteen light sources");
     console.log("Tabletop light API tests passed.");
   }finally{
     await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
