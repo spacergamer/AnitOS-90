@@ -36,6 +36,7 @@ async function main(){
       if(q.startsWith("SELECT id,title,mime_type,file_size,duration_seconds,created_at FROM anitos_tabletop_audio_tracks"))return {rows:tracks};
       if(q.startsWith("SELECT p.*,t.title AS track_title"))return {rows:[]};
       if(q.startsWith("SELECT id,duration_seconds FROM anitos_tabletop_audio_tracks"))return {rows:params[0]==="track-1"?[{id:"track-1",duration_seconds:"180"}]:[]};
+      if(q.startsWith("SELECT title,duration_seconds FROM anitos_tabletop_audio_tracks"))return {rows:[{title:"Ambientação",duration_seconds:"180"}]};
       if(q.startsWith("INSERT INTO anitos_tabletop_audio_playback"))return {rows:[savedPlayback]};
       throw new Error("Unexpected query: "+q);
     }
