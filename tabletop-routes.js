@@ -87,7 +87,12 @@ async function ensureStorageBucket(config) {
   });
   if (created.ok) return;
   const existing = await fetch(config.url + "/storage/v1/bucket/" + encodeURIComponent(BUCKET), {headers});
-  if (existing.ok) return;
+  if (existing.ok) {
+    const bucket = await existing.json().catch(()=>({}));
+    if (bucket.public !== false) throw Object.assign(new Error("O bucket do Tabletop precisa permanecer privado."),{status:409});
+    if (Number(bucket.file_size_limit)>0 && Number(bucket.file_size_limit)<MAX_ASSET_BYTES) throw Object.assign(new Error("O limite de tamanho do bucket é menor que o limite de importação do Tabletop."),{status:409});
+    return;
+  }
   const detail = await created.text().catch(()=>"");
   throw Object.assign(new Error("Não foi possível preparar o bucket privado do Tabletop. " + detail.slice(0,160)),{status:502});
 }
