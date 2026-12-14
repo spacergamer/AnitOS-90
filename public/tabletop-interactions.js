@@ -3,7 +3,7 @@
   const bridge=window.ANITOPE_TABLETOP;
   if(!bridge)return;
   const $=id=>document.getElementById(id);
-  const data={containers:[],groundItems:[],events:[],[],items:[],characters:[],inventory:[],currentContainer:null,teleportPoint:null,teleportObjectId:null,teleportPointDirty:false,pendingTeleportPick:null};
+  const data={containers:[],groundItems:[],events:[],items:[],characters:[],inventory:[],currentContainer:null,teleportPoint:null,teleportObjectId:null,teleportPointDirty:false,pendingTeleportPick:null};
   const state=()=>bridge.getState();
   const esc=value=>String(value??"");
   function setEmpty(el,message){el.replaceChildren();const p=document.createElement("p");p.className="interaction-empty";p.textContent=message;el.append(p);}
