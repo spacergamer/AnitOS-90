@@ -67,12 +67,40 @@
     const select=$("mapSelect"); select.replaceChildren();
     if(!state.maps.length) {
       const option=document.createElement("option"); option.value=""; option.textContent="Nenhum mapa"; select.append(option);
+      renderMapList();
       return;
     }
     state.maps.forEach(map=>{
       const option=document.createElement("option"); option.value=map.id; option.textContent=map.name; select.append(option);
     });
     if(state.map) select.value=state.map.id;
+    renderMapList();
+  }
+  function renderMapList() {
+    const list=$("mapList");
+    if(!list)return;
+    list.replaceChildren();
+    $("mapCount").textContent=String(state.maps.length);
+    if(!state.maps.length) {
+      const empty=document.createElement("p");
+      empty.className="empty-state";
+      empty.textContent=state.canEdit?"Nenhum mapa cadastrado. Use + NOVO para criar.":"Esta campanha ainda não possui mapas.";
+      list.append(empty);
+      return;
+    }
+    for(const map of state.maps) {
+      const item=document.createElement("button");
+      item.type="button";
+      item.className="map-list-item"+(state.map?.id===map.id?" selected":"");
+      item.setAttribute("aria-current",state.map?.id===map.id?"page":"false");
+      const name=document.createElement("strong");
+      name.textContent=map.name;
+      const dimensions=document.createElement("small");
+      dimensions.textContent=Number(map.width)+" × "+Number(map.height);
+      item.append(name,dimensions);
+      item.addEventListener("click",()=>selectMap(map.id));
+      list.append(item);
+    }
   }
   function renderLibrary() {
     const list=$("tileLibrary"); list.replaceChildren();
