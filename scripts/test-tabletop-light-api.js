@@ -7,7 +7,7 @@ async function main(){
   const map={id:"map-1",campaign_id:"campaign-1",owner_id:"owner-1",width:2400,height:1600,grid_size:64};
   const db={
     async query(sql,params=[]){
-      const query=String(sql).replace(/\\s+/g," ").trim();
+      const query=String(sql).replace(/\s+/g," ").trim();
       if(query.startsWith("SELECT m.*,c.owner_id FROM anitos_tabletop_maps"))return {rows:[map]};
       if(query.startsWith("SELECT c.owner_id,c.title,EXISTS"))return {rows:[{owner_id:"owner-1",title:"Mesa teste",is_member:params[1]==="member-1"}]};
       if(query.startsWith("SELECT id,category FROM anitos_tabletop_layers"))return {rows:[{id:params[0],category:params[0]==="ground-layer"?"ground":"wall"}]};
