@@ -104,14 +104,19 @@
     }
   }
   function ensureImage(asset) {
-    if(state.images.has(asset.id)) return state.images.get(asset.id);
+    const cached=state.images.get(asset.id);
+    if(cached) return cached instanceof Promise ? cached : Promise.resolve(cached);
     const promise=new Promise((resolve,reject)=>{
       const image=new Image();
       image.onload=()=>{state.images.set(asset.id,image);resolve(image);};
-      image.onerror=()=>reject(new Error("Não foi possível carregar "+asset.name));
+      image.onerror=()=>{
+        if(state.images.get(asset.id)===promise)state.images.delete(asset.id);
+        reject(new Error("Não foi possível carregar "+asset.name));
+      };
       image.src=asset.file_url;
     });
-    state.images.set(asset.id,promise); return promise;
+    state.images.set(asset.id,promise);
+    return promise;
   }
   function selectMap(id) {
     const previousMapId=state.map?.id;
