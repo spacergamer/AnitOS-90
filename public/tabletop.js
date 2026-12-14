@@ -580,6 +580,15 @@
       gradient.addColorStop(0,"rgba(0,0,0,"+intensity+")");gradient.addColorStop(.72,"rgba(0,0,0,"+(intensity*.45)+")");gradient.addColorStop(1,"rgba(0,0,0,0)");
       lightCtx.fillStyle=gradient;lightCtx.beginPath();lightCtx.arc(Number(light.x),Number(light.y),radius,0,Math.PI*2);lightCtx.fill();
     }
+    lightCtx.globalCompositeOperation="lighter";
+    for(const light of lights){
+      const hex=String(light.metadata?.color||"#fff2c2").replace("#","");
+      const rgb=[parseInt(hex.slice(0,2),16),parseInt(hex.slice(2,4),16),parseInt(hex.slice(4,6),16)];
+      const radius=Math.max(16,Math.min(8192,Number(light.metadata?.radius)||320)),intensity=Math.max(0,Math.min(1,Number(light.metadata?.intensity)||.85));
+      const glow=lightCtx.createRadialGradient(Number(light.x),Number(light.y),0,Number(light.x),Number(light.y),radius);
+      glow.addColorStop(0,"rgba("+rgb.join(",")+","+(intensity*.16)+")");glow.addColorStop(1,"rgba("+rgb.join(",")+",0)");
+      lightCtx.fillStyle=glow;lightCtx.beginPath();lightCtx.arc(Number(light.x),Number(light.y),radius,0,Math.PI*2);lightCtx.fill();
+    }
     ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.drawImage(lightingCanvas,0,0,w,h);ctx.restore();
   }
   function draw() {
