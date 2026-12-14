@@ -1,0 +1,383 @@
+(() => {
+  "use strict";
+  const params = new URLSearchParams(location.search);
+  const campaignId = params.get("campaign") || "";
+  const $ = id => document.getElementById(id);
+  const state = {maps:[],assets:[],campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true};
+  const canvas = $("mapCanvas"), ctx = canvas.getContext("2d");
+  const viewport = $("canvasViewport");
+  const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
+  const shapeNames = {square:"Quadrado",rectangle:"Retângulo",circle:"Círculo",triangle:"Triângulo",pentagon:"Pentágono",hexagon:"Hexágono",heptagon:"Heptágono",octagon:"Octógono"};
+  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","importTileButton","createChessPattern","createCustomPattern","tileFileInput"];
+  const setStatus = message => { $("mapStatus").textContent = message; };
+  function toast(message) {
+    const el=$("toast"); el.textContent=message; el.classList.add("visible");
+    clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.classList.remove("visible"),3200);
+  }
+  async function api(url,options={}) {
+    const response=await fetch(url,Object.assign({credentials:"same-origin",headers:{"Content-Type":"application/json"}},options));
+    const payload=await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(payload.error||"A operação não foi concluída.");
+    return payload;
+  }
+  function campaignUrl(suffix) { return "/api/campaigns/"+encodeURIComponent(campaignId)+"/tabletop"+(suffix||""); }
+  function currentMapUrl(suffix) { return "/api/tabletop/maps/"+encodeURIComponent(state.map.id)+(suffix||""); }
+  function setEditingEnabled(enabled) {
+    state.readOnly=!enabled;
+    for(const id of editableControls) if($(id)) $(id).disabled=!enabled;
+    $("newMapButton").disabled=!enabled;
+    $("importTileButton").disabled=!enabled;
+    if(!enabled) setStatus("MODO DE VISUALIZAÇÃO · somente o Mestre proprietário pode editar.");
+  }
+  async function load() {
+    if(!campaignId) {
+      $("campaignTitle").textContent="CAMPANHA NÃO INFORMADA";
+      setStatus("Abra o Tabletop a partir de uma campanha.");
+      $("canvasEmpty").querySelector("span").textContent="Acesse uma campanha para carregar seus mapas.";
+      $("emptyCreateMap").hidden=true;
+      return;
+    }
+    try {
+      const payload=await api(campaignUrl());
+      state.maps=payload.maps||[];
+      state.assets=payload.assets||[];
+      state.canEdit=Boolean(payload.canEdit);
+      $("campaignTitle").textContent=payload.campaignTitle||("CAMPANHA "+campaignId);
+      setEditingEnabled(state.canEdit);
+      renderMapSelect();
+      renderLibrary();
+      if(state.maps.length) selectMap(state.maps[0].id);
+      else {
+        state.map=null;
+        $("canvasEmpty").hidden=false;
+        $("emptyCreateMap").hidden=!state.canEdit;
+        updateControls();
+        draw();
+        setStatus(state.canEdit?"Nenhum mapa cadastrado. Crie o primeiro mapa.":"Esta campanha ainda não possui mapas.");
+      }
+    } catch(error) {
+      setStatus(error.message);
+      $("campaignTitle").textContent="FALHA AO CARREGAR CAMPANHA";
+      if(/login|sessão/i.test(error.message)) location.replace("/login.html");
+    }
+  }
+  function renderMapSelect() {
+    const select=$("mapSelect"); select.replaceChildren();
+    if(!state.maps.length) {
+      const option=document.createElement("option"); option.value=""; option.textContent="Nenhum mapa"; select.append(option);
+      return;
+    }
+    state.maps.forEach(map=>{
+      const option=document.createElement("option"); option.value=map.id; option.textContent=map.name; select.append(option);
+    });
+    if(state.map) select.value=state.map.id;
+  }
+  function renderLibrary() {
+    const list=$("tileLibrary"); list.replaceChildren();
+    const filter=$("categoryFilter").value;
+    const assets=state.assets.filter(asset=>filter==="all"||asset.category===filter);
+    $("assetCount").textContent=String(state.assets.length);
+    const options=[["customTileA","Imagem A"],["customTileB","Imagem B"]];
+    for(const [id,label] of options) {
+      const select=$(id),old=select.value; select.replaceChildren();
+      const first=document.createElement("option"); first.value=""; first.textContent=label; select.append(first);
+      state.assets.forEach(asset=>{const option=document.createElement("option");option.value=asset.id;option.textContent=asset.name;select.append(option)});
+      if(state.assets.some(asset=>asset.id===old))select.value=old;
+    }
+    if(!assets.length) {
+      const empty=document.createElement("p"); empty.className="empty-state"; empty.textContent=state.assets.length?"Nenhum tile nesta categoria.":"Importe uma imagem para iniciar sua biblioteca.";
+      list.append(empty); return;
+    }
+    for(const asset of state.assets) ensureImage(asset).then(draw).catch(()=>{});
+    for(const asset of assets) {
+      const card=document.createElement("button"); card.type="button"; card.className="tile-card"+(state.selectedAsset?.id===asset.id?" selected":"");
+      const img=document.createElement("img"); img.src=asset.file_url; img.alt=""; img.loading="lazy";
+      const title=document.createElement("strong"); title.textContent=asset.name;
+      const meta=document.createElement("small"); meta.textContent=categories[asset.category]+" · "+asset.width+"×"+asset.height;
+      card.append(img,title,meta);
+      card.addEventListener("click",()=>{state.selectedAsset=asset;state.selectedObject=null;renderLibrary();renderInspector();setStatus("Tile selecionado: "+asset.name+". Clique no mapa para posicionar.");});
+      list.append(card);
+      ensureImage(asset).then(draw).catch(()=>{});
+    }
+  }
+  function ensureImage(asset) {
+    if(state.images.has(asset.id)) return state.images.get(asset.id);
+    const promise=new Promise((resolve,reject)=>{
+      const image=new Image();
+      image.onload=()=>{state.images.set(asset.id,image);resolve(image);};
+      image.onerror=()=>reject(new Error("Não foi possível carregar "+asset.name));
+      image.src=asset.file_url;
+    });
+    state.images.set(asset.id,promise); return promise;
+  }
+  function selectMap(id) {
+    state.map=state.maps.find(map=>map.id===id)||null;
+    state.selectedObject=null;state.selectedAsset=null;state.zoom=1;state.panX=0;state.panY=0;
+    $("canvasEmpty").hidden=Boolean(state.map);
+    $("emptyCreateMap").hidden=!state.canEdit;
+    renderMapSelect();renderLibrary();renderInspector();updateControls();fitMap();draw();
+    if(state.map) setStatus(state.readOnly?"Mapa carregado em modo de visualização.":"Mapa carregado. Selecione um tile para posicioná-lo.");
+  }
+  function updateControls() {
+    const hasMap=Boolean(state.map);
+    ["gridToggle","zoomOut","zoomIn","centerMap","rotateLeft","rotateRight","fullscreenButton","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","saveMapSettings"].forEach(id=>$(id).disabled=!hasMap||(state.readOnly&&["gridToggle","rotateLeft","rotateRight","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","saveMapSettings"].includes(id)));
+    $("renameMapButton").disabled=!hasMap||state.readOnly;
+    $("deleteMapButton").disabled=!hasMap||state.readOnly;
+    $("mapHeading").textContent=hasMap?state.map.name.toUpperCase():"VISUALIZADOR DE MAPAS";
+    $("mapDimensions").textContent=hasMap?state.map.width+" × "+state.map.height+" px":"—";
+    $("gridToggle").textContent=hasMap&&state.map.grid_enabled?"GRADE: ON":"GRADE: OFF";
+    $("gridToggle").setAttribute("aria-pressed",String(Boolean(hasMap&&state.map.grid_enabled)));
+    $("zoomValue").textContent=Math.round(state.zoom*100)+"%";
+  }
+  function renderInspector() {
+    const map=state.map;
+    for(const [id,key] of [["mapWidth","width"],["mapHeight","height"],["gridSize","grid_size"],["gridColor","grid_color"],["backgroundColor","background_color"]]) $(id).value=map?map[key]:"";
+    const object=state.selectedObject;
+    const enabled=Boolean(object)&&!state.readOnly;
+    ["objectWidth","objectHeight","objectRotation","saveObjectSettings","deleteObject"].forEach(id=>$(id).disabled=!enabled);
+    if(object) {
+      $("selectedTileInfo").textContent=(object.asset_name||"Tile")+" · "+(object.asset_category?categories[object.asset_category]:"Objeto");
+      $("objectWidth").value=object.width;$("objectHeight").value=object.height;$("objectRotation").value=object.rotation;
+    } else {
+      $("selectedTileInfo").textContent=state.selectedAsset?"Biblioteca: "+state.selectedAsset.name:"Nenhum objeto selecionado.";
+      $("objectWidth").value="";$("objectHeight").value="";$("objectRotation").value="";
+    }
+  }
+  function fitMap() {
+    if(!state.map)return;
+    const rect=viewport.getBoundingClientRect();
+    if(!rect.width||!rect.height)return;
+    const quarterTurn=Math.abs(Number(state.map.rotation)||0)%180===90;
+    const viewWidth=quarterTurn?state.map.height:state.map.width,viewHeight=quarterTurn?state.map.width:state.map.height;
+    state.zoom=Math.min(rect.width/viewWidth,rect.height/viewHeight)*.88;
+    state.zoom=Math.max(.05,Math.min(4,state.zoom));state.panX=0;state.panY=0;updateControls();draw();
+  }
+  function resizeCanvas() {
+    const rect=viewport.getBoundingClientRect(),dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
+    canvas.width=Math.max(1,Math.round(rect.width*dpr));canvas.height=Math.max(1,Math.round(rect.height*dpr));
+    draw();
+  }
+  function polygonPath(context,shape,w,h) {
+    if(shape==="circle"){context.ellipse(0,0,w/2,h/2,0,0,Math.PI*2);return;}
+    if(shape==="square"||shape==="rectangle"){context.rect(-w/2,-h/2,w,h);return;}
+    const count={triangle:3,pentagon:5,hexagon:6,heptagon:7,octagon:8}[shape]||4;
+    for(let i=0;i<count;i++){
+      const angle=-Math.PI/2+i*Math.PI*2/count;
+      const x=Math.cos(angle)*w*.5,y=Math.sin(angle)*h*.5;
+      if(i===0)context.moveTo(x,y);else context.lineTo(x,y);
+    }
+    context.closePath();
+  }
+  function draw() {
+    const rect=viewport.getBoundingClientRect(),dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
+    if(canvas.width!==Math.round(rect.width*dpr)||canvas.height!==Math.round(rect.height*dpr)) {
+      canvas.width=Math.max(1,Math.round(rect.width*dpr));canvas.height=Math.max(1,Math.round(rect.height*dpr));
+    }
+    const w=rect.width,h=rect.height;
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+    ctx.fillStyle="#666";ctx.fillRect(0,0,w,h);
+    if(!state.map)return;
+    const map=state.map,rotation=(Number(map.rotation)||0)*Math.PI/180;
+    ctx.save();ctx.translate(w/2+state.panX,h/2+state.panY);ctx.scale(state.zoom,state.zoom);ctx.rotate(rotation);ctx.translate(-map.width/2,-map.height/2);
+    ctx.fillStyle=map.background_color||"#fff";ctx.fillRect(0,0,map.width,map.height);
+    if(map.grid_enabled) {
+      const step=Number(map.grid_size)||64;
+      ctx.beginPath();ctx.strokeStyle=map.grid_color||"#9aa0a6";ctx.lineWidth=1/state.zoom;
+      for(let x=0;x<=map.width;x+=step){ctx.moveTo(x,0);ctx.lineTo(x,map.height);}
+      for(let y=0;y<=map.height;y+=step){ctx.moveTo(0,y);ctx.lineTo(map.width,y);}
+      ctx.stroke();
+    }
+    const layers=new Map((map.layers||[]).map(layer=>[layer.id,layer]));
+    const objects=(map.objects||[]).filter(object=>layers.get(object.layer_id)?.visible!==false);
+    for(const object of objects) {
+      const image=state.images.get(object.asset_id);
+      if(!image||typeof image.then==="function")continue;
+      ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
+      ctx.beginPath();polygonPath(ctx,object.asset_shape||"square",Number(object.width),Number(object.height));ctx.clip();
+      ctx.drawImage(image,-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));
+      ctx.restore();
+      if(state.selectedObject?.id===object.id) {
+        ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
+        ctx.strokeStyle="#000080";ctx.lineWidth=3/state.zoom;ctx.setLineDash([7/state.zoom,4/state.zoom]);ctx.strokeRect(-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));ctx.restore();
+      }
+    }
+    ctx.strokeStyle="#111";ctx.lineWidth=2/state.zoom;ctx.strokeRect(0,0,map.width,map.height);
+    ctx.restore();
+    updateControls();
+  }
+  function screenToWorld(clientX,clientY) {
+    const rect=viewport.getBoundingClientRect(),dx=(clientX-rect.left-rect.width/2-state.panX)/state.zoom,dy=(clientY-rect.top-rect.height/2-state.panY)/state.zoom;
+    const angle=-(Number(state.map.rotation)||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+    return {x:c*dx-s*dy+state.map.width/2,y:s*dx+c*dy+state.map.height/2};
+  }
+  function worldToScreen(point) {
+    const rect=viewport.getBoundingClientRect(),angle=(Number(state.map.rotation)||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+    const x=point.x-state.map.width/2,y=point.y-state.map.height/2;
+    return {x:rect.left+rect.width/2+state.panX+state.zoom*(c*x-s*y),y:rect.top+rect.height/2+state.panY+state.zoom*(s*x+c*y)};
+  }
+  function hitTest(point) {
+    if(!state.map)return null;
+    const objects=(state.map.objects||[]).slice().reverse();
+    return objects.find(object=>Math.abs(point.x-Number(object.x))<=Number(object.width)/2&&Math.abs(point.y-Number(object.y))<=Number(object.height)/2)||null;
+  }
+  function layerFor(asset) {
+    return state.map.layers?.find(layer=>layer.category===asset.category)?.id||state.map.layers?.[0]?.id;
+  }
+  async function placeAsset(asset,point) {
+    if(state.readOnly||!state.map)return;
+    const layerId=layerFor(asset);
+    if(!layerId)return toast("Este mapa não possui uma camada disponível.");
+    try {
+      const payload=await api(currentMapUrl("/objects"),{method:"POST",body:JSON.stringify({asset_id:asset.id,layer_id:layerId,x:Math.round(point.x),y:Math.round(point.y),width:asset.width,height:asset.height,rotation:0})});
+      const object=Object.assign({},payload.object,{asset_name:asset.name,asset_category:asset.category,asset_shape:asset.shape});
+      state.map.objects.push(object);state.selectedObject=object;state.selectedAsset=null;renderLibrary();renderInspector();draw();setStatus("Tile posicionado.");
+    } catch(error){toast(error.message);}
+  }
+  function pointerDown(event) {
+    if(!state.map)return;
+    const point=screenToWorld(event.clientX,event.clientY),hit=hitTest(point);
+    viewport.setPointerCapture(event.pointerId);
+    if(hit) {
+      state.selectedObject=hit;state.selectedAsset=null;state.pointer={id:event.pointerId,mode:state.readOnly?"select":"move",startX:point.x,startY:point.y,originX:Number(hit.x),originY:Number(hit.y),moved:false};
+      renderLibrary();renderInspector();draw();return;
+    }
+    if(state.selectedAsset&&!state.readOnly&&event.button===0) {
+      state.pointer={id:event.pointerId,mode:"place",point,startClientX:event.clientX,startClientY:event.clientY};return;
+    }
+    state.pointer={id:event.pointerId,mode:"pan",startClientX:event.clientX,startClientY:event.clientY,originPanX:state.panX,originPanY:state.panY};
+  }
+  function pointerMove(event) {
+    if(!state.map)return;
+    const point=screenToWorld(event.clientX,event.clientY);
+    $("cursorPosition").textContent="X: "+Math.round(point.x)+" · Y: "+Math.round(point.y);
+    const drag=state.pointer;if(!drag||drag.id!==event.pointerId)return;
+    if(drag.mode==="place"&&Math.hypot(event.clientX-drag.startClientX,event.clientY-drag.startClientY)>8){drag.mode="pan";drag.startClientX=drag.startClientX;drag.startClientY=drag.startClientY;drag.originPanX=state.panX;drag.originPanY=state.panY;}
+    if(drag.mode==="pan") {state.panX=drag.originPanX+(event.clientX-drag.startClientX);state.panY=drag.originPanY+(event.clientY-drag.startClientY);draw();}
+    if(drag.mode==="move"&&state.selectedObject) {
+      state.selectedObject.x=drag.originX+(point.x-drag.startX);state.selectedObject.y=drag.originY+(point.y-drag.startY);drag.moved=true;draw();
+    }
+  }
+  async function pointerUp(event) {
+    const drag=state.pointer;if(!drag||drag.id!==event.pointerId)return;
+    state.pointer=null;
+    if(drag.mode==="place"&&state.selectedAsset) {await placeAsset(state.selectedAsset,drag.point);return;}
+    if(drag.mode==="move"&&drag.moved&&state.selectedObject) {
+      try {const saved=await api("/api/tabletop/objects/"+encodeURIComponent(state.selectedObject.id),{method:"PATCH",body:JSON.stringify({x:Math.round(state.selectedObject.x),y:Math.round(state.selectedObject.y)})});Object.assign(state.selectedObject,saved.object);setStatus("Posição salva.");}
+      catch(error){toast(error.message);await loadMapAgain();}
+    }
+    draw();
+  }
+  async function loadMapAgain() {
+    try {const payload=await api(campaignUrl());state.maps=payload.maps||[];state.assets=payload.assets||[];const id=state.map?.id;renderMapSelect();renderLibrary();if(id)selectMap(id);}
+    catch(error){toast(error.message);}
+  }
+  function zoomAt(factor,clientX,clientY) {
+    if(!state.map)return;
+    const before=screenToWorld(clientX,clientY),next=Math.max(.08,Math.min(4,state.zoom*factor));
+    const rect=viewport.getBoundingClientRect(),angle=(Number(state.map.rotation)||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+    const x=before.x-state.map.width/2,y=before.y-state.map.height/2;
+    const rotatedX=c*x-s*y,rotatedY=s*x+c*y;
+    state.zoom=next;state.panX=clientX-rect.left-rect.width/2-next*rotatedX;state.panY=clientY-rect.top-rect.height/2-next*rotatedY;
+    updateControls();draw();
+  }
+  async function createMap() {
+    if(state.readOnly)return;
+    const name=prompt("Nome do novo mapa:","Novo mapa");if(name===null)return;
+    try {const payload=await api(campaignUrl("/maps"),{method:"POST",body:JSON.stringify({name})});await load();selectMap(payload.map.id);toast("Mapa criado.");}
+    catch(error){toast(error.message);}
+  }
+  async function updateMap(patch) {
+    if(!state.map||state.readOnly)return;
+    try {const payload=await api(currentMapUrl(),{method:"PATCH",body:JSON.stringify(patch)});Object.assign(state.map,payload.map);renderInspector();updateControls();draw();setStatus("Configurações do mapa salvas.");}
+    catch(error){toast(error.message);}
+  }
+  async function rotateMap(amount) {
+    if(!state.map||state.readOnly)return;
+    await updateMap({rotation:((Number(state.map.rotation)+amount)%360+360)%360});
+  }
+  async function uploadFile(file,category,shape,name) {
+    if(!file)return;
+    if(file.size>10*1024*1024)return toast("O arquivo excede o limite de 10 MB.");
+    if(!["image/png","image/jpeg","image/webp"].includes(file.type))return toast("Use uma imagem PNG, JPEG ou WebP.");
+    let bitmap;
+    try {bitmap=await createImageBitmap(file);}catch{return toast("Não foi possível abrir esta imagem.");}
+    const width=bitmap.width,height=bitmap.height;bitmap.close();
+    if(width<16||height<16||width>4096||height>4096)return toast("As dimensões devem ficar entre 16×16 e 4096×4096 pixels.");
+    const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(new Error("Falha ao ler a imagem."));reader.readAsDataURL(file);});
+    try {
+      setStatus("Enviando tile para a biblioteca…");
+      const payload=await api(campaignUrl("/assets"),{method:"POST",body:JSON.stringify({name:name||file.name.replace(/\.[^.]+$/,""),original_name:file.name,mime_type:file.type,category,shape,base64})});
+      state.assets.unshift(payload.asset);state.selectedAsset=payload.asset;renderLibrary();renderInspector();setStatus("Tile importado e armazenado.");toast("Tile importado.");
+    } catch(error){setStatus(error.message);toast(error.message);}
+  }
+  function openImport(file) {
+    state.pendingFile=file;
+    $("tileName").value=file.name.replace(/\.[^.]+$/,"");
+    $("importFileInfo").textContent=file.name+" · "+Math.round(file.size/1024)+" KB";
+    $("importDialog").hidden=false;
+  }
+  function closeImport() {$("importDialog").hidden=true;state.pendingFile=null;}
+  async function blobFile(blob,name) {return new File([blob],name,{type:blob.type||"image/png"});}
+  async function createChess() {
+    if(state.readOnly)return;
+    const size=256,c=document.createElement("canvas");c.width=size;c.height=size;const cctx=c.getContext("2d"),a=$("chessColorA").value,b=$("chessColorB").value,cell=32;
+    for(let y=0;y<size/cell;y++)for(let x=0;x<size/cell;x++){cctx.fillStyle=(x+y)%2?a:b;cctx.fillRect(x*cell,y*cell,cell,cell);}
+    const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));
+    await uploadFile(await blobFile(blob,"padrao-xadrez.png"),"ground","square","Padrão Xadrez");
+  }
+  async function createCustomPattern() {
+    if(state.readOnly)return;
+    const a=state.assets.find(item=>item.id===$("customTileA").value),b=state.assets.find(item=>item.id===$("customTileB").value);
+    if(!a||!b)return toast("Selecione duas imagens importadas.");
+    try {
+      const [ia,ib]=await Promise.all([ensureImage(a),ensureImage(b)]);
+      const c=document.createElement("canvas");c.width=256;c.height=256;const cctx=c.getContext("2d"),cell=64;
+      for(let y=0;y<4;y++)for(let x=0;x<4;x++){const image=(x+y)%2?ia:ib;cctx.drawImage(image,x*cell,y*cell,cell,cell);}
+      const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));
+      await uploadFile(await blobFile(blob,"padrao-personalizado.png"),"custom","square","Padrão Personalizado");
+    } catch(error){toast(error.message);}
+  }
+  async function saveObject() {
+    const object=state.selectedObject;if(!object||state.readOnly)return;
+    const width=Number($("objectWidth").value),height=Number($("objectHeight").value),rotation=Number($("objectRotation").value);
+    if(![width,height,rotation].every(Number.isFinite)||width<16||height<16||width>4096||height>4096||rotation<0||rotation>359)return toast("Confira as dimensões e a rotação do tile.");
+    try {const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({width,height,rotation})});Object.assign(object,payload.object);renderInspector();draw();toast("Tile atualizado.");}
+    catch(error){toast(error.message);}
+  }
+  async function deleteSelectedObject() {
+    if(!state.selectedObject||state.readOnly||!confirm("Remover este tile do mapa?"))return;
+    try {await api("/api/tabletop/objects/"+encodeURIComponent(state.selectedObject.id),{method:"DELETE"});state.map.objects=state.map.objects.filter(item=>item.id!==state.selectedObject.id);state.selectedObject=null;renderInspector();draw();toast("Tile removido do mapa.");}
+    catch(error){toast(error.message);}
+  }
+  $("mapSelect").addEventListener("change",event=>selectMap(event.target.value));
+  $("newMapButton").addEventListener("click",createMap);
+  $("emptyCreateMap").addEventListener("click",createMap);
+  $("renameMapButton").addEventListener("click",()=>{if(!state.map)return;const name=prompt("Novo nome:",state.map.name);if(name!==null)updateMap({name});});
+  $("deleteMapButton").addEventListener("click",async()=>{if(!state.map||!confirm("Excluir este mapa e todos os seus elementos?"))return;try{await api(currentMapUrl(),{method:"DELETE"});state.map=null;state.selectedObject=null;state.selectedAsset=null;await load();toast("Mapa excluído.");}catch(error){toast(error.message);}});
+  $("gridToggle").addEventListener("click",()=>updateMap({grid_enabled:!state.map.grid_enabled}));
+  $("zoomIn").addEventListener("click",()=>zoomAt(1.2,viewport.getBoundingClientRect().left+viewport.clientWidth/2,viewport.getBoundingClientRect().top+viewport.clientHeight/2));
+  $("zoomOut").addEventListener("click",()=>zoomAt(1/1.2,viewport.getBoundingClientRect().left+viewport.clientWidth/2,viewport.getBoundingClientRect().top+viewport.clientHeight/2));
+  $("centerMap").addEventListener("click",fitMap);
+  $("rotateLeft").addEventListener("click",()=>rotateMap(-90));
+  $("rotateRight").addEventListener("click",()=>rotateMap(90));
+  $("fullscreenButton").addEventListener("click",async()=>{try{if(!document.fullscreenElement)await viewport.requestFullscreen();else await document.exitFullscreen();}catch{toast("Tela cheia indisponível neste navegador.");}});
+  $("saveMapSettings").addEventListener("click",()=>updateMap({width:Number($("mapWidth").value),height:Number($("mapHeight").value),grid_size:Number($("gridSize").value),grid_color:$("gridColor").value,background_color:$("backgroundColor").value}));
+  $("saveObjectSettings").addEventListener("click",saveObject);
+  $("deleteObject").addEventListener("click",deleteSelectedObject);
+  $("categoryFilter").addEventListener("change",renderLibrary);
+  $("importTileButton").addEventListener("click",()=>$("tileFileInput").click());
+  $("tileFileInput").addEventListener("change",event=>{const file=event.target.files?.[0];if(file)openImport(file);event.target.value="";});
+  $("importForm").addEventListener("submit",async event=>{event.preventDefault();const file=state.pendingFile;if(!file)return;const category=$("tileCategory").value,shape=$("tileShape").value,name=$("tileName").value;closeImport();await uploadFile(file,category,shape,name);});
+  $("cancelImport").addEventListener("click",closeImport);
+  $("createChessPattern").addEventListener("click",createChess);
+  $("createCustomPattern").addEventListener("click",createCustomPattern);
+  viewport.addEventListener("contextmenu",event=>event.preventDefault());
+  viewport.addEventListener("pointerdown",pointerDown);
+  viewport.addEventListener("pointermove",pointerMove);
+  viewport.addEventListener("pointerup",pointerUp);
+  viewport.addEventListener("pointercancel",()=>{state.pointer=null;});
+  viewport.addEventListener("wheel",event=>{if(!state.map)return;event.preventDefault();zoomAt(event.deltaY<0?1.12:1/1.12,event.clientX,event.clientY);},{passive:false});
+  window.addEventListener("resize",resizeCanvas);
+  document.addEventListener("fullscreenchange",()=>setTimeout(resizeCanvas,40));
+  resizeCanvas();load();
+})();

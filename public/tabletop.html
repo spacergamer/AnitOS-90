@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#008080">
+  <title>ANITOPE TABLETOP — AnitOS '90</title>
+  <link rel="icon" href="/anitopeboard/img/as.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/tabletop.css">
+  <script src="/crt-preferences.js"></script>
+  <script src="/tabletop.js" defer></script>
+</head>
+<body>
+  <main class="tabletop-app">
+    <header class="app-titlebar">
+      <div class="title-copy"><span class="app-mark">A</span><div><strong>ANITOPE TABLETOP.EXE</strong><small id="campaignTitle">CARREGANDO CAMPANHA…</small></div></div>
+      <a class="exit-link" href="/campaigns">VOLTAR ÀS CAMPANHAS</a>
+    </header>
+
+    <section class="toolbar" aria-label="Ferramentas do mapa">
+      <div class="toolbar-group map-tools">
+        <label for="mapSelect">MAPA</label>
+        <select id="mapSelect" aria-label="Selecionar mapa"><option value="">Nenhum mapa</option></select>
+        <button id="newMapButton" type="button">+ NOVO</button>
+        <button id="renameMapButton" type="button" disabled>RENOMEAR</button>
+        <button id="deleteMapButton" type="button" class="danger" disabled>EXCLUIR</button>
+      </div>
+      <div class="toolbar-group view-tools">
+        <button id="gridToggle" type="button" aria-pressed="true" disabled>GRADE: ON</button>
+        <button id="zoomOut" type="button" disabled aria-label="Diminuir zoom">−</button>
+        <output id="zoomValue">100%</output>
+        <button id="zoomIn" type="button" disabled aria-label="Aumentar zoom">+</button>
+        <button id="centerMap" type="button" disabled>CENTRALIZAR</button>
+        <button id="rotateLeft" type="button" disabled>↶ 90°</button>
+        <button id="rotateRight" type="button" disabled>↷ 90°</button>
+        <button id="fullscreenButton" type="button" disabled>TELA CHEIA</button>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <aside class="library-panel panel">
+        <div class="panel-heading"><strong>BIBLIOTECA DE TILES</strong><span id="assetCount">0</span></div>
+        <div class="library-actions">
+          <button id="importTileButton" type="button">IMPORTAR IMAGEM</button>
+          <input id="tileFileInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <label for="categoryFilter">CATEGORIA</label>
+          <select id="categoryFilter">
+            <option value="all">Todas</option>
+            <option value="background">Backgrounds</option>
+            <option value="ground">Grounds</option>
+            <option value="wall">Walls</option>
+            <option value="door">Doors</option>
+            <option value="window">Windows</option>
+            <option value="decoration">Decoração</option>
+            <option value="custom">Personalizados</option>
+          </select>
+          <div class="pattern-tools">
+            <strong>CRIAR PADRÃO</strong>
+            <div class="pattern-row"><label for="chessColorA">Cor A</label><input id="chessColorA" type="color" value="#d8d8d8"><label for="chessColorB">Cor B</label><input id="chessColorB" type="color" value="#777777"></div>
+            <button id="createChessPattern" type="button">PADRÃO XADREZ</button>
+            <div class="custom-pattern-fields">
+              <select id="customTileA" aria-label="Primeira imagem do padrão"><option value="">Imagem A</option></select>
+              <select id="customTileB" aria-label="Segunda imagem do padrão"><option value="">Imagem B</option></select>
+              <button id="createCustomPattern" type="button">PADRÃO PERSONALIZADO</button>
+            </div>
+          </div>
+          <p class="hint">Selecione um tile e clique uma vez no mapa para posicioná-lo. Arraste objetos para movê-los. Não há ferramenta de pintura livre.</p>
+        </div>
+        <div id="tileLibrary" class="tile-library" aria-live="polite"><p class="empty-state">Carregando biblioteca…</p></div>
+      </aside>
+
+      <section class="map-panel panel">
+        <div class="panel-heading"><strong id="mapHeading">VISUALIZADOR DE MAPAS</strong><span id="mapDimensions">—</span></div>
+        <div id="canvasViewport" class="canvas-viewport">
+          <canvas id="mapCanvas" aria-label="Área de edição do mapa"></canvas>
+          <div id="canvasEmpty" class="canvas-empty"><strong>NENHUM MAPA ABERTO</strong><span>Crie um mapa para começar.</span><button id="emptyCreateMap" type="button">CRIAR MAPA</button></div>
+          <div class="canvas-hint">RODA DO MOUSE: ZOOM · ARRASTAR FUNDO: MOVER VISÃO · CLIQUE: POSICIONAR TILE</div>
+        </div>
+        <div class="map-status"><span id="mapStatus" role="status" aria-live="polite">Aguardando campanha.</span><span id="cursorPosition">X: — · Y: —</span></div>
+      </section>
+
+      <aside class="inspector-panel panel">
+        <div class="panel-heading"><strong>PROPRIEDADES</strong></div>
+        <section class="inspector-section">
+          <strong>MAPA</strong>
+          <label for="mapWidth">Largura</label><input id="mapWidth" type="number" min="256" max="16384" step="1" disabled>
+          <label for="mapHeight">Altura</label><input id="mapHeight" type="number" min="256" max="16384" step="1" disabled>
+          <label for="gridSize">Tamanho da grade</label><input id="gridSize" type="number" min="16" max="512" step="1" disabled>
+          <label for="gridColor">Cor da grade</label><input id="gridColor" type="color" value="#9aa0a6" disabled>
+          <label for="backgroundColor">Fundo</label><input id="backgroundColor" type="color" value="#ffffff" disabled>
+          <button id="saveMapSettings" type="button" disabled>APLICAR CONFIGURAÇÕES</button>
+        </section>
+        <section class="inspector-section">
+          <strong>TILE SELECIONADO</strong>
+          <div id="selectedTileInfo" class="selected-info">Nenhum objeto selecionado.</div>
+          <label for="objectWidth">Largura</label><input id="objectWidth" type="number" min="16" max="4096" disabled>
+          <label for="objectHeight">Altura</label><input id="objectHeight" type="number" min="16" max="4096" disabled>
+          <label for="objectRotation">Rotação</label><input id="objectRotation" type="number" min="0" max="359" disabled>
+          <button id="saveObjectSettings" type="button" disabled>APLICAR TILE</button>
+          <button id="deleteObject" type="button" class="danger" disabled>REMOVER DO MAPA</button>
+        </section>
+      </aside>
+    </section>
+    <footer class="app-footer"><span>ANITOPE SCIENCE · ANIT0S '90</span><span>EDITOR DE MAPAS E TILES</span></footer>
+  </main>
+  <div id="importDialog" class="dialog-backdrop" hidden>
+    <form id="importForm" class="dialog-window">
+      <div class="dialog-title">IMPORTAR TILE</div>
+      <label for="tileName">Nome</label><input id="tileName" maxlength="80" required>
+      <label for="tileCategory">Categoria</label><select id="tileCategory"><option value="ground">Ground</option><option value="wall">Wall</option><option value="background">Background</option><option value="door">Door</option><option value="window">Window</option><option value="decoration">Decoração</option><option value="custom">Personalizado</option></select>
+      <label for="tileShape">Formato geométrico</label><select id="tileShape"><option value="square">Quadrado</option><option value="rectangle">Retângulo</option><option value="circle">Círculo</option><option value="triangle">Triângulo</option><option value="pentagon">Pentágono</option><option value="hexagon">Hexágono</option><option value="heptagon">Heptágono</option><option value="octagon">Octógono</option></select>
+      <p id="importFileInfo" class="hint"></p>
+      <div class="dialog-actions"><button type="submit">IMPORTAR</button><button id="cancelImport" type="button">CANCELAR</button></div>
+    </form>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
