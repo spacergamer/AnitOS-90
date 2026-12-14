@@ -247,9 +247,27 @@
     data.mapId=mapId;data.tracks=[];data.playback=null;data.selectedTrackId=null;data.isOwner=false;
     if(mapId)refresh();else{renderTracks();status("Selecione um mapa para carregar o áudio.");}
   });
-  if(bridge.socket)bridge.socket.on("tabletop:audio:state",payload=>{
-    if(payload?.map_id!==data.mapId)return;
-    syncPlayback(payload,true);
+  if(bridge.socket){
+    bridge.socket.on("tabletop:audio:state",payload=>{
+      if(payload?.map_id!==data.mapId)return;
+      syncPlayback(payload,true);
+    });
+    bridge.socket.on("tabletop:audio:library",payload=>{
+      if(payload?.map_id===data.mapId)refresh();
+    });
+  }
+  audio.addEventListener("loadedmetadata",()=>{
+    const playback=data.playback;
+    if(!playback?.track_id||playback.track_id!==data.selectedTrackId)return;
+    const target=targetPosition(playback);
+    if(Number.isFinite(target)&&Math.abs((audio.currentTime||0)-target)>1){
+      try{audio.currentTime=target;}catch{}
+    }
+    if(playback.is_playing&&data.unlocked){
+      const promise=audio.play();
+      if(promise&&typeof promise.catch==="function")promise.catch(()=>status("Clique em HABILITAR ÁUDIO para permitir a reprodução neste dispositivo."));
+    }
+    updateTransport();
   });
   setInterval(()=>{
     if(!data.unlocked||!data.playback?.is_playing||audio.paused||!Number.isFinite(audio.currentTime))return;
