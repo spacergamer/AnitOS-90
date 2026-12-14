@@ -457,7 +457,7 @@
         const meta=object.metadata||{},fontSize=Math.max(8,Math.min(256,Number(meta.fontSize)||32));
         ctx.font=(meta.bold?"bold ":"")+(meta.italic?"italic ":"")+fontSize+"px VT323";
         ctx.textAlign=meta.align||"left";ctx.textBaseline="top";ctx.fillStyle=meta.color||"#111";
-        const lines=String(meta.text||"Texto").split("\\n");
+        const lines=String(meta.text||"Texto").split(/\\r?\\n/);
         lines.forEach((line,index)=>ctx.fillText(line,-Number(object.width)/2,-Number(object.height)/2+index*fontSize*1.15));
         ctx.restore();
       }else{
@@ -538,15 +538,21 @@
   }
   async function restoreObjects(snapshot) {
     if(!state.map||snapshot.mapId!==state.map.id)return;
+    const before=new Map(snapshot.objects.map(object=>[object.id,object]));
     const current=(state.map.objects||[]).slice();
-    for(const object of current)await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"DELETE"});
-    state.map.objects=[];
+    for(const object of current)if(!before.has(object.id))await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"DELETE"});
+    const restored=[];
     for(const object of snapshot.objects){
-      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({asset_id:object.asset_id||null,layer_id:object.layer_id,x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,metadata:object.metadata||{}})});
-      const restored=Object.assign({},payload.object,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url});
-      state.map.objects.push(restored);
+      const live=current.find(item=>item.id===object.id);
+      if(live){
+        const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,metadata:object.metadata||{}})});
+        restored.push(Object.assign({},payload.object,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url}));
+      }else{
+        const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({id:object.id,asset_id:object.asset_id||null,layer_id:object.layer_id,x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,metadata:object.metadata||{}})});
+        restored.push(Object.assign({},payload.object,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url}));
+      }
     }
-    state.selectedObject=null;state.selectedObjectIds.clear();renderInspector();draw();
+    state.map.objects=restored;state.selectedObject=null;state.selectedObjectIds.clear();renderInspector();draw();
   }
   async function undoEdit() {
     if(state.readOnly||!state.map||!state.undoStack.length)return;
@@ -599,7 +605,7 @@
     if(text===null||!text.trim())return;
     const step=Number(state.map.grid_size)||64,point=screenToWorld(viewport.getBoundingClientRect().left+viewport.clientWidth/2,viewport.getBoundingClientRect().top+viewport.clientHeight/2);
     const layerId=state.map.layers?.[0]?.id;if(!layerId)return toast("Este mapa não possui uma camada.");
-    const lines=text.split("\\n"),fontSize=32,width=Math.max(step,Math.ceil(Math.max(...lines.map(line=>line.length),1)*fontSize*.55/step)*step),height=Math.max(step,Math.ceil(lines.length*fontSize*1.2/step)*step);
+    const lines=text.split(/\\r?\\n/),fontSize=32,width=Math.max(step,Math.ceil(Math.max(...lines.map(line=>line.length),1)*fontSize*.55/step)*step),height=Math.max(step,Math.ceil(lines.length*fontSize*1.2/step)*step);
     rememberObjects();
     try{
       const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({asset_id:null,layer_id:layerId,x:Math.round(point.x),y:Math.round(point.y),width,height,rotation:0,metadata:{type:"text",text,fontSize,color:"#111111",align:"left"}})});
@@ -719,7 +725,7 @@
       return;
     }
     if(tokenHit) {
-      state.selectedToken=tokenHit;state.selectedObject=null;state.selectedAsset=null;
+      state.selectedToken=tokenHit;state.selectedObject=null;state.selectedObjectIds.clear();state.selectedAsset=null;
       state.pointer={id:event.pointerId,mode:tokenHit.can_control?"moveToken":"select",startX:point.x,startY:point.y,originX:Number(tokenHit.x),originY:Number(tokenHit.y),moved:false};
       renderCharacterTools();renderInspector();draw();return;
     }
@@ -735,7 +741,7 @@
         if(state.selectedObjectIds.has(hit.id))state.selectedObjectIds.delete(hit.id);else state.selectedObjectIds.add(hit.id);
         state.selectedObject=state.map.objects.find(object=>state.selectedObjectIds.has(object.id))||null;
       }else{state.selectedObject=hit;state.selectedObjectIds=new Set([hit.id]);}
-      state.selectedAsset=null;state.pointer={id:event.pointerId,mode:state.readOnly?"select":"move",startX:point.x,startY:point.y,originX:Number(hit.x),originY:Number(hit.y),moved:false};
+      state.selectedAsset=null;state.pointer={id:event.pointerId,mode:state.readOnly?"select":"move",startX:point.x,startY:point.y,originX:Number(hit.x),originY:Number(hit.y),moved:false,beforeObjects:JSON.parse(JSON.stringify(state.map.objects||[]))};
       renderLibrary();renderInspector();draw();return;
     }
     if(state.selectedAsset&&!state.readOnly&&event.button===0) {
