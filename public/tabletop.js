@@ -587,7 +587,7 @@
           ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
           ctx.beginPath();polygonPath(ctx,object.asset_shape||"square",Number(object.width),Number(object.height));ctx.clip();
           ctx.drawImage(image,-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));
-          if(object.asset_category==="wall")drawWallDepth(object);
+          if(object.asset_category==="wall"&&/xadrez/i.test(object.asset_name||""))drawWallDepth(object);
           ctx.restore();
         }
       }
@@ -605,7 +605,7 @@
         ctx.beginPath();polygonPath(ctx,preview.asset.shape||"square",placement.width,placement.height);ctx.clip();
         if(image&&typeof image.then!=="function")ctx.drawImage(image,-placement.width/2,-placement.height/2,placement.width,placement.height);
         else {ctx.fillStyle="#aaa";ctx.fillRect(-placement.width/2,-placement.height/2,placement.width,placement.height);}
-        if(preview.asset.category==="wall")drawWallDepth({width:placement.width,height:placement.height});
+        if(preview.asset.category==="wall"&&/xadrez/i.test(preview.asset.name||""))drawWallDepth({width:placement.width,height:placement.height});
         ctx.restore();
       }
     }
