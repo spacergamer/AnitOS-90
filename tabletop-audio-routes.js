@@ -74,6 +74,13 @@ function emitPlayback(app,mapId,payload){
   const io=app.get("io");
   if(io)io.to("tabletop:map:"+mapId+":all").emit("tabletop:audio:state",payload);
 }
+async function emitLibraryChange(app,db,campaignId,trackId,action){
+  try{
+    const maps=await db.query("SELECT id FROM anitos_tabletop_maps WHERE campaign_id=$1",[campaignId]);
+    const io=app.get("io");
+    if(io)for(const map of maps.rows)io.to("tabletop:map:"+map.id+":all").emit("tabletop:audio:library",{map_id:map.id,track_id:trackId,action});
+  }catch(error){console.error("[tabletop-audio] Falha ao notificar biblioteca:",error.message);}
+}
 
 function registerTabletopAudioRoutes(app,express,db,requireAuth){
   const auth=[requireAuth];
@@ -133,6 +140,7 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
         "INSERT INTO anitos_tabletop_audio_tracks(id,campaign_id,title,mime_type,file_size,duration_seconds,storage_path,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,campaign_id,title,mime_type,file_size,duration_seconds,created_by,created_at",
         [id,campaignId,title,mime,buffer.length,duration,storagePath,req.user.id]
       );
+      await emitLibraryChange(app,db,campaignId,id,"created");
       return res.status(201).json({track:inserted.rows[0]});
     }catch(error){
       if(storagePath)await deleteAudio(storagePath).catch(()=>{});
@@ -153,6 +161,7 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
       await deleteAudio(track.storage_path);
       await db.query("DELETE FROM anitos_tabletop_audio_tracks WHERE id=$1",[track.id]);
       for(const row of active.rows)emitPlayback(app,row.map_id,{map_id:row.map_id,track_id:null,is_playing:false,position_seconds:0,playback_started_at:null,volume:row.volume,repeat_enabled:row.repeat_enabled,server_now:new Date().toISOString()});
+      await emitLibraryChange(app,db,track.campaign_id,track.id,"deleted");
       return res.json({deleted:true});
     }catch(error){
       console.error("[tabletop-audio] Falha ao excluir trilha:",error.message);
