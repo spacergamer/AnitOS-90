@@ -29,7 +29,7 @@
   }
   function findTrack(id){return data.tracks.find(track=>track.id===id)||null;}
   function applyVolume(){
-    const globalVolume=data.playback?Number(data.playback.volume):0.7;
+    const globalVolume=Number($("audioMasterVolume").value)/100;
     const localVolume=Number($("audioLocalVolume").value)/100;
     audio.volume=Math.max(0,Math.min(1,globalVolume*localVolume));
   }
@@ -57,7 +57,7 @@
     $("audioPlayPause").disabled=!owner()||!selected;
     $("audioStop").disabled=!owner()||!playback.track_id;
     $("audioSeek").disabled=!owner()||!selected||!Number.isFinite(duration)||duration<=0;
-    $("audioPlayPause").textContent=playback.is_playing?"PAUSAR":"REPRODUZIR";
+    $("audioPlayPause").textContent=playback.is_playing&&playback.track_id===data.selectedTrackId?"PAUSAR":"REPRODUZIR";
     $("audioMasterVolume").disabled=!owner();
     $("audioRepeat").disabled=!owner();
     $("audioMasterVolume").value=Math.round((Number(playback.volume??0.7))*100);
@@ -216,7 +216,7 @@
     if(!owner())return;
     data.unlocked=true;
     const playback=data.playback||{};
-    if(playback.is_playing)await sendState({is_playing:false,position_seconds:currentPosition()});
+    if(playback.is_playing&&playback.track_id===data.selectedTrackId)await sendState({is_playing:false,position_seconds:currentPosition()});
     else{
       const trackId=data.selectedTrackId||playback.track_id;
       if(!trackId)return status("Selecione uma trilha.");
