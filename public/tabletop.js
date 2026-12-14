@@ -545,7 +545,7 @@
       const radius=Math.max(16,Number(light.metadata?.radius)||320),distance=Math.hypot(dx,dy);
       if(distance>radius+Math.hypot(width,height)/2)continue;
       const localX=cos*dx+sin*dy,localY=-sin*dx+cos*dy;
-      const intensity=Math.max(.05,Math.min(1,Number(light.metadata?.intensity)||.85));
+      const falloff=Math.max(0,1-distance/radius),intensity=Math.max(.05,Math.min(1,Number(light.metadata?.intensity)||.85))*falloff;
       const hex=String(light.metadata?.color||"#fff2c2").replace("#","");
       const rgb=[parseInt(hex.slice(0,2),16),parseInt(hex.slice(2,4),16),parseInt(hex.slice(4,6),16)];
       const tint=ctx.createRadialGradient(localX,localY,0,localX,localY,radius);
