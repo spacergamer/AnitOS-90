@@ -824,7 +824,14 @@
 
         function syncTabs() {
             document.querySelectorAll('.tab').forEach(tabEl => {
-                const tabName = tabEl.getAttribute('onclick').match(/'([^']+)'/)[1];
+                const explicitTab = tabEl.getAttribute('data-tab');
+                const onclick = tabEl.getAttribute('onclick') || '';
+                const match = onclick.match(/'([^']+)'/);
+                const tabName = explicitTab || (match ? match[1] : null);
+                if (!tabName) {
+                    tabEl.classList.remove('active');
+                    return;
+                }
                 tabEl.classList.toggle('active', tabName === activeTab);
             });
             const hideCombatPanel = activeTab === 'skill-table' || activeTab === 'skill-path' || activeTab === 'salvar' ||
