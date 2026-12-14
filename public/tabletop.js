@@ -1005,8 +1005,15 @@
   }
   async function updateMap(patch) {
     if(!state.map||state.readOnly)return;
-    try {const payload=await api(currentMapUrl(),{method:"PATCH",body:JSON.stringify(patch)});Object.assign(state.map,payload.map);renderInspector();updateControls();draw();setStatus("Configurações do mapa salvas.");}
-    catch(error){toast(error.message);}
+    try {
+      const payload=await api(currentMapUrl(),{method:"PATCH",body:JSON.stringify(patch)});
+      if(["grid_size","width","height"].some(key=>Object.prototype.hasOwnProperty.call(patch,key))){
+        await loadMapAgain();
+      }else{
+        Object.assign(state.map,payload.map);renderInspector();updateControls();draw();
+      }
+      setStatus("Configurações do mapa salvas.");
+    }catch(error){toast(error.message);}
   }
   async function rotateMap(amount) {
     if(!state.map||state.readOnly)return;
