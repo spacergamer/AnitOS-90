@@ -202,7 +202,7 @@
           <select id="eventType"><option value="door">Porta</option><option value="window">Janela</option><option value="teleport">Teletransporte</option><option value="trigger">Trigger</option></select>
           <label class="inline-check"><input id="eventLocked" type="checkbox"> Trancado (porta/janela)</label>
           <label for="eventDestination">Mapa de destino</label><select id="eventDestination"><option value="">Selecione o destino</option></select>
-          <div class="event-coordinates"><label for="eventX">X</label><input id="eventX" type="number" min="0" value="1200"><label for="eventY">Y</label><input id="eventY" type="number" min="0" value="800"></div>
+          <div id="eventDestinationPicker" class="event-destination-picker"><button id="eventPickDestination" type="button">ESCOLHER PONTO NO MAPA</button><output id="eventDestinationPoint" aria-live="polite">Nenhum ponto selecionado.</output></div>
           <label for="triggerMessage">Mensagem do trigger</label><input id="triggerMessage" maxlength="250" placeholder="Mensagem exibida aos participantes">
           <button id="configureEvent" type="button" disabled>CONFIGURAR EVENTO NO TILE</button>
           <button id="activateInteraction" type="button" disabled>INTERAGIR COM TILE SELECIONADO</button>
