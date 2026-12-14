@@ -130,3 +130,8 @@ label{display:block;margin:6px 0 2px}
 #tabletopAudioPlayer{display:none}
 .tabletop-audio-tools button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:700px){.audio-transport button{flex:1}.audio-track-actions button{flex:1}}
+
+/* Embedded presentation inside the Dice Rooms Mesa tab. */
+html.tabletop-embedded,html.tabletop-embedded body{width:100%;height:100%;min-height:100%;overflow:hidden}
+html.tabletop-embedded .app-titlebar,html.tabletop-embedded .app-footer{display:none!important}
+html.tabletop-embedded .tabletop-app{width:100%;height:100vh;min-height:100vh}
