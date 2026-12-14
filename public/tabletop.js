@@ -189,6 +189,7 @@
     clearTimeout(state.cameraTimer);
     state.mapPointPicker=null;
     state.map=state.maps.find(map=>map.id===id)||null;
+    state.pointer=null;state.previewPlacements=null;
     state.undoStack=[];
     state.tokens=[];state.sprites=[];state.characters=[];state.players=[];state.camera=null;state.cameraMode="individual";
     state.selectedObject=null;state.selectedObjectIds.clear();state.selectedAsset=null;state.selectedToken=null;state.zoom=1;state.panX=0;state.panY=0;
@@ -675,7 +676,8 @@
   }
   function rememberObjects() {
     if(!state.map)return;
-    state.undoStack.push({mapId:state.map.id,objects:JSON.parse(JSON.stringify(state.map.objects||[]))});
+    const objects=(state.map.objects||[]).map(object=>Object.assign({},object,{metadata:object.metadata&&typeof object.metadata==="object"?Object.assign({},object.metadata):object.metadata}));
+    state.undoStack.push({mapId:state.map.id,objects});
     if(state.undoStack.length>40)state.undoStack.shift();
     updateControls();
   }
@@ -683,18 +685,21 @@
     if(!state.map||snapshot.mapId!==state.map.id)return;
     const before=new Map(snapshot.objects.map(object=>[object.id,object]));
     const current=(state.map.objects||[]).slice();
-    for(const object of current)if(!before.has(object.id))await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"DELETE"});
-    const restored=[];
-    for(const object of snapshot.objects){
+    const removed=current.filter(object=>!before.has(object.id)).map(object=>object.id);
+    for(let offset=0;offset<removed.length;offset+=250){
+      await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects/batch",{method:"DELETE",body:JSON.stringify({object_ids:removed.slice(offset,offset+250)})});
+    }
+    const restored=await Promise.all(snapshot.objects.map(async object=>{
       const live=current.find(item=>item.id===object.id);
       if(live){
+        const changed=["x","y","width","height","rotation"].some(key=>Number(live[key])!==Number(object[key]))||JSON.stringify(live.metadata||{})!==JSON.stringify(object.metadata||{});
+        if(!changed)return live;
         const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,metadata:object.metadata||{}})});
-        restored.push(Object.assign({},payload.object,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url}));
-      }else{
-        const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({id:object.id,asset_id:object.asset_id||null,layer_id:object.layer_id,x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,metadata:object.metadata||{}})});
-        restored.push(Object.assign({},payload.object,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url}));
+        return Object.assign({},payload.object,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url});
       }
-    }
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({id:object.id,asset_id:object.asset_id||null,layer_id:object.layer_id,x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,metadata:object.metadata||{}})});
+      return Object.assign({},payload.object,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url});
+    }));
     state.map.objects=restored;state.selectedObject=null;state.selectedObjectIds.clear();renderInspector();draw();
   }
   async function undoEdit() {
@@ -853,6 +858,7 @@
         method:"POST",
         body:JSON.stringify({asset_id:drag.asset.id,layer_id:drag.layerId,placements:drag.placements})
       });
+      state.previewPlacements=null;
       if(state.map?.id===drag.mapId){
         state.undoStack.push({kind:"delete",mapId:drag.mapId,objectIds:(result.objects||[]).map(row=>row.id)});if(state.undoStack.length>40)state.undoStack.shift();
         for(const row of result.objects||[]){
@@ -918,6 +924,7 @@
       const brush=beginBrush(point);
       if(brush)brush.id=event.pointerId;
       state.pointer=brush;
+      if(brush)draw();
       return;
     }
     const hit=hitTest(point);
