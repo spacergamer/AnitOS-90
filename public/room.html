@@ -346,8 +346,8 @@ function activateRoomTab(tabName){
  const allowed=new Set(["data","sheet","chat","tabletop"]);if(!allowed.has(tabName))return;
  document.querySelectorAll("[data-room-tab]").forEach(button=>{const active=button.dataset.roomTab===tabName;button.classList.toggle("active",active);button.setAttribute("aria-selected",String(active));button.tabIndex=active?0:-1});
  document.querySelectorAll(".room-tab-pane").forEach(pane=>pane.classList.toggle("hidden",pane.id!=="roomPane"+tabName.charAt(0).toUpperCase()+tabName.slice(1)));
-}
  if(tabName==="sheet"&&room)refreshCampaignSheet();
+}
 $("roomTabs").addEventListener("click",event=>{const button=event.target.closest("[data-room-tab]");if(button)activateRoomTab(button.dataset.roomTab)});
 $("roomTabs").addEventListener("keydown",event=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;const tabs=Array.from(document.querySelectorAll("[data-room-tab]")).filter(button=>!button.hidden);const current=tabs.indexOf(document.activeElement);let next=current;if(event.key==="ArrowLeft")next=(current-1+tabs.length)%tabs.length;else if(event.key==="ArrowRight")next=(current+1)%tabs.length;else if(event.key==="Home")next=0;else next=tabs.length-1;event.preventDefault();tabs[next].focus();activateRoomTab(tabs[next].dataset.roomTab)});
 activateRoomTab(new URLSearchParams(location.search).get("tab")==="sheet"?"sheet":"data");
