@@ -133,6 +133,30 @@ async function storageDownload(storagePath) {
   return Buffer.from(await response.arrayBuffer());
 }
 
+
+function rotatedBounds(object) {
+  const angle = Number(object.rotation || 0) * Math.PI / 180;
+  const cosine = Math.abs(Math.cos(angle)), sine = Math.abs(Math.sin(angle));
+  const halfWidth = Number(object.width) / 2, halfHeight = Number(object.height) / 2;
+  return {
+    left:Number(object.x) - cosine * halfWidth - sine * halfHeight,
+    right:Number(object.x) + cosine * halfWidth + sine * halfHeight,
+    top:Number(object.y) - sine * halfWidth - cosine * halfHeight,
+    bottom:Number(object.y) + sine * halfWidth + cosine * halfHeight
+  };
+}
+function boxesOverlap(a, b) {
+  const leftA = Number(a.x) - Number(a.width) / 2, rightA = Number(a.x) + Number(a.width) / 2;
+  const topA = Number(a.y) - Number(a.height) / 2, bottomA = Number(a.y) + Number(a.height) / 2;
+  const bounds = b.left === undefined ? rotatedBounds(b) : b;
+  return leftA < bounds.right && rightA > bounds.left && topA < bounds.bottom && bottomA > bounds.top;
+}
+function tokenVisibleToUser(token, userId, ownerId) {
+  if (userId === ownerId || token.visibility_mode === "everyone") return true;
+  if (token.visibility_mode === "controller") return token.assigned_player_id === userId;
+  return Array.isArray(token.visible_to_user_ids) && token.visible_to_user_ids.includes(userId);
+}
+
 function registerTabletopRoutes(app, express, db, requireAuth) {
   const authenticated = [requireAuth];
   const campaignAccess = async (campaignId, userId) => {
@@ -145,7 +169,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
   };
   const mapAccess = async (mapId, userId) => {
     const result = await db.query(
-      "SELECT m.id,m.campaign_id,c.owner_id FROM anitos_tabletop_maps m JOIN anitos_campaigns c ON c.id=m.campaign_id WHERE m.id=$1 LIMIT 1",
+      "SELECT m.*,c.owner_id FROM anitos_tabletop_maps m JOIN anitos_campaigns c ON c.id=m.campaign_id WHERE m.id=$1 LIMIT 1",
       [mapId]
     );
     const map = result.rows[0];
@@ -427,6 +451,291 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       return sendError(res,500,"Não foi possível remover o tile do mapa.");
     }
   });
+
+  const tabletopRoom = mapId => "tabletop:map:" + mapId + ":all";
+  const tabletopUserRoom = (mapId,userId) => "tabletop:map:" + mapId + ":user:" + userId;
+  const emitToken = (event, token, ownerId) => {
+    const io = app.get("io");
+    if (!io || !token) return;
+    const payload = Object.assign({},token);
+    if (token.visibility_mode === "everyone") io.to(tabletopRoom(token.map_id)).emit(event,payload);
+    const recipients = new Set([ownerId]);
+    if (token.visibility_mode === "controller" && token.assigned_player_id) recipients.add(token.assigned_player_id);
+    if (token.visibility_mode === "selected" && Array.isArray(token.visible_to_user_ids)) token.visible_to_user_ids.forEach(id=>recipients.add(id));
+    for (const userId of recipients) if (userId) io.to(tabletopUserRoom(token.map_id,userId)).emit(event,payload);
+  };
+  const readToken = async (tokenId) => {
+    const result = await db.query(
+      "SELECT t.*,s.name AS sprite_name,s.asset_id,a.shape AS sprite_shape,a.width AS asset_width,a.height AS asset_height,ch.name AS sheet_name,ch.assigned_player_id FROM anitos_tabletop_tokens t JOIN anitos_tabletop_sprites s ON s.id=t.sprite_id JOIN anitos_tabletop_assets a ON a.id=s.asset_id LEFT JOIN anitos_characters ch ON ch.id=t.character_id WHERE t.id=$1 LIMIT 1",
+      [tokenId]
+    );
+    return result.rows[0] || null;
+  };
+  const validateVisibilityUsers = async (campaignId, ids) => {
+    if (!Array.isArray(ids) || ids.length > 50 || ids.some(id=>typeof id!=="string" || id.length>100)) return false;
+    if (!ids.length) return true;
+    const result = await db.query(
+      "SELECT u.id FROM anitos_users u WHERE u.id=ANY($1::text[]) AND u.account_status='active' AND (EXISTS(SELECT 1 FROM anitos_campaigns c WHERE c.id=$2 AND c.owner_id=u.id) OR EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=$2 AND m.user_id=u.id))",
+      [ids,campaignId]
+    );
+    return result.rows.length === new Set(ids).size;
+  };
+  const checkTokenPath = async (map, token, targetX, targetY) => {
+    if (!token.collision_enabled) return null;
+    const startX = Number(token.x), startY = Number(token.y);
+    const distance = Math.hypot(targetX-startX,targetY-startY);
+    const steps = Math.max(1,Math.ceil(distance/Math.max(8,Math.min(Number(token.width),Number(token.height))/3)));
+    if (steps > 600) return "Movimento muito longo. Divida o deslocamento em etapas menores.";
+    const [obstaclesResult,tokensResult] = await Promise.all([
+      db.query(
+        "SELECT o.x,o.y,o.width,o.height,o.rotation,a.category FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_assets a ON a.id=o.asset_id WHERE o.map_id=$1 AND a.category IN ('wall','door','window')",
+        [map.id]
+      ),
+      db.query(
+        "SELECT t.id,t.x,t.y,t.width,t.height,t.collision_enabled,t.blocks_movement FROM anitos_tabletop_tokens t WHERE t.map_id=$1 AND t.id<>$2",
+        [map.id,token.id || ""]
+      )
+    ]);
+    const obstacles = obstaclesResult.rows;
+    const blockers = tokensResult.rows.filter(other=>other.collision_enabled && other.blocks_movement);
+    for (let index=1;index<=steps;index++) {
+      const candidate = {
+        x:startX+(targetX-startX)*index/steps,
+        y:startY+(targetY-startY)*index/steps,
+        width:Number(token.width),
+        height:Number(token.height)
+      };
+      if (candidate.x-candidate.width/2<0 || candidate.y-candidate.height/2<0 || candidate.x+candidate.width/2>Number(map.width) || candidate.y+candidate.height/2>Number(map.height)) return "O personagem não pode sair dos limites do mapa.";
+      if (obstacles.some(obstacle=>boxesOverlap(candidate,obstacle))) return "Movimento bloqueado por uma parede, porta ou janela.";
+      if (blockers.some(other=>boxesOverlap(candidate,other))) return "Movimento bloqueado por outro personagem.";
+    }
+    return null;
+  };
+
+  app.get("/api/tabletop/maps/:mapId/characters", ...authenticated, async (req,res) => {
+    try {
+      const found = await mapAccess(String(req.params.mapId||""),req.user.id);
+      if (!found) return sendError(res,404,"Mapa não encontrado ou sem permissão.");
+      const owner = ownerOnly(found.access,req.user.id);
+      const [spritesResult,tokensResult,charactersResult,playersResult,cameraResult] = await Promise.all([
+        db.query("SELECT s.*,a.mime_type,a.width AS asset_width,a.height AS asset_height,a.shape,a.file_size FROM anitos_tabletop_sprites s JOIN anitos_tabletop_assets a ON a.id=s.asset_id WHERE s.campaign_id=$1 ORDER BY s.created_at DESC",[found.map.campaign_id]),
+        db.query(
+          "SELECT t.*,s.name AS sprite_name,s.asset_id,a.shape AS sprite_shape,a.width AS asset_width,a.height AS asset_height,ch.name AS sheet_name,ch.assigned_player_id FROM anitos_tabletop_tokens t JOIN anitos_tabletop_sprites s ON s.id=t.sprite_id JOIN anitos_tabletop_assets a ON a.id=s.asset_id LEFT JOIN anitos_characters ch ON ch.id=t.character_id WHERE t.map_id=$1 AND ($2::boolean OR t.visibility_mode='everyone' OR (t.visibility_mode='controller' AND ch.assigned_player_id=$3) OR (t.visibility_mode='selected' AND t.visible_to_user_ids ? $3)) ORDER BY t.z_index,t.created_at",
+          [found.map.id,owner,req.user.id]
+        ),
+        db.query("SELECT id,name,assigned_player_id FROM anitos_characters WHERE campaign_id=$1 AND ($2::boolean OR assigned_player_id=$3) ORDER BY created_at",[found.map.campaign_id,owner,req.user.id]),
+        owner ? db.query("SELECT u.id,u.username,COALESCE(NULLIF(trim(u.display_name),''),u.username) AS display_name FROM anitos_users u WHERE u.id=(SELECT owner_id FROM anitos_campaigns WHERE id=$1) OR EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=$1 AND m.user_id=u.id) ORDER BY display_name",[found.map.campaign_id]) : Promise.resolve({rows:[]}),
+        db.query("SELECT * FROM anitos_tabletop_cameras WHERE map_id=$1 AND user_id=$2 LIMIT 1",[found.map.id,req.user.id])
+      ]);
+      const tokens = tokensResult.rows.map(token=>Object.assign({},token,{
+        can_control:owner || token.assigned_player_id===req.user.id,
+        file_url:"/api/tabletop/assets/"+token.asset_id+"/file"
+      }));
+      return res.json({
+        map:{id:found.map.id,campaign_id:found.map.campaign_id,camera_mode:found.map.camera_mode||"individual",fixed_camera_x:found.map.fixed_camera_x,fixed_camera_y:found.map.fixed_camera_y,fixed_camera_zoom:found.map.fixed_camera_zoom},
+        sprites:spritesResult.rows.map(sprite=>Object.assign({},sprite,{file_url:"/api/tabletop/assets/"+sprite.asset_id+"/file"})),
+        tokens,characters:charactersResult.rows,players:playersResult.rows,camera:cameraResult.rows[0]||null,isOwner:owner
+      });
+    } catch(error) {
+      console.error("[tabletop] Falha ao carregar personagens:",error.message);
+      return sendError(res,500,"Não foi possível carregar os personagens deste mapa.");
+    }
+  });
+
+  app.post("/api/campaigns/:campaignId/tabletop/sprites", ...authenticated, async (req,res) => {
+    try {
+      const campaignId=String(req.params.campaignId||"");
+      const access=await campaignAccess(campaignId,req.user.id);
+      if (!access) return sendError(res,404,"Campanha não encontrada ou sem permissão.");
+      if (!ownerOnly(access,req.user.id)) return sendError(res,403,"Somente o Mestre pode cadastrar sprites.");
+      const assetId=String(req.body?.asset_id||"");
+      const asset=await db.query("SELECT id,campaign_id FROM anitos_tabletop_assets WHERE id=$1 AND campaign_id=$2",[assetId,campaignId]);
+      if (!asset.rows[0]) return sendError(res,400,"Imagem inválida para esta campanha.");
+      const name=normalizeName(req.body?.name,"Sprite");
+      const width=boundedNumber(req.body?.width,16,1024,64),height=boundedNumber(req.body?.height,16,1024,64);
+      const created=await db.query("INSERT INTO anitos_tabletop_sprites(id,campaign_id,asset_id,name,default_width,default_height,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *",
+        [crypto.randomUUID(),campaignId,assetId,name,width,height,req.user.id]);
+      return res.status(201).json({sprite:created.rows[0]});
+    } catch(error) {
+      if (error.code==="23505") return sendError(res,409,"Esta imagem já está cadastrada como sprite.");
+      console.error("[tabletop] Falha ao cadastrar sprite:",error.message);
+      return sendError(res,500,"Não foi possível cadastrar o sprite.");
+    }
+  });
+
+  app.delete("/api/tabletop/sprites/:spriteId", ...authenticated, async (req,res) => {
+    try {
+      const result=await db.query("SELECT s.id,s.campaign_id,c.owner_id FROM anitos_tabletop_sprites s JOIN anitos_campaigns c ON c.id=s.campaign_id WHERE s.id=$1",[String(req.params.spriteId||"")]);
+      const sprite=result.rows[0];
+      if(!sprite)return sendError(res,404,"Sprite não encontrado.");
+      const access=await campaignAccess(sprite.campaign_id,req.user.id);
+      if(!access)return sendError(res,404,"Sprite não encontrado ou sem permissão.");
+      if(!ownerOnly(access,req.user.id))return sendError(res,403,"Somente o Mestre pode excluir sprites.");
+      const used=await db.query("SELECT 1 FROM anitos_tabletop_tokens WHERE sprite_id=$1 LIMIT 1",[sprite.id]);
+      if(used.rows.length)return sendError(res,409,"Este sprite está sendo utilizado por personagens.");
+      await db.query("DELETE FROM anitos_tabletop_sprites WHERE id=$1",[sprite.id]);
+      return res.json({success:true});
+    } catch(error) {
+      console.error("[tabletop] Falha ao excluir sprite:",error.message);
+      return sendError(res,500,"Não foi possível excluir o sprite.");
+    }
+  });
+
+  app.post("/api/tabletop/maps/:mapId/tokens", ...authenticated, async (req,res) => {
+    try {
+      const found=await mapAccess(String(req.params.mapId||""),req.user.id);
+      if(!found)return sendError(res,404,"Mapa não encontrado ou sem permissão.");
+      if(!ownerOnly(found.access,req.user.id))return sendError(res,403,"Somente o Mestre pode adicionar personagens ao mapa.");
+      const spriteId=String(req.body?.sprite_id||"");
+      const spriteResult=await db.query("SELECT s.*,a.shape FROM anitos_tabletop_sprites s JOIN anitos_tabletop_assets a ON a.id=s.asset_id WHERE s.id=$1 AND s.campaign_id=$2",[spriteId,found.map.campaign_id]);
+      const sprite=spriteResult.rows[0];
+      if(!sprite)return sendError(res,400,"Sprite inválido para esta campanha.");
+      const characterId=String(req.body?.character_id||"")||null;
+      let character=null;
+      if(characterId){
+        const result=await db.query("SELECT id,name,assigned_player_id FROM anitos_characters WHERE id=$1 AND campaign_id=$2",[characterId,found.map.campaign_id]);
+        character=result.rows[0];
+        if(!character)return sendError(res,400,"A ficha selecionada não pertence a esta campanha.");
+      }
+      const x=Number(req.body?.x),y=Number(req.body?.y);
+      const width=boundedNumber(req.body?.width,16,1024,Number(sprite.default_width)||64);
+      const height=boundedNumber(req.body?.height,16,1024,Number(sprite.default_height)||64);
+      if(!Number.isFinite(x)||!Number.isFinite(y)||x<width/2||y<height/2||x>Number(found.map.width)-width/2||y>Number(found.map.height)-height/2)return sendError(res,400,"A posição inicial precisa ficar dentro do mapa.");
+      const displayName=normalizeName(req.body?.display_name,character?.name||sprite.name,100);
+      const visibleUsers=Array.isArray(req.body?.visible_to_user_ids)?req.body.visible_to_user_ids:[];
+      if(!await validateVisibilityUsers(found.map.campaign_id,visibleUsers))return sendError(res,400,"A lista de jogadores visíveis contém contas que não participam da campanha.");
+      const inserted=await db.query(
+        "INSERT INTO anitos_tabletop_tokens(id,campaign_id,map_id,sprite_id,character_id,display_name,x,y,width,height,collision_enabled,blocks_movement,visibility_mode,visible_to_user_ids,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,true,$12,$13::jsonb,$14) RETURNING *",
+        [crypto.randomUUID(),found.map.campaign_id,found.map.id,spriteId,characterId,displayName,x,y,width,height,sprite.collision_enabled!==false,req.body?.blocks_movement!==false,String(req.body?.visibility_mode||"everyone"),JSON.stringify(visibleUsers),req.user.id]
+      );
+      const token=await readToken(inserted.rows[0].id);
+      emitToken("tabletop:character:created",token,found.access.owner_id);
+      return res.status(201).json({token:Object.assign({},token,{can_control:true,file_url:"/api/tabletop/assets/"+token.asset_id+"/file"})});
+    } catch(error) {
+      if(error.code==="23505")return sendError(res,409,"Esta ficha já possui um personagem neste mapa.");
+      console.error("[tabletop] Falha ao adicionar personagem:",error.message);
+      return sendError(res,500,"Não foi possível adicionar o personagem ao mapa.");
+    }
+  });
+
+  app.patch("/api/tabletop/tokens/:tokenId", ...authenticated, async (req,res) => {
+    try {
+      const token=await readToken(String(req.params.tokenId||""));
+      if(!token)return sendError(res,404,"Personagem não encontrado.");
+      const found=await mapAccess(token.map_id,req.user.id);
+      if(!found)return sendError(res,404,"Personagem não encontrado ou sem permissão.");
+      const owner=ownerOnly(found.access,req.user.id);
+      const controller=token.assigned_player_id===req.user.id && Boolean(token.character_id);
+      if(!owner&&!controller)return sendError(res,403,"Você não controla este personagem.");
+      const allowed=owner?["x","y","width","height","rotation","display_name","sprite_id","collision_enabled","blocks_movement","visibility_mode","visible_to_user_ids","z_index"]:["x","y"];
+      if(Object.keys(req.body||{}).some(key=>!allowed.includes(key)))return sendError(res,403,"Jogadores só podem movimentar seus próprios personagens.");
+      const updates=[],values=[];
+      const fields={
+        x:value=>Number.isFinite(Number(value))&&Math.abs(Number(value))<=100000?Number(value):null,
+        y:value=>Number.isFinite(Number(value))&&Math.abs(Number(value))<=100000?Number(value):null,
+        width:value=>boundedNumber(value,16,1024,null),
+        height:value=>boundedNumber(value,16,1024,null),
+        rotation:value=>boundedNumber(value,0,359,null),
+        display_name:value=>normalizeName(value,token.display_name,100),
+        sprite_id:value=>String(value||""),
+        collision_enabled:value=>typeof value==="boolean"?value:null,
+        blocks_movement:value=>typeof value==="boolean"?value:null,
+        visibility_mode:value=>["everyone","controller","selected"].includes(value)?value:null,
+        visible_to_user_ids:value=>Array.isArray(value)&&value.length<=50?value:null,
+        z_index:value=>boundedNumber(value,0,10000,null)
+      };
+      for(const key of Object.keys(fields)){
+        if(!Object.prototype.hasOwnProperty.call(req.body||{},key))continue;
+        const value=fields[key](req.body[key]);
+        if(value===null||value===undefined||key==="sprite_id"&&!value)return sendError(res,400,"Valor inválido para "+key+".");
+        values.push(value);updates.push(key+"=$"+values.length+(key==="visible_to_user_ids"?"::jsonb":""));
+      }
+      if(!updates.length)return sendError(res,400,"Nenhuma alteração válida foi enviada.");
+      if(Object.prototype.hasOwnProperty.call(req.body||{},"sprite_id")){
+        const sprite=await db.query("SELECT id FROM anitos_tabletop_sprites WHERE id=$1 AND campaign_id=$2",[String(req.body.sprite_id),token.campaign_id]);
+        if(!sprite.rows[0])return sendError(res,400,"O sprite precisa pertencer à mesma campanha.");
+      }
+      if(Object.prototype.hasOwnProperty.call(req.body||{},"visible_to_user_ids")&&!await validateVisibilityUsers(token.campaign_id,req.body.visible_to_user_ids))return sendError(res,400,"A lista de jogadores visíveis contém contas que não participam da campanha.");
+      if(Object.prototype.hasOwnProperty.call(req.body||{},"visibility_mode")&&!["everyone","controller","selected"].includes(req.body.visibility_mode))return sendError(res,400,"Modo de visibilidade inválido.");
+      const targetX=Object.hasOwn(req.body||{},"x")?Number(req.body.x):Number(token.x);
+      const targetY=Object.hasOwn(req.body||{},"y")?Number(req.body.y):Number(token.y);
+      if(Object.hasOwn(req.body||{},"x")||Object.hasOwn(req.body||{},"y")){
+        const nextToken=Object.assign({},token,{x:targetX,y:targetY});
+        const collision=await checkTokenPath(found.map,nextToken,targetX,targetY);
+        if(collision)return sendError(res,409,collision);
+      }
+      values.push(token.id);
+      const saved=await db.query("UPDATE anitos_tabletop_tokens SET "+updates.join(",")+",updated_at=now() WHERE id=$"+values.length+" RETURNING *",values);
+      const updated=await readToken(saved.rows[0].id);
+      emitToken("tabletop:character:updated",updated,found.access.owner_id);
+      return res.json({token:Object.assign({},updated,{can_control:owner||controller,file_url:"/api/tabletop/assets/"+updated.asset_id+"/file"})});
+    } catch(error) {
+      console.error("[tabletop] Falha ao atualizar personagem:",error.message);
+      return sendError(res,500,"Não foi possível atualizar o personagem.");
+    }
+  });
+
+  app.delete("/api/tabletop/tokens/:tokenId", ...authenticated, async (req,res) => {
+    try {
+      const token=await readToken(String(req.params.tokenId||""));
+      if(!token)return sendError(res,404,"Personagem não encontrado.");
+      const found=await mapAccess(token.map_id,req.user.id);
+      if(!found)return sendError(res,404,"Personagem não encontrado ou sem permissão.");
+      if(!ownerOnly(found.access,req.user.id))return sendError(res,403,"Somente o Mestre pode remover personagens do mapa.");
+      await db.query("DELETE FROM anitos_tabletop_tokens WHERE id=$1",[token.id]);
+      const io=app.get("io");
+      if(io)io.to(tabletopRoom(token.map_id)).emit("tabletop:character:removed",{id:token.id,map_id:token.map_id});
+      if(io&&token.visibility_mode!=="everyone"){
+        const recipients=new Set([found.access.owner_id,token.assigned_player_id,...(token.visible_to_user_ids||[])]);
+        for(const userId of recipients)if(userId)io.to(tabletopUserRoom(token.map_id,userId)).emit("tabletop:character:removed",{id:token.id,map_id:token.map_id});
+      }
+      return res.json({success:true});
+    } catch(error) {
+      console.error("[tabletop] Falha ao remover personagem:",error.message);
+      return sendError(res,500,"Não foi possível remover o personagem.");
+    }
+  });
+
+  app.patch("/api/tabletop/maps/:mapId/camera", ...authenticated, async (req,res) => {
+    try {
+      const found=await mapAccess(String(req.params.mapId||""),req.user.id);
+      if(!found)return sendError(res,404,"Mapa não encontrado ou sem permissão.");
+      const owner=ownerOnly(found.access,req.user.id);
+      const mode=req.body?.mode;
+      if(mode!==undefined){
+        if(!owner)return sendError(res,403,"Somente o Mestre pode alterar o modo de câmera da mesa.");
+        if(!["individual","fixed"].includes(mode))return sendError(res,400,"Modo de câmera inválido.");
+        if(mode==="fixed"){
+          const x=Number(req.body.x),y=Number(req.body.y),zoom=boundedNumber(req.body.zoom,0.08,4,null);
+          if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>100000||Math.abs(y)>100000||zoom===null)return sendError(res,400,"Posição ou zoom da câmera fixa inválido.");
+          await db.query("UPDATE anitos_tabletop_maps SET camera_mode='fixed',fixed_camera_x=$1,fixed_camera_y=$2,fixed_camera_zoom=$3,updated_at=now() WHERE id=$4",[x,y,zoom,found.map.id]);
+        }else{
+          await db.query("UPDATE anitos_tabletop_maps SET camera_mode='individual',updated_at=now() WHERE id=$1",[found.map.id]);
+        }
+      }else{
+        if((found.map.camera_mode||"individual")==="fixed")return sendError(res,403,"A câmera desta mesa está fixa pelo Mestre.");
+        const x=Number(req.body?.x),y=Number(req.body?.y),zoom=boundedNumber(req.body?.zoom,0.08,4,null);
+        const targetTokenId=String(req.body?.target_token_id||"")||null;
+        if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>100000||Math.abs(y)>100000||zoom===null)return sendError(res,400,"Posição ou zoom da câmera inválido.");
+        if(targetTokenId){
+          const token=await readToken(targetTokenId);
+          if(!token||token.map_id!==found.map.id||!tokenVisibleToUser(token,req.user.id,found.access.owner_id))return sendError(res,400,"O personagem seguido não está visível para esta conta.");
+        }
+        const saved=await db.query(
+          "INSERT INTO anitos_tabletop_cameras(id,map_id,user_id,x,y,zoom,target_token_id) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(map_id,user_id) DO UPDATE SET x=EXCLUDED.x,y=EXCLUDED.y,zoom=EXCLUDED.zoom,target_token_id=EXCLUDED.target_token_id,updated_at=now() RETURNING *",
+          [crypto.randomUUID(),found.map.id,req.user.id,x,y,zoom,targetTokenId]
+        );
+        return res.json({camera:saved.rows[0]});
+      }
+      const updated=await db.query("SELECT camera_mode,fixed_camera_x,fixed_camera_y,fixed_camera_zoom FROM anitos_tabletop_maps WHERE id=$1",[found.map.id]);
+      const io=app.get("io");if(io)io.to(tabletopRoom(found.map.id)).emit("tabletop:camera:mode",updated.rows[0]);
+      return res.json({map:updated.rows[0]});
+    }catch(error){
+      console.error("[tabletop] Falha ao salvar câmera:",error.message);
+      return sendError(res,500,"Não foi possível salvar as configurações da câmera.");
+    }
+  });
+
 }
 
-module.exports = {registerTabletopRoutes,getImageDimensions,ensureStorageBucket,CATEGORIES,SHAPES,MAX_ASSET_BYTES};
+module.exports = {registerTabletopRoutes,getImageDimensions,ensureStorageBucket,rotatedBounds,boxesOverlap,tokenVisibleToUser,CATEGORIES,SHAPES,MAX_ASSET_BYTES};
