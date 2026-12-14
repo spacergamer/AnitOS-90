@@ -310,6 +310,14 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       if (!updates.length) return sendError(res, 400, "Nenhuma alteração válida foi enviada.");
       values.push(found.map.id);
       const result = await db.query("UPDATE anitos_tabletop_maps SET " + updates.join(",") + ",updated_at=now() WHERE id=$" + values.length + " RETURNING *", values);
+      if (["grid_size","width","height"].some(key=>Object.prototype.hasOwnProperty.call(req.body||{},key))) {
+        const updatedMap=result.rows[0],step=Math.max(1,Math.min(Number(updatedMap.grid_size)||64,Number(updatedMap.width),Number(updatedMap.height)));
+        const half=step/2,doorWidth=Math.max(8,Math.round(half));
+        await db.query(
+          "UPDATE anitos_tabletop_map_objects AS o SET width=$2,height=$3,x=ROUND((o.x-$2/2.0)/$4)*$4+$2/2.0,y=ROUND((o.y-$3/2.0)/$5)*$5+$3/2.0 FROM anitos_tabletop_assets AS a WHERE o.asset_id=a.id AND o.map_id=$1 AND a.category='door'",
+          [found.map.id,doorWidth,step,half,step]
+        );
+      }
       emitMapChange(found.map.id,"map");
       return res.json({map:result.rows[0]});
     } catch (error) {
