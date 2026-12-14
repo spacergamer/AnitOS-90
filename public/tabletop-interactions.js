@@ -3,7 +3,7 @@
   const bridge=window.ANITOPE_TABLETOP;
   if(!bridge)return;
   const $=id=>document.getElementById(id);
-  const data={containers:[],events:[],items:[],characters:[],inventory:[],currentContainer:null,teleportPoint:null,teleportObjectId:null,pendingTeleportPick:null};
+  const data={containers:[],events:[],items:[],characters:[],inventory:[],currentContainer:null,teleportPoint:null,teleportObjectId:null,teleportPointDirty:false,pendingTeleportPick:null};
   const state=()=>bridge.getState();
   const esc=value=>String(value??"");
   function setEmpty(el,message){el.replaceChildren();const p=document.createElement("p");p.className="interaction-empty";p.textContent=message;el.append(p);}
@@ -69,13 +69,15 @@
       $("eventType").value=event.event_type;
       $("eventLocked").checked=Boolean(event.config?.locked);
       if(event.event_type==="teleport"){
-        data.teleportPoint={mapId:event.config.destination_map_id,x:Number(event.config.x),y:Number(event.config.y)};
-        data.teleportObjectId=object?.id||null;
-        $("eventDestination").value=event.config.destination_map_id||"";
-      }else if(data.teleportObjectId!==object?.id){data.teleportPoint=null;data.teleportObjectId=null;}
+        if(!(data.teleportPointDirty&&data.teleportObjectId===object?.id)){
+          data.teleportPoint={mapId:event.config.destination_map_id,x:Number(event.config.x),y:Number(event.config.y)};
+          data.teleportObjectId=object?.id||null;
+        }
+        $("eventDestination").value=data.teleportPoint?.mapId||event.config.destination_map_id||"";
+      }else{data.teleportPoint=null;data.teleportObjectId=null;data.teleportPointDirty=false;}
       if(event.event_type==="trigger")$("triggerMessage").value=event.config?.actions?.find(a=>a.type==="message")?.message||"";
     }
-    if(!event&&data.teleportObjectId!==object?.id){data.teleportPoint=null;data.teleportObjectId=null;}
+    if(!event&&data.teleportObjectId!==object?.id){data.teleportPoint=null;data.teleportObjectId=null;data.teleportPointDirty=false;}
     if(data.teleportPoint&&data.teleportObjectId===object?.id&&data.teleportPoint.mapId!==s.map?.id&&s.maps.some(map=>map.id===data.teleportPoint.mapId))$("eventDestination").value=data.teleportPoint.mapId;
     renderTeleportPoint();
     updateEventFields();
@@ -162,6 +164,7 @@
       if(!pending||point.mapId!==pending.destinationMapId)return;
       data.teleportPoint={mapId:point.mapId,x:point.x,y:point.y};
       data.teleportObjectId=pending.objectId;
+      data.teleportPointDirty=true;
       data.pendingTeleportPick=null;
       bridge.selectMap(pending.sourceMapId);
       bridge.selectObject(pending.objectId);
@@ -196,6 +199,7 @@
     }
     try{
       await bridge.api("/api/tabletop/maps/"+encodeURIComponent(s.map.id)+"/events",{method:"POST",body:JSON.stringify({object_id:object.id,event_type:type,config})});
+      data.teleportPointDirty=false;
       bridge.toast("Evento configurado.");await refresh();
     }catch(error){bridge.toast(error.message);}
   }
@@ -235,7 +239,7 @@
   $("addLootToContainer").addEventListener("click",addItemToContainer);
   $("configureEvent").addEventListener("click",configureEvent);
   $("eventPickDestination").addEventListener("click",pickTeleportDestination);
-  $("eventDestination").addEventListener("change",()=>{if(data.teleportPoint?.mapId!==$("eventDestination").value){data.teleportPoint=null;data.teleportObjectId=null;}renderTeleportPoint();});
+  $("eventDestination").addEventListener("change",()=>{if(data.teleportPoint?.mapId!==$("eventDestination").value){data.teleportPoint=null;data.teleportObjectId=null;data.teleportPointDirty=false;}renderTeleportPoint();});
   $("activateInteraction").addEventListener("click",activate);
   $("eventType").addEventListener("change",updateEventFields);
   $("inventoryCharacter").addEventListener("change",renderInventory);
