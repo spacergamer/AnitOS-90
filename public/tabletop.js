@@ -683,8 +683,10 @@
   async function blobFile(blob,name) {return new File([blob],name,{type:blob.type||"image/png"});}
   async function createChess() {
     if(state.readOnly)return;
-    const size=256,c=document.createElement("canvas");c.width=size;c.height=size;const cctx=c.getContext("2d"),a=$("chessColorA").value,b=$("chessColorB").value,cell=32;
-    for(let y=0;y<size/cell;y++)for(let x=0;x<size/cell;x++){cctx.fillStyle=(x+y)%2?a:b;cctx.fillRect(x*cell,y*cell,cell,cell);}
+    const size=256,c=document.createElement("canvas");c.width=size;c.height=size;const cctx=c.getContext("2d"),a=$("chessColorA").value,b=$("chessColorB").value,cell=size/2;
+    // O tile-base é sempre 2×2: quatro quadrantes sólidos, alternados
+    // para que a repetição nas bordas continue em padrão xadrez.
+    for(let y=0;y<2;y++)for(let x=0;x<2;x++){cctx.fillStyle=(x+y)%2?a:b;cctx.fillRect(x*cell,y*cell,cell,cell);}
     const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));
     await uploadFile(await blobFile(blob,"padrao-xadrez.png"),"ground","square","Padrão Xadrez");
   }
