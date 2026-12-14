@@ -163,6 +163,24 @@ app.get("/room.html",async(q,r)=>{
   return r.sendFile(path.join(__dirname,"public","room.html"));
  }catch(err){console.error("[auth] Falha ao proteger RGN:",err.message);return r.redirect(302,"/login.html")}
 });
+app.get("/tabletop.html",async(q,r)=>{
+ try{
+  if(!db)return r.redirect(302,"/login.html");
+  const raw=(q.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("anitos_session="))?.slice("anitos_session=".length)||"";
+  let token="";try{token=decodeURIComponent(raw)}catch{}
+  if(!/^[a-f0-9]{64}$/.test(token))return r.redirect(302,"/login.html");
+  const hash=createHash("sha256").update(token).digest("hex");
+  const session=await db.query("SELECT u.id,u.account_status,u.moderation_status,u.suspended_until FROM anitos_sessions s JOIN anitos_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()",[hash]);
+  const account=session.rows[0];
+  if(!account||account.account_status!=="active"||account.moderation_status==="banned"||(account.moderation_status==="suspended"&&(!account.suspended_until||new Date(account.suspended_until)>new Date())))return r.redirect(302,"/login.html");
+  const campaignId=String(q.query.campaign||"").trim();
+  if(!/^[a-zA-Z0-9_-]{1,100}$/.test(campaignId))return r.redirect(302,"/campaigns?reason=select-campaign");
+  const access=await db.query("SELECT c.id FROM anitos_campaigns c LEFT JOIN anitos_campaign_members m ON m.campaign_id=c.id AND m.user_id=$1 WHERE c.id=$2 AND (c.owner_id=$1 OR m.user_id=$1) LIMIT 1",[account.id,campaignId]);
+  if(!access.rows[0])return r.redirect(302,"/campaigns?reason=no-access");
+  r.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");
+  return r.sendFile(path.join(__dirname,"public","tabletop.html"));
+ }catch(err){console.error("[auth] Falha ao proteger Tabletop:",err.message);return r.redirect(302,"/campaigns?reason=tabletop-access")}
+});
 app.get("/rgn",(_q,r)=>r.redirect(302,"/room.html"));
 
 // Sirva scripts, imagens, estilos e demais recursos públicos do diretório public/.
