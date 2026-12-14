@@ -11,6 +11,7 @@
   function owner(){return data.isOwner&&Boolean(bridge.getState().map);}
   function currentPosition(){
     if(!data.playback)return 0;
+    if(data.playback.track_id&&data.playback.track_id!==data.selectedTrackId)return 0;
     if(audio.src&&Number.isFinite(audio.currentTime)&&data.playback.track_id===data.selectedTrackId)return audio.currentTime;
     return targetPosition(data.playback);
   }
