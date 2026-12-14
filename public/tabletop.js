@@ -1092,6 +1092,7 @@
   $("tokenVisibility").addEventListener("change",()=>{$("tokenVisibleUsers").disabled=!state.selectedToken||!state.canEdit||$("tokenVisibility").value!=="selected";});
   $("cameraModeSelect").addEventListener("change",()=>{$("saveCameraButton").disabled=!state.canEdit;});
   $("saveCameraButton").addEventListener("click",saveCameraMode);
+  $("gameModeButton").addEventListener("click",()=>setGameMode(!gameMode));
   $("cameraFollowSelect").addEventListener("change",()=>{const token=state.tokens.find(item=>item.id===$("cameraFollowSelect").value);if(token)setCameraCenter(token.x,token.y,state.zoom);scheduleCameraSave();});
   if(socket){
     socket.on("connect",()=>{
