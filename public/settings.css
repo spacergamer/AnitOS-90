@@ -101,6 +101,11 @@ a:hover{text-decoration:underline}
  .settings-buttons{width:100%}
  .win-button{flex:1}
  .site-footer{display:flex;flex-wrap:wrap;gap:4px 8px;margin:18px 0 20px;padding:9px 7px;font-size:18px}
+ .site-footer{display:none!important}
+ .settings-tab,.win-button{border-width:1px;padding:5px 10px}
+ .mobile-header-actions button{box-shadow:none;border:0;background:transparent}
+ .mobile-header-actions button:hover,.mobile-header-actions button:active{border:0;background:transparent;box-shadow:none}
+ .mobile-header-actions svg{display:block;width:23px;height:23px;stroke:currentColor}
  .mobile-app-nav{display:grid!important;position:fixed;left:0;right:0;bottom:0;z-index:10020;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:6px 4px max(6px,env(safe-area-inset-bottom));background:#e5e5e5;border-top:2px solid #fff;box-shadow:0 -2px 5px rgba(0,0,0,.2)}
  .mobile-app-nav a{display:flex;min-width:0;min-height:48px;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px 1px;color:var(--blue);font:16px/1 VT323,monospace;text-decoration:none;white-space:nowrap}
  .mobile-app-nav a svg{display:block;width:23px;height:23px;flex:0 0 23px;color:currentColor;fill:currentColor;line-height:1}
