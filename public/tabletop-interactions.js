@@ -1,0 +1,204 @@
+(() => {
+  "use strict";
+  const bridge=window.ANITOPE_TABLETOP;
+  if(!bridge)return;
+  const $=id=>document.getElementById(id);
+  const data={containers:[],events:[],items:[],characters:[],inventory:[],currentContainer:null};
+  const state=()=>bridge.getState();
+  const esc=value=>String(value??"");
+  function setEmpty(el,message){el.replaceChildren();const p=document.createElement("p");p.className="interaction-empty";p.textContent=message;el.append(p);}
+  function addRow(parent,title,detail,buttonText,handler){
+    const row=document.createElement("div");row.className="interaction-row";
+    const strong=document.createElement("strong");strong.textContent=title;row.append(strong);
+    if(detail){const small=document.createElement("small");small.textContent=detail;row.append(small);}
+    if(buttonText){const button=document.createElement("button");button.type="button";button.textContent=buttonText;button.addEventListener("click",handler);row.append(button);}
+    parent.append(row);
+  }
+  async function refresh(){
+    const s=state();if(!s.map)return;
+    try{
+      const payload=await bridge.api("/api/tabletop/maps/"+encodeURIComponent(s.map.id)+"/interactions");
+      if(!state().map||state().map.id!==s.map.id)return;
+      Object.assign(data,payload);
+      render();
+    }catch(error){bridge.toast(error.message);}
+  }
+  function render(){
+    const s=state(),owner=Boolean(data.isOwner);
+    const itemSelect=$("lootItemSelect"),oldItem=itemSelect.value;
+    itemSelect.replaceChildren();
+    for(const item of data.items){const o=document.createElement("option");o.value=item.id;o.textContent=item.name+" ("+item.item_type+")";itemSelect.append(o);}
+    if(data.items.some(x=>x.id===oldItem))itemSelect.value=oldItem;
+    $("createLootItem").disabled=!owner||!s.map;
+    $("configureContainer").disabled=!owner||!s.map||!s.selectedObject;
+    $("addLootToContainer").disabled=!owner||!data.currentContainer||!itemSelect.value;
+    const dest=$("eventDestination"),oldDest=dest.value;dest.replaceChildren();
+    const empty=document.createElement("option");empty.value="";empty.textContent="Selecione o destino";dest.append(empty);
+    for(const map of s.maps.filter(x=>x.id!==s.map?.id)){const o=document.createElement("option");o.value=map.id;o.textContent=map.name;dest.append(o);}
+    if([...dest.options].some(x=>x.value===oldDest))dest.value=oldDest;
+    $("configureEvent").disabled=!owner||!s.map||!s.selectedObject;
+    const inventorySelect=$("inventoryCharacter"),oldCharacter=inventorySelect.value;
+    inventorySelect.replaceChildren();
+    const noCharacter=document.createElement("option");noCharacter.value="";noCharacter.textContent="Selecione uma ficha";inventorySelect.append(noCharacter);
+    for(const character of data.characters){const o=document.createElement("option");o.value=character.id;o.textContent=character.name;inventorySelect.append(o);}
+    if(data.characters.some(x=>x.id===oldCharacter))inventorySelect.value=oldCharacter;
+    $("addLootToContainer").disabled=!owner||!data.currentContainer||!itemSelect.value;
+    const object=s.selectedObject;
+    $("interactionObjectInfo").textContent=object?(object.asset_name||"Tile")+" · "+(object.asset_category||"objeto")+" · #"+object.id.slice(0,8):"Selecione um tile no mapa.";
+    $("activateInteraction").disabled=!object||!data.events.some(x=>x.object_id===object.id)&&!data.containers.some(x=>x.object_id===object.id);
+    const list=$("lootContainerList");list.replaceChildren();
+    if(!data.containers.length)setEmpty(list,"Nenhum baú neste mapa.");
+    for(const container of data.containers){
+      addRow(list,container.name,container.is_locked?"Trancado":(container.items?.length||0)+" tipo(s) de item",container.id===data.currentContainer?.id?"Selecionado":"Selecionar",()=>{
+        data.currentContainer=container;
+        $("containerName").value=container.name;
+        $("containerLocked").checked=Boolean(container.is_locked);
+        render();
+      });
+      if(container.id===data.currentContainer?.id){
+        for(const item of container.items||[]){
+          addRow(list,item.name,"Quantidade disponível: "+item.quantity,"Retirar 1",()=>takeItem(container,item,1));
+        }
+      }
+    }
+    renderInventory();
+    const event=data.events.find(x=>x.object_id===object?.id);
+    const container=data.containers.find(x=>x.object_id===object?.id);
+    if(container){data.currentContainer=container;$("containerName").value=container.name;$("containerLocked").checked=Boolean(container.is_locked);}
+    if(event){
+      $("eventType").value=event.event_type;
+      $("eventLocked").checked=Boolean(event.config?.locked);
+      if(event.event_type==="teleport"){
+        $("eventDestination").value=event.config.destination_map_id||"";
+        $("eventX").value=event.config.x??1200;$("eventY").value=event.config.y??800;
+      }
+      if(event.event_type==="trigger")$("triggerMessage").value=event.config?.actions?.find(a=>a.type==="message")?.message||"";
+    }
+    updateEventFields();
+  }
+  function renderInventory(){
+    const characterId=$("inventoryCharacter").value,list=$("characterInventory");list.replaceChildren();
+    if(!characterId){setEmpty(list,"Selecione uma ficha para ver o inventário.");return;}
+    const rows=data.inventory.filter(x=>x.character_id===characterId);
+    if(!rows.length){setEmpty(list,"Este inventário ainda está vazio.");return;}
+    for(const item of rows)addRow(list,item.name,"Quantidade: "+item.quantity+" · "+item.item_type,null,null);
+  }
+  async function takeItem(container,item,quantity){
+    const characterId=$("inventoryCharacter").value;
+    if(!characterId)return bridge.toast("Selecione a ficha que receberá o item.");
+    try{
+      await bridge.api("/api/tabletop/containers/"+encodeURIComponent(container.id)+"/take",{method:"POST",body:JSON.stringify({item_id:item.item_id,quantity,character_id:characterId})});
+      bridge.toast(item.name+" adicionado ao inventário.");
+      await refresh();
+    }catch(error){bridge.toast(error.message);}
+  }
+  function updateEventFields(){
+    const type=$("eventType").value;
+    $("eventLocked").parentElement.hidden=type!=="door"&&type!=="window";
+    $("eventDestination").parentElement.hidden=type!=="teleport";
+    $("eventX").parentElement.hidden=type!=="teleport";
+    $("eventY").parentElement.hidden=type!=="teleport";
+    $("triggerMessage").parentElement.hidden=type!=="trigger";
+  }
+  async function createItem(){
+    const s=state(),name=$("lootItemName").value.trim();
+    if(!name)return bridge.toast("Informe o nome do item.");
+    try{
+      await bridge.api("/api/campaigns/"+encodeURIComponent(s.map.campaign_id)+"/tabletop/items",{method:"POST",body:JSON.stringify({name,description:$("lootItemDescription").value,item_type:$("lootItemType").value})});
+      $("lootItemName").value="";$("lootItemDescription").value="";
+      bridge.toast("Item cadastrado.");await refresh();
+    }catch(error){bridge.toast(error.message);}
+  }
+  async function configureContainer(){
+    const s=state(),object=s.selectedObject;
+    if(!object)return;
+    const existing=data.containers.find(x=>x.object_id===object.id);
+    try{
+      let container=existing;
+      if(!container){
+        const result=await bridge.api("/api/tabletop/maps/"+encodeURIComponent(s.map.id)+"/containers",{method:"POST",body:JSON.stringify({object_id:object.id,name:$("containerName").value,is_locked:$("containerLocked").checked})});
+        container=result.container;
+      }else{
+        const result=await bridge.api("/api/tabletop/containers/"+encodeURIComponent(container.id),{method:"PATCH",body:JSON.stringify({name:$("containerName").value,is_locked:$("containerLocked").checked})});
+        container=result.container;
+      }
+      data.currentContainer=container;
+      bridge.toast("Baú configurado neste tile.");await refresh();
+    }catch(error){bridge.toast(error.message);}
+  }
+  async function addItemToContainer(){
+    const container=data.currentContainer,itemId=$("lootItemSelect").value,quantity=Number($("lootItemQuantity").value);
+    if(!container||!itemId||!Number.isInteger(quantity)||quantity<1||quantity>999)return bridge.toast("Confira o item e a quantidade.");
+    const items=(container.items||[]).map(x=>({item_id:x.item_id,quantity:x.quantity}));
+    const found=items.find(x=>x.item_id===itemId);
+    if(found)found.quantity=Math.min(999,found.quantity+quantity);else items.push({item_id:itemId,quantity});
+    try{
+      await bridge.api("/api/tabletop/containers/"+encodeURIComponent(container.id)+"/items",{method:"PUT",body:JSON.stringify({items})});
+      bridge.toast("Conteúdo do baú atualizado.");await refresh();
+    }catch(error){bridge.toast(error.message);}
+  }
+  async function configureEvent(){
+    const s=state(),object=s.selectedObject,type=$("eventType").value;
+    if(!object)return;
+    let config={};
+    if(type==="door"||type==="window")config={open:false,locked:$("eventLocked").checked};
+    if(type==="teleport")config={destination_map_id:$("eventDestination").value,x:Number($("eventX").value),y:Number($("eventY").value)};
+    if(type==="trigger"){
+      const message=$("triggerMessage").value.trim();
+      if(!message)return bridge.toast("Informe a mensagem do trigger.");
+      config={actions:[{type:"message",message}]};
+    }
+    try{
+      await bridge.api("/api/tabletop/maps/"+encodeURIComponent(s.map.id)+"/events",{method:"POST",body:JSON.stringify({object_id:object.id,event_type:type,config})});
+      bridge.toast("Evento configurado.");await refresh();
+    }catch(error){bridge.toast(error.message);}
+  }
+  async function activate(){
+    const s=state(),object=s.selectedObject;
+    if(!object)return;
+    const event=data.events.find(x=>x.object_id===object.id);
+    const container=data.containers.find(x=>x.object_id===object.id);
+    if(container){
+      data.currentContainer=container;
+      if(container.is_locked)return bridge.toast("Este baú está trancado.");
+      $("inventoryCharacter").focus();render();
+      return bridge.toast("Baú selecionado. Escolha uma ficha e retire os itens disponíveis.");
+    }
+    if(!event)return bridge.toast("Este tile não possui uma interação configurada.");
+    const body={};
+    if(event.event_type==="teleport"){
+      if(!s.selectedToken)return bridge.toast("Selecione seu personagem no mapa antes de usar o teletransporte.");
+      body.token_id=s.selectedToken.id;
+    }
+    if(event.event_type==="trigger"){
+      const characterId=$("inventoryCharacter").value;
+      if(characterId)body.character_id=characterId;
+    }
+    try{
+      const result=await bridge.api("/api/tabletop/events/"+encodeURIComponent(event.id)+"/activate",{method:"POST",body:JSON.stringify(body)});
+      if(result.map_id){
+        const mapSelect=$("mapSelect");mapSelect.value=result.map_id;mapSelect.dispatchEvent(new Event("change"));
+      }else{
+        bridge.toast(event.event_type==="door"||event.event_type==="window"?(result.event.config.open?"Acesso aberto.":"Acesso fechado."):"Trigger executado.");
+        await refresh();
+      }
+    }catch(error){bridge.toast(error.message);}
+  }
+  $("createLootItem").addEventListener("click",createItem);
+  $("configureContainer").addEventListener("click",configureContainer);
+  $("addLootToContainer").addEventListener("click",addItemToContainer);
+  $("configureEvent").addEventListener("click",configureEvent);
+  $("activateInteraction").addEventListener("click",activate);
+  $("eventType").addEventListener("change",updateEventFields);
+  $("inventoryCharacter").addEventListener("change",renderInventory);
+  window.addEventListener("anitope:tabletop:selection",()=>{render();});
+  window.addEventListener("anitope:tabletop:map",()=>{data.currentContainer=null;refresh();});
+  const socket=window.io?.();
+  if(socket){
+    socket.on("tabletop:loot:updated",()=>refresh());
+    socket.on("tabletop:interaction:updated",()=>refresh());
+    socket.on("tabletop:trigger:message",payload=>{if(payload?.text)bridge.toast(payload.text);});
+  }
+  render();
+  if(state().map)refresh();
+})();
