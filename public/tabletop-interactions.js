@@ -3,7 +3,7 @@
   const bridge=window.ANITOPE_TABLETOP;
   if(!bridge)return;
   const $=id=>document.getElementById(id);
-  const data={containers:[],events:[],items:[],characters:[],inventory:[],currentContainer:null};
+  const data={containers:[],events:[],items:[],characters:[],inventory:[],currentContainer:null,teleportPoint:null,pendingTeleportPick:null};
   const state=()=>bridge.getState();
   const esc=value=>String(value??"");
   function setEmpty(el,message){el.replaceChildren();const p=document.createElement("p");p.className="interaction-empty";p.textContent=message;el.append(p);}
@@ -69,12 +69,20 @@
       $("eventType").value=event.event_type;
       $("eventLocked").checked=Boolean(event.config?.locked);
       if(event.event_type==="teleport"){
+        data.teleportPoint={mapId:event.config.destination_map_id,x:Number(event.config.x),y:Number(event.config.y)};
         $("eventDestination").value=event.config.destination_map_id||"";
-        $("eventX").value=event.config.x??1200;$("eventY").value=event.config.y??800;
       }
       if(event.event_type==="trigger")$("triggerMessage").value=event.config?.actions?.find(a=>a.type==="message")?.message||"";
     }
+    if(data.teleportPoint&&data.teleportPoint.mapId!==s.map?.id&&s.maps.some(map=>map.id===data.teleportPoint.mapId))$("eventDestination").value=data.teleportPoint.mapId;
+    renderTeleportPoint();
     updateEventFields();
+  }
+  function renderTeleportPoint(){
+    const point=data.teleportPoint;
+    const map=point?state().maps.find(item=>item.id===point.mapId):null;
+    $("eventDestinationPoint").textContent=point&&map?map.name+" · X: "+point.x+" · Y: "+point.y:"Nenhum ponto selecionado.";
+    $("eventPickDestination").disabled=!data.isOwner||!state().map||!$("eventDestination").value;
   }
   function renderInventory(){
     const characterId=$("inventoryCharacter").value,list=$("characterInventory");list.replaceChildren();
@@ -97,7 +105,8 @@
     $("eventLocked").parentElement.hidden=type!=="door"&&type!=="window";
     $("eventDestination").hidden=type!=="teleport";
     $("eventDestination").previousElementSibling.hidden=type!=="teleport";
-    $("eventX").parentElement.hidden=type!=="teleport";
+    $("eventDestinationPicker").hidden=type!=="teleport";
+    renderTeleportPoint();
     $("triggerMessage").hidden=type!=="trigger";
     $("triggerMessage").previousElementSibling.hidden=type!=="trigger";
   }
@@ -138,12 +147,38 @@
       bridge.toast("Conteúdo do baú atualizado.");await refresh();
     }catch(error){bridge.toast(error.message);}
   }
+  function pickTeleportDestination(){
+    const s=state(),destinationMapId=$("eventDestination").value,objectId=s.selectedObject?.id,sourceMapId=s.map?.id;
+    if(!objectId||!sourceMapId)return bridge.toast("Selecione primeiro o tile que terá o teletransporte.");
+    if(!destinationMapId||destinationMapId===sourceMapId)return bridge.toast("Escolha outro mapa da campanha como destino.");
+    const destination= s.maps.find(map=>map.id===destinationMapId);
+    if(!destination)return bridge.toast("Mapa de destino indisponível.");
+    data.pendingTeleportPick={sourceMapId,objectId,destinationMapId};
+    bridge.selectMap(destinationMapId);
+    const started=bridge.startMapPointPicker(point=>{
+      const pending=data.pendingTeleportPick;
+      if(!pending||point.mapId!==pending.destinationMapId)return;
+      data.teleportPoint={mapId:point.mapId,x:point.x,y:point.y};
+      data.pendingTeleportPick=null;
+      bridge.selectMap(pending.sourceMapId);
+      bridge.selectObject(pending.objectId);
+      $("eventDestination").value=point.mapId;
+      renderTeleportPoint();
+      bridge.toast("Destino selecionado: "+destination.name+" · X "+point.x+" · Y "+point.y+".");
+    });
+    if(!started){data.pendingTeleportPick=null;return bridge.toast("Não foi possível ativar a seleção no mapa.");}
+    bridge.toast("Clique no mapa de destino para marcar o ponto de chegada.");
+  }
   async function configureEvent(){
     const s=state(),object=s.selectedObject,type=$("eventType").value;
     if(!object)return;
     let config={};
     if(type==="door"||type==="window")config={open:false,locked:$("eventLocked").checked};
-    if(type==="teleport")config={destination_map_id:$("eventDestination").value,x:Number($("eventX").value),y:Number($("eventY").value)};
+    if(type==="teleport"){
+      const destinationMapId=$("eventDestination").value,point=data.teleportPoint;
+      if(!point||point.mapId!==destinationMapId)return bridge.toast("Escolha o ponto de chegada no mapa de destino.");
+      config={destination_map_id:destinationMapId,x:point.x,y:point.y};
+    }
     if(type==="trigger"){
       const message=$("triggerMessage").value.trim();
       if(!message)return bridge.toast("Informe a mensagem do trigger.");
@@ -196,6 +231,8 @@
   $("configureContainer").addEventListener("click",configureContainer);
   $("addLootToContainer").addEventListener("click",addItemToContainer);
   $("configureEvent").addEventListener("click",configureEvent);
+  $("eventPickDestination").addEventListener("click",pickTeleportDestination);
+  $("eventDestination").addEventListener("change",()=>{if(data.teleportPoint?.mapId!==$("eventDestination").value)data.teleportPoint=null;renderTeleportPoint();});
   $("activateInteraction").addEventListener("click",activate);
   $("eventType").addEventListener("change",updateEventFields);
   $("inventoryCharacter").addEventListener("change",renderInventory);
