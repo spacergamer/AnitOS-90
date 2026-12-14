@@ -32,7 +32,7 @@ assert.match(tabletop,/async function createLightAt\(point\)/,"the editor can pl
 assert.match(tabletop,/metadata=\{type:"light",radius:320,intensity:\.85,color:"#fff2c2"\}/,"light sources store radius, intensity and color");
 assert.match(tabletop,/function drawLightMarker\(object\)/,"light sources have an editor marker and radius");
 assert.match(tabletop,/function drawGameLighting\(map,lights,w,h,dpr,rotation\)[\s\S]*?destination-out/,"lights reveal their radius in game mode");
-assert.match(tabletop,/const nearest=lights\.slice\(\)\.sort/,"Wall shading follows the nearest light source");
+assert.match(tabletop,/const nearest=lights\.filter\(light=>[\s\S]*?\.sort/,"Wall shading follows the nearest light within its radius");
 assert.match(routes,/metadata\.type==="light"/,"the API supports asset-free light objects");
 assert.match(routes,/layer\.rows\[0\]\.category!=="ground"/,"light sources must use the Ground layer");
 assert.match(routes,/Number\(metadata\.radius\)<=8192/,"the API validates light radius");
