@@ -6,6 +6,7 @@
   const $ = id => document.getElementById(id);
   const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null};
   const canvas = $("mapCanvas"), ctx = canvas.getContext("2d");
+  const lightingCanvas=document.createElement("canvas");
   const viewport = $("canvasViewport");
   const socket = typeof window.io === "function" ? window.io() : null;
   const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
@@ -29,7 +30,7 @@
     document.documentElement.classList.toggle("tabletop-game-mode",gameMode);
     const button=$("gameModeButton");
     if(button){button.hidden=!state.canEdit;button.textContent=gameMode?"VOLTAR AO EDITOR":"MODO JOGO";button.setAttribute("aria-pressed",String(gameMode));}
-    if(gameMode){state.selectedAsset=null;state.brushEnabled=false;state.eraserEnabled=false;state.selectedObject=null;state.selectedObjectIds.clear();renderLibrary();renderInspector();}
+    if(gameMode){state.selectedAsset=null;state.brushEnabled=false;state.eraserEnabled=false;state.pendingLightPlacement=false;state.selectedObject=null;state.selectedObjectIds.clear();renderLibrary();renderInspector();}
     draw();
     requestAnimationFrame(resizeCanvas);
   }
@@ -189,7 +190,7 @@
     clearTimeout(state.cameraTimer);
     state.mapPointPicker=null;
     state.map=state.maps.find(map=>map.id===id)||null;
-    state.pointer=null;state.previewPlacements=null;
+    state.pointer=null;state.previewPlacements=null;state.pendingLightPlacement=false;
     state.undoStack=[];
     state.tokens=[];state.sprites=[];state.characters=[];state.players=[];state.camera=null;state.cameraMode="individual";
     state.selectedObject=null;state.selectedObjectIds.clear();state.selectedAsset=null;state.selectedToken=null;state.zoom=1;state.panX=0;state.panY=0;
@@ -418,6 +419,7 @@
     $("moveToolButton").setAttribute("aria-pressed",String(state.activeTool==="move"));
     $("moveToolButton").disabled=!hasMap;
     $("undoButton").disabled=state.readOnly||!hasMap||!state.undoStack.length;
+    canvas.classList.toggle("tool-move",state.activeTool==="move");canvas.classList.toggle("tool-light",state.pendingLightPlacement);
   }
   function renderInspector() {
     const map=state.map;
@@ -565,8 +567,9 @@
   }
   function drawGameLighting(map,lights,w,h,dpr,rotation) {
     if(!gameMode||!lights.length)return;
-    const layer=document.createElement("canvas");layer.width=canvas.width;layer.height=canvas.height;
-    const lightCtx=layer.getContext("2d");
+    if(lightingCanvas.width!==canvas.width)lightingCanvas.width=canvas.width;
+    if(lightingCanvas.height!==canvas.height)lightingCanvas.height=canvas.height;
+    const lightCtx=lightingCanvas.getContext("2d");lightCtx.clearRect(0,0,lightingCanvas.width,lightingCanvas.height);
     lightCtx.setTransform(dpr,0,0,dpr,0,0);
     lightCtx.translate(w/2+state.panX,h/2+state.panY);lightCtx.scale(state.zoom,state.zoom);lightCtx.rotate(rotation);lightCtx.translate(-map.width/2,-map.height/2);
     lightCtx.fillStyle="rgba(0,0,0,.82)";lightCtx.fillRect(0,0,map.width,map.height);
@@ -577,7 +580,7 @@
       gradient.addColorStop(0,"rgba(0,0,0,"+intensity+")");gradient.addColorStop(.72,"rgba(0,0,0,"+(intensity*.45)+")");gradient.addColorStop(1,"rgba(0,0,0,0)");
       lightCtx.fillStyle=gradient;lightCtx.beginPath();lightCtx.arc(Number(light.x),Number(light.y),radius,0,Math.PI*2);lightCtx.fill();
     }
-    ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.drawImage(layer,0,0,w,h);ctx.restore();
+    ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.drawImage(lightingCanvas,0,0,w,h);ctx.restore();
   }
   function draw() {
     const rect=viewport.getBoundingClientRect(),dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
