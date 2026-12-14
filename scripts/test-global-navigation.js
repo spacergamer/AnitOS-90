@@ -52,6 +52,8 @@ assert.match(messengerExtension, /window\.AnitopeMessenger=/);
 assert.match(messengerExtension, /await loadStylesheet\("\/messenger\.css"/);
 assert.match(messengerExtension, /ensureAccountVault|initializePrivateMessaging|openChatHeaderButton/);
 assert.match(sharedNav, /openChatHeaderButton/);
+assert.match(sharedNav,/chatButton\.innerHTML=/,"Every page must normalize the Messenger header icon");
+assert.match(sharedNav,/chatButton\.classList\.add\("messenger-header-button"\)/,"Every page must normalize the Messenger header control style");
 assert.ok(sharedNav.includes("oldLink.replaceWith(button)"));
 assert.ok(sharedNav.includes("nav.append(link)"));
 assert.match(messengerShell, /id="anitopeChatWindow"/);
