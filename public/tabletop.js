@@ -115,7 +115,7 @@
     state.selectedObject=null;state.selectedAsset=null;state.zoom=1;state.panX=0;state.panY=0;
     $("canvasEmpty").hidden=Boolean(state.map);
     $("emptyCreateMap").hidden=!state.canEdit;
-    renderMapSelect();renderInspector();updateControls();fitMap();draw();
+    renderMapSelect();renderLibrary();renderInspector();updateControls();fitMap();draw();
     if(state.map) setStatus(state.readOnly?"Mapa carregado em modo de visualização.":"Mapa carregado. Selecione um tile para posicioná-lo.");
   }
   function updateControls() {
@@ -147,7 +147,9 @@
     if(!state.map)return;
     const rect=viewport.getBoundingClientRect();
     if(!rect.width||!rect.height)return;
-    state.zoom=Math.min(rect.width/state.map.width,rect.height/state.map.height)*.88;
+    const quarterTurn=Math.abs(Number(state.map.rotation)||0)%180===90;
+    const viewWidth=quarterTurn?state.map.height:state.map.width,viewHeight=quarterTurn?state.map.width:state.map.height;
+    state.zoom=Math.min(rect.width/viewWidth,rect.height/viewHeight)*.88;
     state.zoom=Math.max(.05,Math.min(4,state.zoom));state.panX=0;state.panY=0;updateControls();draw();
   }
   function resizeCanvas() {
