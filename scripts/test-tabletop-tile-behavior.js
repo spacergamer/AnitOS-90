@@ -15,13 +15,13 @@ assert.match(routes,/object\.asset_category === "door"/,"Door geometry remains f
 assert.match(routes,/UPDATE anitos_tabletop_map_objects AS o SET width=\$2,height=\$3/,"Door dimensions are recalculated when the map grid changes");
 assert.match(routes,/e\.config AS event_config/,"map objects expose authorized event configuration");
 assert.match(tabletop,/function drawWindowPreview\(object\)/,"windows render a map-region preview");
-assert.match(tabletop,/function drawWallDepth\(object\)[\s\S]*?rgba\(0,0,0,\.34\)/,"chess-pattern walls receive a bevel shadow");
+assert.match(tabletop,/function drawWallDepth\(object,lights=\[\]\)[\s\S]*?createLinearGradient/,"chess-pattern walls receive light-directed depth shading");
 assert.match(tabletop,/object\.asset_category==="wall"&&\/xadrez\/i\.test\(object\.asset_name\|\|""\)/,"wall depth effect is limited to chess-pattern walls");
 assert.match(tabletop,/function scheduleDraw\(\)[\s\S]*?requestAnimationFrame/,"pointer rendering is coalesced into animation frames");
 assert.match(tabletop,/const screenCorners=\[[\s\S]*?screenToWorld\(rect\.left,rect\.bottom\)/,"renderer calculates visible map bounds");
 assert.match(tabletop,/const objects=\(map\.objects\|\|\[\]\)\.filter\(object=>\{[\s\S]*?visible\.right/,"renderer skips objects outside the viewport");
 assert.match(tabletop,/state\.pointer\?\.mode==="paint"[\s\S]*?preview\.placements/,"paint strokes render a live tile preview");
-assert.match(tabletop,/state\.activeTool==="move"/,"moving tiles requires the explicit Move tool");
+assert.match(tabletop,/state\.activeTool==="move"/,"the explicit Move tool is available for camera navigation");
 assert.match(tabletop,/function activateInspectorTab\(key\)/,"selecting an object opens the matching inspector tab");
 assert.match(tabletop,/renderLibrary\(\);renderInspector\(\);activateInspectorTab\("tiles"\);draw\(\)/,"tile selection immediately reveals its properties");
 assert.match(tabletop,/function hitTest\(point\)[\s\S]*?const localX=/,"hit testing accounts for rotated objects and visible layers");
