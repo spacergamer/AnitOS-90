@@ -758,6 +758,10 @@
     }
     viewport.setPointerCapture(event.pointerId);
     if(gameMode){
+      if(event.button!==0){
+        state.pointer={id:event.pointerId,mode:"pan",startClientX:event.clientX,startClientY:event.clientY,originPanX:state.panX,originPanY:state.panY};
+        return;
+      }
       if(tokenHit){
         state.selectedToken=tokenHit;
         if(state.canEdit)state.gameSelectedTokenId=tokenHit.id;
@@ -875,8 +879,8 @@
     if(Math.hypot(targetX-original.x,targetY-original.y)<1)return;
     setStatus("MOVENDO "+(token.display_name||token.sheet_name||"PERSONAGEM")+"...");
     try{
+      await animateTokenPosition(token,targetX,targetY);
       const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({x:targetX,y:targetY})});
-      await animateTokenPosition(token,Number(saved.token.x),Number(saved.token.y));
       Object.assign(token,saved.token);state.animatingTokenIds.delete(token.id);
       state.selectedToken=token;state.gameSelectedTokenId=token.id;renderCharacterTools();draw();setStatus("MOVIMENTO CONCLUÍDO.");
     }catch(error){
@@ -1107,6 +1111,11 @@
     socket.on("tabletop:camera:mode",settings=>{if(!state.map)return;state.cameraMode=settings.camera_mode;state.map.camera_mode=settings.camera_mode;state.map.fixed_camera_x=settings.fixed_camera_x;state.map.fixed_camera_y=settings.fixed_camera_y;state.map.fixed_camera_zoom=settings.fixed_camera_zoom;if(state.cameraMode==="fixed")applyCamera(settings,null);renderCharacterTools();});
   }
 
+  window.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&gameMode&&state.canEdit){
+      state.gameSelectedTokenId=null;state.selectedToken=null;renderCharacterTools();draw();
+    }
+  });
   viewport.addEventListener("contextmenu",event=>event.preventDefault());
   viewport.addEventListener("pointerdown",pointerDown);
   viewport.addEventListener("pointermove",pointerMove);
