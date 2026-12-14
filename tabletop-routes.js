@@ -605,6 +605,9 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       if(!["everyone","controller","selected"].includes(visibilityMode))return sendError(res,400,"Modo de visibilidade inválido.");
       const visibleUsers=Array.isArray(req.body?.visible_to_user_ids)?req.body.visible_to_user_ids:[];
       if(!await validateVisibilityUsers(found.map.campaign_id,visibleUsers))return sendError(res,400,"A lista de jogadores visíveis contém contas que não participam da campanha.");
+      const candidate={x,y,width,height,collision_enabled:sprite.collision_enabled!==false};
+      const placementCollision=await checkTokenPath(found.map,candidate,x,y);
+      if(placementCollision)return sendError(res,409,placementCollision);
       const inserted=await db.query(
         "INSERT INTO anitos_tabletop_tokens(id,campaign_id,map_id,sprite_id,character_id,display_name,x,y,width,height,collision_enabled,blocks_movement,visibility_mode,visible_to_user_ids,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,true,$12,$13::jsonb,$14) RETURNING *",
         [crypto.randomUUID(),found.map.campaign_id,found.map.id,spriteId,characterId,displayName,x,y,width,height,sprite.collision_enabled!==false,req.body?.blocks_movement!==false,visibilityMode,JSON.stringify(visibleUsers),req.user.id]
@@ -666,8 +669,10 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         if(collision)return sendError(res,409,collision);
       }
       values.push(token.id);
+      const visibilityChanged=Object.hasOwn(req.body||{},"visibility_mode")||Object.hasOwn(req.body||{},"visible_to_user_ids");
       const saved=await db.query("UPDATE anitos_tabletop_tokens SET "+updates.join(",")+",updated_at=now() WHERE id=$"+values.length+" RETURNING *",values);
       const updated=await readToken(saved.rows[0].id);
+      const io=app.get("io");if(visibilityChanged&&io)io.to(tabletopRoom(updated.map_id)).emit("tabletop:character:visibility-check",{id:updated.id,map_id:updated.map_id});
       emitToken("tabletop:character:updated",updated,found.access.owner_id);
       return res.json({token:Object.assign({},updated,{can_control:owner||controller,file_url:"/api/tabletop/assets/"+updated.asset_id+"/file"})});
     } catch(error) {
