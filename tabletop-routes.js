@@ -415,6 +415,46 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     }
   });
 
+  app.post("/api/tabletop/maps/:mapId/objects/batch", ...authenticated, async (req,res) => {
+    try {
+      const found=await mapAccess(String(req.params.mapId||""),req.user.id);
+      if(!found)return sendError(res,404,"Mapa não encontrado ou sem permissão.");
+      if(!ownerOnly(found.access,req.user.id))return sendError(res,403,"Somente o Mestre proprietário pode editar este mapa.");
+      const assetId=String(req.body?.asset_id||"");
+      const layerId=String(req.body?.layer_id||"");
+      const placements=req.body?.placements;
+      if(!Array.isArray(placements)||placements.length<1||placements.length>250)return sendError(res,400,"O pincel precisa enviar entre 1 e 250 posições por operação.");
+      const [asset,layer]=await Promise.all([
+        db.query("SELECT id FROM anitos_tabletop_assets WHERE id=$1 AND campaign_id=$2",[assetId,found.map.campaign_id]),
+        db.query("SELECT id FROM anitos_tabletop_layers WHERE id=$1 AND map_id=$2",[layerId,found.map.id])
+      ]);
+      if(!asset.rows[0]||!layer.rows[0])return sendError(res,400,"Tile ou camada inválida para este mapa.");
+      const rows=[];
+      for(const placement of placements){
+        const width=boundedNumber(placement?.width,16,4096,null);
+        const height=boundedNumber(placement?.height,16,4096,null);
+        const x=Number(placement?.x),y=Number(placement?.y);
+        const rotation=boundedNumber(placement?.rotation,0,359,0);
+        if(width===null||height===null||!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>100000||Math.abs(y)>100000)return sendError(res,400,"Uma das posições ou dimensões do pincel é inválida.");
+        rows.push([crypto.randomUUID(),found.map.id,layerId,assetId,x,y,width,height,rotation,0,req.user.id]);
+      }
+      const values=[];
+      const tuples=rows.map(row=>{
+        const placeholders=row.map(value=>{values.push(value);return "$"+values.length;});
+        return "("+placeholders.join(",")+")";
+      });
+      const inserted=await db.query(
+        "INSERT INTO anitos_tabletop_map_objects(id,map_id,layer_id,asset_id,x,y,width,height,rotation,z_index,created_by) VALUES "+tuples.join(",")+" RETURNING *",
+        values
+      );
+      emitMapChange(found.map.id,"objects");
+      return res.status(201).json({objects:inserted.rows});
+    }catch(error){
+      console.error("[tabletop] Falha ao pintar tiles:",error.message);
+      return sendError(res,500,"Não foi possível aplicar o pincel.");
+    }
+  });
+
   app.patch("/api/tabletop/objects/:objectId", ...authenticated, async (req, res) => {
     try {
       const result = await db.query(
