@@ -3,13 +3,13 @@
   const params = new URLSearchParams(location.search);
   const campaignId = params.get("campaign") || "";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,brushEnabled:false,brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null};
   const canvas = $("mapCanvas"), ctx = canvas.getContext("2d");
   const viewport = $("canvasViewport");
   const socket = typeof window.io === "function" ? window.io() : null;
   const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
   const shapeNames = {square:"Quadrado",rectangle:"Retângulo",circle:"Círculo",triangle:"Triângulo",pentagon:"Pentágono",hexagon:"Hexágono",heptagon:"Heptágono",octagon:"Octógono"};
-  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","tileBrushToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","saveCameraButton"];
+  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","saveCameraButton"];
   const setStatus = message => { $("mapStatus").textContent = message; };
   function toast(message) {
     const el=$("toast"); el.textContent=message; el.classList.add("visible");
@@ -371,6 +371,9 @@
     $("tileBrushToggle").disabled=!brushAvailable;
     $("tileBrushToggle").textContent=state.brushEnabled?"PINCEL: ON":"PINCEL: OFF";
     $("tileBrushToggle").setAttribute("aria-pressed",String(state.brushEnabled));
+    $("tileEraserToggle").disabled=!state.canEdit||!state.map;
+    $("tileEraserToggle").textContent=state.eraserEnabled?"BORRACHA: ON":"BORRACHA: OFF";
+    $("tileEraserToggle").setAttribute("aria-pressed",String(state.eraserEnabled));
     $("brushWidth").disabled=!brushAvailable;
     $("brushHeight").disabled=!brushAvailable;
     $("brushSpacing").disabled=!brushAvailable;
@@ -585,6 +588,11 @@
       return;
     }
     viewport.setPointerCapture(event.pointerId);
+    if(state.eraserEnabled&&!state.readOnly&&event.button===0){
+      state.pointer={id:event.pointerId,mode:"erase"};
+      eraseObjectAt(point);
+      return;
+    }
     if(tokenHit) {
       state.selectedToken=tokenHit;state.selectedObject=null;state.selectedAsset=null;
       state.pointer={id:event.pointerId,mode:tokenHit.can_control?"moveToken":"select",startX:point.x,startY:point.y,originX:Number(tokenHit.x),originY:Number(tokenHit.y),moved:false};
@@ -615,6 +623,7 @@
       if(state.map?.id===drag.mapId)enqueueBrushSegment(drag,point);
       return;
     }
+    if(drag.mode==="erase"){eraseObjectAt(point);return;}
     if(drag.mode==="place"&&Math.hypot(event.clientX-drag.startClientX,event.clientY-drag.startClientY)>8){drag.mode="pan";drag.startClientX=drag.startClientX;drag.startClientY=drag.startClientY;drag.originPanX=state.panX;drag.originPanY=state.panY;}
     if(drag.mode==="pan"&&(state.cameraMode!=="fixed"||state.canEdit)) {state.panX=drag.originPanX+(event.clientX-drag.startClientX);state.panY=drag.originPanY+(event.clientY-drag.startClientY);draw();}
     if(drag.mode==="move"&&state.selectedObject) {
@@ -731,6 +740,20 @@
     try {const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({width,height,rotation})});Object.assign(object,payload.object);renderInspector();draw();toast("Tile atualizado.");}
     catch(error){toast(error.message);}
   }
+  async function eraseObjectAt(point) {
+    if(!state.map||state.readOnly||!state.eraserEnabled)return;
+    const object=hitTest(point);
+    if(!object||state.eraserPending.has(object.id))return;
+    state.eraserPending.add(object.id);
+    try {
+      await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"DELETE"});
+      if(state.map?.objects)state.map.objects=state.map.objects.filter(item=>item.id!==object.id);
+      if(state.selectedObject?.id===object.id)state.selectedObject=null;
+      renderInspector();draw();
+      setStatus("Tile removido pela borracha.");
+    } catch(error) {toast(error.message);}
+    finally {state.eraserPending.delete(object.id);}
+  }
   async function deleteSelectedObject() {
     if(!state.selectedObject||state.readOnly||!confirm("Remover este tile do mapa?"))return;
     try {await api("/api/tabletop/objects/"+encodeURIComponent(state.selectedObject.id),{method:"DELETE"});state.map.objects=state.map.objects.filter(item=>item.id!==state.selectedObject.id);state.selectedObject=null;renderInspector();draw();toast("Tile removido do mapa.");}
@@ -750,9 +773,17 @@
   $("fullscreenButton").addEventListener("click",async()=>{try{if(!document.fullscreenElement)await viewport.requestFullscreen();else await document.exitFullscreen();}catch{toast("Tela cheia indisponível neste navegador.");}});
   $("saveMapSettings").addEventListener("click",()=>updateMap({width:Number($("mapWidth").value),height:Number($("mapHeight").value),grid_size:Number($("gridSize").value),grid_color:$("gridColor").value,background_color:$("backgroundColor").value}));
   $("saveObjectSettings").addEventListener("click",saveObject);
+  $("tileEraserToggle").addEventListener("click",()=>{
+    if(!state.map||state.readOnly)return;
+    state.eraserEnabled=!state.eraserEnabled;
+    if(state.eraserEnabled)state.brushEnabled=false;
+    renderInspector();
+    setStatus(state.eraserEnabled?"Borracha ativada. Clique ou arraste sobre tiles para removê-los.":"Borracha desativada.");
+  });
   $("tileBrushToggle").addEventListener("click",()=>{
     if(!state.selectedAsset||state.readOnly)return;
     state.brushEnabled=!state.brushEnabled;
+    if(state.brushEnabled)state.eraserEnabled=false;
     renderInspector();
     setStatus(state.brushEnabled?"Pincel ativado. Arraste no mapa para pintar.":"Pincel desativado.");
   });
