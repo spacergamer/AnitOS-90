@@ -147,7 +147,14 @@
     if(type==="trigger"){
       const message=$("triggerMessage").value.trim();
       if(!message)return bridge.toast("Informe a mensagem do trigger.");
-      config={actions:[{type:"message",message}]};
+      const actions=[{type:"message",message}];
+      const itemId=$("lootItemSelect").value;
+      const quantity=Number($("lootItemQuantity").value);
+      if(itemId){
+        if(!Number.isInteger(quantity)||quantity<1||quantity>99)return bridge.toast("Confira a quantidade do item do trigger.");
+        actions.push({type:"give_item",item_id:itemId,quantity});
+      }
+      config={actions};
     }
     try{
       await bridge.api("/api/tabletop/maps/"+encodeURIComponent(s.map.id)+"/events",{method:"POST",body:JSON.stringify({object_id:object.id,event_type:type,config})});
