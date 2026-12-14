@@ -3,13 +3,13 @@
   const params = new URLSearchParams(location.search);
   const campaignId = params.get("campaign") || "";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,brushEnabled:false,brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false};
   const canvas = $("mapCanvas"), ctx = canvas.getContext("2d");
   const viewport = $("canvasViewport");
   const socket = typeof window.io === "function" ? window.io() : null;
   const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
   const shapeNames = {square:"Quadrado",rectangle:"Retângulo",circle:"Círculo",triangle:"Triângulo",pentagon:"Pentágono",hexagon:"Hexágono",heptagon:"Heptágono",octagon:"Octógono"};
-  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","importTileButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","saveCameraButton"];
+  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","tileBrushToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","saveCameraButton"];
   const setStatus = message => { $("mapStatus").textContent = message; };
   function toast(message) {
     const el=$("toast"); el.textContent=message; el.classList.add("visible");
@@ -126,7 +126,7 @@
       const title=document.createElement("strong"); title.textContent=asset.name;
       const meta=document.createElement("small"); meta.textContent=categories[asset.category]+" · "+asset.width+"×"+asset.height;
       card.append(img,title,meta);
-      card.addEventListener("click",()=>{state.selectedAsset=asset;state.selectedObject=null;renderLibrary();renderInspector();setStatus("Tile selecionado: "+asset.name+". Clique no mapa para posicionar.");});
+      card.addEventListener("click",()=>{if(state.selectedAsset?.id!==asset.id){state.brushWidth=Number(asset.width)||64;state.brushHeight=Number(asset.height)||64;}state.selectedAsset=asset;state.selectedObject=null;state.selectedToken=null;renderLibrary();renderInspector();setStatus("Tile selecionado: "+asset.name+". Clique para posicionar ou ative o pincel para pintar.");});
       list.append(card);
       ensureImage(asset).then(draw).catch(()=>{});
     }
@@ -366,6 +366,18 @@
       $("selectedTileInfo").textContent=state.selectedAsset?"Biblioteca: "+state.selectedAsset.name:"Nenhum objeto selecionado.";
       $("objectWidth").value="";$("objectHeight").value="";$("objectRotation").value="";
     }
+    const brushAvailable=Boolean(state.selectedAsset)&&!state.readOnly&&Boolean(state.map);
+    $("tileBrushToggle").disabled=!brushAvailable;
+    $("tileBrushToggle").textContent=state.brushEnabled?"PINCEL: ON":"PINCEL: OFF";
+    $("tileBrushToggle").setAttribute("aria-pressed",String(state.brushEnabled));
+    $("brushWidth").disabled=!brushAvailable;
+    $("brushHeight").disabled=!brushAvailable;
+    $("brushSpacing").disabled=!brushAvailable;
+    $("brushSnapToGrid").disabled=!brushAvailable;
+    if(document.activeElement!==$("brushWidth"))$("brushWidth").value=state.selectedAsset?(state.brushWidth||state.selectedAsset.width):"";
+    if(document.activeElement!==$("brushHeight"))$("brushHeight").value=state.selectedAsset?(state.brushHeight||state.selectedAsset.height):"";
+    $("brushSpacing").value=String(state.brushSpacing);
+    $("brushSnapToGrid").checked=state.brushSnapToGrid;
     window.dispatchEvent(new CustomEvent("anitope:tabletop:selection",{detail:{mapId:state.map?.id||null,objectId:object?.id||null}}));
   }
   function fitMap() {
@@ -461,15 +473,71 @@
   function layerFor(asset) {
     return state.map.layers?.find(layer=>layer.category===asset.category)?.id||state.map.layers?.[0]?.id;
   }
-  async function placeAsset(asset,point) {
-    if(state.readOnly||!state.map)return;
-    const layerId=layerFor(asset);
-    if(!layerId)return toast("Este mapa não possui uma camada disponível.");
+  async function placeAsset(asset,point,options={}) {
+    if(state.readOnly||!state.map)return null;
+    const mapId=options.mapId||state.map.id;
+    const map=state.maps.find(item=>item.id===mapId);
+    if(!map)return null;
+    const layerId=map.layers?.find(layer=>layer.category===asset.category)?.id||map.layers?.[0]?.id;
+    if(!layerId)throw new Error("Este mapa não possui uma camada disponível.");
+    const width=Number(options.width)||Number(asset.width),height=Number(options.height)||Number(asset.height);
     try {
-      const payload=await api(currentMapUrl("/objects"),{method:"POST",body:JSON.stringify({asset_id:asset.id,layer_id:layerId,x:Math.round(point.x),y:Math.round(point.y),width:asset.width,height:asset.height,rotation:0})});
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/objects",{method:"POST",body:JSON.stringify({asset_id:asset.id,layer_id:layerId,x:Math.round(point.x),y:Math.round(point.y),width,height,rotation:0})});
       const object=Object.assign({},payload.object,{asset_name:asset.name,asset_category:asset.category,asset_shape:asset.shape});
-      state.map.objects.push(object);state.selectedObject=object;state.selectedAsset=null;renderLibrary();renderInspector();draw();setStatus("Tile posicionado.");
-    } catch(error){toast(error.message);}
+      if(state.map?.id===mapId){
+        if(!state.map.objects.some(item=>item.id===object.id))state.map.objects.push(object);
+        if(options.select!==false){state.selectedObject=object;state.selectedAsset=null;renderLibrary();renderInspector();}
+        if(options.render!==false)draw();
+      }
+      if(options.select!==false)setStatus("Tile posicionado.");
+      return object;
+    } catch(error) {
+      if(options.silent)throw error;
+      toast(error.message);
+      return null;
+    }
+  }
+  function brushPosition(point,drag) {
+    let x=Number(point.x),y=Number(point.y);
+    if(drag.snap&&Number(drag.map.grid_size)>0){
+      const step=Number(drag.map.grid_size);
+      x=(Math.floor(x/step)+.5)*step;
+      y=(Math.floor(y/step)+.5)*step;
+    }
+    x=Math.max(drag.width/2,Math.min(Number(drag.map.width)-drag.width/2,x));
+    y=Math.max(drag.height/2,Math.min(Number(drag.map.height)-drag.height/2,y));
+    return {x:Math.round(x),y:Math.round(y)};
+  }
+  function enqueueBrushPoint(drag,point) {
+    if(drag.scheduled>=250)return;
+    const position=brushPosition(point,drag);
+    const key=position.x+":"+position.y;
+    if(drag.lastKey===key)return;
+    drag.lastKey=key;
+    drag.scheduled++;
+    drag.queue=drag.queue.then(()=>placeAsset(drag.asset,position,{mapId:drag.mapId,width:drag.width,height:drag.height,select:false,render:false,silent:true})).catch(error=>{
+      drag.error=drag.error||error;
+    });
+  }
+  function enqueueBrushSegment(drag,point) {
+    const dx=point.x-drag.lastRawPoint.x,dy=point.y-drag.lastRawPoint.y;
+    const distance=Math.hypot(dx,dy);
+    const spacing=Math.max(16,Math.min(drag.width,drag.height)*(drag.spacing/100));
+    if(distance>=spacing){
+      const steps=Math.floor(distance/spacing),ux=dx/distance,uy=dy/distance;
+      for(let i=1;i<=steps&&drag.scheduled<250;i++){
+        const offset=spacing*i;
+        enqueueBrushPoint(drag,{x:drag.lastRawPoint.x+ux*offset,y:drag.lastRawPoint.y+uy*offset});
+      }
+      drag.lastRawPoint={x:drag.lastRawPoint.x+ux*spacing*steps,y:drag.lastRawPoint.y+uy*spacing*steps};
+    }
+  }
+  function beginBrush(point) {
+    const width=Number($("brushWidth").value),height=Number($("brushHeight").value),spacing=Number($("brushSpacing").value);
+    if(!state.selectedAsset||!Number.isFinite(width)||!Number.isFinite(height)||width<16||height<16||width>4096||height>4096||![50,75,100].includes(spacing))return toast("Confira a imagem, as dimensões e o espaçamento do pincel.");
+    const drag={mode:"paint",mapId:state.map.id,map:state.map,asset:state.selectedAsset,width,height,spacing,snap:$("brushSnapToGrid").checked,lastRawPoint:{x:point.x,y:point.y},lastKey:null,scheduled:0,queue:Promise.resolve(),error:null};
+    enqueueBrushPoint(drag,point);
+    return drag;
   }
   function pointerDown(event) {
     if(!state.map)return;
@@ -480,6 +548,10 @@
       state.selectedToken=tokenHit;state.selectedObject=null;state.selectedAsset=null;
       state.pointer={id:event.pointerId,mode:tokenHit.can_control?"moveToken":"select",startX:point.x,startY:point.y,originX:Number(tokenHit.x),originY:Number(tokenHit.y),moved:false};
       renderCharacterTools();renderInspector();draw();return;
+    }
+    if(state.brushEnabled&&state.selectedAsset&&!state.readOnly&&event.button===0){
+      state.pointer=beginBrush(point);
+      return;
     }
     const hit=hitTest(point);
     if(hit) {
@@ -496,6 +568,10 @@
     const point=screenToWorld(event.clientX,event.clientY);
     $("cursorPosition").textContent="X: "+Math.round(point.x)+" · Y: "+Math.round(point.y);
     const drag=state.pointer;if(!drag||drag.id!==event.pointerId)return;
+    if(drag.mode==="paint"){
+      if(state.map?.id===drag.mapId)enqueueBrushSegment(drag,point);
+      return;
+    }
     if(drag.mode==="place"&&Math.hypot(event.clientX-drag.startClientX,event.clientY-drag.startClientY)>8){drag.mode="pan";drag.startClientX=drag.startClientX;drag.startClientY=drag.startClientY;drag.originPanX=state.panX;drag.originPanY=state.panY;}
     if(drag.mode==="pan"&&(state.cameraMode!=="fixed"||state.canEdit)) {state.panX=drag.originPanX+(event.clientX-drag.startClientX);state.panY=drag.originPanY+(event.clientY-drag.startClientY);draw();}
     if(drag.mode==="move"&&state.selectedObject) {
@@ -508,6 +584,16 @@
   async function pointerUp(event) {
     const drag=state.pointer;if(!drag||drag.id!==event.pointerId)return;
     state.pointer=null;
+    if(drag.mode==="paint"){
+      if(state.map?.id===drag.mapId)enqueueBrushSegment(drag,screenToWorld(event.clientX,event.clientY));
+      const remaining=Math.hypot(screenToWorld(event.clientX,event.clientY).x-drag.lastRawPoint.x,screenToWorld(event.clientX,event.clientY).y-drag.lastRawPoint.y);
+      if(remaining>=Math.max(8,Math.min(drag.width,drag.height)*(drag.spacing/100)*.35))enqueueBrushPoint(drag,screenToWorld(event.clientX,event.clientY));
+      await drag.queue;
+      if(drag.error)toast("Pincel interrompido: "+drag.error.message);
+      if(state.map?.id===drag.mapId)draw();
+      setStatus("Pincel aplicado: "+(drag.scheduled-(drag.error?1:0))+" peças.");
+      return;
+    }
     if(drag.mode==="place"&&state.selectedAsset) {await placeAsset(state.selectedAsset,drag.point);return;}
     if(drag.mode==="moveToken"&&drag.moved&&state.selectedToken) {
       try {
@@ -618,6 +704,16 @@
   $("fullscreenButton").addEventListener("click",async()=>{try{if(!document.fullscreenElement)await viewport.requestFullscreen();else await document.exitFullscreen();}catch{toast("Tela cheia indisponível neste navegador.");}});
   $("saveMapSettings").addEventListener("click",()=>updateMap({width:Number($("mapWidth").value),height:Number($("mapHeight").value),grid_size:Number($("gridSize").value),grid_color:$("gridColor").value,background_color:$("backgroundColor").value}));
   $("saveObjectSettings").addEventListener("click",saveObject);
+  $("tileBrushToggle").addEventListener("click",()=>{
+    if(!state.selectedAsset||state.readOnly)return;
+    state.brushEnabled=!state.brushEnabled;
+    renderInspector();
+    setStatus(state.brushEnabled?"Pincel ativado. Arraste no mapa para pintar.":"Pincel desativado.");
+  });
+  $("brushWidth").addEventListener("change",event=>{const value=Number(event.target.value);if(Number.isFinite(value)&&value>=16&&value<=4096)state.brushWidth=value;else{event.target.value=state.brushWidth||state.selectedAsset?.width||64;toast("A largura deve ficar entre 16 e 4096 pixels.");}});
+  $("brushHeight").addEventListener("change",event=>{const value=Number(event.target.value);if(Number.isFinite(value)&&value>=16&&value<=4096)state.brushHeight=value;else{event.target.value=state.brushHeight||state.selectedAsset?.height||64;toast("A altura deve ficar entre 16 e 4096 pixels.");}});
+  $("brushSpacing").addEventListener("change",event=>{state.brushSpacing=Number(event.target.value);});
+  $("brushSnapToGrid").addEventListener("change",event=>{state.brushSnapToGrid=event.target.checked;});
   $("deleteObject").addEventListener("click",deleteSelectedObject);
   $("categoryFilter").addEventListener("change",renderLibrary);
   $("importTileButton").addEventListener("click",()=>$("tileFileInput").click());
@@ -658,7 +754,7 @@
   viewport.addEventListener("pointerdown",pointerDown);
   viewport.addEventListener("pointermove",pointerMove);
   viewport.addEventListener("pointerup",pointerUp);
-  viewport.addEventListener("pointercancel",()=>{state.pointer=null;});
+  viewport.addEventListener("pointercancel",event=>{const drag=state.pointer;if(drag?.id===event.pointerId&&drag.mode==="paint")drag.queue.then(()=>{if(drag.error)toast("Pincel interrompido: "+drag.error.message);});state.pointer=null;});
   viewport.addEventListener("wheel",event=>{if(!state.map||(state.cameraMode==="fixed"&&!state.canEdit))return;event.preventDefault();zoomAt(event.deltaY<0?1.12:1/1.12,event.clientX,event.clientY);},{passive:false});
   window.addEventListener("resize",resizeCanvas);
   document.addEventListener("fullscreenchange",()=>setTimeout(resizeCanvas,40));
