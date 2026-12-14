@@ -9,7 +9,7 @@ assert.match(html,/id="eventDestinationPoint"/,"selected destination coordinates
 assert.doesNotMatch(html,/id="eventX"|id="eventY"/,"manual coordinate inputs are removed");
 
 assert.match(tabletop,/mapPointPicker:null/,"map editor stores a one-shot picker callback");
-assert.match(tabletop,/picker\(\{x:Math\.max\(0,Math\.min\(Number\(state\.map\.width\)/,"picked points are clamped to map bounds");
+assert.match(tabletop,/point\.x<0\|\|point\.y<0\|\|point\.x>Number\(state\.map\.width\)/,"points outside the destination map are rejected");
 assert.match(tabletop,/startMapPointPicker: callback => .*state\.readOnly/,"only an editable owner can start point picking");
 assert.match(tabletop,/selectObject: id =>/,"source tile can be restored after choosing a destination");
 assert.match(tabletop,/state\.mapPointPicker=null;\s*state\.map=state\.maps\.find/,"changing maps cancels any stale point picker");
