@@ -149,11 +149,10 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
       const access=await campaignAccess(track.campaign_id,req.user.id);
       if(!access)return fail(res,404,"Trilha não encontrada ou sem permissão.");
       if(track.owner_id!==req.user.id)return fail(res,403,"Somente o proprietário da campanha pode excluir trilhas.");
-      const active=await db.query("SELECT map_id FROM anitos_tabletop_audio_playback WHERE track_id=$1",[track.id]);
-      await db.query("UPDATE anitos_tabletop_audio_playback SET track_id=NULL,is_playing=false,position_seconds=0,playback_started_at=NULL,updated_by=$2,updated_at=now() WHERE track_id=$1",[track.id,req.user.id]);
+      const active=await db.query("UPDATE anitos_tabletop_audio_playback SET track_id=NULL,is_playing=false,position_seconds=0,playback_started_at=NULL,updated_by=$2,updated_at=now() WHERE track_id=$1 RETURNING map_id,volume,repeat_enabled",[track.id,req.user.id]);
       await deleteAudio(track.storage_path);
       await db.query("DELETE FROM anitos_tabletop_audio_tracks WHERE id=$1",[track.id]);
-      for(const row of active.rows)emitPlayback(app,row.map_id,{map_id:row.map_id,track_id:null,is_playing:false,position_seconds:0,playback_started_at:null,volume:0.7,repeat_enabled:false,server_now:new Date().toISOString()});
+      for(const row of active.rows)emitPlayback(app,row.map_id,{map_id:row.map_id,track_id:null,is_playing:false,position_seconds:0,playback_started_at:null,volume:row.volume,repeat_enabled:row.repeat_enabled,server_now:new Date().toISOString()});
       return res.json({deleted:true});
     }catch(error){
       console.error("[tabletop-audio] Falha ao excluir trilha:",error.message);
@@ -171,7 +170,7 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
       const headers={apikey:config.key,authorization:"Bearer "+config.key};
       if(req.headers.range)headers.range=String(req.headers.range).slice(0,100);
       const upstream=await fetch(objectUrl(config,track.storage_path),{headers});
-      if(!upstream.ok&&upstream.status!==206)return fail(res,upstream.status===404?404:502,"Não foi possível transmitir esta trilha.");
+      if(!upstream.ok&&upstream.status!==206&&upstream.status!==416)return fail(res,upstream.status===404?404:502,"Não foi possível transmitir esta trilha.");
       res.status(upstream.status);
       res.setHeader("Content-Type",track.mime_type);
       res.setHeader("Accept-Ranges","bytes");
