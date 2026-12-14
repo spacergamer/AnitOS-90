@@ -158,6 +158,15 @@ function tokenVisibleToUser(token, userId, ownerId) {
 
 function registerTabletopRoutes(app, express, db, requireAuth) {
   const authenticated = [requireAuth];
+  const campaignRoom = campaignId => "tabletop:campaign:" + campaignId;
+  const emitCampaignChange = (campaignId,kind) => {
+    const io=app.get("io");
+    if(io)io.to(campaignRoom(campaignId)).emit("tabletop:campaign:changed",{campaign_id:campaignId,kind});
+  };
+  const emitMapChange = (mapId,kind) => {
+    const io=app.get("io");
+    if(io)io.to(tabletopRoom(mapId)).emit("tabletop:map:changed",{map_id:mapId,kind});
+  };
   const campaignAccess = async (campaignId, userId) => {
     const result = await db.query(
       "SELECT c.owner_id,c.title,EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=c.id AND m.user_id=$2) AS is_member FROM anitos_campaigns c WHERE c.id=$1 LIMIT 1",
@@ -252,6 +261,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         client.release();
       }
       map.layers = [];
+      emitCampaignChange(campaignId,"maps");
       return res.status(201).json({map});
     } catch (error) {
       console.error("[tabletop] Falha ao criar mapa:", error.message);
@@ -286,6 +296,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       if (!updates.length) return sendError(res, 400, "Nenhuma alteração válida foi enviada.");
       values.push(found.map.id);
       const result = await db.query("UPDATE anitos_tabletop_maps SET " + updates.join(",") + ",updated_at=now() WHERE id=$" + values.length + " RETURNING *", values);
+      emitMapChange(found.map.id,"map");
       return res.json({map:result.rows[0]});
     } catch (error) {
       console.error("[tabletop] Falha ao atualizar mapa:", error.message);
@@ -299,6 +310,8 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       if (!found) return sendError(res, 404, "Mapa não encontrado ou sem permissão.");
       if (!ownerOnly(found.access, req.user.id)) return sendError(res, 403, "Somente o Mestre proprietário pode excluir este mapa.");
       await db.query("DELETE FROM anitos_tabletop_maps WHERE id=$1", [found.map.id]);
+      emitMapChange(found.map.id,"deleted");
+      emitCampaignChange(found.map.campaign_id,"maps");
       return res.json({success:true});
     } catch (error) {
       console.error("[tabletop] Falha ao excluir mapa:", error.message);
@@ -333,6 +346,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         "INSERT INTO anitos_tabletop_assets(id,campaign_id,name,category,mime_type,file_size,width,height,shape,storage_path,created_by,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb) RETURNING id,campaign_id,name,category,mime_type,file_size,width,height,shape,created_by,created_at,metadata",
         [id,campaignId,normalizeName(req.body?.name,"Tile importado"),category,mime,buffer.length,dimensions.width,dimensions.height,shape,storagePath,req.user.id,JSON.stringify({originalName:String(req.body?.original_name || "").slice(0,160)})]
       );
+      emitCampaignChange(campaignId,"assets");
       return res.status(201).json({asset:Object.assign({},result.rows[0],{file_url:"/api/tabletop/assets/" + id + "/file"})});
     } catch (error) {
       if (storagePath) await storageDelete(storagePath).catch(() => {});
@@ -367,6 +381,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       if (spriteUsage.rows.length) return sendError(res,409,"Esta imagem está cadastrada como sprite. Remova o sprite dos personagens antes de excluir o arquivo.");
       await storageDelete(found.asset.storage_path);
       await db.query("DELETE FROM anitos_tabletop_assets WHERE id=$1",[found.asset.id]);
+      emitCampaignChange(found.asset.campaign_id,"assets");
       return res.json({success:true});
     } catch (error) {
       return sendError(res,error.status || 500,error.status ? error.message : "Não foi possível excluir o tile.");
@@ -392,6 +407,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         "INSERT INTO anitos_tabletop_map_objects(id,map_id,layer_id,asset_id,x,y,width,height,rotation,z_index,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10) RETURNING *",
         [crypto.randomUUID(),found.map.id,layerId,assetId,x,y,width,height,rotation,req.user.id]
       );
+      emitMapChange(found.map.id,"objects");
       return res.status(201).json({object:result.rows[0]});
     } catch (error) {
       console.error("[tabletop] Falha ao posicionar tile:",error.message);
@@ -428,6 +444,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       if (!updates.length) return sendError(res,400,"Nenhuma alteração válida foi enviada.");
       values.push(object.id);
       const saved = await db.query("UPDATE anitos_tabletop_map_objects SET " + updates.join(",") + ",updated_at=now() WHERE id=$" + values.length + " RETURNING *",values);
+      emitMapChange(object.map_id,"objects");
       return res.json({object:saved.rows[0]});
     } catch (error) {
       console.error("[tabletop] Falha ao atualizar objeto:",error.message);
@@ -447,6 +464,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       if (!access) return sendError(res,404,"Objeto não encontrado ou sem permissão.");
       if (!ownerOnly(access,req.user.id)) return sendError(res,403,"Somente o Mestre proprietário pode editar este mapa.");
       await db.query("DELETE FROM anitos_tabletop_map_objects WHERE id=$1",[object.id]);
+      emitMapChange(object.map_id,"objects");
       return res.json({success:true});
     } catch (error) {
       return sendError(res,500,"Não foi possível remover o tile do mapa.");
