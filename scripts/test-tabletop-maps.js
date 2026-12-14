@@ -31,8 +31,8 @@ async function main() {
         return {rows:[]};
       }
       if(normalized.startsWith("SELECT m.*,c.owner_id FROM anitos_tabletop_maps")) return {rows:params[0]==="map-1"?[Object.assign({},mapRecord,{owner_id:"owner-1"})]:[]};
-      if(normalized.startsWith("SELECT id FROM anitos_tabletop_assets")) return {rows:params[0]==="asset-1"&&params[1]==="campaign-1"?[{id:"asset-1"}]:[]};
-      if(normalized.startsWith("SELECT id FROM anitos_tabletop_layers")) return {rows:params[0]==="layer-ground"&&params[1]==="map-1"?[{id:"layer-ground"}]:[]};
+      if(normalized.startsWith("SELECT id,category FROM anitos_tabletop_assets")) return {rows:params[0]==="asset-1"&&params[1]==="campaign-1"?[{id:"asset-1",category:"ground"}]:[]};
+      if(normalized.startsWith("SELECT id,category FROM anitos_tabletop_layers")) return {rows:params[0]==="layer-ground"&&params[1]==="map-1"?[{id:"layer-ground",category:"ground"}]:[]};
       if(normalized.startsWith("INSERT INTO anitos_tabletop_map_objects")) {
         const inserted=[];
         for(let i=0;i<params.length;i+=11){
@@ -92,7 +92,7 @@ async function main() {
     const ownerCreate=await request("/api/campaigns/campaign-1/tabletop/maps",ownerToken,"POST",{name:"Mapa de Teste",width:2400,height:1600});
     assert.equal(ownerCreate.status,201,"campaign owner can create a map");
     assert.equal((await ownerCreate.json()).map.id,"map-1");
-    assert.equal(createdLayers.length,7,"a new map receives its seven category layers");
+    assert.equal(createdLayers.length,6,"a new map receives the six playable tile layers; Background is a map property");
     assert.ok(queries.some(entry=>entry.sql==="COMMIT"),"map and default layers are committed together");
 
     const ownerBatch=await request("/api/tabletop/maps/map-1/objects/batch",ownerToken,"POST",{asset_id:"asset-1",layer_id:"layer-ground",placements:[{x:100,y:100,width:64,height:64},{x:164,y:100,width:64,height:64}]});

@@ -4,7 +4,7 @@ const {registerTabletopRoutes} = require("../tabletop-routes");
 
 async function main() {
   const inserted = [];
-  const map = {id:"map-1",campaign_id:"campaign-1",owner_id:"owner-1",width:2400,height:1600};
+  const map = {id:"map-1",campaign_id:"campaign-1",owner_id:"owner-1",width:2400,height:1600,grid_size:64};
   const db = {
     async query(sql,params=[]) {
       const query=String(sql).replace(/\s+/g," ").trim();
@@ -12,8 +12,8 @@ async function main() {
       if(query.startsWith("SELECT c.owner_id,c.title,EXISTS")) {
         return {rows:[{owner_id:"owner-1",title:"Mesa teste",is_member:params[1]==="member-1"}]};
       }
-      if(query.startsWith("SELECT id FROM anitos_tabletop_assets")) return {rows:params[0]==="asset-1"&&params[1]==="campaign-1"?[{id:"asset-1"}]:[]};
-      if(query.startsWith("SELECT id FROM anitos_tabletop_layers")) return {rows:params[0]==="layer-1"&&params[1]==="map-1"?[{id:"layer-1"}]:[]};
+      if(query.startsWith("SELECT id,category FROM anitos_tabletop_assets")) return {rows:params[0]==="asset-1"&&params[1]==="campaign-1"?[{id:"asset-1",category:"ground"}]:[]};
+      if(query.startsWith("SELECT id,category FROM anitos_tabletop_layers")) return {rows:params[0]==="layer-1"&&params[1]==="map-1"?[{id:"layer-1",category:"ground"}]:[]};
       if(query.startsWith("INSERT INTO anitos_tabletop_map_objects")) {
         const rows=[];
         for(let i=0;i<params.length;i+=11) {

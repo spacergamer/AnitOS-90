@@ -3,9 +3,10 @@ const express=require("express");
 const {registerTabletopInteractionRoutes,normalizeEventConfig}=require("../tabletop-interaction-routes");
 
 async function main(){
-  assert.deepEqual(normalizeEventConfig("door",{open:true,locked:true}),{open:true,locked:true});
+  assert.equal(normalizeEventConfig("door",{open:true,locked:true}),null,"a Door must have a destination map and arrival point");
   assert.deepEqual(normalizeEventConfig("door",{open:false,locked:true,destination_map_id:"map-2",x:40,y:80}),{open:false,locked:true,destination_map_id:"map-2",x:40,y:80});
-  assert.deepEqual(normalizeEventConfig("window",{open:false,locked:false,preview_map_id:"map-2",preview_x:64,preview_y:96,preview_width:320,preview_height:240,preview_zoom:1.5}),{open:false,locked:false,preview_map_id:"map-2",preview_x:64,preview_y:96,preview_width:320,preview_height:240,preview_zoom:1.5});
+  assert.deepEqual(normalizeEventConfig("window",{preview_map_id:"map-2",preview_x:64,preview_y:96,preview_width:320,preview_height:240,preview_zoom:1.5}),{preview_map_id:"map-2",preview_x:64,preview_y:96,preview_width:320,preview_height:240,preview_zoom:1.5});
+  assert.equal(normalizeEventConfig("window",{preview_map_id:"",preview_x:0,preview_y:0,preview_width:320,preview_height:240}),null,"a Window must have a preview map");
   assert.equal(normalizeEventConfig("window",{preview_map_id:"map-2",preview_x:0,preview_y:0,preview_width:0,preview_height:240}),null);
   assert.equal(normalizeEventConfig("teleport",{destination_map_id:"map-2",x:100,y:200}).x,100);
   assert.equal(normalizeEventConfig("teleport",{destination_map_id:"",x:100,y:200}),null);
@@ -21,7 +22,7 @@ async function main(){
   const db={
     async query(sql,params=[]){
       const q=String(sql).replace(/\s+/g," ").trim();
-      if(q.startsWith("SELECT m.*,c.owner_id"))return {rows:[map]};
+      if(q.startsWith("SELECT m.*,c.owner_id"))return {rows:params[0]==="map-1"||params[0]==="map-2"?[Object.assign({},map,{id:params[0]})]:[]};
       if(q.startsWith("SELECT c.id,c.owner_id,EXISTS")) {
         const userId=params[1];
         if(userId==="owner-1")return {rows:[{id:"campaign-1",owner_id:"owner-1",is_member:false}]};
@@ -47,11 +48,11 @@ async function main(){
     return fetch(base+path,{method:"POST",headers:{"x-user":user,"content-type":"application/json"},body:JSON.stringify(body)});
   }
   try{
-    const owner=await request("/api/tabletop/maps/map-1/events","owner-1",{object_id:"door-object",event_type:"door",config:{open:false,locked:true}});
+    const owner=await request("/api/tabletop/maps/map-1/events","owner-1",{object_id:"door-object",event_type:"door",config:{open:false,locked:true,destination_map_id:"map-2",x:40,y:80}});
     assert.equal(owner.status,201,"campaign owner can configure a door");
     assert.equal((await owner.json()).event.config.locked,true);
 
-    const player=await request("/api/tabletop/maps/map-1/events","player-1",{object_id:"door-object",event_type:"door",config:{open:true}});
+    const player=await request("/api/tabletop/maps/map-1/events","player-1",{object_id:"door-object",event_type:"door",config:{open:true,destination_map_id:"map-2",x:40,y:80}});
     assert.equal(player.status,403,"campaign members cannot reconfigure map events");
 
     const unsafe=await request("/api/tabletop/maps/map-1/events","owner-1",{object_id:"door-object",event_type:"trigger",config:{actions:[{type:"run_code",code:"process.exit()"}]}});
