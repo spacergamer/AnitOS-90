@@ -11,6 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/tabletop.css">
   <script src="/crt-preferences.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
   <script src="/tabletop.js" defer></script>
 </head>
 <body>
@@ -77,7 +78,7 @@
         <div id="canvasViewport" class="canvas-viewport">
           <canvas id="mapCanvas" aria-label="Área de edição do mapa"></canvas>
           <div id="canvasEmpty" class="canvas-empty"><strong>NENHUM MAPA ABERTO</strong><span>Crie um mapa para começar.</span><button id="emptyCreateMap" type="button">CRIAR MAPA</button></div>
-          <div class="canvas-hint">RODA DO MOUSE: ZOOM · ARRASTAR FUNDO: MOVER VISÃO · CLIQUE: POSICIONAR TILE</div>
+          <div class="canvas-hint">RODA DO MOUSE: ZOOM · ARRASTAR FUNDO: MOVER CÂMERA · ARRASTAR TILE/PERSONAGEM: MOVER</div>
         </div>
         <div class="map-status"><span id="mapStatus" role="status" aria-live="polite">Aguardando campanha.</span><span id="cursorPosition">X: — · Y: —</span></div>
       </section>
@@ -102,9 +103,47 @@
           <button id="saveObjectSettings" type="button" disabled>APLICAR TILE</button>
           <button id="deleteObject" type="button" class="danger" disabled>REMOVER DO MAPA</button>
         </section>
+        <section class="inspector-section tabletop-character-tools">
+          <strong>SPRITES E PERSONAGENS</strong>
+          <label for="spriteAssetSelect">Imagem da biblioteca</label>
+          <select id="spriteAssetSelect"><option value="">Selecione uma imagem</option></select>
+          <button id="registerSpriteButton" type="button" disabled>CADASTRAR COMO SPRITE</button>
+          <div id="spriteLibrary" class="sprite-library"><p class="empty-state">Nenhum sprite cadastrado.</p></div>
+          <label for="characterSheetSelect">Ficha vinculada</label>
+          <select id="characterSheetSelect"><option value="">Sem ficha vinculada</option></select>
+          <button id="addTokenButton" type="button" disabled>ADICIONAR AO MAPA</button>
+          <div class="selected-info" id="selectedTokenInfo">Nenhum personagem selecionado.</div>
+          <label for="tokenWidth">Largura do personagem</label><input id="tokenWidth" type="number" min="16" max="1024" disabled>
+          <label for="tokenHeight">Altura do personagem</label><input id="tokenHeight" type="number" min="16" max="1024" disabled>
+          <label for="tokenRotation">Rotação</label><input id="tokenRotation" type="number" min="0" max="359" disabled>
+          <label for="tokenVisibility">Visibilidade</label>
+          <select id="tokenVisibility" disabled>
+            <option value="everyone">Todos os participantes</option>
+            <option value="controller">Mestre e jogador atribuído</option>
+            <option value="selected">Mestre e jogadores selecionados</option>
+          </select>
+          <label for="tokenVisibleUsers">Jogadores autorizados</label>
+          <select id="tokenVisibleUsers" multiple size="3" disabled></select>
+          <label class="inline-check"><input id="tokenCollision" type="checkbox" checked disabled> Colisão habilitada</label>
+          <label class="inline-check"><input id="tokenBlocksMovement" type="checkbox" checked disabled> Bloqueia outros personagens</label>
+          <button id="saveTokenButton" type="button" disabled>APLICAR PERSONAGEM</button>
+          <button id="removeTokenButton" type="button" class="danger" disabled>REMOVER DO MAPA</button>
+        </section>
+        <section class="inspector-section tabletop-camera-tools">
+          <strong>CÂMERA</strong>
+          <label for="cameraModeSelect">Modo da mesa</label>
+          <select id="cameraModeSelect" disabled>
+            <option value="individual">Câmera individual</option>
+            <option value="fixed">Câmera fixa para todos</option>
+          </select>
+          <label for="cameraFollowSelect">Seguir personagem</label>
+          <select id="cameraFollowSelect" disabled><option value="">Não seguir</option></select>
+          <button id="saveCameraButton" type="button" disabled>SALVAR CÂMERA</button>
+          <p class="hint">No modo individual, cada participante controla sua própria visão. No modo fixo, todos acompanham a posição definida pelo Mestre.</p>
+        </section>
       </aside>
     </section>
-    <footer class="app-footer"><span>ANITOPE SCIENCE · ANIT0S '90</span><span>EDITOR DE MAPAS E TILES</span></footer>
+    <footer class="app-footer"><span>ANITOPE SCIENCE · ANIT0S '90</span><span>MAPAS · PERSONAGENS · CÂMERAS</span></footer>
   </main>
   <div id="importDialog" class="dialog-backdrop" hidden>
     <form id="importForm" class="dialog-window">

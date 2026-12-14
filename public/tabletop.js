@@ -3,12 +3,13 @@
   const params = new URLSearchParams(location.search);
   const campaignId = params.get("campaign") || "";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null};
   const canvas = $("mapCanvas"), ctx = canvas.getContext("2d");
   const viewport = $("canvasViewport");
+  const socket = typeof window.io === "function" ? window.io() : null;
   const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
   const shapeNames = {square:"Quadrado",rectangle:"Retângulo",circle:"Círculo",triangle:"Triângulo",pentagon:"Pentágono",hexagon:"Hexágono",heptagon:"Heptágono",octagon:"Octógono"};
-  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","importTileButton","createChessPattern","createCustomPattern","tileFileInput"];
+  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","importTileButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","saveCameraButton"];
   const setStatus = message => { $("mapStatus").textContent = message; };
   function toast(message) {
     const el=$("toast"); el.textContent=message; el.classList.add("visible");
@@ -89,6 +90,7 @@
       list.append(empty); return;
     }
     for(const asset of state.assets) ensureImage(asset).then(draw).catch(()=>{});
+    for(const token of state.tokens) ensureImage({id:token.asset_id,file_url:token.file_url,name:token.sprite_name}).then(draw).catch(()=>{});
     for(const asset of assets) {
       const card=document.createElement("button"); card.type="button"; card.className="tile-card"+(state.selectedAsset?.id===asset.id?" selected":"");
       const img=document.createElement("img"); img.src=asset.file_url; img.alt=""; img.loading="lazy";
@@ -111,16 +113,169 @@
     state.images.set(asset.id,promise); return promise;
   }
   function selectMap(id) {
+    const previousMapId=state.map?.id;
+    if(previousMapId&&socket)socket.emit("tabletop:leave",{mapId:previousMapId});
+    clearTimeout(state.cameraTimer);
     state.map=state.maps.find(map=>map.id===id)||null;
-    state.selectedObject=null;state.selectedAsset=null;state.zoom=1;state.panX=0;state.panY=0;
+    state.tokens=[];state.sprites=[];state.characters=[];state.players=[];state.camera=null;state.cameraMode="individual";
+    state.selectedObject=null;state.selectedAsset=null;state.selectedToken=null;state.zoom=1;state.panX=0;state.panY=0;
     $("canvasEmpty").hidden=Boolean(state.map);
     $("emptyCreateMap").hidden=!state.canEdit;
     renderMapSelect();renderLibrary();renderInspector();updateControls();fitMap();draw();
-    if(state.map) setStatus(state.readOnly?"Mapa carregado em modo de visualização.":"Mapa carregado. Selecione um tile para posicioná-lo.");
+    if(state.map) { setStatus(state.readOnly?"Mapa carregado em modo de visualização.":"Mapa carregado. Selecione um tile para posicioná-lo."); loadMapCharacters(state.map.id); }
+    else { state.tokens=[];state.sprites=[];state.characters=[];state.selectedToken=null;renderCharacterTools();draw(); }
   }
+
+  async function loadMapCharacters(mapId) {
+    try {
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/characters");
+      if(!state.map||state.map.id!==mapId)return;
+      state.sprites=payload.sprites||[];
+      const previousTokenId=state.selectedToken?.id;
+      state.tokens=payload.tokens||[];
+      state.selectedToken=state.tokens.find(token=>token.id===previousTokenId)||null;
+      state.characters=payload.characters||[];
+      state.players=payload.players||[];
+      state.userId=payload.userId||null;
+      state.camera=payload.camera||null;
+      state.cameraMode=payload.map?.camera_mode||"individual";
+      renderCharacterTools();
+      applyCamera(payload.map||{},payload.camera||null);
+      if(socket&&socket.connected)socket.emit("tabletop:join",{mapId},response=>{if(!response?.success)toast(response?.error||"Não foi possível sincronizar a mesa.");});
+      draw();
+    } catch(error) {toast(error.message);}
+  }
+  function renderCharacterTools() {
+    const spriteSelect=$("spriteAssetSelect"),oldAsset=spriteSelect.value;
+    spriteSelect.replaceChildren();
+    const emptyAsset=document.createElement("option");emptyAsset.value="";emptyAsset.textContent="Selecione uma imagem";spriteSelect.append(emptyAsset);
+    state.assets.forEach(asset=>{const option=document.createElement("option");option.value=asset.id;option.textContent=asset.name;spriteSelect.append(option);});
+    if(state.assets.some(asset=>asset.id===oldAsset))spriteSelect.value=oldAsset;
+    $("registerSpriteButton").disabled=!state.canEdit||!spriteSelect.value;
+    const sheetSelect=$("characterSheetSelect"),oldSheet=sheetSelect.value;
+    sheetSelect.replaceChildren();
+    const noSheet=document.createElement("option");noSheet.value="";noSheet.textContent="Sem ficha vinculada";sheetSelect.append(noSheet);
+    state.characters.forEach(character=>{const option=document.createElement("option");option.value=character.id;option.textContent=character.name;sheetSelect.append(option);});
+    if(state.characters.some(character=>character.id===oldSheet))sheetSelect.value=oldSheet;
+    state.selectedSprite=state.sprites.find(sprite=>sprite.id===state.selectedSprite?.id)||state.sprites[0]||null;
+    for(const token of state.tokens)ensureImage({id:token.asset_id,file_url:token.file_url,name:token.sprite_name}).then(draw).catch(()=>{});
+    const list=$("spriteLibrary");list.replaceChildren();
+    if(!state.sprites.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Cadastre uma imagem da biblioteca como sprite.";list.append(empty);}
+    for(const sprite of state.sprites){
+      const card=document.createElement("button");card.type="button";card.className="sprite-card"+(state.selectedSprite?.id===sprite.id?" selected":"");
+      const img=document.createElement("img");img.src=sprite.file_url;img.alt="";img.loading="lazy";
+      const label=document.createElement("span");label.textContent=sprite.name;
+      card.append(img,label);card.addEventListener("click",()=>{state.selectedSprite=sprite;renderCharacterTools();});
+      list.append(card);
+    }
+    const selected=state.selectedToken,owner=state.canEdit;
+    $("addTokenButton").disabled=!owner||!state.map||!state.selectedSprite;
+    $("selectedTokenInfo").textContent=selected?(selected.display_name+" · "+(selected.sheet_name||"Sem ficha vinculada")):"Nenhum personagem selecionado.";
+    for(const id of ["tokenWidth","tokenHeight","tokenRotation","tokenVisibility","tokenVisibleUsers","tokenCollision","tokenBlocksMovement","saveTokenButton","removeTokenButton"])$(id).disabled=!selected||!owner;
+    if(selected){
+      $("tokenWidth").value=selected.width;$("tokenHeight").value=selected.height;$("tokenRotation").value=selected.rotation;
+      $("tokenVisibility").value=selected.visibility_mode||"everyone";
+      $("tokenCollision").checked=Boolean(selected.collision_enabled);$("tokenBlocksMovement").checked=Boolean(selected.blocks_movement);
+    }else{
+      $("tokenWidth").value="";$("tokenHeight").value="";$("tokenRotation").value="";
+    }
+    const visibleSelect=$("tokenVisibleUsers"),previous=[...visibleSelect.selectedOptions].map(option=>option.value);
+    visibleSelect.replaceChildren();
+    state.players.forEach(player=>{const option=document.createElement("option");option.value=player.id;option.textContent=player.display_name||player.username;option.selected=selected?(selected.visible_to_user_ids||[]).includes(player.id):previous.includes(player.id);visibleSelect.append(option);});
+    visibleSelect.disabled=!selected||!owner||$("tokenVisibility").value!=="selected";
+    const follow=$("cameraFollowSelect"),oldFollow=follow.value;follow.replaceChildren();
+    const noFollow=document.createElement("option");noFollow.value="";noFollow.textContent="Não seguir";follow.append(noFollow);
+    state.tokens.forEach(token=>{const option=document.createElement("option");option.value=token.id;option.textContent=token.display_name;follow.append(option);});
+    follow.value=state.camera?.target_token_id||oldFollow||"";
+    $("cameraModeSelect").value=state.cameraMode;
+    $("cameraModeSelect").disabled=!owner||!state.map;
+    $("saveCameraButton").disabled=!state.map||(state.cameraMode==="fixed"&&!owner);
+    $("cameraFollowSelect").disabled=!state.map||state.cameraMode==="fixed";
+  }
+  function applyCamera(mapSettings,camera) {
+    const fixed=mapSettings.camera_mode==="fixed";
+    const followed=state.tokens.find(token=>token.id===camera?.target_token_id);
+    const x=fixed?Number(mapSettings.fixed_camera_x):Number(followed?.x??camera?.x??state.map.width/2);
+    const y=fixed?Number(mapSettings.fixed_camera_y):Number(followed?.y??camera?.y??state.map.height/2);
+    const zoom=fixed?Number(mapSettings.fixed_camera_zoom):Number(camera?.zoom??state.zoom);
+    setCameraCenter(x,y,zoom);
+  }
+  function setCameraCenter(x,y,zoom) {
+    if(!state.map)return;
+    const angle=(Number(state.map.rotation)||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+    const dx=x-state.map.width/2,dy=y-state.map.height/2;
+    state.zoom=Math.max(.08,Math.min(4,Number(zoom)||1));
+    state.panX=-state.zoom*(c*dx-s*dy);state.panY=-state.zoom*(s*dx+c*dy);
+    updateControls();draw();
+  }
+  function scheduleCameraSave() {
+    if(!state.map||state.cameraMode==="fixed")return;
+    clearTimeout(state.cameraTimer);
+    state.cameraTimer=setTimeout(async()=>{
+      const rect=viewport.getBoundingClientRect(),center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
+      try{
+        const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/camera",{method:"PATCH",body:JSON.stringify({x:center.x,y:center.y,zoom:state.zoom,target_token_id:$("cameraFollowSelect").value||null})});
+        state.camera=payload.camera;
+      }catch(error){setStatus(error.message);}
+    },450);
+  }
+  async function registerSprite() {
+    const asset=state.assets.find(item=>item.id===$("spriteAssetSelect").value);
+    if(!asset)return toast("Selecione uma imagem da biblioteca.");
+    try{
+      const payload=await api(campaignUrl("/sprites"),{method:"POST",body:JSON.stringify({asset_id:asset.id,name:asset.name,width:Math.min(1024,asset.width),height:Math.min(1024,asset.height)})});
+      state.sprites.unshift(Object.assign({},payload.sprite,{asset_id:asset.id,file_url:asset.file_url}));
+      state.selectedSprite=state.sprites[0];renderCharacterTools();toast("Sprite cadastrado.");
+    }catch(error){toast(error.message);}
+  }
+  async function addToken() {
+    if(!state.selectedSprite||!state.map)return;
+    const rect=viewport.getBoundingClientRect(),center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
+    const characterId=$("characterSheetSelect").value||null;
+    try{
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/tokens",{method:"POST",body:JSON.stringify({sprite_id:state.selectedSprite.id,character_id:characterId,x:Math.round(center.x),y:Math.round(center.y),width:state.selectedSprite.default_width,height:state.selectedSprite.default_height})});
+      state.tokens.push(payload.token);state.selectedToken=payload.token;ensureImage({id:payload.token.asset_id,file_url:payload.token.file_url,name:payload.token.sprite_name}).catch(()=>{});renderCharacterTools();draw();toast("Personagem adicionado ao mapa.");
+    }catch(error){toast(error.message);}
+  }
+  async function saveTokenSettings() {
+    const token=state.selectedToken;if(!token||!state.canEdit)return;
+    const width=Number($("tokenWidth").value),height=Number($("tokenHeight").value),rotation=Number($("tokenRotation").value);
+    if(![width,height,rotation].every(Number.isFinite)||width<16||height<16||width>1024||height>1024||rotation<0||rotation>359)return toast("Confira as dimensões e a rotação do personagem.");
+    const visible=[...$("tokenVisibleUsers").selectedOptions].map(option=>option.value);
+    try{
+      const payload=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({width,height,rotation,visibility_mode:$("tokenVisibility").value,visible_to_user_ids:visible,collision_enabled:$("tokenCollision").checked,blocks_movement:$("tokenBlocksMovement").checked})});
+      Object.assign(token,payload.token);renderCharacterTools();draw();toast("Personagem atualizado.");
+    }catch(error){toast(error.message);await loadMapCharacters(state.map.id);}
+  }
+  async function removeToken() {
+    const token=state.selectedToken;if(!token||!state.canEdit||!confirm("Remover este personagem do mapa?"))return;
+    try{
+      await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"DELETE"});
+      state.tokens=state.tokens.filter(item=>item.id!==token.id);state.selectedToken=null;renderCharacterTools();draw();toast("Personagem removido.");
+    }catch(error){toast(error.message);}
+  }
+  async function saveCameraMode() {
+    if(!state.map||!state.canEdit)return;
+    const mode=$("cameraModeSelect").value;
+    try{
+      let payload;
+      if(mode==="fixed"){
+        const rect=viewport.getBoundingClientRect(),center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
+        payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/camera",{method:"PATCH",body:JSON.stringify({mode:"fixed",x:center.x,y:center.y,zoom:state.zoom})});
+      }else payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/camera",{method:"PATCH",body:JSON.stringify({mode:"individual"})});
+      state.cameraMode=payload.map.camera_mode;renderCharacterTools();
+      if(state.cameraMode==="fixed")applyCamera(payload.map,null);else scheduleCameraSave();
+      toast("Modo de câmera salvo.");
+    }catch(error){toast(error.message);$("cameraModeSelect").value=state.cameraMode;}
+  }
+  function onSocketToken(eventName,handler) {
+    if(!socket)return;
+    socket.on(eventName,handler);
+  }
+
   function updateControls() {
     const hasMap=Boolean(state.map);
-    ["gridToggle","zoomOut","zoomIn","centerMap","rotateLeft","rotateRight","fullscreenButton","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","saveMapSettings"].forEach(id=>$(id).disabled=!hasMap||(state.readOnly&&["gridToggle","rotateLeft","rotateRight","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","saveMapSettings"].includes(id)));
+    ["gridToggle","zoomOut","zoomIn","centerMap","rotateLeft","rotateRight","fullscreenButton","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","saveMapSettings"].forEach(id=>$(id).disabled=!hasMap||(state.readOnly&&["gridToggle","rotateLeft","rotateRight","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","saveMapSettings"].includes(id))||(!state.canEdit&&state.cameraMode==="fixed"&&["zoomOut","zoomIn","centerMap"].includes(id)));
     $("renameMapButton").disabled=!hasMap||state.readOnly;
     $("deleteMapButton").disabled=!hasMap||state.readOnly;
     $("mapHeading").textContent=hasMap?state.map.name.toUpperCase():"VISUALIZADOR DE MAPAS";
@@ -201,6 +356,15 @@
         ctx.strokeStyle="#000080";ctx.lineWidth=3/state.zoom;ctx.setLineDash([7/state.zoom,4/state.zoom]);ctx.strokeRect(-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));ctx.restore();
       }
     }
+    for(const token of state.tokens) {
+      const image=state.images.get(token.asset_id);
+      ctx.save();ctx.translate(Number(token.x),Number(token.y));ctx.rotate((Number(token.rotation)||0)*Math.PI/180);
+      if(image&&typeof image.then!=="function")ctx.drawImage(image,-Number(token.width)/2,-Number(token.height)/2,Number(token.width),Number(token.height));
+      else {ctx.fillStyle="#d8d8d8";ctx.strokeStyle="#000080";ctx.lineWidth=2/state.zoom;ctx.fillRect(-Number(token.width)/2,-Number(token.height)/2,Number(token.width),Number(token.height));ctx.strokeRect(-Number(token.width)/2,-Number(token.height)/2,Number(token.width),Number(token.height));}
+      if(state.selectedToken?.id===token.id){ctx.strokeStyle="#05ffa1";ctx.lineWidth=3/state.zoom;ctx.setLineDash([6/state.zoom,3/state.zoom]);ctx.strokeRect(-Number(token.width)/2,-Number(token.height)/2,Number(token.width),Number(token.height));}
+      ctx.restore();
+      ctx.save();ctx.fillStyle="#fff";ctx.strokeStyle="#000";ctx.lineWidth=3/state.zoom;ctx.font=(14/state.zoom)+"px VT323";ctx.textAlign="center";ctx.strokeText(token.display_name,Number(token.x),Number(token.y)+Number(token.height)/2+16/state.zoom);ctx.fillText(token.display_name,Number(token.x),Number(token.y)+Number(token.height)/2+16/state.zoom);ctx.restore();
+    }
     ctx.strokeStyle="#111";ctx.lineWidth=2/state.zoom;ctx.strokeRect(0,0,map.width,map.height);
     ctx.restore();
     updateControls();
@@ -214,6 +378,10 @@
     const rect=viewport.getBoundingClientRect(),angle=(Number(state.map.rotation)||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
     const x=point.x-state.map.width/2,y=point.y-state.map.height/2;
     return {x:rect.left+rect.width/2+state.panX+state.zoom*(c*x-s*y),y:rect.top+rect.height/2+state.panY+state.zoom*(s*x+c*y)};
+  }
+  function hitTestToken(point) {
+    if(!state.map)return null;
+    return state.tokens.slice().reverse().find(token=>Math.abs(point.x-Number(token.x))<=Number(token.width)/2&&Math.abs(point.y-Number(token.y))<=Number(token.height)/2)||null;
   }
   function hitTest(point) {
     if(!state.map)return null;
@@ -235,8 +403,15 @@
   }
   function pointerDown(event) {
     if(!state.map)return;
-    const point=screenToWorld(event.clientX,event.clientY),hit=hitTest(point);
+    if(state.cameraMode==="fixed"&&!state.canEdit&& !hitTestToken(screenToWorld(event.clientX,event.clientY)))return;
+    const point=screenToWorld(event.clientX,event.clientY),tokenHit=hitTestToken(point);
     viewport.setPointerCapture(event.pointerId);
+    if(tokenHit) {
+      state.selectedToken=tokenHit;state.selectedObject=null;state.selectedAsset=null;
+      state.pointer={id:event.pointerId,mode:tokenHit.can_control?"moveToken":"select",startX:point.x,startY:point.y,originX:Number(tokenHit.x),originY:Number(tokenHit.y),moved:false};
+      renderCharacterTools();renderInspector();draw();return;
+    }
+    const hit=hitTest(point);
     if(hit) {
       state.selectedObject=hit;state.selectedAsset=null;state.pointer={id:event.pointerId,mode:state.readOnly?"select":"move",startX:point.x,startY:point.y,originX:Number(hit.x),originY:Number(hit.y),moved:false};
       renderLibrary();renderInspector();draw();return;
@@ -252,15 +427,25 @@
     $("cursorPosition").textContent="X: "+Math.round(point.x)+" · Y: "+Math.round(point.y);
     const drag=state.pointer;if(!drag||drag.id!==event.pointerId)return;
     if(drag.mode==="place"&&Math.hypot(event.clientX-drag.startClientX,event.clientY-drag.startClientY)>8){drag.mode="pan";drag.startClientX=drag.startClientX;drag.startClientY=drag.startClientY;drag.originPanX=state.panX;drag.originPanY=state.panY;}
-    if(drag.mode==="pan") {state.panX=drag.originPanX+(event.clientX-drag.startClientX);state.panY=drag.originPanY+(event.clientY-drag.startClientY);draw();}
+    if(drag.mode==="pan"&&(state.cameraMode!=="fixed"||state.canEdit)) {state.panX=drag.originPanX+(event.clientX-drag.startClientX);state.panY=drag.originPanY+(event.clientY-drag.startClientY);draw();}
     if(drag.mode==="move"&&state.selectedObject) {
       state.selectedObject.x=drag.originX+(point.x-drag.startX);state.selectedObject.y=drag.originY+(point.y-drag.startY);drag.moved=true;draw();
+    }
+    if(drag.mode==="moveToken"&&state.selectedToken) {
+      state.selectedToken.x=drag.originX+(point.x-drag.startX);state.selectedToken.y=drag.originY+(point.y-drag.startY);drag.moved=true;draw();
     }
   }
   async function pointerUp(event) {
     const drag=state.pointer;if(!drag||drag.id!==event.pointerId)return;
     state.pointer=null;
     if(drag.mode==="place"&&state.selectedAsset) {await placeAsset(state.selectedAsset,drag.point);return;}
+    if(drag.mode==="moveToken"&&drag.moved&&state.selectedToken) {
+      try {
+        const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(state.selectedToken.id),{method:"PATCH",body:JSON.stringify({x:Math.round(state.selectedToken.x),y:Math.round(state.selectedToken.y)})});
+        Object.assign(state.selectedToken,saved.token);setStatus("Personagem movimentado.");
+      } catch(error) {toast(error.message);await loadMapCharacters(state.map.id);}
+    }
+    if(drag.mode==="pan")scheduleCameraSave();
     if(drag.mode==="move"&&drag.moved&&state.selectedObject) {
       try {const saved=await api("/api/tabletop/objects/"+encodeURIComponent(state.selectedObject.id),{method:"PATCH",body:JSON.stringify({x:Math.round(state.selectedObject.x),y:Math.round(state.selectedObject.y)})});Object.assign(state.selectedObject,saved.object);setStatus("Posição salva.");}
       catch(error){toast(error.message);await loadMapAgain();}
@@ -278,7 +463,7 @@
     const x=before.x-state.map.width/2,y=before.y-state.map.height/2;
     const rotatedX=c*x-s*y,rotatedY=s*x+c*y;
     state.zoom=next;state.panX=clientX-rect.left-rect.width/2-next*rotatedX;state.panY=clientY-rect.top-rect.height/2-next*rotatedY;
-    updateControls();draw();
+    updateControls();draw();scheduleCameraSave();
   }
   async function createMap() {
     if(state.readOnly)return;
@@ -357,7 +542,7 @@
   $("gridToggle").addEventListener("click",()=>updateMap({grid_enabled:!state.map.grid_enabled}));
   $("zoomIn").addEventListener("click",()=>zoomAt(1.2,viewport.getBoundingClientRect().left+viewport.clientWidth/2,viewport.getBoundingClientRect().top+viewport.clientHeight/2));
   $("zoomOut").addEventListener("click",()=>zoomAt(1/1.2,viewport.getBoundingClientRect().left+viewport.clientWidth/2,viewport.getBoundingClientRect().top+viewport.clientHeight/2));
-  $("centerMap").addEventListener("click",fitMap);
+  $("centerMap").addEventListener("click",()=>{fitMap();scheduleCameraSave();});
   $("rotateLeft").addEventListener("click",()=>rotateMap(-90));
   $("rotateRight").addEventListener("click",()=>rotateMap(90));
   $("fullscreenButton").addEventListener("click",async()=>{try{if(!document.fullscreenElement)await viewport.requestFullscreen();else await document.exitFullscreen();}catch{toast("Tela cheia indisponível neste navegador.");}});
@@ -371,12 +556,31 @@
   $("cancelImport").addEventListener("click",closeImport);
   $("createChessPattern").addEventListener("click",createChess);
   $("createCustomPattern").addEventListener("click",createCustomPattern);
+
+  $("registerSpriteButton").addEventListener("click",registerSprite);
+  $("spriteAssetSelect").addEventListener("change",()=>{$("registerSpriteButton").disabled=!state.canEdit||!$("spriteAssetSelect").value;});
+  $("addTokenButton").addEventListener("click",addToken);
+  $("saveTokenButton").addEventListener("click",saveTokenSettings);
+  $("removeTokenButton").addEventListener("click",removeToken);
+  $("tokenVisibility").addEventListener("change",()=>{$("tokenVisibleUsers").disabled=!state.selectedToken||!state.canEdit||$("tokenVisibility").value!=="selected";});
+  $("cameraModeSelect").addEventListener("change",()=>{$("saveCameraButton").disabled=!state.canEdit;});
+  $("saveCameraButton").addEventListener("click",saveCameraMode);
+  $("cameraFollowSelect").addEventListener("change",()=>{const token=state.tokens.find(item=>item.id===$("cameraFollowSelect").value);if(token)setCameraCenter(token.x,token.y,state.zoom);scheduleCameraSave();});
+  if(socket){
+    socket.on("connect",()=>{if(state.map)socket.emit("tabletop:join",{mapId:state.map.id});});
+    socket.on("tabletop:character:created",token=>{if(!state.map||token.map_id!==state.map.id)return;if(!state.tokens.some(item=>item.id===token.id)){state.tokens.push(Object.assign({},token,{can_control:state.canEdit||token.assigned_player_id===state.userId,file_url:"/api/tabletop/assets/"+token.asset_id+"/file"}));ensureImage({id:token.asset_id,file_url:"/api/tabletop/assets/"+token.asset_id+"/file",name:token.sprite_name}).catch(()=>{});renderCharacterTools();draw();}});
+    socket.on("tabletop:character:updated",token=>{if(!state.map||token.map_id!==state.map.id)return;const existing=state.tokens.find(item=>item.id===token.id);if(existing){Object.assign(existing,token,{can_control:state.canEdit||token.assigned_player_id===state.userId});if(state.selectedToken?.id===token.id)state.selectedToken=existing;}else state.tokens.push(Object.assign({},token,{can_control:state.canEdit||token.assigned_player_id===state.userId}));if(state.camera?.target_token_id===token.id)setCameraCenter(token.x,token.y,state.zoom);renderCharacterTools();draw();});
+    socket.on("tabletop:character:removed",payload=>{if(!state.map||payload.map_id!==state.map.id)return;state.tokens=state.tokens.filter(token=>token.id!==payload.id);if(state.selectedToken?.id===payload.id)state.selectedToken=null;renderCharacterTools();draw();});
+    socket.on("tabletop:character:visibility-check",payload=>{if(state.map&&payload.map_id===state.map.id)loadMapCharacters(state.map.id);});
+    socket.on("tabletop:camera:mode",settings=>{if(!state.map)return;state.cameraMode=settings.camera_mode;state.map.camera_mode=settings.camera_mode;state.map.fixed_camera_x=settings.fixed_camera_x;state.map.fixed_camera_y=settings.fixed_camera_y;state.map.fixed_camera_zoom=settings.fixed_camera_zoom;if(state.cameraMode==="fixed")applyCamera(settings,null);renderCharacterTools();});
+  }
+
   viewport.addEventListener("contextmenu",event=>event.preventDefault());
   viewport.addEventListener("pointerdown",pointerDown);
   viewport.addEventListener("pointermove",pointerMove);
   viewport.addEventListener("pointerup",pointerUp);
   viewport.addEventListener("pointercancel",()=>{state.pointer=null;});
-  viewport.addEventListener("wheel",event=>{if(!state.map)return;event.preventDefault();zoomAt(event.deltaY<0?1.12:1/1.12,event.clientX,event.clientY);},{passive:false});
+  viewport.addEventListener("wheel",event=>{if(!state.map||(state.cameraMode==="fixed"&&!state.canEdit))return;event.preventDefault();zoomAt(event.deltaY<0?1.12:1/1.12,event.clientX,event.clientY);},{passive:false});
   window.addEventListener("resize",resizeCanvas);
   document.addEventListener("fullscreenchange",()=>setTimeout(resizeCanvas,40));
   resizeCanvas();load();
