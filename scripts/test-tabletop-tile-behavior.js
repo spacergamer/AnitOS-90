@@ -15,7 +15,9 @@ assert.match(routes,/object\.asset_category === "door"/,"Door geometry remains f
 assert.match(routes,/UPDATE anitos_tabletop_map_objects AS o SET width=\$2,height=\$3/,"Door dimensions are recalculated when the map grid changes");
 assert.match(routes,/e\.config AS event_config/,"map objects expose authorized event configuration");
 assert.match(tabletop,/function drawWindowPreview\(object\)/,"windows render a map-region preview");
-assert.match(tabletop,/function drawTileLighting\(object,lights=\[\]\)[\s\S]*?rgba\(0,0,0,\.72\)[\s\S]*?destination-out[\s\S]*?createRadialGradient/,"tiles are darkened by default and light softly removes darkness within its reach");\nassert.match(tabletop,/const shadowRange=Math\.max\(1,Number\(state\.map\?\.grid_size\)\|\|64\)\*64[\s\S]*?distance<=shadowRange[\s\S]*?nearestDistance/,"every Wall uses the nearest light within 64 grid quadrants for its directional shadow");\nassert.doesNotMatch(tabletop,/tint\.addColorStop/,"lights do not brighten tile colors");
+assert.match(tabletop,/function drawTileLighting\(object,lights=\[\]\)[\s\S]*?rgba\(0,0,0,\.72\)[\s\S]*?destination-out[\s\S]*?createRadialGradient/,"tiles are darkened by default and light softly removes darkness within its reach");
+assert.match(tabletop,/const shadowRange=Math\.max\(1,Number\(state\.map\?\.grid_size\)\|\|64\)\*64[\s\S]*?distance<=shadowRange[\s\S]*?nearestDistance/,"every Wall uses the nearest light within 64 grid quadrants for its directional shadow");
+assert.doesNotMatch(tabletop,/tint\.addColorStop/,"lights do not brighten tile colors");
 assert.match(tabletop,/function scheduleDraw\(\)[\s\S]*?requestAnimationFrame/,"pointer rendering is coalesced into animation frames");
 assert.match(tabletop,/const screenCorners=\[[\s\S]*?screenToWorld\(rect\.left,rect\.bottom\)/,"renderer calculates visible map bounds");
 assert.match(tabletop,/const objects=\(map\.objects\|\|\[\]\)\.filter\(object=>\{[\s\S]*?visible\.right/,"renderer skips objects outside the viewport");
