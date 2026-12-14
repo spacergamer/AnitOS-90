@@ -445,10 +445,12 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const assetId = req.body?.asset_id ? String(req.body.asset_id) : null;
       const layerId = String(req.body?.layer_id || "");
       const metadata = req.body?.metadata && typeof req.body.metadata==="object" && !Array.isArray(req.body.metadata) ? req.body.metadata : {};
-      const isText = metadata.type==="text";
+      const isText = metadata.type==="text",isLight=metadata.type==="light";
+      const validLight=Number.isFinite(Number(metadata.radius))&&Number(metadata.radius)>=16&&Number(metadata.radius)<=8192&&Number.isFinite(Number(metadata.intensity))&&Number(metadata.intensity)>=.05&&Number(metadata.intensity)<=1&&/^#[0-9a-f]{6}$/i.test(String(metadata.color||""));
       const asset = assetId ? await db.query("SELECT id,category FROM anitos_tabletop_assets WHERE id=$1 AND campaign_id=$2",[assetId,found.map.campaign_id]) : {rows:[]};
       const layer = await db.query("SELECT id,category FROM anitos_tabletop_layers WHERE id=$1 AND map_id=$2",[layerId,found.map.id]);
-      if ((!asset.rows[0]&&!isText) || !layer.rows[0]) return sendError(res,400,"Tile, texto ou camada inválida para este mapa.");
+      if ((!asset.rows[0]&&!isText&&!isLight) || !layer.rows[0]) return sendError(res,400,"Tile, texto, luz ou camada inválida para este mapa.");
+      if(isLight&&(!validLight||layer.rows[0].category!=="ground"))return sendError(res,400,"Fonte de luz inválida: use uma camada Ground, alcance de 16–8192 px, intensidade de 0,05–1 e cor hexadecimal.");
       if (asset.rows[0]?.category === "background") return sendError(res,400,"Backgrounds são configurações do mapa, não tiles posicionáveis.");
       if (asset.rows[0] && layer.rows[0].category !== asset.rows[0].category) return sendError(res,400,"A camada precisa corresponder à categoria do tile.");
       if(isText&&(typeof metadata.text!=="string"||!metadata.text.trim()||metadata.text.length>4000))return sendError(res,400,"O texto deve conter entre 1 e 4000 caracteres.");
@@ -564,7 +566,8 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const updates = [], values = [];
       if(Object.prototype.hasOwnProperty.call(req.body||{},"metadata")){
         const metadata=req.body.metadata;
-        if(!metadata||typeof metadata!=="object"||Array.isArray(metadata)||(metadata.type==="text"&&(typeof metadata.text!=="string"||metadata.text.length>4000)))return sendError(res,400,"Metadados inválidos.");
+        const validLight=metadata&&metadata.type==="light"&&Number.isFinite(Number(metadata.radius))&&Number(metadata.radius)>=16&&Number(metadata.radius)<=8192&&Number.isFinite(Number(metadata.intensity))&&Number(metadata.intensity)>=.05&&Number(metadata.intensity)<=1&&/^#[0-9a-f]{6}$/i.test(String(metadata.color||""));
+        if(!metadata||typeof metadata!=="object"||Array.isArray(metadata)||(metadata.type==="text"&&(typeof metadata.text!=="string"||metadata.text.length>4000))||(metadata.type==="light"&&!validLight))return sendError(res,400,"Metadados inválidos.");
         values.push(JSON.stringify(metadata));updates.push("metadata=$"+values.length+"::jsonb");
       }
       for (const key of Object.keys(fields)) {
