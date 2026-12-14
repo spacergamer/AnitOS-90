@@ -13,7 +13,7 @@ assert.match(app, /function beginBrush\(point\)/);
 assert.match(app, /function enqueueBrushPoint\(drag,point\)/);
 assert.match(app, /function enqueueBrushSegment\(drag,point\)/);
 assert.match(app, /drag\.placements\.length>=250/, "a stroke must have a bounded placement count");
-assert.match(app, /objects\\/batch/, "brush strokes are sent through the batch endpoint");
+assert.match(app, /objects\/batch/, "brush strokes are sent through the batch endpoint");
 assert.match(app, /mode==="paint"/);
 assert.match(app, /async function commitBrush\(drag\)/);
 assert.match(app, /state\.brushEnabled&&state\.selectedAsset/);
