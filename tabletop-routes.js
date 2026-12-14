@@ -451,6 +451,10 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const layer = await db.query("SELECT id,category FROM anitos_tabletop_layers WHERE id=$1 AND map_id=$2",[layerId,found.map.id]);
       if ((!asset.rows[0]&&!isText&&!isLight) || !layer.rows[0]) return sendError(res,400,"Tile, texto, luz ou camada inválida para este mapa.");
       if(isLight&&(!validLight||layer.rows[0].category!=="ground"))return sendError(res,400,"Fonte de luz inválida: use uma camada Ground, alcance de 16–8192 px, intensidade de 0,05–1 e cor hexadecimal.");
+      if(isLight){
+        const count=await db.query("SELECT COUNT(*)::int AS count FROM anitos_tabletop_map_objects WHERE map_id=$1 AND metadata->>'type'='light'",[found.map.id]);
+        if(Number(count.rows[0]?.count||0)>=16)return sendError(res,409,"Este mapa já possui o limite de 16 fontes de luz.");
+      }
       if (asset.rows[0]?.category === "background") return sendError(res,400,"Backgrounds são configurações do mapa, não tiles posicionáveis.");
       if (asset.rows[0] && layer.rows[0].category !== asset.rows[0].category) return sendError(res,400,"A camada precisa corresponder à categoria do tile.");
       if(isText&&(typeof metadata.text!=="string"||!metadata.text.trim()||metadata.text.length>4000))return sendError(res,400,"O texto deve conter entre 1 e 4000 caracteres.");
