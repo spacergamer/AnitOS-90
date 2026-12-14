@@ -709,7 +709,7 @@
         state.selectedObject=null;state.selectedObjectIds.clear();renderInspector();draw();
       }else await restoreObjects(snapshot);
       setStatus("Última alteração desfeita.");
-    catch(error){toast("Não foi possível desfazer: "+error.message);}
+    }catch(error){state.undoStack.push(snapshot);updateControls();toast("Não foi possível desfazer: "+error.message);}
   }
   function selectedObjects() {
     const ids=state.selectedObjectIds.size?state.selectedObjectIds:new Set(state.selectedObject?[state.selectedObject.id]:[]);
