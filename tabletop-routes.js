@@ -239,13 +239,15 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const name = normalizeName(req.body?.name, "Novo mapa");
       const width = boundedNumber(req.body?.width, 256, 16384, 2400);
       const height = boundedNumber(req.body?.height, 256, 16384, 1600);
+      const requestedGrid = Number(req.body?.grid_size);
+      const gridSize = [16,32,64,128,256,512].includes(requestedGrid) ? requestedGrid : 64;
       const client = await db.connect();
       let map;
       try {
         await client.query("BEGIN");
         const inserted = await client.query(
-          "INSERT INTO anitos_tabletop_maps(id,campaign_id,name,width,height,grid_enabled,grid_size,grid_color,background_color,rotation,created_by) VALUES($1,$2,$3,$4,$5,true,64,'#9aa0a6','#ffffff',0,$6) RETURNING *",
-          [id,campaignId,name,width,height,req.user.id]
+          "INSERT INTO anitos_tabletop_maps(id,campaign_id,name,width,height,grid_enabled,grid_size,grid_color,background_color,rotation,created_by) VALUES($1,$2,$3,$4,$5,true,$7,'#9aa0a6','#ffffff',0,$6) RETURNING *",
+          [id,campaignId,name,width,height,req.user.id,gridSize]
         );
         map = inserted.rows[0];
         const defaults = [["Fundo","background",0],["Terreno","ground",1],["Paredes","wall",2],["Portas","door",3],["Janelas","window",4],["Decoração","decoration",5],["Personalizados","custom",6]];

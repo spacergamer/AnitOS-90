@@ -244,7 +244,7 @@
       list.append(card);
     }
     const selected=state.selectedToken,owner=state.canEdit;
-    $("addTokenButton").disabled=!owner||!state.map||!state.selectedSprite;
+    $("addTokenButton").disabled=!owner||!state.map||!(state.selectedSprite||spriteSelect.value);
     $("selectedTokenInfo").textContent=selected?(selected.display_name+" · "+(selected.sheet_name||"Sem ficha vinculada")):"Nenhum personagem selecionado.";
     for(const id of ["tokenWidth","tokenHeight","tokenRotation","tokenVisibility","tokenVisibleUsers","tokenCollision","tokenBlocksMovement","saveTokenButton","removeTokenButton"])$(id).disabled=!selected||!owner;
     if(selected){
@@ -304,9 +304,27 @@
     }catch(error){toast(error.message);}
   }
   async function addToken() {
-    if(!state.selectedSprite||!state.map)return;
+    if(!state.map)return;
+    const pickedAsset=state.assets.find(item=>item.id===$("spriteAssetSelect").value);
+    if(pickedAsset){
+      let sprite=state.sprites.find(item=>item.asset_id===pickedAsset.id);
+      if(!sprite){
+        const cell=Math.max(16,Math.min(1024,Number(state.map.grid_size)||64));
+        try{
+          const created=await api(campaignUrl("/sprites"),{method:"POST",body:JSON.stringify({asset_id:pickedAsset.id,name:($("characterName").value.trim()||pickedAsset.name).slice(0,80),width:cell,height:cell})});
+          sprite=Object.assign({},created.sprite,{asset_id:pickedAsset.id,file_url:pickedAsset.file_url});state.sprites.unshift(sprite);
+        }catch(error){return toast(error.message);}
+      }
+      state.selectedSprite=sprite;
+    }
+    if(!state.selectedSprite)return;
     const rect=viewport.getBoundingClientRect(),center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
-    const characterId=$("characterSheetSelect").value||null;
+    let characterId=$("characterSheetSelect").value||null;
+    if(!characterId){
+      const norm=value=>String(value||"").trim().toLocaleLowerCase("pt-BR"),tokenName=norm(state.selectedSprite.name);
+      const match=state.characters.find(character=>norm(character.name)===tokenName);
+      if(match&&confirm("Existe a ficha \""+match.name+"\" com o mesmo nome. Vincular este personagem a ela?"))characterId=match.id;
+    }
     try{
       const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/tokens",{method:"POST",body:JSON.stringify({sprite_id:state.selectedSprite.id,character_id:characterId,x:Math.round(center.x),y:Math.round(center.y),width:state.selectedSprite.default_width,height:state.selectedSprite.default_height})});
       state.tokens.push(payload.token);state.selectedToken=payload.token;ensureImage({id:payload.token.asset_id,file_url:payload.token.file_url,name:payload.token.sprite_name}).catch(()=>{});renderCharacterTools();draw();toast("Personagem adicionado ao mapa.");
@@ -357,14 +375,16 @@
   function renderInspector() {
     const map=state.map;
     for(const [id,key] of [["mapWidth","width"],["mapHeight","height"],["gridSize","grid_size"],["gridColor","grid_color"],["backgroundColor","background_color"]]) $(id).value=map?map[key]:"";
+    const gridSelect=$("gridSize");if(map&&![...gridSelect.options].some(option=>Number(option.value)===Number(map.grid_size))){const extra=document.createElement("option");extra.value=map.grid_size;extra.textContent=map.grid_size+" px";gridSelect.append(extra);gridSelect.value=map.grid_size;}
     const object=state.selectedObject;
     const enabled=Boolean(object)&&!state.readOnly;
     ["objectWidth","objectHeight","objectRotation","saveObjectSettings","deleteObject"].forEach(id=>$(id).disabled=!enabled);
+    $("objectFields").hidden=!object;
     if(object) {
       $("selectedTileInfo").textContent=(object.asset_name||"Tile")+" · "+(object.asset_category?categories[object.asset_category]:"Objeto");
       $("objectWidth").value=object.width;$("objectHeight").value=object.height;$("objectRotation").value=object.rotation;
     } else {
-      $("selectedTileInfo").textContent=state.selectedAsset?"Biblioteca: "+state.selectedAsset.name:"Nenhum objeto selecionado.";
+      $("selectedTileInfo").textContent=state.selectedAsset?"Biblioteca: "+state.selectedAsset.name+". Clique no mapa ou use o pincel para colocar. Para editar tamanho e rotação, clique num tile já colocado.":"Nenhum tile selecionado. Clique num tile do mapa para editar.";
       $("objectWidth").value="";$("objectHeight").value="";$("objectRotation").value="";
     }
     const brushAvailable=Boolean(state.selectedAsset)&&!state.readOnly&&Boolean(state.map);
@@ -477,7 +497,12 @@
   function layerFor(asset) {
     return state.map.layers?.find(layer=>layer.category===asset.category)?.id||state.map.layers?.[0]?.id;
   }
-  function tileGridGeometry(point,requestedWidth,requestedHeight,map) {
+  function snapObject(object,width,height) {
+    const asset=state.assets.find(item=>item.id===object.asset_id)||{name:object.asset_name};
+    return tileGridGeometry({x:Number(object.x),y:Number(object.y)},width,height,state.map,asset);
+  }
+  function isChessAsset(asset) {return /xadrez/i.test(String(asset?.name||""));}
+  function tileGridGeometry(point,requestedWidth,requestedHeight,map,asset) {
     const step=Math.max(1,Math.min(Number(map?.grid_size)||64,Number(map.width),Number(map.height)));
     // Dimensões inteiras de células, limitadas ao maior retângulo que cabe
     // no mapa. Isso mantém as bordas na malha mesmo em mapas pequenos.
@@ -485,10 +510,13 @@
     const maxHeight=Math.max(step,Math.floor(Number(map.height)/step)*step);
     const width=Math.min(maxWidth,Math.max(step,Math.round(Number(requestedWidth)/step)*step));
     const height=Math.min(maxHeight,Math.max(step,Math.round(Number(requestedHeight)/step)*step));
-    const maxLeft=Math.max(0,Math.floor((Number(map.width)-width)/step)*step);
-    const maxTop=Math.max(0,Math.floor((Number(map.height)-height)/step)*step);
-    const left=Math.max(0,Math.min(maxLeft,Math.round((Number(point.x)-width/2)/step)*step));
-    const top=Math.max(0,Math.min(maxTop,Math.round((Number(point.y)-height/2)/step)*step));
+    // Xadrez 2×2: o período do padrão é o próprio tamanho do tile. Encaixar
+    // em múltiplos da largura/altura mantém a alternância A B A B entre vizinhos.
+    const stepX=isChessAsset(asset)?width:step,stepY=isChessAsset(asset)?height:step;
+    const maxLeft=Math.max(0,Math.floor((Number(map.width)-width)/stepX)*stepX);
+    const maxTop=Math.max(0,Math.floor((Number(map.height)-height)/stepY)*stepY);
+    const left=Math.max(0,Math.min(maxLeft,Math.round((Number(point.x)-width/2)/stepX)*stepX));
+    const top=Math.max(0,Math.min(maxTop,Math.round((Number(point.y)-height/2)/stepY)*stepY));
     return {x:left+width/2,y:top+height/2,width,height,gridStep:step};
   }
   async function placeAsset(asset,point,options={}) {
@@ -500,7 +528,7 @@
     if(!layerId)throw new Error("Este mapa não possui uma camada disponível.");
     const requestedWidth=Number(options.width)||(state.selectedAsset?.id===asset.id?Number(state.brushWidth):0)||Number(asset.width);
     const requestedHeight=Number(options.height)||(state.selectedAsset?.id===asset.id?Number(state.brushHeight):0)||Number(asset.height);
-    const geometry=tileGridGeometry(point,requestedWidth,requestedHeight,map);
+    const geometry=tileGridGeometry(point,requestedWidth,requestedHeight,map,asset);
     const {x,y,width,height}=geometry;
     try {
       const payload=await api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/objects",{method:"POST",body:JSON.stringify({asset_id:asset.id,layer_id:layerId,x:Math.round(x),y:Math.round(y),width,height,rotation:0})});
@@ -519,7 +547,7 @@
     }
   }
   function brushPosition(point,drag) {
-    const geometry=tileGridGeometry(point,drag.width,drag.height,drag.map);
+    const geometry=tileGridGeometry(point,drag.width,drag.height,drag.map,drag.asset);
     return {x:Math.round(geometry.x),y:Math.round(geometry.y)};
   }
   function brushSpacingWorld(drag) {
@@ -550,7 +578,7 @@
   function beginBrush(point) {
     const width=Number($("brushWidth").value),height=Number($("brushHeight").value),spacing=Number($("brushSpacing").value);
     if(!state.selectedAsset||!Number.isFinite(width)||!Number.isFinite(height)||width<16||height<16||width>4096||height>4096||width>state.map.width||height>state.map.height||![50,75,100].includes(spacing))return toast("Confira a imagem, as dimensões (mínimo 16 px e dentro do mapa) e o espaçamento do pincel.");
-    const geometry=tileGridGeometry(point,width,height,state.map);
+    const geometry=tileGridGeometry(point,width,height,state.map,state.selectedAsset);
     const gridStep=geometry.gridStep;
     const drag={mode:"paint",mapId:state.map.id,map:state.map,asset:state.selectedAsset,layerId:layerFor(state.selectedAsset),width:geometry.width,height:geometry.height,spacing,gridStep,lastRawPoint:{x:point.x,y:point.y},lastKey:null,placements:[]};
     state.brushWidth=geometry.width;state.brushHeight=geometry.height;
@@ -655,7 +683,7 @@
     }
     if(drag.mode==="pan")scheduleCameraSave();
     if(drag.mode==="move"&&drag.moved&&state.selectedObject) {
-      try {const saved=await api("/api/tabletop/objects/"+encodeURIComponent(state.selectedObject.id),{method:"PATCH",body:JSON.stringify({x:Math.round(state.selectedObject.x),y:Math.round(state.selectedObject.y)})});Object.assign(state.selectedObject,saved.object);setStatus("Posição salva.");}
+      try {const g=snapObject(state.selectedObject,Number(state.selectedObject.width),Number(state.selectedObject.height));const saved=await api("/api/tabletop/objects/"+encodeURIComponent(state.selectedObject.id),{method:"PATCH",body:JSON.stringify({x:Math.round(g.x),y:Math.round(g.y)})});Object.assign(state.selectedObject,saved.object);setStatus("Posição salva.");}
       catch(error){toast(error.message);await loadMapAgain();}
     }
     draw();
@@ -673,10 +701,18 @@
     state.zoom=next;state.panX=clientX-rect.left-rect.width/2-next*rotatedX;state.panY=clientY-rect.top-rect.height/2-next*rotatedY;
     updateControls();draw();scheduleCameraSave();
   }
-  async function createMap() {
+  function createMap() {
     if(state.readOnly)return;
-    const name=prompt("Nome do novo mapa:","Novo mapa");if(name===null)return;
-    try {const payload=await api(campaignUrl("/maps"),{method:"POST",body:JSON.stringify({name})});await load();selectMap(payload.map.id);toast("Mapa criado.");}
+    $("newMapDialog").hidden=false;$("newMapName").focus();$("newMapName").select();
+  }
+  async function submitNewMap(event) {
+    event.preventDefault();
+    if(state.readOnly)return;
+    const name=$("newMapName").value.trim()||"Novo mapa",[width,height]=$("newMapSize").value.split("x").map(Number),grid_size=Number($("newMapGrid").value);
+    try {
+      const payload=await api(campaignUrl("/maps"),{method:"POST",body:JSON.stringify({name,width,height,grid_size})});
+      $("newMapDialog").hidden=true;await load();selectMap(payload.map.id);toast("Mapa criado.");
+    }
     catch(error){toast(error.message);}
   }
   async function updateMap(patch) {
@@ -737,7 +773,7 @@
     const object=state.selectedObject;if(!object||state.readOnly)return;
     const width=Number($("objectWidth").value),height=Number($("objectHeight").value),rotation=Number($("objectRotation").value);
     if(![width,height,rotation].every(Number.isFinite)||width<16||height<16||width>4096||height>4096||rotation<0||rotation>359)return toast("Confira as dimensões e a rotação do tile.");
-    try {const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({width,height,rotation})});Object.assign(object,payload.object);renderInspector();draw();toast("Tile atualizado.");}
+    try {const g=snapObject(object,width,height);const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({x:Math.round(g.x),y:Math.round(g.y),width:g.width,height:g.height,rotation})});Object.assign(object,payload.object);renderInspector();draw();toast("Tile atualizado.");}
     catch(error){toast(error.message);}
   }
   async function eraseObjectAt(point) {
@@ -761,6 +797,8 @@
   }
   $("mapSelect").addEventListener("change",event=>selectMap(event.target.value));
   $("newMapButton").addEventListener("click",createMap);
+  $("newMapForm").addEventListener("submit",submitNewMap);
+  $("cancelNewMap").addEventListener("click",()=>{$("newMapDialog").hidden=true;});
   $("emptyCreateMap").addEventListener("click",createMap);
   $("renameMapButton").addEventListener("click",()=>{if(!state.map)return;const name=prompt("Novo nome:",state.map.name);if(name!==null)updateMap({name});});
   $("deleteMapButton").addEventListener("click",async()=>{if(!state.map||!confirm("Excluir este mapa e todos os seus elementos?"))return;try{await api(currentMapUrl(),{method:"DELETE"});state.map=null;state.selectedObject=null;state.selectedAsset=null;await load();toast("Mapa excluído.");}catch(error){toast(error.message);}});
@@ -811,7 +849,7 @@
   $("createCustomPattern").addEventListener("click",createCustomPattern);
 
   $("registerSpriteButton").addEventListener("click",registerSprite);
-  $("spriteAssetSelect").addEventListener("change",()=>{$("registerSpriteButton").disabled=!state.canEdit||!$("spriteAssetSelect").value;});
+  $("spriteAssetSelect").addEventListener("change",()=>{$("registerSpriteButton").disabled=!state.canEdit||!$("spriteAssetSelect").value;$("addTokenButton").disabled=!state.canEdit||!state.map||!($("spriteAssetSelect").value||state.selectedSprite);});
   $("addTokenButton").addEventListener("click",addToken);
   $("saveTokenButton").addEventListener("click",saveTokenSettings);
   $("removeTokenButton").addEventListener("click",removeToken);

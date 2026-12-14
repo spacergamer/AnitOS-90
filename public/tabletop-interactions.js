@@ -36,7 +36,6 @@
     $("placeGroundItem").disabled=!owner||!s.map||!s.selectedObject||!gs.value;
     $("createLootItem").disabled=!owner||!s.map;
     $("configureContainer").disabled=!owner||!s.map||!s.selectedObject;
-    $("configureGroundItem").disabled=!owner||!s.map||!s.selectedObject||!itemSelect.value;
     $("addLootToContainer").disabled=!owner||!data.currentContainer||!itemSelect.value;
     const dest=$("eventDestination"),oldDest=dest.value;dest.replaceChildren();
     const empty=document.createElement("option");empty.value="";empty.textContent="Selecione o destino";dest.append(empty);
@@ -54,7 +53,7 @@
     $("activateInteraction").disabled=!object||!data.events.some(x=>x.object_id===object.id)&&!data.containers.some(x=>x.object_id===object.id)&&!data.groundItems.some(x=>x.object_id===object.id);
     const groundList=$("groundItemList");groundList.replaceChildren();
     if(!data.groundItems?.length)setEmpty(groundList,"Nenhum item no chão.");
-    for(const item of data.groundItems||[])addRow(groundList,item.name,"Quantidade: "+item.quantity+" · X "+Math.round(item.x)+" / Y "+Math.round(item.y),"Recolher",()=>takeGroundItem(item));
+    for(const item of data.groundItems||[])addRow(groundList,item.name,"Quantidade: "+item.quantity+" · X "+Math.round(item.x)+" / Y "+Math.round(item.y),"Recolher 1",()=>takeGroundItem(item,1));
     const list=$("lootContainerList");list.replaceChildren();
     if(!data.containers.length)setEmpty(list,"Nenhum baú neste mapa.");
     for(const container of data.containers){
@@ -110,13 +109,6 @@
     try{await bridge.api("/api/tabletop/maps/"+encodeURIComponent(s.map.id)+"/ground-items",{method:"POST",body:JSON.stringify({object_id:object.id,item_id:itemId,quantity})});bridge.toast("Item posicionado.");await refresh();}
     catch(error){bridge.toast(error.message);}
   }
-  async function takeGroundItem(item){
-    const characterId=$("inventoryCharacter").value;if(!characterId)return bridge.toast("Selecione uma ficha.");
-    const raw=prompt("Quantidade para recolher:","1");if(raw===null)return;const quantity=Number(raw);
-    if(!Number.isInteger(quantity)||quantity<1||quantity>Number(item.quantity))return bridge.toast("Quantidade inválida.");
-    try{await bridge.api("/api/tabletop/ground-items/"+encodeURIComponent(item.id)+"/take",{method:"POST",body:JSON.stringify({character_id:characterId,quantity})});bridge.toast(item.name+" recolhido.");await refresh();}
-    catch(error){bridge.toast(error.message);}
-  }
   async function takeItem(container,item,quantity){
     const characterId=$("inventoryCharacter").value;
     if(!characterId)return bridge.toast("Selecione a ficha que receberá o item.");
@@ -126,15 +118,7 @@
       await refresh();
     }catch(error){bridge.toast(error.message);}
   }
-  async function configureGroundItem(){
-    const s=state(),object=s.selectedObject,itemId=$("lootItemSelect").value,quantity=Number($("lootItemQuantity").value);
-    if(!object||!itemId||!Number.isInteger(quantity)||quantity<1||quantity>999)return bridge.toast("Selecione o tile, o item e uma quantidade válida.");
-    try{
-      await bridge.api("/api/tabletop/maps/"+encodeURIComponent(s.map.id)+"/ground-items",{method:"POST",body:JSON.stringify({object_id:object.id,item_id:itemId,quantity})});
-      bridge.toast("Item posicionado no chão.");await refresh();
-    }catch(error){bridge.toast(error.message);}
-  }
-  async function takeGroundItem(ground,quantity){
+  async function takeGroundItem(ground,quantity=1){
     const characterId=$("inventoryCharacter").value;
     if(!characterId)return bridge.toast("Selecione a ficha que receberá o item.");
     try{
@@ -278,7 +262,6 @@
   $("placeGroundItem").addEventListener("click",placeGroundItem);
   $("groundItemSelect").addEventListener("change",render);
   $("configureContainer").addEventListener("click",configureContainer);
-  $("configureGroundItem").addEventListener("click",configureGroundItem);
   $("addLootToContainer").addEventListener("click",addItemToContainer);
   $("configureEvent").addEventListener("click",configureEvent);
   $("eventPickDestination").addEventListener("click",pickTeleportDestination);

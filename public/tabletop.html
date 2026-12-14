@@ -115,7 +115,7 @@
           <strong>MAPA</strong>
           <label for="mapWidth">Largura</label><input id="mapWidth" type="number" min="256" max="16384" step="1" disabled>
           <label for="mapHeight">Altura</label><input id="mapHeight" type="number" min="256" max="16384" step="1" disabled>
-          <label for="gridSize">Tamanho da grade</label><input id="gridSize" type="number" min="16" max="512" step="1" disabled>
+          <label for="gridSize">Tamanho da grade</label><select id="gridSize" disabled><option value="16">16 px</option><option value="32">32 px</option><option value="64">64 px</option><option value="128">128 px</option><option value="256">256 px</option><option value="512">512 px</option></select>
           <label for="gridColor">Cor da grade</label><input id="gridColor" type="color" value="#9aa0a6" disabled>
           <label for="backgroundColor">Fundo</label><input id="backgroundColor" type="color" value="#ffffff" disabled>
           <button id="saveMapSettings" type="button" disabled>APLICAR CONFIGURAÇÕES</button>
@@ -123,11 +123,13 @@
         <section class="inspector-section inspector-tab-panel" id="inspectorPanelTiles" role="tabpanel" aria-labelledby="inspectorTabTiles" data-inspector-panel="tiles" hidden>
           <strong>TILE SELECIONADO</strong>
           <div id="selectedTileInfo" class="selected-info">Nenhum objeto selecionado.</div>
+          <div id="objectFields" hidden>
           <label for="objectWidth">Largura</label><input id="objectWidth" type="number" min="16" max="4096" disabled>
           <label for="objectHeight">Altura</label><input id="objectHeight" type="number" min="16" max="4096" disabled>
           <label for="objectRotation">Rotação</label><input id="objectRotation" type="number" min="0" max="359" disabled>
           <button id="saveObjectSettings" type="button" disabled>APLICAR TILE</button>
           <button id="deleteObject" type="button" class="danger" disabled>EXCLUIR TILE SELECIONADO</button>
+          </div>
           <div class="tile-brush-tools">
             <strong>FERRAMENTA DE PINTURA</strong>
             <p class="hint">Selecione uma imagem e ative o pincel para pintar. Use a borracha para apagar tiles existentes clicando ou arrastando sobre eles. Também é possível selecionar um tile e excluí-lo pelo botão acima.</p>
@@ -150,11 +152,13 @@
           <strong>SPRITES E PERSONAGENS</strong>
           <label for="spriteAssetSelect">Imagem da biblioteca</label>
           <select id="spriteAssetSelect"><option value="">Selecione uma imagem</option></select>
-          <button id="registerSpriteButton" type="button" disabled>CADASTRAR COMO SPRITE</button>
+          <button id="registerSpriteButton" type="button" disabled>SALVAR SÓ COMO SPRITE</button>
           <div id="spriteLibrary" class="sprite-library"><p class="empty-state">Nenhum sprite cadastrado.</p></div>
+          <label for="characterName">Nome do personagem</label>
+          <input id="characterName" maxlength="80" placeholder="Igual ao nome da ficha, se houver">
           <label for="characterSheetSelect">Ficha vinculada</label>
           <select id="characterSheetSelect"><option value="">Sem ficha vinculada</option></select>
-          <button id="addTokenButton" type="button" disabled>ADICIONAR AO MAPA</button>
+          <button id="addTokenButton" type="button" disabled>COLOCAR PERSONAGEM NO MAPA</button>
           <div class="selected-info" id="selectedTokenInfo">Nenhum personagem selecionado.</div>
           <label for="tokenWidth">Largura do personagem</label><input id="tokenWidth" type="number" min="16" max="1024" disabled>
           <label for="tokenHeight">Altura do personagem</label><input id="tokenHeight" type="number" min="16" max="1024" disabled>
@@ -190,10 +194,6 @@
           <label for="containerName">Nome do baú</label><input id="containerName" maxlength="80" value="Baú">
           <label class="inline-check"><input id="containerLocked" type="checkbox"> Baú trancado</label>
           <button id="configureContainer" type="button" disabled>CONFIGURAR BAÚ NO TILE</button>
-          <div class="interaction-subheading">ITEM NO CHÃO</div>
-          <p class="hint">Selecione um tile, escolha um item cadastrado e posicione-o como objeto recolhível.</p>
-          <button id="configureGroundItem" type="button" disabled>POSICIONAR ITEM NO CHÃO</button>
-          <div id="groundItemList" class="interaction-list"><p class="empty-state">Nenhum item no chão deste mapa.</p></div>
           <label for="lootItemName">Novo item</label><input id="lootItemName" maxlength="80" placeholder="Nome do item">
           <label for="lootItemDescription">Descrição</label><textarea id="lootItemDescription" rows="2" maxlength="500" placeholder="Descrição opcional"></textarea>
           <label for="lootItemType">Tipo</label>
@@ -247,6 +247,23 @@
     </section>
     <footer class="app-footer"><span>ANITOPE SCIENCE · ANIT0S '90</span><span>MAPAS · PERSONAGENS · LOOTS · EVENTOS · ÁUDIO</span></footer>
   </main>
+  <div id="newMapDialog" class="dialog-backdrop" hidden>
+    <form id="newMapForm" class="dialog-window">
+      <div class="dialog-title">NOVO MAPA</div>
+      <label for="newMapName">Nome</label><input id="newMapName" maxlength="80" value="Novo mapa" required>
+      <label for="newMapSize">Tamanho do mapa</label>
+      <select id="newMapSize">
+        <option value="1024x1024">Pequeno — 1024 × 1024</option>
+        <option value="2048x2048" selected>Médio — 2048 × 2048</option>
+        <option value="4096x4096">Grande — 4096 × 4096</option>
+        <option value="2400x1600">Paisagem — 2400 × 1600</option>
+        <option value="1600x2400">Retrato — 1600 × 2400</option>
+      </select>
+      <label for="newMapGrid">Tamanho da grade</label>
+      <select id="newMapGrid"><option value="32">32 px</option><option value="64" selected>64 px</option><option value="128">128 px</option><option value="256">256 px</option></select>
+      <div class="dialog-actions"><button type="submit">CRIAR MAPA</button><button id="cancelNewMap" type="button">CANCELAR</button></div>
+    </form>
+  </div>
   <div id="importDialog" class="dialog-backdrop" hidden>
     <form id="importForm" class="dialog-window">
       <div class="dialog-title">IMPORTAR TILE</div>
