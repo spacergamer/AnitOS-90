@@ -987,9 +987,9 @@
   }
   async function deleteLibraryTile(){
     const asset=state.selectedAsset;if(!asset||state.readOnly||!state.canEdit)return;
-    if(!confirm("Excluir \""+asset.name+"\" da biblioteca? Esta ação não remove objetos já posicionados."))return;
+    if(!confirm("Excluir \""+asset.name+"\" da biblioteca e remover também todas as cópias posicionadas nos mapas? Esta ação não pode ser desfeita."))return;
     try{
-      await api("/api/tabletop/assets/"+encodeURIComponent(asset.id),{method:"DELETE"});
+      await api("/api/tabletop/assets/"+encodeURIComponent(asset.id),{method:"DELETE",body:JSON.stringify({remove_placements:true})});
       state.assets=state.assets.filter(item=>item.id!==asset.id);state.images.delete(asset.id);
       state.selectedAsset=null;state.brushEnabled=false;state.brushWidth=null;state.brushHeight=null;
       renderLibrary();renderInspector();toast("Tile removido da biblioteca.");
