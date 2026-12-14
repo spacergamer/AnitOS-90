@@ -3,7 +3,7 @@
   const bridge=window.ANITOPE_TABLETOP;
   if(!bridge)return;
   const $=id=>document.getElementById(id);
-  const data={containers:[],events:[],items:[],characters:[],inventory:[],currentContainer:null,teleportPoint:null,teleportObjectId:null,teleportPointDirty:false,pendingTeleportPick:null};
+  const data={containers:[],groundItems:[],events:[],items:[],characters:[],inventory:[],currentContainer:null,teleportPoint:null,teleportObjectId:null,teleportPointDirty:false,pendingTeleportPick:null};
   const state=()=>bridge.getState();
   const esc=value=>String(value??"");
   function setEmpty(el,message){el.replaceChildren();const p=document.createElement("p");p.className="interaction-empty";p.textContent=message;el.append(p);}
@@ -29,8 +29,14 @@
     itemSelect.replaceChildren();
     for(const item of data.items){const o=document.createElement("option");o.value=item.id;o.textContent=item.name+" ("+item.item_type+")";itemSelect.append(o);}
     if(data.items.some(x=>x.id===oldItem))itemSelect.value=oldItem;
+    const gs=$("groundItemSelect"),oldGs=gs.value;gs.replaceChildren();
+    const emptyGs=document.createElement("option");emptyGs.value="";emptyGs.textContent="Selecione um item";gs.append(emptyGs);
+    for(const item of data.items){const option=document.createElement("option");option.value=item.id;option.textContent=item.name;gs.append(option);}
+    if(data.items.some(item=>item.id===oldGs))gs.value=oldGs;
+    $("placeGroundItem").disabled=!owner||!s.map||!s.selectedObject||!gs.value;
     $("createLootItem").disabled=!owner||!s.map;
     $("configureContainer").disabled=!owner||!s.map||!s.selectedObject;
+    $("configureGroundItem").disabled=!owner||!s.map||!s.selectedObject||!itemSelect.value;
     $("addLootToContainer").disabled=!owner||!data.currentContainer||!itemSelect.value;
     const dest=$("eventDestination"),oldDest=dest.value;dest.replaceChildren();
     const empty=document.createElement("option");empty.value="";empty.textContent="Selecione o destino";dest.append(empty);
@@ -45,7 +51,10 @@
     $("addLootToContainer").disabled=!owner||!data.currentContainer||!itemSelect.value;
     const object=s.selectedObject;
     $("interactionObjectInfo").textContent=object?(object.asset_name||"Tile")+" · "+(object.asset_category||"objeto")+" · #"+object.id.slice(0,8):"Selecione um tile no mapa.";
-    $("activateInteraction").disabled=!object||!data.events.some(x=>x.object_id===object.id)&&!data.containers.some(x=>x.object_id===object.id);
+    $("activateInteraction").disabled=!object||!data.events.some(x=>x.object_id===object.id)&&!data.containers.some(x=>x.object_id===object.id)&&!data.groundItems.some(x=>x.object_id===object.id);
+    const groundList=$("groundItemList");groundList.replaceChildren();
+    if(!data.groundItems?.length)setEmpty(groundList,"Nenhum item no chão.");
+    for(const item of data.groundItems||[])addRow(groundList,item.name,"Quantidade: "+item.quantity+" · X "+Math.round(item.x)+" / Y "+Math.round(item.y),"Recolher",()=>takeGroundItem(item));
     const list=$("lootContainerList");list.replaceChildren();
     if(!data.containers.length)setEmpty(list,"Nenhum baú neste mapa.");
     for(const container of data.containers){
@@ -95,6 +104,19 @@
     if(!rows.length){setEmpty(list,"Este inventário ainda está vazio.");return;}
     for(const item of rows)addRow(list,item.name,"Quantidade: "+item.quantity+" · "+item.item_type,null,null);
   }
+  async function placeGroundItem(){
+    const s=state(),object=s.selectedObject,itemId=$("groundItemSelect").value,quantity=Number($("groundItemQuantity").value);
+    if(!object||!itemId||!Number.isInteger(quantity)||quantity<1||quantity>999)return bridge.toast("Selecione tile, item e quantidade válida.");
+    try{await bridge.api("/api/tabletop/maps/"+encodeURIComponent(s.map.id)+"/ground-items",{method:"POST",body:JSON.stringify({object_id:object.id,item_id:itemId,quantity})});bridge.toast("Item posicionado.");await refresh();}
+    catch(error){bridge.toast(error.message);}
+  }
+  async function takeGroundItem(item){
+    const characterId=$("inventoryCharacter").value;if(!characterId)return bridge.toast("Selecione uma ficha.");
+    const raw=prompt("Quantidade para recolher:","1");if(raw===null)return;const quantity=Number(raw);
+    if(!Number.isInteger(quantity)||quantity<1||quantity>Number(item.quantity))return bridge.toast("Quantidade inválida.");
+    try{await bridge.api("/api/tabletop/ground-items/"+encodeURIComponent(item.id)+"/take",{method:"POST",body:JSON.stringify({character_id:characterId,quantity})});bridge.toast(item.name+" recolhido.");await refresh();}
+    catch(error){bridge.toast(error.message);}
+  }
   async function takeItem(container,item,quantity){
     const characterId=$("inventoryCharacter").value;
     if(!characterId)return bridge.toast("Selecione a ficha que receberá o item.");
@@ -102,6 +124,22 @@
       await bridge.api("/api/tabletop/containers/"+encodeURIComponent(container.id)+"/take",{method:"POST",body:JSON.stringify({item_id:item.item_id,quantity,character_id:characterId})});
       bridge.toast(item.name+" adicionado ao inventário.");
       await refresh();
+    }catch(error){bridge.toast(error.message);}
+  }
+  async function configureGroundItem(){
+    const s=state(),object=s.selectedObject,itemId=$("lootItemSelect").value,quantity=Number($("lootItemQuantity").value);
+    if(!object||!itemId||!Number.isInteger(quantity)||quantity<1||quantity>999)return bridge.toast("Selecione o tile, o item e uma quantidade válida.");
+    try{
+      await bridge.api("/api/tabletop/maps/"+encodeURIComponent(s.map.id)+"/ground-items",{method:"POST",body:JSON.stringify({object_id:object.id,item_id:itemId,quantity})});
+      bridge.toast("Item posicionado no chão.");await refresh();
+    }catch(error){bridge.toast(error.message);}
+  }
+  async function takeGroundItem(ground,quantity){
+    const characterId=$("inventoryCharacter").value;
+    if(!characterId)return bridge.toast("Selecione a ficha que receberá o item.");
+    try{
+      await bridge.api("/api/tabletop/ground-items/"+encodeURIComponent(ground.id)+"/take",{method:"POST",body:JSON.stringify({character_id:characterId,quantity})});
+      bridge.toast(ground.name+" recolhido.");await refresh();
     }catch(error){bridge.toast(error.message);}
   }
   function updateEventFields(){
@@ -208,6 +246,8 @@
     if(!object)return;
     const event=data.events.find(x=>x.object_id===object.id);
     const container=data.containers.find(x=>x.object_id===object.id);
+    const ground=data.groundItems.find(x=>x.object_id===object.id);
+    if(ground)return takeGroundItem(ground,1);
     if(container){
       data.currentContainer=container;
       if(container.is_locked)return bridge.toast("Este baú está trancado.");
@@ -235,7 +275,10 @@
     }catch(error){bridge.toast(error.message);}
   }
   $("createLootItem").addEventListener("click",createItem);
+  $("placeGroundItem").addEventListener("click",placeGroundItem);
+  $("groundItemSelect").addEventListener("change",render);
   $("configureContainer").addEventListener("click",configureContainer);
+  $("configureGroundItem").addEventListener("click",configureGroundItem);
   $("addLootToContainer").addEventListener("click",addItemToContainer);
   $("configureEvent").addEventListener("click",configureEvent);
   $("eventPickDestination").addEventListener("click",pickTeleportDestination);
@@ -249,6 +292,7 @@
   const socket=bridge.socket;
   if(socket){
     socket.on("tabletop:loot:updated",()=>refresh());
+    socket.on("tabletop:ground-item:updated",()=>refresh());
     socket.on("tabletop:interaction:updated",()=>refresh());
     socket.on("tabletop:trigger:message",payload=>{if(payload?.text)bridge.toast(payload.text);});
   }
