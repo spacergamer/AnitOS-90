@@ -429,4 +429,4 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
   });
 }
 
-module.exports = {registerTabletopRoutes,getImageDimensions,CATEGORIES,SHAPES,MAX_ASSET_BYTES};
+module.exports = {registerTabletopRoutes,getImageDimensions,ensureStorageBucket,CATEGORIES,SHAPES,MAX_ASSET_BYTES};
