@@ -534,7 +534,7 @@
   }
   function beginBrush(point) {
     const width=Number($("brushWidth").value),height=Number($("brushHeight").value),spacing=Number($("brushSpacing").value);
-    if(!state.selectedAsset||!Number.isFinite(width)||!Number.isFinite(height)||width<16||height<16||width>4096||height>4096||![50,75,100].includes(spacing))return toast("Confira a imagem, as dimensões e o espaçamento do pincel.");
+    if(!state.selectedAsset||!Number.isFinite(width)||!Number.isFinite(height)||width<16||height<16||width>4096||height>4096||width>state.map.width||height>state.map.height||![50,75,100].includes(spacing))return toast("Confira a imagem, as dimensões (mínimo 16 px e dentro do mapa) e o espaçamento do pincel.");
     const drag={mode:"paint",mapId:state.map.id,map:state.map,asset:state.selectedAsset,width,height,spacing,snap:$("brushSnapToGrid").checked,lastRawPoint:{x:point.x,y:point.y},lastKey:null,scheduled:0,queue:Promise.resolve(),error:null};
     enqueueBrushPoint(drag,point);
     return drag;
@@ -550,7 +550,9 @@
       renderCharacterTools();renderInspector();draw();return;
     }
     if(state.brushEnabled&&state.selectedAsset&&!state.readOnly&&event.button===0){
-      state.pointer=beginBrush(point);
+      const brush=beginBrush(point);
+      if(brush)brush.id=event.pointerId;
+      state.pointer=brush;
       return;
     }
     const hit=hitTest(point);
