@@ -201,6 +201,7 @@
   $("inventoryCharacter").addEventListener("change",renderInventory);
   window.addEventListener("anitope:tabletop:selection",()=>{render();});
   window.addEventListener("anitope:tabletop:map",()=>{data.currentContainer=null;refresh();});
+  window.addEventListener("anitope:tabletop:sync",()=>{if(state().map)refresh();});
   const socket=bridge.socket;
   if(socket){
     socket.on("tabletop:loot:updated",()=>refresh());

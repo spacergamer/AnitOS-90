@@ -248,6 +248,7 @@
     data.mapId=mapId;data.tracks=[];data.playback=null;data.selectedTrackId=null;data.isOwner=false;
     if(mapId)refresh();else{renderTracks();status("Selecione um mapa para carregar o áudio.");}
   });
+  window.addEventListener("anitope:tabletop:sync",()=>{if(bridge.getState().map)refresh();});
   if(bridge.socket){
     bridge.socket.on("tabletop:audio:state",payload=>{
       if(payload?.map_id!==data.mapId)return;

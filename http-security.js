@@ -43,7 +43,7 @@ const SCRIPT_HASHES = [
   "'sha256-Xk45LMvMyJ360G5phq/XJ1qvkbi1ie7Z/VVacoa+gJc='",
   "'sha256-O/MZdeBaqhkucP4vjKAb59EVoi6gwQuMMxFlUvjsG9A='",
   "'sha256-J7ds5e91IUyLCYpL+5wOOB7T26jzMH8sNQHoRQpoGRE='",
-  "'sha256-BzvlJFT+pVhHkRws7C+/hIs+eC0cojXS5MK6P5R6vdY='",
+  "'sha256-GOzZizdPlxZEYrs5WhcpJGUs5QgZl/vPl/9MC5qJ0y8='",
   "'sha256-3iZViN9yyy72XAgNxCOW4DYyoERtl44LOWe9dVNDu5k='"
 ];
 
