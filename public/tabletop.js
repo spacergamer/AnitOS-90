@@ -1030,8 +1030,8 @@
       return;
     }
     if(state.activeTool==="light"&&event.button===0&&!state.readOnly){
-      const hit=hitTest(point);
-      if(hit?.metadata?.type==="light"){
+      const hit=(state.map.objects||[]).slice().reverse().find(object=>object.metadata?.type==="light"&&Math.hypot(point.x-Number(object.x),point.y-Number(object.y))<=20);
+      if(hit){
         state.selectedObject=hit;state.selectedObjectIds=new Set([hit.id]);state.pointer={id:event.pointerId,mode:"light-move",object:hit,originX:Number(hit.x),originY:Number(hit.y),moved:false,snapshot:{mapId:state.map.id,objects:(state.map.objects||[]).map(object=>Object.assign({},object,{metadata:object.metadata&&typeof object.metadata==="object"?Object.assign({},object.metadata):object.metadata}))}};
         renderInspector();draw();return;
       }
