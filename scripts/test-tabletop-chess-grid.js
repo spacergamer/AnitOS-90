@@ -24,3 +24,7 @@ assert.match(app,/const g=snapObject\(state\.selectedObject/);
 assert.match(html,/id="objectFields" hidden/,"formulário de tile não deve aparecer desabilitado");
 assert.match(app,/pickedAsset/,"personagem deve ser cadastrado e colocado em um passo");
 console.log("Tabletop snap/character flow checks passed.");
+assert.match(html,/id="newMapDialog"/);assert.match(html,/id="characterName"/);
+assert.doesNotMatch(app,/prompt\("Nome do novo mapa/,"prompt() é bloqueado em iframes (aba Mesa da sala)");
+assert.match(fs.readFileSync("tabletop-routes.js","utf8"),/\[16,32,64,128,256,512\]\.includes\(requestedGrid\)/);
+console.log("Tabletop new-map dialog checks passed.");

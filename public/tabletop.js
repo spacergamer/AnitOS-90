@@ -311,7 +311,7 @@
       if(!sprite){
         const cell=Math.max(16,Math.min(1024,Number(state.map.grid_size)||64));
         try{
-          const created=await api(campaignUrl("/sprites"),{method:"POST",body:JSON.stringify({asset_id:pickedAsset.id,name:pickedAsset.name,width:cell,height:cell})});
+          const created=await api(campaignUrl("/sprites"),{method:"POST",body:JSON.stringify({asset_id:pickedAsset.id,name:($("characterName").value.trim()||pickedAsset.name).slice(0,80),width:cell,height:cell})});
           sprite=Object.assign({},created.sprite,{asset_id:pickedAsset.id,file_url:pickedAsset.file_url});state.sprites.unshift(sprite);
         }catch(error){return toast(error.message);}
       }
@@ -696,10 +696,18 @@
     state.zoom=next;state.panX=clientX-rect.left-rect.width/2-next*rotatedX;state.panY=clientY-rect.top-rect.height/2-next*rotatedY;
     updateControls();draw();scheduleCameraSave();
   }
-  async function createMap() {
+  function createMap() {
     if(state.readOnly)return;
-    const name=prompt("Nome do novo mapa:","Novo mapa");if(name===null)return;
-    try {const payload=await api(campaignUrl("/maps"),{method:"POST",body:JSON.stringify({name})});await load();selectMap(payload.map.id);toast("Mapa criado.");}
+    $("newMapDialog").hidden=false;$("newMapName").focus();$("newMapName").select();
+  }
+  async function submitNewMap(event) {
+    event.preventDefault();
+    if(state.readOnly)return;
+    const name=$("newMapName").value.trim()||"Novo mapa",[width,height]=$("newMapSize").value.split("x").map(Number),grid_size=Number($("newMapGrid").value);
+    try {
+      const payload=await api(campaignUrl("/maps"),{method:"POST",body:JSON.stringify({name,width,height,grid_size})});
+      $("newMapDialog").hidden=true;await load();selectMap(payload.map.id);toast("Mapa criado.");
+    }
     catch(error){toast(error.message);}
   }
   async function updateMap(patch) {
@@ -784,6 +792,8 @@
   }
   $("mapSelect").addEventListener("change",event=>selectMap(event.target.value));
   $("newMapButton").addEventListener("click",createMap);
+  $("newMapForm").addEventListener("submit",submitNewMap);
+  $("cancelNewMap").addEventListener("click",()=>{$("newMapDialog").hidden=true;});
   $("emptyCreateMap").addEventListener("click",createMap);
   $("renameMapButton").addEventListener("click",()=>{if(!state.map)return;const name=prompt("Novo nome:",state.map.name);if(name!==null)updateMap({name});});
   $("deleteMapButton").addEventListener("click",async()=>{if(!state.map||!confirm("Excluir este mapa e todos os seus elementos?"))return;try{await api(currentMapUrl(),{method:"DELETE"});state.map=null;state.selectedObject=null;state.selectedAsset=null;await load();toast("Mapa excluído.");}catch(error){toast(error.message);}});

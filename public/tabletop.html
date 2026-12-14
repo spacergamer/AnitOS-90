@@ -154,6 +154,8 @@
           <select id="spriteAssetSelect"><option value="">Selecione uma imagem</option></select>
           <button id="registerSpriteButton" type="button" disabled>SALVAR SÓ COMO SPRITE</button>
           <div id="spriteLibrary" class="sprite-library"><p class="empty-state">Nenhum sprite cadastrado.</p></div>
+          <label for="characterName">Nome do personagem</label>
+          <input id="characterName" maxlength="80" placeholder="Igual ao nome da ficha, se houver">
           <label for="characterSheetSelect">Ficha vinculada</label>
           <select id="characterSheetSelect"><option value="">Sem ficha vinculada</option></select>
           <button id="addTokenButton" type="button" disabled>COLOCAR PERSONAGEM NO MAPA</button>
@@ -249,6 +251,23 @@
     </section>
     <footer class="app-footer"><span>ANITOPE SCIENCE · ANIT0S '90</span><span>MAPAS · PERSONAGENS · LOOTS · EVENTOS · ÁUDIO</span></footer>
   </main>
+  <div id="newMapDialog" class="dialog-backdrop" hidden>
+    <form id="newMapForm" class="dialog-window">
+      <div class="dialog-title">NOVO MAPA</div>
+      <label for="newMapName">Nome</label><input id="newMapName" maxlength="80" value="Novo mapa" required>
+      <label for="newMapSize">Tamanho do mapa</label>
+      <select id="newMapSize">
+        <option value="1024x1024">Pequeno — 1024 × 1024</option>
+        <option value="2048x2048" selected>Médio — 2048 × 2048</option>
+        <option value="4096x4096">Grande — 4096 × 4096</option>
+        <option value="2400x1600">Paisagem — 2400 × 1600</option>
+        <option value="1600x2400">Retrato — 1600 × 2400</option>
+      </select>
+      <label for="newMapGrid">Tamanho da grade</label>
+      <select id="newMapGrid"><option value="32">32 px</option><option value="64" selected>64 px</option><option value="128">128 px</option><option value="256">256 px</option></select>
+      <div class="dialog-actions"><button type="submit">CRIAR MAPA</button><button id="cancelNewMap" type="button">CANCELAR</button></div>
+    </form>
+  </div>
   <div id="importDialog" class="dialog-backdrop" hidden>
     <form id="importForm" class="dialog-window">
       <div class="dialog-title">IMPORTAR TILE</div>
