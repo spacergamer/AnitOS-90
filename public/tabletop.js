@@ -153,7 +153,7 @@
     state.mapPointPicker=null;
     state.map=state.maps.find(map=>map.id===id)||null;
     state.tokens=[];state.sprites=[];state.characters=[];state.players=[];state.camera=null;state.cameraMode="individual";
-    state.selectedObject=null;state.selectedAsset=null;state.selectedToken=null;state.zoom=1;state.panX=0;state.panY=0;
+    state.selectedObject=null;state.selectedObjectIds.clear();state.selectedAsset=null;state.selectedToken=null;state.zoom=1;state.panX=0;state.panY=0;
     $("canvasEmpty").hidden=Boolean(state.map);
     $("emptyCreateMap").hidden=!state.canEdit;
     renderMapSelect();renderLibrary();renderInspector();updateControls();fitMap();draw();
@@ -379,9 +379,10 @@
     const object=state.selectedObject;
     const enabled=Boolean(object)&&!state.readOnly;
     ["objectWidth","objectHeight","objectRotation","saveObjectSettings","deleteObject"].forEach(id=>$(id).disabled=!enabled);
+    $("editTextObject").disabled=!enabled||object?.metadata?.type!=="text";
     $("objectFields").hidden=!object;
     if(object) {
-      $("selectedTileInfo").textContent=(object.asset_name||"Tile")+" · "+(object.asset_category?categories[object.asset_category]:"Objeto");
+      $("selectedTileInfo").textContent=object.metadata?.type==="text"?"Caixa de texto · "+String(object.metadata.text||"").slice(0,80):(object.asset_name||"Tile")+" · "+(object.asset_category?categories[object.asset_category]:"Objeto");
       $("objectWidth").value=object.width;$("objectHeight").value=object.height;$("objectRotation").value=object.rotation;
     } else {
       $("selectedTileInfo").textContent=state.selectedAsset?"Biblioteca: "+state.selectedAsset.name+". Clique no mapa ou use o pincel para colocar. Para editar tamanho e rotação, clique num tile já colocado.":"Nenhum tile selecionado. Clique num tile do mapa para editar.";
@@ -625,6 +626,7 @@
     const geometry=tileGridGeometry(point,requestedWidth,requestedHeight,map,asset);
     const {x,y,width,height}=geometry;
     try {
+      rememberObjects();
       const payload=await api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/objects",{method:"POST",body:JSON.stringify({asset_id:asset.id,layer_id:layerId,x:Math.round(x),y:Math.round(y),width,height,rotation:0})});
       const object=Object.assign({},payload.object,{asset_name:asset.name,asset_category:asset.category,asset_shape:asset.shape});
       if(state.map?.id===mapId){
@@ -685,6 +687,7 @@
     if(state.map?.id!==drag.mapId)return;
     if(!drag.layerId)return toast("Este mapa não possui uma camada disponível.");
     try {
+      rememberObjects();
       const result=await api("/api/tabletop/maps/"+encodeURIComponent(drag.mapId)+"/objects/batch",{
         method:"POST",
         body:JSON.stringify({asset_id:drag.asset.id,layer_id:drag.layerId,placements:drag.placements})
@@ -781,7 +784,7 @@
     }
     if(drag.mode==="pan")scheduleCameraSave();
     if(drag.mode==="move"&&drag.moved&&state.selectedObject) {
-      rememberObjects();
+      state.undoStack.push({mapId:state.map.id,objects:drag.beforeObjects||[]});if(state.undoStack.length>40)state.undoStack.shift();
       try {const g=snapObject(state.selectedObject,Number(state.selectedObject.width),Number(state.selectedObject.height));const saved=await api("/api/tabletop/objects/"+encodeURIComponent(state.selectedObject.id),{method:"PATCH",body:JSON.stringify({x:Math.round(g.x),y:Math.round(g.y)})});Object.assign(state.selectedObject,saved.object);setStatus("Posição salva.");}
       catch(error){toast(error.message);await loadMapAgain();}
     }
@@ -881,6 +884,7 @@
     if(!object||state.eraserPending.has(object.id))return;
     state.eraserPending.add(object.id);
     try {
+      rememberObjects();
       await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"DELETE"});
       if(state.map?.objects)state.map.objects=state.map.objects.filter(item=>item.id!==object.id);
       if(state.selectedObject?.id===object.id)state.selectedObject=null;
