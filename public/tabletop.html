@@ -13,6 +13,7 @@
   <script src="/crt-preferences.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <script src="/tabletop.js" defer></script>
+  <script src="/tabletop-interactions.js" defer></script>
 </head>
 <body>
   <main class="tabletop-app">
@@ -140,6 +141,35 @@
           <select id="cameraFollowSelect" disabled><option value="">Não seguir</option></select>
           <button id="saveCameraButton" type="button" disabled>SALVAR CÂMERA</button>
           <p class="hint">No modo individual, cada participante controla sua própria visão. No modo fixo, todos acompanham a posição definida pelo Mestre.</p>
+        </section>
+        <section class="inspector-section tabletop-interaction-tools">
+          <strong>LOOTS E EVENTOS</strong>
+          <div id="interactionObjectInfo" class="selected-info">Selecione um tile no mapa.</div>
+          <label for="containerName">Nome do baú</label><input id="containerName" maxlength="80" value="Baú">
+          <label class="inline-check"><input id="containerLocked" type="checkbox"> Baú trancado</label>
+          <button id="configureContainer" type="button" disabled>CONFIGURAR BAÚ NO TILE</button>
+          <label for="lootItemName">Novo item</label><input id="lootItemName" maxlength="80" placeholder="Nome do item">
+          <label for="lootItemDescription">Descrição</label><textarea id="lootItemDescription" rows="2" maxlength="500" placeholder="Descrição opcional"></textarea>
+          <label for="lootItemType">Tipo</label>
+          <select id="lootItemType"><option value="misc">Diversos</option><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="consumable">Consumível</option><option value="key">Chave</option><option value="quest">Missão</option></select>
+          <button id="createLootItem" type="button" disabled>Cadastrar item</button>
+          <label for="lootItemSelect">Item para adicionar ao baú</label><select id="lootItemSelect"><option value="">Nenhum item cadastrado</option></select>
+          <label for="lootItemQuantity">Quantidade</label><input id="lootItemQuantity" type="number" min="1" max="999" value="1">
+          <button id="addLootToContainer" type="button" disabled>Adicionar ao baú selecionado</button>
+          <label for="eventType">Evento do tile</label>
+          <select id="eventType"><option value="door">Porta</option><option value="window">Janela</option><option value="teleport">Teletransporte</option><option value="trigger">Trigger</option></select>
+          <label class="inline-check"><input id="eventLocked" type="checkbox"> Trancado (porta/janela)</label>
+          <label for="eventDestination">Mapa de destino</label><select id="eventDestination"><option value="">Selecione o destino</option></select>
+          <div class="event-coordinates"><label for="eventX">X</label><input id="eventX" type="number" min="0" value="1200"><label for="eventY">Y</label><input id="eventY" type="number" min="0" value="800"></div>
+          <label for="triggerMessage">Mensagem do trigger</label><input id="triggerMessage" maxlength="250" placeholder="Mensagem exibida aos participantes">
+          <button id="configureEvent" type="button" disabled>CONFIGURAR EVENTO NO TILE</button>
+          <button id="activateInteraction" type="button" disabled>INTERAGIR COM TILE SELECIONADO</button>
+          <div class="interaction-subheading">BAÚS DESTE MAPA</div>
+          <div id="lootContainerList" class="interaction-list"><p class="empty-state">Nenhum baú neste mapa.</p></div>
+          <div class="interaction-subheading">INVENTÁRIO DAS FICHAS</div>
+          <label for="inventoryCharacter">Ficha</label><select id="inventoryCharacter"><option value="">Selecione uma ficha</option></select>
+          <div id="characterInventory" class="interaction-list"><p class="empty-state">Selecione uma ficha para ver o inventário.</p></div>
+          <p class="hint">Triggers usam ações declarativas permitidas pelo servidor; nenhum código externo é executado.</p>
         </section>
       </aside>
     </section>
