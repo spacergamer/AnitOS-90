@@ -83,6 +83,10 @@ async function main() {
     assert.equal(createdLayers.length,7,"a new map receives its seven category layers");
     assert.ok(queries.some(entry=>entry.sql==="COMMIT"),"map and default layers are committed together");
 
+    const playerBatch=await request("/api/tabletop/maps/map-1/objects/batch",playerToken,"POST",{asset_id:"asset-1",layer_id:"layer-ground",placements:[{x:100,y:100,width:64,height:64}]});
+    assert.equal(playerBatch.status,403,"campaign members cannot paint or add map objects");
+    const tooMany=await request("/api/tabletop/maps/map-1/objects/batch",ownerToken,"POST",{asset_id:"asset-1",layer_id:"layer-ground",placements:Array.from({length:251},(_,i)=>({x:i,y:i,width:64,height:64}))});
+    assert.equal(tooMany.status,400,"brush batch size is capped at 250 placements");
     const outsiderCreate=await request("/api/campaigns/campaign-x/tabletop/maps",ownerToken,"POST",{name:"Mapa"});
     assert.equal(outsiderCreate.status,404,"unknown campaigns are rejected");
 
