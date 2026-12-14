@@ -20,6 +20,11 @@
       const payload=await bridge.api("/api/tabletop/maps/"+encodeURIComponent(s.map.id)+"/interactions");
       if(!state().map||state().map.id!==s.map.id)return;
       Object.assign(data,payload);
+      for(const object of s.map.objects||[]){
+        const event=data.events.find(item=>item.object_id===object.id);
+        object.event_type=event?.event_type||null;
+        object.event_config=event?.config||null;
+      }
       render();
     }catch(error){bridge.toast(error.message);}
   }
@@ -267,8 +272,9 @@
     if(!event)return bridge.toast("Este tile não possui uma interação configurada.");
     const body={};
     if(event.event_type==="teleport"||event.event_type==="door"&&event.config?.destination_map_id){
-      if(!s.selectedToken)return bridge.toast("Selecione seu personagem no mapa antes de atravessar a porta.");
-      body.token_id=s.selectedToken.id;
+      const token=s.selectedToken||s.tokens.find(item=>item.id===s.gameSelectedTokenId);
+      if(!token)return bridge.toast("Selecione seu personagem no mapa antes de atravessar a porta.");
+      body.token_id=token.id;
     }
     if(event.event_type==="trigger"){
       const characterId=$("inventoryCharacter").value;
