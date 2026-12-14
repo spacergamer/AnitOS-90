@@ -607,10 +607,11 @@
     if(text===null||!text.trim())return;
     const step=Number(state.map.grid_size)||64,point=screenToWorld(viewport.getBoundingClientRect().left+viewport.clientWidth/2,viewport.getBoundingClientRect().top+viewport.clientHeight/2);
     const layerId=state.map.layers?.[0]?.id;if(!layerId)return toast("Este mapa não possui uma camada.");
-    const lines=text.split(String.fromCharCode(10)),fontSize=32,width=Math.max(step,Math.ceil(Math.max(...lines.map(line=>line.length),1)*fontSize*.55/step)*step),height=Math.max(step,Math.ceil(lines.length*fontSize*1.2/step)*step);
+    const lines=text.split(String.fromCharCode(10)),fontSize=32,width=Math.min(4096,Math.max(step,Math.ceil(Math.max(...lines.map(line=>line.length),1)*fontSize*.55/step)*step)),height=Math.min(4096,Math.max(step,Math.ceil(lines.length*fontSize*1.2/step)*step));
+    const geometry=tileGridGeometry(point,width,height,state.map,{name:"Texto"});
     rememberObjects();
     try{
-      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({asset_id:null,layer_id:layerId,x:Math.round(point.x),y:Math.round(point.y),width,height,rotation:0,metadata:{type:"text",text,fontSize,color:"#111111",align:"left"}})});
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({asset_id:null,layer_id:layerId,x:geometry.x,y:geometry.y,width:geometry.width,height:geometry.height,rotation:0,metadata:{type:"text",text,fontSize,color:"#111111",align:"left"}})});
       const object=Object.assign({},payload.object,{object_type:"text",metadata:{type:"text",text,fontSize,color:"#111111",align:"left"}});
       state.map.objects.push(object);state.selectedObject=object;state.selectedObjectIds=new Set([object.id]);renderInspector();draw();setStatus("Caixa de texto criada.");
     }catch(error){toast(error.message);}
