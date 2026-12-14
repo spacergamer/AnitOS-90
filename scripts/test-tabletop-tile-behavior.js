@@ -13,7 +13,7 @@ assert.match(routes,/a\.category IN \('wall','door','window'\).*?e\.event_type='
 assert.match(tabletop,/backgroundImage=backgroundObject\?state\.images\.get/,"background assets paint the void behind the map");
 assert.match(tabletop,/function drawWindowPreview\(object\)/,"windows render a map-region preview");
 assert.match(tabletop,/state\.hoveredObjectId!==object\.id/,"window previews are hover-activated");
-assert.match(tabletop,/event\.event_type==="door"&&config\.destination_map_id/,"configured doors use the map-transition path");
+assert.match(eventRoutes,/event\.event_type==="door"&&config\.destination_map_id/,"configured doors use the map-transition path");
 assert.match(interactions,/preview_map_id:previewMapId/,"window preview region is saved by the editor");
 assert.match(interactions,/destination_map_id:destinationMapId/,"door destination is saved by the editor");
 assert.match(interactions,/s\.tokens\.find\(item=>item\.id===s\.gameSelectedTokenId\)/,"players can use their assigned character at a door in game mode");
