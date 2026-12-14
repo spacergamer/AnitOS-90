@@ -115,7 +115,9 @@
   function selectMap(id) {
     const previousMapId=state.map?.id;
     if(previousMapId&&socket)socket.emit("tabletop:leave",{mapId:previousMapId});
+    clearTimeout(state.cameraTimer);
     state.map=state.maps.find(map=>map.id===id)||null;
+    state.tokens=[];state.sprites=[];state.characters=[];state.players=[];state.camera=null;state.cameraMode="individual";
     state.selectedObject=null;state.selectedAsset=null;state.selectedToken=null;state.zoom=1;state.panX=0;state.panY=0;
     $("canvasEmpty").hidden=Boolean(state.map);
     $("emptyCreateMap").hidden=!state.canEdit;
