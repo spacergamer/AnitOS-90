@@ -663,7 +663,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const targetX=Object.hasOwn(req.body||{},"x")?Number(req.body.x):Number(token.x);
       const targetY=Object.hasOwn(req.body||{},"y")?Number(req.body.y):Number(token.y);
       if(Object.hasOwn(req.body||{},"x")||Object.hasOwn(req.body||{},"y")||Object.hasOwn(req.body||{},"width")||Object.hasOwn(req.body||{},"height")||Object.hasOwn(req.body||{},"rotation")||Object.hasOwn(req.body||{},"collision_enabled")){
-        const nextToken=Object.assign({},token,{x:targetX,y:targetY,width:Object.hasOwn(req.body||{},"width")?Number(req.body.width):Number(token.width),height:Object.hasOwn(req.body||{},"height")?Number(req.body.height):Number(token.height),rotation:Object.hasOwn(req.body||{},"rotation")?Number(req.body.rotation):Number(token.rotation),collision_enabled:Object.hasOwn(req.body||{},"collision_enabled")?req.body.collision_enabled:token.collision_enabled});
+        const nextToken=Object.assign({},token,{width:Object.hasOwn(req.body||{},"width")?Number(req.body.width):Number(token.width),height:Object.hasOwn(req.body||{},"height")?Number(req.body.height):Number(token.height),rotation:Object.hasOwn(req.body||{},"rotation")?Number(req.body.rotation):Number(token.rotation),collision_enabled:Object.hasOwn(req.body||{},"collision_enabled")?req.body.collision_enabled:token.collision_enabled});
         const collision=await checkTokenPath(found.map,nextToken,targetX,targetY);
         if(collision)return sendError(res,409,collision);
       }
