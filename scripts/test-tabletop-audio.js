@@ -36,6 +36,7 @@ async function main(){
       if(q.startsWith("SELECT id,title,mime_type,file_size,duration_seconds,created_at FROM anitos_tabletop_audio_tracks"))return {rows:tracks};
       if(q.startsWith("SELECT p.*,t.title AS track_title"))return {rows:[]};
       if(q.startsWith("SELECT id,duration_seconds FROM anitos_tabletop_audio_tracks"))return {rows:params[0]==="track-1"?[{id:"track-1",duration_seconds:"180"}]:[]};
+      if(q.startsWith("SELECT t.*,c.owner_id FROM anitos_tabletop_audio_tracks"))return {rows:[{id:"track-1",campaign_id:"campaign-1",title:"Ambientação",mime_type:"audio/mpeg",file_size:10,duration_seconds:"180",storage_path:"campaign-1/track-1.mp3",owner_id:"owner-1"}]};
       if(q.startsWith("SELECT title,duration_seconds FROM anitos_tabletop_audio_tracks"))return {rows:[{title:"Ambientação",duration_seconds:"180"}]};
       if(q.startsWith("INSERT INTO anitos_tabletop_audio_playback"))return {rows:[savedPlayback]};
       throw new Error("Unexpected query: "+q);
@@ -68,6 +69,27 @@ async function main(){
     assert.equal(emitted.length,1);
     assert.equal(emitted[0].room,"tabletop:map:map-1:all");
     assert.equal(emitted[0].event,"tabletop:audio:state");
+
+    const oldFetch=global.fetch,oldUrl=process.env.SUPABASE_URL,oldKey=process.env.SUPABASE_SERVICE_ROLE_KEY;
+    process.env.SUPABASE_URL="https://storage.example.test";
+    process.env.SUPABASE_SERVICE_ROLE_KEY="test-service-key";
+    let forwardedRange="";
+    global.fetch=async(_url,options)=>{
+      forwardedRange=options.headers.range||"";
+      return new Response(Buffer.from("0123456789"),{status:206,headers:{"content-range":"bytes 0-9/100","content-length":"10"}});
+    };
+    try{
+      const streamed=await fetch(base+"/api/tabletop/audio/track-1/stream",{headers:{"x-user":"player-1","range":"bytes=0-9"}});
+      assert.equal(streamed.status,206,"audio stream forwards partial-content responses");
+      assert.equal(streamed.headers.get("accept-ranges"),"bytes");
+      assert.equal(streamed.headers.get("content-range"),"bytes 0-9/100");
+      assert.equal(forwardedRange,"bytes=0-9","client byte ranges reach private storage");
+      assert.equal(Buffer.from(await streamed.arrayBuffer()).toString(),"0123456789");
+    }finally{
+      global.fetch=oldFetch;
+      if(oldUrl===undefined)delete process.env.SUPABASE_URL;else process.env.SUPABASE_URL=oldUrl;
+      if(oldKey===undefined)delete process.env.SUPABASE_SERVICE_ROLE_KEY;else process.env.SUPABASE_SERVICE_ROLE_KEY=oldKey;
+    }
     console.log("Tabletop audio streaming and synchronization tests passed.");
   }finally{
     await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
