@@ -21,6 +21,8 @@ assert.match(tabletop,/function scheduleDraw\(\)[\s\S]*?requestAnimationFrame/,"
 assert.match(tabletop,/state\.pointer\?\.mode==="paint"[\s\S]*?preview\.placements/,"paint strokes render a live tile preview");
 assert.match(tabletop,/state\.activeTool==="move"/,"moving tiles requires the explicit Move tool");
 assert.match(tabletop,/state\.undoStack\.push\(\{kind:"delete",mapId:drag\.mapId,objectIds:/,"brush strokes use compact undo history");
+assert.match(tabletop,/const changed=\["x","y","width","height","rotation"\]/,"undo skips unchanged objects instead of issuing redundant API updates");
+assert.match(tabletop,/function rememberObjects\(\)[\s\S]*?map\(object=>Object\.assign\(\{\},object/,"undo snapshots avoid JSON serialization of every tile");
 assert.match(routes,/app\.delete\("\/api\/tabletop\/maps\/:mapId\/objects\/batch"/,"brush undo deletes a batch in one request");
 assert.match(html,/id="selectToolButton"/,"editor exposes a Select tool");
 assert.match(html,/id="moveToolButton"/,"editor exposes a Move tool");
