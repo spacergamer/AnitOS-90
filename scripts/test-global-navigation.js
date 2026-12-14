@@ -12,7 +12,7 @@ const messengerCss = fs.readFileSync("public/messenger.css", "utf8");
 const helpPage = fs.readFileSync("public/help.html", "utf8");
 const helpScript = fs.readFileSync("public/help.js", "utf8");
 const pages = ["home", "mail", "friends", "community", "profiles", "campaigns"];
-const mobilePages = [...pages, "about", "privacy", "terms", "help", "support"];
+const mobilePages = [...pages, "about", "privacy", "terms", "help", "support", "settings"];
 
 assert.ok(helpPage.includes("<title>Ajuda</title>"));
 assert.match(helpPage, /<script src="\/help\.js" defer><\/script>/, "Help interactions must load from an external CSP-compatible script");
@@ -76,6 +76,8 @@ for (const page of mobilePages) {
   assert.ok(mobileNav, page + " must contain the mobile navigation");
   assert.ok(html.includes('href="/help.html"'), page + " must link to the Help center");
   assert.ok(html.includes('href="/support.html"'), page + " must link to Support");
+  assert.ok(html.includes('id="openChatHeaderButton"'), page + " must expose the shared Messenger header control");
+  assert.ok(html.includes('src="/global-nav.js" defer'), page + " must load the shared Messenger/navigation integration");
   assert.match(mobileNav, /href="\/profiles"/, page + " must retain Profile in the mobile footer");
   assert.equal((mobileNav.match(/<a\s/g) || []).length, 6, page + " must show six mobile footer links");
   const mobileOrder = [...mobileNav.matchAll(/<a href="([^"]+)"/g)].map(match => match[1]);
