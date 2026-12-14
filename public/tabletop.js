@@ -6,7 +6,6 @@
   const $ = id => document.getElementById(id);
   const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null};
   const canvas = $("mapCanvas"), ctx = canvas.getContext("2d");
-  const lightingCanvas=document.createElement("canvas");
   const viewport = $("canvasViewport");
   const socket = typeof window.io === "function" ? window.io() : null;
   const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
@@ -418,8 +417,10 @@
     $("selectToolButton").setAttribute("aria-pressed",String(state.activeTool==="select"));
     $("moveToolButton").setAttribute("aria-pressed",String(state.activeTool==="move"));
     $("moveToolButton").disabled=!hasMap;
+    $("lightToolButton").disabled=!hasMap||state.readOnly||!state.canEdit;
+    $("lightToolButton").setAttribute("aria-pressed",String(state.activeTool==="light"));
     $("undoButton").disabled=state.readOnly||!hasMap||!state.undoStack.length;
-    canvas.classList.toggle("tool-move",state.activeTool==="move");canvas.classList.toggle("tool-light",state.pendingLightPlacement);
+    canvas.classList.toggle("tool-move",state.activeTool==="move");canvas.classList.toggle("tool-light",state.activeTool==="light");
   }
   function renderInspector() {
     const map=state.map;
@@ -442,8 +443,6 @@
     $("objectFields").hidden=!object;
     $("lightFields").hidden=!isLight;
     $("lightRadius").disabled=!isLight||!enabled;$("lightIntensity").disabled=!isLight||!enabled;$("lightColor").disabled=!isLight||!enabled;$("saveLightSettings").disabled=!isLight||!enabled;
-    $("addLightButton").disabled=!state.canEdit||!map;
-    $("addLightButton").textContent=state.pendingLightPlacement?"CANCELAR LUZ":"ADICIONAR LUZ";
     if(object) {
       $("selectedTileInfo").textContent=isLight?"Fonte de Luz · "+Math.round(Number(object.metadata.radius)||320)+" px":object.metadata?.type==="text"?"Caixa de texto · "+String(object.metadata.text||"").slice(0,80):(object.asset_name||"Tile")+" · "+(object.asset_category?categories[object.asset_category]:"Objeto");
       $("objectWidth").value=object.width;$("objectHeight").value=object.height;$("objectRotation").value=object.rotation;
@@ -538,58 +537,43 @@
     drawFramePending=true;
     requestAnimationFrame(()=>{drawFramePending=false;draw();});
   }
-  function drawWallDepth(object,lights=[]) {
-    const width=Number(object.width),height=Number(object.height),cellWidth=width/2,cellHeight=height/2;
-    const nearest=lights.filter(light=>Math.hypot(Number(light.x)-Number(object.x),Number(light.y)-Number(object.y))<=(Number(light.metadata?.radius)||320)).sort((a,b)=>Math.hypot(Number(a.x)-Number(object.x),Number(a.y)-Number(object.y))-Math.hypot(Number(b.x)-Number(object.x),Number(b.y)-Number(object.y)))[0];
-    const rotation=(Number(object.rotation)||0)*Math.PI/180,dx=nearest?Number(nearest.x)-Number(object.x):1,dy=nearest?Number(nearest.y)-Number(object.y):1;
-    const directionX=Math.cos(rotation)*dx+Math.sin(rotation)*dy,directionY=-Math.sin(rotation)*dx+Math.cos(rotation)*dy;
-    const length=Math.max(1,Math.hypot(directionX,directionY)),lx=directionX/length,ly=directionY/length;
-    const intensity=nearest?Math.max(.15,Math.min(1,Number(nearest.metadata?.intensity)||.85)):.65;
-    for(let row=0;row<2;row++)for(let column=0;column<2;column++){
-      const x=-width/2+column*cellWidth,y=-height/2+row*cellHeight,reach=Math.hypot(cellWidth,cellHeight)*.7;
-      ctx.save();
-      const shade=ctx.createLinearGradient(x+cellWidth/2+lx*reach,y+cellHeight/2+ly*reach,x+cellWidth/2-lx*reach,y+cellHeight/2-ly*reach);
-      shade.addColorStop(0,"rgba(255,255,255,"+(.16+.2*intensity)+")");shade.addColorStop(.48,"rgba(255,255,255,0)");shade.addColorStop(1,"rgba(0,0,0,"+(.2+.28*intensity)+")");
-      ctx.fillStyle=shade;ctx.fillRect(x,y,cellWidth,cellHeight);
-      ctx.strokeStyle="rgba(0,0,0,.28)";ctx.lineWidth=Math.max(1,1.5/state.zoom);ctx.strokeRect(x,y,cellWidth,cellHeight);
-      ctx.restore();
+  function drawTileLighting(object,lights=[]) {
+    const width=Number(object.width),height=Number(object.height),rotation=(Number(object.rotation)||0)*Math.PI/180;
+    const cos=Math.cos(rotation),sin=Math.sin(rotation),isWall=object.asset_category==="wall";
+    for(const light of lights){
+      const dx=Number(light.x)-Number(object.x),dy=Number(light.y)-Number(object.y);
+      const radius=Math.max(16,Number(light.metadata?.radius)||320),distance=Math.hypot(dx,dy);
+      if(distance>radius+Math.hypot(width,height)/2)continue;
+      const localX=cos*dx+sin*dy,localY=-sin*dx+cos*dy;
+      const intensity=Math.max(.05,Math.min(1,Number(light.metadata?.intensity)||.85));
+      const hex=String(light.metadata?.color||"#fff2c2").replace("#","");
+      const rgb=[parseInt(hex.slice(0,2),16),parseInt(hex.slice(2,4),16),parseInt(hex.slice(4,6),16)];
+      const tint=ctx.createRadialGradient(localX,localY,0,localX,localY,radius);
+      tint.addColorStop(0,"rgba("+rgb.join(",")+","+(intensity*.30)+")");
+      tint.addColorStop(.55,"rgba("+rgb.join(",")+","+(intensity*.12)+")");
+      tint.addColorStop(1,"rgba("+rgb.join(",")+",0)");
+      ctx.fillStyle=tint;ctx.fillRect(-width/2,-height/2,width,height);
+      if(isWall){
+        const shadow=ctx.createLinearGradient(localX,localY,-localX,-localY);
+        shadow.addColorStop(0,"rgba(255,255,255,"+(.10*intensity)+")");
+        shadow.addColorStop(.42,"rgba(255,255,255,0)");
+        shadow.addColorStop(.58,"rgba(0,0,0,0)");
+        shadow.addColorStop(1,"rgba(0,0,0,"+(.34*intensity)+")");
+        ctx.fillStyle=shadow;ctx.fillRect(-width/2,-height/2,width,height);
+      }
     }
   }
   function drawLightMarker(object) {
-    const radius=Math.max(16,Number(object.metadata?.radius)||320);
     ctx.save();ctx.translate(Number(object.x),Number(object.y));
-    ctx.fillStyle="rgba(255,220,120,.10)";ctx.strokeStyle="rgba(255,210,90,.65)";ctx.lineWidth=2/state.zoom;ctx.setLineDash([8/state.zoom,5/state.zoom]);
-    ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle=object.metadata?.color||"#fff2c2";ctx.strokeStyle="#3b2b00";ctx.lineWidth=2/state.zoom;
-    ctx.beginPath();ctx.arc(0,0,9/state.zoom,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.beginPath();ctx.moveTo(-5/state.zoom,11/state.zoom);ctx.lineTo(5/state.zoom,11/state.zoom);ctx.moveTo(-4/state.zoom,14/state.zoom);ctx.lineTo(4/state.zoom,14/state.zoom);ctx.stroke();
+    const color=object.metadata?.color||"#fff2c2",glowRadius=46/state.zoom,sphereRadius=13/state.zoom;
+    const glow=ctx.createRadialGradient(0,0,0,0,0,glowRadius);
+    glow.addColorStop(0,"rgba(255,255,235,.95)");glow.addColorStop(.18,color+"cc");glow.addColorStop(.52,color+"55");glow.addColorStop(1,color+"00");
+    ctx.fillStyle=glow;ctx.beginPath();ctx.arc(0,0,glowRadius,0,Math.PI*2);ctx.fill();
+    const sphere=ctx.createRadialGradient(-sphereRadius*.34,-sphereRadius*.38,sphereRadius*.05,0,0,sphereRadius);
+    sphere.addColorStop(0,"#ffffff");sphere.addColorStop(.24,color);sphere.addColorStop(.72,"#ffe08a");sphere.addColorStop(1,"#a86b16");
+    ctx.fillStyle=sphere;ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=1.2/state.zoom;
+    ctx.beginPath();ctx.arc(0,0,sphereRadius,0,Math.PI*2);ctx.fill();ctx.stroke();
     ctx.restore();
-  }
-  function drawGameLighting(map,lights,w,h,dpr,rotation) {
-    if(!gameMode||!lights.length)return;
-    if(lightingCanvas.width!==canvas.width)lightingCanvas.width=canvas.width;
-    if(lightingCanvas.height!==canvas.height)lightingCanvas.height=canvas.height;
-    const lightCtx=lightingCanvas.getContext("2d");lightCtx.setTransform(1,0,0,1,0,0);lightCtx.globalCompositeOperation="source-over";lightCtx.clearRect(0,0,lightingCanvas.width,lightingCanvas.height);
-    lightCtx.setTransform(dpr,0,0,dpr,0,0);
-    lightCtx.translate(w/2+state.panX,h/2+state.panY);lightCtx.scale(state.zoom,state.zoom);lightCtx.rotate(rotation);lightCtx.translate(-map.width/2,-map.height/2);
-    lightCtx.fillStyle="rgba(0,0,0,.82)";lightCtx.fillRect(0,0,map.width,map.height);
-    lightCtx.globalCompositeOperation="destination-out";
-    for(const light of lights){
-      const radius=Math.max(16,Math.min(8192,Number(light.metadata?.radius)||320)),intensity=Math.max(0,Math.min(1,Number(light.metadata?.intensity)||.85));
-      const gradient=lightCtx.createRadialGradient(Number(light.x),Number(light.y),0,Number(light.x),Number(light.y),radius);
-      gradient.addColorStop(0,"rgba(0,0,0,"+intensity+")");gradient.addColorStop(.72,"rgba(0,0,0,"+(intensity*.45)+")");gradient.addColorStop(1,"rgba(0,0,0,0)");
-      lightCtx.fillStyle=gradient;lightCtx.beginPath();lightCtx.arc(Number(light.x),Number(light.y),radius,0,Math.PI*2);lightCtx.fill();
-    }
-    lightCtx.globalCompositeOperation="lighter";
-    for(const light of lights){
-      const hex=String(light.metadata?.color||"#fff2c2").replace("#","");
-      const rgb=[parseInt(hex.slice(0,2),16),parseInt(hex.slice(2,4),16),parseInt(hex.slice(4,6),16)];
-      const radius=Math.max(16,Math.min(8192,Number(light.metadata?.radius)||320)),intensity=Math.max(0,Math.min(1,Number(light.metadata?.intensity)||.85));
-      const glow=lightCtx.createRadialGradient(Number(light.x),Number(light.y),0,Number(light.x),Number(light.y),radius);
-      glow.addColorStop(0,"rgba("+rgb.join(",")+","+(intensity*.16)+")");glow.addColorStop(1,"rgba("+rgb.join(",")+",0)");
-      lightCtx.fillStyle=glow;lightCtx.beginPath();lightCtx.arc(Number(light.x),Number(light.y),radius,0,Math.PI*2);lightCtx.fill();
-    }
-    ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.drawImage(lightingCanvas,0,0,w,h);ctx.restore();
   }
   function draw() {
     const rect=viewport.getBoundingClientRect(),dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
@@ -639,6 +623,7 @@
       return Number(object.x)+reach>=visible.left&&Number(object.x)-reach<=visible.right&&Number(object.y)+reach>=visible.top&&Number(object.y)-reach<=visible.bottom;
     });
     const lights=objects.filter(object=>object.metadata?.type==="light");
+    if(state.pointer?.mode==="light-create"&&state.pointer.previewLight)lights.push(state.pointer.previewLight);
     for(const object of objects) {
       if(object.asset_category==="background")continue;
       if(object.metadata?.type==="light"){if(!gameMode)drawLightMarker(object);}
@@ -656,7 +641,7 @@
           ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
           ctx.beginPath();polygonPath(ctx,object.asset_shape||"square",Number(object.width),Number(object.height));ctx.clip();
           ctx.drawImage(image,-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));
-          if(object.asset_category==="wall"&&/xadrez/i.test(object.asset_name||""))drawWallDepth(object,lights);
+          drawTileLighting(object,lights);
           ctx.restore();
         }
       }
@@ -666,6 +651,7 @@
         ctx.strokeStyle="#000080";ctx.lineWidth=3/state.zoom;ctx.setLineDash([7/state.zoom,4/state.zoom]);ctx.strokeRect(-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));ctx.restore();
       }
     }
+    if(!gameMode&&state.pointer?.mode==="light-create"&&state.pointer.previewLight)drawLightMarker(state.pointer.previewLight);
     const preview=state.previewPlacements||(state.pointer?.mode==="paint"?{asset:state.pointer.asset,placements:state.pointer.placements}:null);
     if(preview?.asset){
       const image=state.images.get(preview.asset.id);
@@ -699,7 +685,6 @@
       ctx.lineWidth=3/state.zoom;ctx.strokeStyle="#000";ctx.fillStyle="#fff";
       ctx.strokeText(characterLabel,Number(token.x),nameY);ctx.fillText(characterLabel,Number(token.x),nameY);ctx.restore();
     }
-    drawGameLighting(map,lights,w,h,dpr,rotation);
     ctx.strokeStyle="#111";ctx.lineWidth=2/state.zoom;ctx.strokeRect(0,0,map.width,map.height);
     ctx.restore();
     updateControls();
@@ -870,11 +855,13 @@
     if(state.readOnly||!state.map||!state.canEdit)return;
     const layerId=layerFor({category:"ground"});
     if(!layerId)return toast("Este mapa não possui uma camada Ground para a fonte de luz.");
-    const geometry=tileGridGeometry(point,24,24,state.map,{name:"Luz"});
+    const lightCount=(state.map.objects||[]).filter(object=>object.metadata?.type==="light").length;
+    if(lightCount>=16)return toast("Este mapa já possui o limite de 16 fontes de luz.");
+    const x=Math.max(0,Math.min(Number(state.map.width),Number(point.x))),y=Math.max(0,Math.min(Number(state.map.height),Number(point.y)));
     const metadata={type:"light",radius:320,intensity:.85,color:"#fff2c2"};
     rememberObjects();
     try{
-      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({asset_id:null,layer_id:layerId,x:geometry.x,y:geometry.y,width:24,height:24,rotation:0,metadata})});
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({asset_id:null,layer_id:layerId,x,y,width:24,height:24,rotation:0,metadata})});
       const object=Object.assign({},payload.object,{object_type:"light",asset_name:"Luz",metadata});
       state.map.objects.push(object);state.selectedObject=object;state.selectedObjectIds=new Set([object.id]);state.pendingLightPlacement=false;
       renderInspector();activateInspectorTab("tiles");draw();setStatus("Fonte de luz adicionada. Ajuste alcance e intensidade nas propriedades.");
@@ -1042,7 +1029,17 @@
       state.pointer={id:event.pointerId,mode:"pan",startClientX:event.clientX,startClientY:event.clientY,originPanX:state.panX,originPanY:state.panY};
       return;
     }
-    if(state.pendingLightPlacement&&event.button===0&&!state.readOnly){state.pendingLightPlacement=false;createLightAt(point);return;}
+    if(state.activeTool==="light"&&event.button===0&&!state.readOnly){
+      const hit=hitTest(point);
+      if(hit?.metadata?.type==="light"){
+        state.selectedObject=hit;state.selectedObjectIds=new Set([hit.id]);state.pointer={id:event.pointerId,mode:"light-move",object:hit,originX:Number(hit.x),originY:Number(hit.y),moved:false,snapshot:{mapId:state.map.id,objects:(state.map.objects||[]).map(object=>Object.assign({},object,{metadata:object.metadata&&typeof object.metadata==="object"?Object.assign({},object.metadata):object.metadata}))}};
+        renderInspector();draw();return;
+      }
+      const count=(state.map.objects||[]).filter(object=>object.metadata?.type==="light").length;
+      if(count>=16){toast("Este mapa já possui o limite de 16 fontes de luz.");return;}
+      const previewLight={x:point.x,y:point.y,width:24,height:24,metadata:{type:"light",radius:320,intensity:.85,color:"#fff2c2"}};
+      state.pointer={id:event.pointerId,mode:"light-create",point,previewLight,moved:false};draw();return;
+    }
     if(event.button!==0||state.activeTool==="move"){
       state.pointer={id:event.pointerId,mode:"pan",startClientX:event.clientX,startClientY:event.clientY,originPanX:state.panX,originPanY:state.panY};return;
     }
@@ -1091,6 +1088,12 @@
       return;
     }
     if(drag.mode==="erase"){eraseObjectAt(point);return;}
+    if(drag.mode==="light-create"){
+      drag.point=point;drag.previewLight.x=point.x;drag.previewLight.y=point.y;scheduleDraw();return;
+    }
+    if(drag.mode==="light-move"){
+      drag.object.x=Math.max(0,Math.min(Number(state.map.width),point.x));drag.object.y=Math.max(0,Math.min(Number(state.map.height),point.y));drag.moved=Math.hypot(drag.object.x-drag.originX,drag.object.y-drag.originY)>1;scheduleDraw();return;
+    }
     if(drag.mode==="place"&&Math.hypot(event.clientX-drag.startClientX,event.clientY-drag.startClientY)>8){drag.mode="pan";drag.startClientX=drag.startClientX;drag.startClientY=drag.startClientY;drag.originPanX=state.panX;drag.originPanY=state.panY;}
     if(drag.mode==="pan"&&(state.cameraMode!=="fixed"||state.canEdit)) {state.panX=drag.originPanX+(event.clientX-drag.startClientX);state.panY=drag.originPanY+(event.clientY-drag.startClientY);scheduleDraw();}
     if(drag.mode==="move"&&state.selectedObject) {
@@ -1104,6 +1107,19 @@
     const drag=state.pointer;if(!drag||drag.id!==event.pointerId)return;
     state.pointer=null;
     if(drag.mode==="game-token")return;
+    if(drag.mode==="light-create"){await createLightAt(drag.point||screenToWorld(event.clientX,event.clientY));draw();return;}
+    if(drag.mode==="light-move"){
+      if(!drag.moved){draw();return;}
+      state.undoStack.push(drag.snapshot);if(state.undoStack.length>40)state.undoStack.shift();updateControls();
+      try{
+        const saved=await api("/api/tabletop/objects/"+encodeURIComponent(drag.object.id),{method:"PATCH",body:JSON.stringify({x:Math.round(drag.object.x),y:Math.round(drag.object.y)})});
+        Object.assign(drag.object,saved.object);state.selectedObject=drag.object;setStatus("Fonte de luz movimentada.");
+      }catch(error){
+        drag.object.x=drag.originX;drag.object.y=drag.originY;
+        state.undoStack.pop();updateControls();toast(error.message);
+      }
+      draw();return;
+    }
     if(drag.mode==="game-destination"){
       if(Math.hypot(event.clientX-drag.startClientX,event.clientY-drag.startClientY)>8)return;
       const token=state.tokens.find(item=>item.id===drag.tokenId);
@@ -1325,7 +1341,7 @@
   $("brushSnapToGrid").addEventListener("change",event=>{state.brushSnapToGrid=event.target.checked;});
   $("selectToolButton").addEventListener("click",()=>{state.activeTool="select";state.brushEnabled=false;state.eraserEnabled=false;state.pendingLightPlacement=false;renderInspector();updateControls();setStatus("Selecionar: clique em um objeto para abrir suas propriedades; Ctrl+clique adiciona à seleção.");});
   $("moveToolButton").addEventListener("click",()=>{if(!state.map)return;state.activeTool="move";state.brushEnabled=false;state.eraserEnabled=false;state.pendingLightPlacement=false;renderInspector();updateControls();setStatus("Mover: arraste o mapa. Use as setas para mover a câmera ou a seleção.");});
-  $("addLightButton").addEventListener("click",()=>{if(!state.canEdit||!state.map)return;state.pendingLightPlacement=!state.pendingLightPlacement;state.activeTool="select";state.brushEnabled=false;state.eraserEnabled=false;state.selectedAsset=null;renderLibrary();renderInspector();updateControls();setStatus(state.pendingLightPlacement?"Clique no mapa para posicionar a fonte de luz.":"Posicionamento de luz cancelado.");$("addLightButton").textContent=state.pendingLightPlacement?"CANCELAR LUZ":"ADICIONAR LUZ";});
+  $("lightToolButton").addEventListener("click",()=>{if(!state.canEdit||!state.map)return;state.activeTool=state.activeTool==="light"?"select":"light";state.brushEnabled=false;state.eraserEnabled=false;state.pendingLightPlacement=false;state.selectedAsset=null;renderLibrary();renderInspector();updateControls();setStatus(state.activeTool==="light"?"Luz: clique e arraste para criar uma esfera; arraste uma esfera existente para reposicioná-la.":"Ferramenta Selecionar ativada.");});
   $("saveLightSettings").addEventListener("click",saveLightSettings);
   $("undoButton").addEventListener("click",undoEdit);
   $("deleteObject").addEventListener("click",deleteSelectedObject);
