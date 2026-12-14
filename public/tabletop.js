@@ -1042,15 +1042,23 @@
   }
   function closeImport() {$("importDialog").hidden=true;state.pendingFile=null;}
   async function blobFile(blob,name) {return new File([blob],name,{type:blob.type||"image/png"});}
+  function patternCategory() {
+    const filter=$("categoryFilter").value;
+    const allowed=["ground","wall","door","window","decoration","custom"];
+    if(allowed.includes(filter))return filter;
+    const selected=state.selectedAsset?.category;
+    return allowed.includes(selected)?selected:"ground";
+  }
   async function createChess() {
     if(state.readOnly)return;
+    const category=patternCategory();
     const size=256,c=document.createElement("canvas");c.width=size;c.height=size;const cctx=c.getContext("2d"),a=$("chessColorA").value,b=$("chessColorB").value,cell=128;
     // Asset canônico: exatamente quatro áreas sólidas (128×128), sem
     // linhas, subcélulas ou grade desenhada dentro da imagem.
     cctx.fillStyle=a;cctx.fillRect(0,0,cell,cell);cctx.fillRect(cell,cell,cell,cell);
     cctx.fillStyle=b;cctx.fillRect(cell,0,cell,cell);cctx.fillRect(0,cell,cell,cell);
     const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));
-    await uploadFile(await blobFile(blob,"padrao-xadrez-2x2-v2.png"),"ground","square","Padrão Xadrez 2×2 (256px)");
+    await uploadFile(await blobFile(blob,"padrao-xadrez-2x2-v2.png"),category,"square","Padrão Xadrez 2×2 (256px)");
   }
   async function createCustomPattern() {
     if(state.readOnly)return;
@@ -1061,7 +1069,7 @@
       const c=document.createElement("canvas");c.width=256;c.height=256;const cctx=c.getContext("2d"),cell=64;
       for(let y=0;y<4;y++)for(let x=0;x<4;x++){const image=(x+y)%2?ia:ib;cctx.drawImage(image,x*cell,y*cell,cell,cell);}
       const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));
-      await uploadFile(await blobFile(blob,"padrao-personalizado.png"),"custom","square","Padrão Personalizado");
+      await uploadFile(await blobFile(blob,"padrao-personalizado.png"),patternCategory(),"square","Padrão Personalizado");
     } catch(error){toast(error.message);}
   }
   async function saveObject() {

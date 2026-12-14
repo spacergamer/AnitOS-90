@@ -15,6 +15,9 @@ assert.match(routes,/object\.asset_category === "door"/,"Door geometry remains f
 assert.match(routes,/UPDATE anitos_tabletop_map_objects AS o SET width=\$2,height=\$3/,"Door dimensions are recalculated when the map grid changes");
 assert.match(routes,/e\.config AS event_config/,"map objects expose authorized event configuration");
 assert.match(tabletop,/function drawWindowPreview\(object\)/,"windows render a map-region preview");
+assert.match(tabletop,/function patternCategory\(\)[\s\S]*?allowed\.includes\(filter\)[\s\S]*?return allowed\.includes\(selected\)\?selected:"ground"/,"pattern creation inherits the selected tile category");
+assert.match(tabletop,/uploadFile\(await blobFile\(blob,"padrao-xadrez-2x2-v2\.png"\),category,/,"chess pattern uses the selected category");
+assert.match(tabletop,/uploadFile\(await blobFile\(blob,"padrao-personalizado\.png"\),patternCategory\(\)/,"custom pattern uses the selected category");
 assert.match(tabletop,/state\.hoveredObjectId!==object\.id/,"window previews are hover-activated");
 assert.match(tabletop,/asset\?\.category==="door"/,"Door placement uses a distinct half-cell geometry");
 assert.match(tabletop,/width=isDoor\?Math\.max\(8,Math\.round\(step\/2\)\)/,"Door width is half a grid cell");
