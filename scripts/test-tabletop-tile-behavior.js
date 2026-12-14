@@ -44,6 +44,7 @@ assert.match(tabletop,/state\.undoStack\.push\(\{kind:"delete",mapId:drag\.mapId
 assert.match(tabletop,/const changed=\["x","y","width","height","rotation"\]/,"undo skips unchanged objects instead of issuing redundant API updates");
 assert.match(tabletop,/function rememberObjects\(\)[\s\S]*?map\(object=>Object\.assign\(\{\},object/,"undo snapshots avoid JSON serialization of every tile");
 assert.match(routes,/app\.delete\("\/api\/tabletop\/maps\/:mapId\/objects\/batch"/,"brush undo deletes a batch in one request");
+assert.match(routes,/id=ANY\(\$2::text\[\]\)/,"batch undo compares text object IDs using a text array, matching the map_objects schema");
 assert.match(html,/id="selectToolButton"/,"editor exposes a Select tool");
 assert.match(html,/id="moveToolButton"/,"editor exposes a Move tool");
 assert.match(html,/id="undoButton"/,"editor exposes a visible Undo button");
