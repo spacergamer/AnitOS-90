@@ -79,7 +79,7 @@ async function main(){
       return new Response(Buffer.from("0123456789"),{status:206,headers:{"content-range":"bytes 0-9/100","content-length":"10"}});
     };
     try{
-      const streamed=await fetch(base+"/api/tabletop/audio/track-1/stream",{headers:{"x-user":"player-1","range":"bytes=0-9"}});
+      const streamed=await oldFetch(base+"/api/tabletop/audio/track-1/stream",{headers:{"x-user":"player-1","range":"bytes=0-9"}});
       assert.equal(streamed.status,206,"audio stream forwards partial-content responses");
       assert.equal(streamed.headers.get("accept-ranges"),"bytes");
       assert.equal(streamed.headers.get("content-range"),"bytes 0-9/100");
