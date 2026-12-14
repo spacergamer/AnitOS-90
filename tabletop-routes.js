@@ -212,7 +212,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         const ids = maps.map(map => map.id);
         const [layersResult, objectsResult] = await Promise.all([
           db.query("SELECT * FROM anitos_tabletop_layers WHERE map_id=ANY($1::text[]) ORDER BY sort_order", [ids]),
-          db.query("SELECT o.*,a.name AS asset_name,a.category AS asset_category,a.shape AS asset_shape,a.width AS asset_width,a.height AS asset_height FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_assets a ON a.id=o.asset_id WHERE o.map_id=ANY($1::text[]) ORDER BY o.z_index,o.created_at", [ids])
+          db.query("SELECT o.*,a.name AS asset_name,a.category AS asset_category,a.shape AS asset_shape,a.width AS asset_width,a.height AS asset_height FROM anitos_tabletop_map_objects o LEFT JOIN anitos_tabletop_assets a ON a.id=o.asset_id WHERE o.map_id=ANY($1::text[]) ORDER BY o.z_index,o.created_at", [ids])
         ]);
         const layers = layersResult.rows;
         const objects = objectsResult.rows;
@@ -395,19 +395,22 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const found = await mapAccess(String(req.params.mapId || ""),req.user.id);
       if (!found) return sendError(res,404,"Mapa não encontrado ou sem permissão.");
       if (!ownerOnly(found.access,req.user.id)) return sendError(res,403,"Somente o Mestre proprietário pode editar este mapa.");
-      const assetId = String(req.body?.asset_id || "");
+      const assetId = req.body?.asset_id ? String(req.body.asset_id) : null;
       const layerId = String(req.body?.layer_id || "");
-      const asset = await db.query("SELECT id FROM anitos_tabletop_assets WHERE id=$1 AND campaign_id=$2",[assetId,found.map.campaign_id]);
+      const metadata = req.body?.metadata && typeof req.body.metadata==="object" && !Array.isArray(req.body.metadata) ? req.body.metadata : {};
+      const isText = metadata.type==="text";
+      const asset = assetId ? await db.query("SELECT id FROM anitos_tabletop_assets WHERE id=$1 AND campaign_id=$2",[assetId,found.map.campaign_id]) : {rows:[]};
       const layer = await db.query("SELECT id FROM anitos_tabletop_layers WHERE id=$1 AND map_id=$2",[layerId,found.map.id]);
-      if (!asset.rows[0] || !layer.rows[0]) return sendError(res,400,"Tile ou camada inválida para este mapa.");
+      if ((!asset.rows[0]&&!isText) || !layer.rows[0]) return sendError(res,400,"Tile, texto ou camada inválida para este mapa.");
+      if(isText&&(typeof metadata.text!=="string"||!metadata.text.trim()||metadata.text.length>4000))return sendError(res,400,"O texto deve conter entre 1 e 4000 caracteres.");
       const width = boundedNumber(req.body?.width,16,4096,null);
       const height = boundedNumber(req.body?.height,16,4096,null);
       const x = Number(req.body?.x), y = Number(req.body?.y);
       const rotation = boundedNumber(req.body?.rotation,0,359,0);
       if (width === null || height === null || !Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x)>100000 || Math.abs(y)>100000) return sendError(res,400,"Posição ou dimensão do tile inválida.");
       const result = await db.query(
-        "INSERT INTO anitos_tabletop_map_objects(id,map_id,layer_id,asset_id,x,y,width,height,rotation,z_index,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10) RETURNING *",
-        [crypto.randomUUID(),found.map.id,layerId,assetId,x,y,width,height,rotation,req.user.id]
+        "INSERT INTO anitos_tabletop_map_objects(id,map_id,layer_id,asset_id,x,y,width,height,rotation,z_index,created_by,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10,$11::jsonb) RETURNING *",
+        [crypto.randomUUID(),found.map.id,layerId,assetId,x,y,width,height,rotation,req.user.id,JSON.stringify(metadata)]
       );
       emitMapChange(found.map.id,"objects");
       return res.status(201).json({object:result.rows[0]});
@@ -477,6 +480,11 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         z_index: value => boundedNumber(value,-10000,10000,null)
       };
       const updates = [], values = [];
+      if(Object.prototype.hasOwnProperty.call(req.body||{},"metadata")){
+        const metadata=req.body.metadata;
+        if(!metadata||typeof metadata!=="object"||Array.isArray(metadata)||(metadata.type==="text"&&(typeof metadata.text!=="string"||metadata.text.length>4000)))return sendError(res,400,"Metadados inválidos.");
+        values.push(JSON.stringify(metadata));updates.push("metadata=$"+values.length+"::jsonb");
+      }
       for (const key of Object.keys(fields)) {
         if (!Object.prototype.hasOwnProperty.call(req.body || {},key)) continue;
         const value = fields[key](req.body[key]);
