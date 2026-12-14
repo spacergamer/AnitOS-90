@@ -552,6 +552,16 @@
     ctx.fillStyle="#666";ctx.fillRect(0,0,w,h);
     if(!state.map)return;
     const map=state.map;
+    const screenCorners=[
+      screenToWorld(rect.left,rect.top),screenToWorld(rect.right,rect.top),
+      screenToWorld(rect.right,rect.bottom),screenToWorld(rect.left,rect.bottom)
+    ];
+    const visible={
+      left:Math.min(...screenCorners.map(point=>point.x)),
+      right:Math.max(...screenCorners.map(point=>point.x)),
+      top:Math.min(...screenCorners.map(point=>point.y)),
+      bottom:Math.max(...screenCorners.map(point=>point.y))
+    };
     const backgroundAsset=state.assets.find(asset=>asset.id===map.background_asset_id&&asset.category==="background");
     const backgroundImage=backgroundAsset?state.images.get(backgroundAsset.id):null;
     if(backgroundImage&&typeof backgroundImage.then!=="function"){
@@ -566,12 +576,18 @@
     if(map.grid_enabled) {
       const step=Number(map.grid_size)||64;
       ctx.beginPath();ctx.strokeStyle=map.grid_color||"#9aa0a6";ctx.lineWidth=1/state.zoom;
-      for(let x=0;x<=map.width;x+=step){ctx.moveTo(x,0);ctx.lineTo(x,map.height);}
-      for(let y=0;y<=map.height;y+=step){ctx.moveTo(0,y);ctx.lineTo(map.width,y);}
+      const firstX=Math.max(0,Math.floor(visible.left/step)*step),lastX=Math.min(map.width,visible.right);
+      const firstY=Math.max(0,Math.floor(visible.top/step)*step),lastY=Math.min(map.height,visible.bottom);
+      for(let x=firstX;x<=lastX;x+=step){ctx.moveTo(x,Math.max(0,visible.top));ctx.lineTo(x,Math.min(map.height,visible.bottom));}
+      for(let y=firstY;y<=lastY;y+=step){ctx.moveTo(Math.max(0,visible.left),y);ctx.lineTo(Math.min(map.width,visible.right),y);}
       ctx.stroke();
     }
     const layers=new Map((map.layers||[]).map(layer=>[layer.id,layer]));
-    const objects=(map.objects||[]).filter(object=>layers.get(object.layer_id)?.visible!==false);
+    const objects=(map.objects||[]).filter(object=>{
+      if(layers.get(object.layer_id)?.visible===false)return false;
+      const radius=Math.hypot(Number(object.width)||0,Number(object.height)||0)/2;
+      return Number(object.x)+radius>=visible.left&&Number(object.x)-radius<=visible.right&&Number(object.y)+radius>=visible.top&&Number(object.y)-radius<=visible.bottom;
+    });
     for(const object of objects) {
       if(object.asset_category==="background")continue;
       if(object.object_type==="text"||object.metadata?.type==="text"){
@@ -611,6 +627,8 @@
       }
     }
     for(const token of state.tokens) {
+      const tokenRadius=Math.hypot(Number(token.width)||0,Number(token.height)||0)/2;
+      if(Number(token.x)+tokenRadius<visible.left||Number(token.x)-tokenRadius>visible.right||Number(token.y)+tokenRadius<visible.top||Number(token.y)-tokenRadius>visible.bottom)continue;
       const image=state.images.get(token.asset_id);
       ctx.save();ctx.translate(Number(token.x),Number(token.y));ctx.rotate((Number(token.rotation)||0)*Math.PI/180);
       if(image&&typeof image.then!=="function")ctx.drawImage(image,-Number(token.width)/2,-Number(token.height)/2,Number(token.width),Number(token.height));
