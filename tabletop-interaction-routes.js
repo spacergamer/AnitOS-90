@@ -436,7 +436,7 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
       if(!config)return fail(res,400,"Configuração inválida para este evento.");
       if(eventType==="teleport"||(eventType==="door"&&config.destination_map_id)){
         const dest=await mapAccess(config.destination_map_id,req.user.id);
-        if(!dest||dest.map.campaign_id!==found.map.campaign_id||dest.map.id===found.map.id)return fail(res,400,"O destino precisa ser outro mapa da mesma campanha.");
+        if(!dest||dest.map.campaign_id!==found.map.campaign_id||(eventType==="door"&&dest.map.id===found.map.id))return fail(res,400,"O destino precisa ser outro mapa da mesma campanha.");
         if(config.x>Number(dest.map.width)||config.y>Number(dest.map.height))return fail(res,400,"O destino está fora dos limites do mapa.");
       }
       if(eventType==="window"&&config.preview_map_id){
