@@ -372,19 +372,46 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     }
   });
 
+  app.patch("/api/tabletop/assets/:assetId", ...authenticated, async (req,res) => {
+    try{
+      const found=await assetAccess(String(req.params.assetId||""),req.user.id);
+      if(!found)return sendError(res,404,"Tile não encontrado ou sem permissão.");
+      if(!ownerOnly(found.access,req.user.id))return sendError(res,403,"Somente o Mestre proprietário pode alterar tiles.");
+      const metadata=req.body?.metadata;
+      if(!metadata||typeof metadata!=="object"||Array.isArray(metadata))return sendError(res,400,"Configurações do tile inválidas.");
+      const width=boundedNumber(metadata.tile_width,16,4096,null),height=boundedNumber(metadata.tile_height,16,4096,null);
+      if(width===null||height===null||!Number.isInteger(width)||!Number.isInteger(height))return sendError(res,400,"O tamanho padrão deve ficar entre 16 e 4096 pixels.");
+      const safeMetadata=Object.assign({},found.asset.metadata||{},{tile_width:width,tile_height:height});
+      const result=await db.query("UPDATE anitos_tabletop_assets SET metadata=$1::jsonb WHERE id=$2 RETURNING id,campaign_id,name,category,mime_type,file_size,width,height,shape,metadata,created_by,created_at",[JSON.stringify(safeMetadata),found.asset.id]);
+      emitCampaignChange(found.asset.campaign_id,"assets");
+      return res.json({asset:Object.assign({},result.rows[0],{file_url:"/api/tabletop/assets/"+found.asset.id+"/file"})});
+    }catch(error){
+      console.error("[tabletop] Falha ao atualizar configurações do tile:",error.message);
+      return sendError(res,500,"Não foi possível atualizar o tamanho padrão do tile.");
+    }
+  });
+
   app.delete("/api/tabletop/assets/:assetId", ...authenticated, async (req, res) => {
     try {
       const found = await assetAccess(String(req.params.assetId || ""),req.user.id);
       if (!found) return sendError(res,404,"Tile não encontrado ou sem permissão.");
       if (!ownerOnly(found.access,req.user.id)) return sendError(res,403,"Somente o Mestre proprietário pode excluir tiles.");
-      const usage = await db.query("SELECT 1 FROM anitos_tabletop_map_objects WHERE asset_id=$1 LIMIT 1",[found.asset.id]);
-      if (usage.rows.length) return sendError(res,409,"Este tile está sendo utilizado em um ou mais mapas.");
       const spriteUsage = await db.query("SELECT 1 FROM anitos_tabletop_sprites WHERE asset_id=$1 LIMIT 1",[found.asset.id]);
       if (spriteUsage.rows.length) return sendError(res,409,"Esta imagem está cadastrada como sprite. Remova o sprite dos personagens antes de excluir o arquivo.");
+      const usage = await db.query("SELECT DISTINCT map_id FROM anitos_tabletop_map_objects WHERE asset_id=$1",[found.asset.id]);
+      if(usage.rows.length&&!req.body?.remove_placements)return sendError(res,409,"Este tile possui objetos posicionados. Confirme a remoção dos usos no mapa para continuar.");
       await storageDelete(found.asset.storage_path);
-      await db.query("DELETE FROM anitos_tabletop_assets WHERE id=$1",[found.asset.id]);
+      const client=await db.connect();
+      try{
+        await client.query("BEGIN");
+        if(req.body?.remove_placements)await client.query("DELETE FROM anitos_tabletop_map_objects WHERE asset_id=$1",[found.asset.id]);
+        await client.query("DELETE FROM anitos_tabletop_assets WHERE id=$1",[found.asset.id]);
+        await client.query("COMMIT");
+      }catch(error){await client.query("ROLLBACK");throw error;}
+      finally{client.release();}
+      for(const row of usage.rows)emitMapChange(row.map_id,"objects");
       emitCampaignChange(found.asset.campaign_id,"assets");
-      return res.json({success:true});
+      return res.json({success:true,removed_placements:usage.rows.length});
     } catch (error) {
       return sendError(res,error.status || 500,error.status ? error.message : "Não foi possível excluir o tile.");
     }

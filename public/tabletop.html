@@ -60,6 +60,16 @@
         <div class="library-actions">
           <button id="importTileButton" type="button">IMPORTAR IMAGEM</button>
           <input id="tileFileInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <div class="library-tile-settings" id="libraryTileSettings" hidden>
+            <strong id="libraryTileName">TILE SELECIONADO</strong>
+            <div class="library-size-fields">
+              <div><label for="libraryTileWidth">Largura fixa (px)</label><input id="libraryTileWidth" type="number" min="16" max="4096" step="1" disabled></div>
+              <div><label for="libraryTileHeight">Altura fixa (px)</label><input id="libraryTileHeight" type="number" min="16" max="4096" step="1" disabled></div>
+            </div>
+            <button id="saveLibraryTileSize" type="button" disabled>SALVAR TAMANHO PADRÃO</button>
+            <button id="deleteLibraryTile" type="button" class="danger" disabled>EXCLUIR TILE DA BIBLIOTECA</button>
+            <p class="hint">O tamanho padrão fica salvo neste tile e será usado ao posicioná-lo ou pintá-lo. Objetos já colocados não serão redimensionados.</p>
+          </div>
           <label for="categoryFilter">CATEGORIA</label>
           <select id="categoryFilter">
             <option value="all">Todas</option>

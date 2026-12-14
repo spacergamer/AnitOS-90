@@ -104,6 +104,16 @@
   }
   function renderLibrary() {
     const list=$("tileLibrary"); list.replaceChildren();
+    const selected=state.selectedAsset,settings=$("libraryTileSettings");
+    settings.hidden=!selected;
+    $("libraryTileName").textContent=selected?selected.name.toUpperCase():"TILE SELECIONADO";
+    const libraryEditable=Boolean(selected)&&state.canEdit&&!state.readOnly;
+    $("libraryTileWidth").disabled=!libraryEditable;$("libraryTileHeight").disabled=!libraryEditable;
+    $("saveLibraryTileSize").disabled=!libraryEditable;$("deleteLibraryTile").disabled=!libraryEditable;
+    if(selected){
+      if(document.activeElement!==$("libraryTileWidth"))$("libraryTileWidth").value=selected.metadata?.tile_width||selected.width;
+      if(document.activeElement!==$("libraryTileHeight"))$("libraryTileHeight").value=selected.metadata?.tile_height||selected.height;
+    }
     const filter=$("categoryFilter").value;
     const assets=state.assets.filter(asset=>filter==="all"||asset.category===filter);
     $("assetCount").textContent=String(state.assets.length);
@@ -126,7 +136,7 @@
       const title=document.createElement("strong"); title.textContent=asset.name;
       const meta=document.createElement("small"); meta.textContent=categories[asset.category]+" · "+asset.width+"×"+asset.height;
       card.append(img,title,meta);
-      card.addEventListener("click",()=>{if(state.selectedAsset?.id!==asset.id){state.brushWidth=Number(asset.width)||64;state.brushHeight=Number(asset.height)||64;}state.selectedAsset=asset;state.selectedObject=null;state.selectedToken=null;renderLibrary();renderInspector();setStatus("Tile selecionado: "+asset.name+". Clique para posicionar ou ative o pincel para pintar.");});
+      card.addEventListener("click",()=>{if(state.selectedAsset?.id!==asset.id){state.brushWidth=Number(asset.metadata?.tile_width)||Number(asset.width)||64;state.brushHeight=Number(asset.metadata?.tile_height)||Number(asset.height)||64;}state.selectedAsset=asset;state.selectedObject=null;state.selectedToken=null;renderLibrary();renderInspector();setStatus("Tile selecionado: "+asset.name+". Clique para posicionar ou ative o pincel para pintar.");});
       list.append(card);
       ensureImage(asset).then(draw).catch(()=>{});
     }
@@ -400,8 +410,8 @@
     $("brushHeight").disabled=!brushAvailable;
     $("brushSpacing").disabled=!brushAvailable;
     $("brushSnapToGrid").disabled=true;
-    if(document.activeElement!==$("brushWidth"))$("brushWidth").value=state.selectedAsset?(state.brushWidth||state.selectedAsset.width):"";
-    if(document.activeElement!==$("brushHeight"))$("brushHeight").value=state.selectedAsset?(state.brushHeight||state.selectedAsset.height):"";
+    if(document.activeElement!==$("brushWidth"))$("brushWidth").value=state.selectedAsset?(state.brushWidth||state.selectedAsset.metadata?.tile_width||state.selectedAsset.width):"";
+    if(document.activeElement!==$("brushHeight"))$("brushHeight").value=state.selectedAsset?(state.brushHeight||state.selectedAsset.metadata?.tile_height||state.selectedAsset.height):"";
     $("brushSpacing").value=String(state.brushSpacing);
     $("brushSnapToGrid").checked=Boolean(map&&Number(map.grid_size)>0);
     window.dispatchEvent(new CustomEvent("anitope:tabletop:selection",{detail:{mapId:state.map?.id||null,objectId:object?.id||null}}));
@@ -630,8 +640,8 @@
     if(!map)return null;
     const layerId=map.layers?.find(layer=>layer.category===asset.category)?.id||map.layers?.[0]?.id;
     if(!layerId)throw new Error("Este mapa não possui uma camada disponível.");
-    const requestedWidth=Number(options.width)||(state.selectedAsset?.id===asset.id?Number(state.brushWidth):0)||Number(asset.width);
-    const requestedHeight=Number(options.height)||(state.selectedAsset?.id===asset.id?Number(state.brushHeight):0)||Number(asset.height);
+    const requestedWidth=Number(options.width)||(state.selectedAsset?.id===asset.id?Number(state.brushWidth):0)||Number(asset.metadata?.tile_width)||Number(asset.width);
+    const requestedHeight=Number(options.height)||(state.selectedAsset?.id===asset.id?Number(state.brushHeight):0)||Number(asset.metadata?.tile_height)||Number(asset.height);
     const geometry=tileGridGeometry(point,requestedWidth,requestedHeight,map,asset);
     const {x,y,width,height}=geometry;
     try {
@@ -961,6 +971,32 @@
     else if(mod&&key==="m"){event.preventDefault();createTextObject();}
     else if(key==="delete"||key==="backspace"){event.preventDefault();deleteSelection(true);}
   });
+  async function saveLibraryTileSize(){
+    const asset=state.selectedAsset;if(!asset||state.readOnly||!state.canEdit)return;
+    const width=Number($("libraryTileWidth").value),height=Number($("libraryTileHeight").value);
+    if(![width,height].every(Number.isInteger)||width<16||height<16||width>4096||height>4096)return toast("As dimensões fixas devem ficar entre 16 e 4096 px.");
+    const step=Math.max(1,Number(state.map?.grid_size)||1),snappedWidth=state.map?Math.max(step,Math.round(width/step)*step):width,snappedHeight=state.map?Math.max(step,Math.round(height/step)*step):height;
+    try{
+      const metadata=Object.assign({},asset.metadata||{},{tile_width:snappedWidth,tile_height:snappedHeight});
+      const payload=await api("/api/tabletop/assets/"+encodeURIComponent(asset.id),{method:"PATCH",body:JSON.stringify({metadata})});
+      Object.assign(asset,payload.asset);state.brushWidth=snappedWidth;state.brushHeight=snappedHeight;
+      renderLibrary();renderInspector();
+      if(snappedWidth!==width||snappedHeight!==height)toast("Tamanho fixo salvo e ajustado à grade: "+snappedWidth+"×"+snappedHeight+" px.");
+      else toast("Tamanho padrão do tile salvo.");
+    }catch(error){toast(error.message);}
+  }
+  async function deleteLibraryTile(){
+    const asset=state.selectedAsset;if(!asset||state.readOnly||!state.canEdit)return;
+    if(!confirm("Excluir \""+asset.name+"\" da biblioteca e remover também todas as cópias posicionadas nos mapas? Esta ação não pode ser desfeita."))return;
+    try{
+      await api("/api/tabletop/assets/"+encodeURIComponent(asset.id),{method:"DELETE",body:JSON.stringify({remove_placements:true})});
+      state.assets=state.assets.filter(item=>item.id!==asset.id);state.images.delete(asset.id);
+      state.selectedAsset=null;state.brushEnabled=false;state.brushWidth=null;state.brushHeight=null;
+      renderLibrary();renderInspector();toast("Tile removido da biblioteca.");
+    }catch(error){toast(error.message);}
+  }
+  $("saveLibraryTileSize").addEventListener("click",saveLibraryTileSize);
+  $("deleteLibraryTile").addEventListener("click",deleteLibraryTile);
   $("categoryFilter").addEventListener("change",renderLibrary);
   $("importTileButton").addEventListener("click",()=>$("tileFileInput").click());
   $("tileFileInput").addEventListener("change",event=>{const file=event.target.files?.[0];if(file)openImport(file);event.target.value="";});
