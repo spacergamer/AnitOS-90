@@ -17,6 +17,7 @@
   <script src="/tabletop-interactions.js" defer></script>
   <script src="/tabletop-audio.js" defer></script>
   <script src="/tabletop-tabs.js" defer></script>
+  <script src="/tabletop-panels.js" defer></script>
 </head>
 <body>
   <main class="tabletop-app">
@@ -33,6 +34,10 @@
         <button id="renameMapButton" type="button" disabled>RENOMEAR</button>
         <button id="deleteMapButton" type="button" class="danger" disabled>EXCLUIR</button>
       </div>
+      <div class="toolbar-group panel-dock-tools" aria-label="Painéis laterais">
+        <button id="mapsPanelToggle" type="button" aria-controls="mapsPanel" aria-expanded="true">MAPAS: OCULTAR</button>
+        <button id="audioPanelToggle" type="button" aria-controls="audioPanel" aria-expanded="true">MÚSICAS: OCULTAR</button>
+      </div>
       <div class="toolbar-group view-tools">
         <button id="gridToggle" type="button" aria-pressed="true" disabled>GRADE: ON</button>
         <button id="zoomOut" type="button" disabled aria-label="Diminuir zoom">−</button>
@@ -45,7 +50,11 @@
       </div>
     </section>
 
-    <section class="workspace">
+    <section class="workspace" id="tabletopWorkspace">
+      <aside class="maps-panel panel" id="mapsPanel">
+        <div class="panel-heading"><strong>MAPAS DA MESA</strong><span id="mapCount">0</span></div>
+        <div id="mapList" class="map-list" aria-label="Mapas da campanha" aria-live="polite"><p class="empty-state">Carregando mapas…</p></div>
+      </aside>
       <aside class="library-panel panel">
         <div class="panel-heading"><strong>BIBLIOTECA DE TILES</strong><span id="assetCount">0</span></div>
         <div class="library-actions">
@@ -87,6 +96,11 @@
         <div class="map-status"><span id="mapStatus" role="status" aria-live="polite">Aguardando campanha.</span><span id="cursorPosition">X: — · Y: —</span></div>
       </section>
 
+      <aside class="audio-panel panel" id="audioPanel">
+        <div class="panel-heading"><strong>MÚSICAS DA CAMPANHA</strong><span id="audioTrackCount">0</span></div>
+        <div id="audioTrackList" class="audio-track-list interaction-list" aria-label="Trilhas da campanha" aria-live="polite"><p class="interaction-empty">Carregando trilhas…</p></div>
+        <p class="hint audio-panel-hint">Selecione uma trilha para prepará-la no player da aba ÁUDIO.</p>
+      </aside>
       <aside class="inspector-panel panel">
         <div class="panel-heading"><strong>PROPRIEDADES</strong></div>
         <div class="inspector-tabs" role="tablist" aria-label="Ferramentas da mesa">
@@ -189,8 +203,6 @@
           <label for="audioTrackTitle">Nome da trilha</label><input id="audioTrackTitle" maxlength="100" placeholder="Nome exibido na mesa">
           <label for="audioFileInput">Arquivo de áudio (até 20 MB)</label><input id="audioFileInput" type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/webm,audio/mp4,audio/aac,.mp3,.wav,.ogg,.webm,.m4a,.aac">
           <button id="uploadAudioTrack" type="button" disabled>IMPORTAR TRILHA</button>
-          <div class="interaction-subheading">TRILHAS DA CAMPANHA</div>
-          <div id="audioTrackList" class="interaction-list"><p class="interaction-empty">Nenhuma trilha cadastrada.</p></div>
           <div class="audio-playback-controls">
             <div id="audioNowPlaying" class="selected-info">Nenhuma trilha selecionada.</div>
             <div class="audio-transport">
