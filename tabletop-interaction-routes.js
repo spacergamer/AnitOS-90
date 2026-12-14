@@ -36,14 +36,12 @@ function normalizeEventConfig(type,input){
     return {open:Boolean(config.open),locked:Boolean(config.locked),destination_map_id,x,y};
   }
   if(type==="window"){
-    const base={open:Boolean(config.open),locked:Boolean(config.locked)};
-    if(config.preview_map_id===undefined||config.preview_map_id==="")return base;
     const preview_map_id=String(config.preview_map_id||"");
     const preview_x=bounded(config.preview_x,0,16384,null),preview_y=bounded(config.preview_y,0,16384,null);
     const preview_width=bounded(config.preview_width,1,16384,null),preview_height=bounded(config.preview_height,1,16384,null);
     const preview_zoom=bounded(config.preview_zoom,0.25,4,1);
     if(!id(preview_map_id)||preview_x===null||preview_y===null||preview_width===null||preview_height===null)return null;
-    return {...base,preview_map_id,preview_x,preview_y,preview_width,preview_height,preview_zoom};
+    return {preview_map_id,preview_x,preview_y,preview_width,preview_height,preview_zoom};
   }
   if(type==="teleport"){
     const destination_map_id=String(config.destination_map_id||"");
@@ -478,17 +476,13 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
       if(!access)return fail(res,404,"Evento não encontrado ou sem permissão.");
       const owner=access.owner_id===req.user.id;
       const config=event.config||{};
-      if(event.event_type==="door"&&config.destination_map_id){
+      if(event.event_type==="door"){
+        if(!config.destination_map_id)return fail(res,400,"Esta porta ainda não possui um mapa de destino configurado.");
         if(config.locked&&!owner)return fail(res,423,"Esta porta está trancada.");
       }else if(event.event_type==="window"){
         return fail(res,400,"A prévia da janela aparece ao passar o cursor; ela não precisa ser aberta.");
-      }else if(event.event_type==="door"){
-        if(config.locked&&!owner)return fail(res,423,"Esta porta está trancada.");
-        const updated=await db.query("UPDATE anitos_tabletop_events SET config=jsonb_set(config,'{open}',to_jsonb(NOT COALESCE((config->>'open')::boolean,false))),updated_at=now() WHERE id=$1 RETURNING *",[event.id]);
-        await emitEvent(event.map_id,updated.rows[0]);
-        return res.json({event:updated.rows[0]});
       }
-      if(event.event_type==="teleport"||(event.event_type==="door"&&config.destination_map_id)){
+      if(event.event_type==="teleport"||event.event_type==="door"){
         const tokenId=String(req.body?.token_id||"");
         const tokenResult=await db.query(
           "SELECT t.*,s.asset_id,s.name AS sprite_name,ch.assigned_player_id FROM anitos_tabletop_tokens t JOIN anitos_tabletop_sprites s ON s.id=t.sprite_id LEFT JOIN anitos_characters ch ON ch.id=t.character_id WHERE t.id=$1 AND t.map_id=$2 LIMIT 1",
