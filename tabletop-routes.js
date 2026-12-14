@@ -526,6 +526,22 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     }
   });
 
+  app.delete("/api/tabletop/maps/:mapId/objects/batch", ...authenticated, async (req,res) => {
+    try {
+      const found=await mapAccess(String(req.params.mapId||""),req.user.id);
+      if(!found)return sendError(res,404,"Mapa não encontrado ou sem permissão.");
+      if(!ownerOnly(found.access,req.user.id))return sendError(res,403,"Somente o Mestre proprietário pode editar este mapa.");
+      const ids=req.body?.object_ids;
+      if(!Array.isArray(ids)||ids.length<1||ids.length>250||ids.some(id=>typeof id!=="string"||!/^[0-9a-f-]{36}$/i.test(id)))return sendError(res,400,"A lista de tiles para desfazer é inválida.");
+      const removed=await db.query("DELETE FROM anitos_tabletop_map_objects WHERE map_id=$1 AND id=ANY($2::uuid[]) RETURNING id",[found.map.id,ids]);
+      emitMapChange(found.map.id,"objects");
+      return res.json({success:true,deleted:removed.rows.length});
+    }catch(error){
+      console.error("[tabletop] Falha ao desfazer lote de tiles:",error.message);
+      return sendError(res,500,"Não foi possível desfazer o lote de tiles.");
+    }
+  });
+
   app.patch("/api/tabletop/objects/:objectId", ...authenticated, async (req, res) => {
     try {
       const result = await db.query(

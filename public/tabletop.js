@@ -4,13 +4,13 @@
   const campaignId = params.get("campaign") || "";
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null};
   const canvas = $("mapCanvas"), ctx = canvas.getContext("2d");
   const viewport = $("canvasViewport");
   const socket = typeof window.io === "function" ? window.io() : null;
   const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
   const shapeNames = {square:"Quadrado",rectangle:"Retângulo",circle:"Círculo",triangle:"Triângulo",pentagon:"Pentágono",hexagon:"Hexágono",heptagon:"Heptágono",octagon:"Octógono"};
-  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","saveCameraButton"];
+  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","moveToolButton","undoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","saveCameraButton"];
   const setStatus = message => { $("mapStatus").textContent = message; };
   function toast(message) {
     const el=$("toast"); el.textContent=message; el.classList.add("visible");
@@ -189,6 +189,7 @@
     clearTimeout(state.cameraTimer);
     state.mapPointPicker=null;
     state.map=state.maps.find(map=>map.id===id)||null;
+    state.pointer=null;state.previewPlacements=null;
     state.undoStack=[];
     state.tokens=[];state.sprites=[];state.characters=[];state.players=[];state.camera=null;state.cameraMode="individual";
     state.selectedObject=null;state.selectedObjectIds.clear();state.selectedAsset=null;state.selectedToken=null;state.zoom=1;state.panX=0;state.panY=0;
@@ -413,6 +414,10 @@
     $("gridToggle").textContent=hasMap&&state.map.grid_enabled?"GRADE: ON":"GRADE: OFF";
     $("gridToggle").setAttribute("aria-pressed",String(Boolean(hasMap&&state.map.grid_enabled)));
     $("zoomValue").textContent=Math.round(state.zoom*100)+"%";
+    $("selectToolButton").setAttribute("aria-pressed",String(state.activeTool==="select"));
+    $("moveToolButton").setAttribute("aria-pressed",String(state.activeTool==="move"));
+    $("moveToolButton").disabled=!hasMap||state.readOnly;
+    $("undoButton").disabled=state.readOnly||!hasMap||!state.undoStack.length;
   }
   function renderInspector() {
     const map=state.map;
@@ -519,6 +524,24 @@
     ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
     ctx.strokeStyle="#b8f4ff";ctx.lineWidth=3/state.zoom;ctx.strokeRect(-width/2,-height/2,width,height);ctx.restore();
   }
+  let drawFramePending=false;
+  function scheduleDraw() {
+    if(drawFramePending)return;
+    drawFramePending=true;
+    requestAnimationFrame(()=>{drawFramePending=false;draw();});
+  }
+  function drawWallDepth(object) {
+    const width=Number(object.width),height=Number(object.height),cellWidth=width/2,cellHeight=height/2;
+    for(let row=0;row<2;row++)for(let column=0;column<2;column++){
+      const x=-width/2+column*cellWidth,y=-height/2+row*cellHeight;
+      ctx.save();
+      const shade=ctx.createLinearGradient(x,y,x+cellWidth,y+cellHeight);
+      shade.addColorStop(0,"rgba(255,255,255,.26)");shade.addColorStop(.42,"rgba(255,255,255,0)");shade.addColorStop(1,"rgba(0,0,0,.34)");
+      ctx.fillStyle=shade;ctx.fillRect(x,y,cellWidth,cellHeight);
+      ctx.strokeStyle="rgba(0,0,0,.28)";ctx.lineWidth=Math.max(1,1.5/state.zoom);ctx.strokeRect(x,y,cellWidth,cellHeight);
+      ctx.restore();
+    }
+  }
   function draw() {
     const rect=viewport.getBoundingClientRect(),dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
     if(canvas.width!==Math.round(rect.width*dpr)||canvas.height!==Math.round(rect.height*dpr)) {
@@ -529,6 +552,16 @@
     ctx.fillStyle="#666";ctx.fillRect(0,0,w,h);
     if(!state.map)return;
     const map=state.map;
+    const screenCorners=[
+      screenToWorld(rect.left,rect.top),screenToWorld(rect.right,rect.top),
+      screenToWorld(rect.right,rect.bottom),screenToWorld(rect.left,rect.bottom)
+    ];
+    const visible={
+      left:Math.min(...screenCorners.map(point=>point.x)),
+      right:Math.max(...screenCorners.map(point=>point.x)),
+      top:Math.min(...screenCorners.map(point=>point.y)),
+      bottom:Math.max(...screenCorners.map(point=>point.y))
+    };
     const backgroundAsset=state.assets.find(asset=>asset.id===map.background_asset_id&&asset.category==="background");
     const backgroundImage=backgroundAsset?state.images.get(backgroundAsset.id):null;
     if(backgroundImage&&typeof backgroundImage.then!=="function"){
@@ -543,12 +576,18 @@
     if(map.grid_enabled) {
       const step=Number(map.grid_size)||64;
       ctx.beginPath();ctx.strokeStyle=map.grid_color||"#9aa0a6";ctx.lineWidth=1/state.zoom;
-      for(let x=0;x<=map.width;x+=step){ctx.moveTo(x,0);ctx.lineTo(x,map.height);}
-      for(let y=0;y<=map.height;y+=step){ctx.moveTo(0,y);ctx.lineTo(map.width,y);}
+      const firstX=Math.max(0,Math.floor(visible.left/step)*step),lastX=Math.min(map.width,visible.right);
+      const firstY=Math.max(0,Math.floor(visible.top/step)*step),lastY=Math.min(map.height,visible.bottom);
+      for(let x=firstX;x<=lastX;x+=step){ctx.moveTo(x,Math.max(0,visible.top));ctx.lineTo(x,Math.min(map.height,visible.bottom));}
+      for(let y=firstY;y<=lastY;y+=step){ctx.moveTo(Math.max(0,visible.left),y);ctx.lineTo(Math.min(map.width,visible.right),y);}
       ctx.stroke();
     }
     const layers=new Map((map.layers||[]).map(layer=>[layer.id,layer]));
-    const objects=(map.objects||[]).filter(object=>layers.get(object.layer_id)?.visible!==false);
+    const objects=(map.objects||[]).filter(object=>{
+      if(layers.get(object.layer_id)?.visible===false)return false;
+      const radius=Math.hypot(Number(object.width)||0,Number(object.height)||0)/2;
+      return Number(object.x)+radius>=visible.left&&Number(object.x)-radius<=visible.right&&Number(object.y)+radius>=visible.top&&Number(object.y)-radius<=visible.bottom;
+    });
     for(const object of objects) {
       if(object.asset_category==="background")continue;
       if(object.object_type==="text"||object.metadata?.type==="text"){
@@ -565,6 +604,7 @@
           ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
           ctx.beginPath();polygonPath(ctx,object.asset_shape||"square",Number(object.width),Number(object.height));ctx.clip();
           ctx.drawImage(image,-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));
+          if(object.asset_category==="wall"&&/xadrez/i.test(object.asset_name||""))drawWallDepth(object);
           ctx.restore();
         }
       }
@@ -574,7 +614,21 @@
         ctx.strokeStyle="#000080";ctx.lineWidth=3/state.zoom;ctx.setLineDash([7/state.zoom,4/state.zoom]);ctx.strokeRect(-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));ctx.restore();
       }
     }
+    const preview=state.previewPlacements||(state.pointer?.mode==="paint"?{asset:state.pointer.asset,placements:state.pointer.placements}:null);
+    if(preview?.asset){
+      const image=state.images.get(preview.asset.id);
+      for(const placement of preview.placements||[]){
+        ctx.save();ctx.globalAlpha=.68;ctx.translate(placement.x,placement.y);
+        ctx.beginPath();polygonPath(ctx,preview.asset.shape||"square",placement.width,placement.height);ctx.clip();
+        if(image&&typeof image.then!=="function")ctx.drawImage(image,-placement.width/2,-placement.height/2,placement.width,placement.height);
+        else {ctx.fillStyle="#aaa";ctx.fillRect(-placement.width/2,-placement.height/2,placement.width,placement.height);}
+        if(preview.asset.category==="wall"&&/xadrez/i.test(preview.asset.name||""))drawWallDepth({width:placement.width,height:placement.height});
+        ctx.restore();
+      }
+    }
     for(const token of state.tokens) {
+      const tokenRadius=Math.hypot(Number(token.width)||0,Number(token.height)||0)/2;
+      if(Number(token.x)+tokenRadius<visible.left||Number(token.x)-tokenRadius>visible.right||Number(token.y)+tokenRadius<visible.top||Number(token.y)-tokenRadius>visible.bottom)continue;
       const image=state.images.get(token.asset_id);
       ctx.save();ctx.translate(Number(token.x),Number(token.y));ctx.rotate((Number(token.rotation)||0)*Math.PI/180);
       if(image&&typeof image.then!=="function")ctx.drawImage(image,-Number(token.width)/2,-Number(token.height)/2,Number(token.width),Number(token.height));
@@ -640,32 +694,45 @@
   }
   function rememberObjects() {
     if(!state.map)return;
-    state.undoStack.push({mapId:state.map.id,objects:JSON.parse(JSON.stringify(state.map.objects||[]))});
+    const objects=(state.map.objects||[]).map(object=>Object.assign({},object,{metadata:object.metadata&&typeof object.metadata==="object"?Object.assign({},object.metadata):object.metadata}));
+    state.undoStack.push({mapId:state.map.id,objects});
     if(state.undoStack.length>40)state.undoStack.shift();
+    updateControls();
   }
   async function restoreObjects(snapshot) {
     if(!state.map||snapshot.mapId!==state.map.id)return;
     const before=new Map(snapshot.objects.map(object=>[object.id,object]));
     const current=(state.map.objects||[]).slice();
-    for(const object of current)if(!before.has(object.id))await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"DELETE"});
-    const restored=[];
-    for(const object of snapshot.objects){
+    const removed=current.filter(object=>!before.has(object.id)).map(object=>object.id);
+    for(let offset=0;offset<removed.length;offset+=250){
+      await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects/batch",{method:"DELETE",body:JSON.stringify({object_ids:removed.slice(offset,offset+250)})});
+    }
+    const restored=await Promise.all(snapshot.objects.map(async object=>{
       const live=current.find(item=>item.id===object.id);
       if(live){
+        const changed=["x","y","width","height","rotation"].some(key=>Number(live[key])!==Number(object[key]))||JSON.stringify(live.metadata||{})!==JSON.stringify(object.metadata||{});
+        if(!changed)return live;
         const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,metadata:object.metadata||{}})});
-        restored.push(Object.assign({},payload.object,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url}));
-      }else{
-        const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({id:object.id,asset_id:object.asset_id||null,layer_id:object.layer_id,x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,metadata:object.metadata||{}})});
-        restored.push(Object.assign({},payload.object,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url}));
+        return Object.assign({},payload.object,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url});
       }
-    }
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({id:object.id,asset_id:object.asset_id||null,layer_id:object.layer_id,x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,metadata:object.metadata||{}})});
+      return Object.assign({},payload.object,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url});
+    }));
     state.map.objects=restored;state.selectedObject=null;state.selectedObjectIds.clear();renderInspector();draw();
   }
   async function undoEdit() {
     if(state.readOnly||!state.map||!state.undoStack.length)return;
     const snapshot=state.undoStack.pop();
-    try{await restoreObjects(snapshot);setStatus("Última alteração desfeita.");}
-    catch(error){toast("Não foi possível desfazer: "+error.message);}
+    updateControls();
+    try{
+      if(snapshot.kind==="delete"){
+        await api("/api/tabletop/maps/"+encodeURIComponent(snapshot.mapId)+"/objects/batch",{method:"DELETE",body:JSON.stringify({object_ids:snapshot.objectIds})});
+        const ids=new Set(snapshot.objectIds);
+        state.map.objects=(state.map.objects||[]).filter(object=>!ids.has(object.id));
+        state.selectedObject=null;state.selectedObjectIds.clear();renderInspector();draw();
+      }else await restoreObjects(snapshot);
+      setStatus("Última alteração desfeita.");
+    }catch(error){state.undoStack.push(snapshot);updateControls();toast("Não foi possível desfazer: "+error.message);}
   }
   function selectedObjects() {
     const ids=state.selectedObjectIds.size?state.selectedObjectIds:new Set(state.selectedObject?[state.selectedObject.id]:[]);
@@ -804,20 +871,22 @@
     if(state.map?.id!==drag.mapId)return;
     if(!drag.layerId)return toast("Este mapa não possui uma camada disponível.");
     try {
-      rememberObjects();
+      state.previewPlacements={asset:drag.asset,placements:drag.placements};draw();
       const result=await api("/api/tabletop/maps/"+encodeURIComponent(drag.mapId)+"/objects/batch",{
         method:"POST",
         body:JSON.stringify({asset_id:drag.asset.id,layer_id:drag.layerId,placements:drag.placements})
       });
+      state.previewPlacements=null;
       if(state.map?.id===drag.mapId){
+        state.undoStack.push({kind:"delete",mapId:drag.mapId,objectIds:(result.objects||[]).map(row=>row.id)});if(state.undoStack.length>40)state.undoStack.shift();
         for(const row of result.objects||[]){
           const object=Object.assign({},row,{asset_name:drag.asset.name,asset_category:drag.asset.category,asset_shape:drag.asset.shape});
           if(!state.map.objects.some(item=>item.id===object.id))state.map.objects.push(object);
         }
-        draw();
+        state.previewPlacements=null;draw();updateControls();
       }
       setStatus("Pincel aplicado: "+(result.objects||[]).length+" peças.");
-    }catch(error){toast(error.message);setStatus("Não foi possível aplicar o pincel.");}
+    }catch(error){state.previewPlacements=null;draw();toast(error.message);setStatus("Não foi possível aplicar o pincel.");}
   }
   function pointerDown(event) {
     if(!state.map)return;
@@ -873,6 +942,7 @@
       const brush=beginBrush(point);
       if(brush)brush.id=event.pointerId;
       state.pointer=brush;
+      if(brush)draw();
       return;
     }
     const hit=hitTest(point);
@@ -881,7 +951,7 @@
         if(state.selectedObjectIds.has(hit.id))state.selectedObjectIds.delete(hit.id);else state.selectedObjectIds.add(hit.id);
         state.selectedObject=state.selectedObjectIds.has(hit.id)?hit:(state.map.objects.find(object=>state.selectedObjectIds.has(object.id))||null);
       }else{state.selectedObject=hit;state.selectedObjectIds=new Set([hit.id]);}
-      state.selectedAsset=null;state.pointer={id:event.pointerId,mode:state.readOnly?"select":"move",startX:point.x,startY:point.y,originX:Number(hit.x),originY:Number(hit.y),moved:false,beforeObjects:JSON.parse(JSON.stringify(state.map.objects||[]))};
+      state.selectedAsset=null;state.pointer={id:event.pointerId,mode:state.activeTool==="move"&&!state.readOnly?"move":"select",startX:point.x,startY:point.y,originX:Number(hit.x),originY:Number(hit.y),moved:false,beforeObjects:state.activeTool==="move"&&!state.readOnly?JSON.parse(JSON.stringify(state.map.objects||[])):null};
       renderLibrary();renderInspector();draw();return;
     }
     if(state.selectedAsset&&!state.readOnly&&event.button===0) {
@@ -899,17 +969,17 @@
     }
     const drag=state.pointer;if(!drag||drag.id!==event.pointerId)return;
     if(drag.mode==="paint"){
-      if(state.map?.id===drag.mapId)enqueueBrushSegment(drag,point);
+      if(state.map?.id===drag.mapId){enqueueBrushSegment(drag,point);scheduleDraw();}
       return;
     }
     if(drag.mode==="erase"){eraseObjectAt(point);return;}
     if(drag.mode==="place"&&Math.hypot(event.clientX-drag.startClientX,event.clientY-drag.startClientY)>8){drag.mode="pan";drag.startClientX=drag.startClientX;drag.startClientY=drag.startClientY;drag.originPanX=state.panX;drag.originPanY=state.panY;}
-    if(drag.mode==="pan"&&(state.cameraMode!=="fixed"||state.canEdit)) {state.panX=drag.originPanX+(event.clientX-drag.startClientX);state.panY=drag.originPanY+(event.clientY-drag.startClientY);draw();}
+    if(drag.mode==="pan"&&(state.cameraMode!=="fixed"||state.canEdit)) {state.panX=drag.originPanX+(event.clientX-drag.startClientX);state.panY=drag.originPanY+(event.clientY-drag.startClientY);scheduleDraw();}
     if(drag.mode==="move"&&state.selectedObject) {
-      state.selectedObject.x=drag.originX+(point.x-drag.startX);state.selectedObject.y=drag.originY+(point.y-drag.startY);drag.moved=true;draw();
+      state.selectedObject.x=drag.originX+(point.x-drag.startX);state.selectedObject.y=drag.originY+(point.y-drag.startY);drag.moved=true;scheduleDraw();
     }
     if(drag.mode==="moveToken"&&state.selectedToken) {
-      state.selectedToken.x=drag.originX+(point.x-drag.startX);state.selectedToken.y=drag.originY+(point.y-drag.startY);drag.moved=true;draw();
+      state.selectedToken.x=drag.originX+(point.x-drag.startX);state.selectedToken.y=drag.originY+(point.y-drag.startY);drag.moved=true;scheduleDraw();
     }
   }
   async function pointerUp(event) {
@@ -1140,6 +1210,9 @@
   $("brushHeight").addEventListener("change",event=>updateBrushDimension("height",Number(event.target.value)));
   $("brushSpacing").addEventListener("change",event=>{state.brushSpacing=Number(event.target.value);});
   $("brushSnapToGrid").addEventListener("change",event=>{state.brushSnapToGrid=event.target.checked;});
+  $("selectToolButton").addEventListener("click",()=>{state.activeTool="select";updateControls();setStatus("Ferramenta Selecionar: clique em um tile para selecioná-lo.");});
+  $("moveToolButton").addEventListener("click",()=>{if(state.readOnly||!state.map)return;state.activeTool="move";updateControls();setStatus("Ferramenta Mover: arraste um tile selecionado para reposicioná-lo.");});
+  $("undoButton").addEventListener("click",undoEdit);
   $("deleteObject").addEventListener("click",deleteSelectedObject);
   $("editTextObject").addEventListener("click",editSelectedText);
   document.addEventListener("keydown",event=>{
