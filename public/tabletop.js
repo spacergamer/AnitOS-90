@@ -3,7 +3,7 @@
   const params = new URLSearchParams(location.search);
   const campaignId = params.get("campaign") || "";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,brushEnabled:false,brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,brushEnabled:false,brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null};
   const canvas = $("mapCanvas"), ctx = canvas.getContext("2d");
   const viewport = $("canvasViewport");
   const socket = typeof window.io === "function" ? window.io() : null;
@@ -559,6 +559,11 @@
     if(!state.map)return;
     if(state.cameraMode==="fixed"&&!state.canEdit&& !hitTestToken(screenToWorld(event.clientX,event.clientY)))return;
     const point=screenToWorld(event.clientX,event.clientY),tokenHit=hitTestToken(point);
+    if(state.mapPointPicker&&event.button===0){
+      const picker=state.mapPointPicker;state.mapPointPicker=null;
+      picker({x:Math.max(0,Math.min(Number(state.map.width),Math.round(point.x))),y:Math.max(0,Math.min(Number(state.map.height),Math.round(point.y))),mapId:state.map.id});
+      return;
+    }
     viewport.setPointerCapture(event.pointerId);
     if(tokenHit) {
       state.selectedToken=tokenHit;state.selectedObject=null;state.selectedAsset=null;
@@ -778,6 +783,9 @@
     api,
     toast,
     currentMapUrl,
+    selectMap,
+    selectObject: id => {const object=state.map?.objects?.find(item=>item.id===id)||null;state.selectedObject=object;state.selectedAsset=null;renderLibrary();renderInspector();draw();},
+    startMapPointPicker: callback => {if(typeof callback!=="function"||!state.map)return false;state.mapPointPicker=callback;setStatus("SELECIONE O PONTO DE DESTINO NO MAPA.");return true;},
     refreshCharacters: () => state.map ? loadMapCharacters(state.map.id) : Promise.resolve(),
     redraw: () => { renderInspector(); renderCharacterTools(); draw(); },
     socket
