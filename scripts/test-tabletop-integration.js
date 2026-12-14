@@ -1,0 +1,28 @@
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const board=fs.readFileSync("public/board.html","utf8");
+const boardApp=fs.readFileSync("public/board-app.js","utf8");
+const room=fs.readFileSync("public/room.html","utf8");
+const tabletop=fs.readFileSync("public/tabletop.html","utf8");
+const tabletopCss=fs.readFileSync("public/tabletop.css","utf8");
+const server=fs.readFileSync("server.js","utf8");
+const tabletopRoutes=fs.readFileSync("tabletop-routes.js","utf8");
+const auth=fs.readFileSync("auth.js","utf8");
+
+assert.match(board,/id="boardMesaTab"[^>]*>MESA/);
+assert.match(boardApp,/boardMesaTab\.href\s*=\s*'\/tabletop\.html\?campaign='/);
+assert.match(room,/data-room-tab="tabletop"[^>]*>MESA/);
+assert.match(room,/id="roomPaneTabletop"/);
+assert.match(room,/tabletopFrame/);
+assert.match(room,/new Set\(\["data","sheet","chat","tabletop"\]\)/);
+assert.match(room,/\.filter\(button=>!button\.hidden\)/);
+assert.match(room,/encodeURIComponent\(campaignId\).*embed=1/);
+assert.match(tabletop,/tabletop-embedded/);
+assert.match(tabletopCss,/\.tabletop-embedded \.app-titlebar/);
+assert.match(server,/app\.get\("\/tabletop\.html",async\(q,r\)=>/);
+assert.match(server,/anitos_campaign_members m ON m\.campaign_id=c\.id AND m\.user_id=\$1/);
+assert.match(tabletopRoutes,/function campaignAccess\(campaignId, userId\)/);
+assert.match(tabletopRoutes,/access\.owner_id === req\.user\.id/);
+assert.match(tabletopRoutes,/token\.assigned_player_id===req\.user\.id/);
+assert.match(auth,/ON CONFLICT \(campaign_id,source_chapter_id,source_key\)/);
+console.log("Tabletop integration wiring tests passed.");
