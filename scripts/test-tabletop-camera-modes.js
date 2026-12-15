@@ -32,6 +32,12 @@ assert.match(routes,/tokenVisibleToUser\(token,targetUserId/,"follow targets mus
 assert.match(routes,/camera_mode=EXCLUDED\.camera_mode/,"camera mode persists per player");
 assert.match(html,/id="deleteSpriteButton"[^>]*>EXCLUIR SPRITE DA BIBLIOTECA/,"the sprite library exposes an explicit delete action");
 assert.match(js,/async function deleteSelectedSprite\(\)/,"the selected sprite can be deleted from the library");
+assert.match(js,/body:JSON\.stringify\(\{asset_id:payload\.asset\.id,name:payload\.asset\.name,width,height\}\)/,"character imports preserve the original image dimensions");
+assert.match(js,/body:JSON\.stringify\(\{asset_id:asset\.id,name:asset\.name,width:asset\.width,height:asset\.height\}\)/,"registering an imported image preserves its original dimensions");
+assert.match(js,/width:pickedAsset\.width,height:pickedAsset\.height/,"tokens created from imported images retain native dimensions");
+assert.match(routes,/boundedNumber\(req\.body\?\.width,16,4096,64\),height=boundedNumber\(req\.body\?\.height,16,4096,64\)/,"sprite dimensions accept the full supported image range");
+assert.match(schema,/default_width integer NOT NULL DEFAULT 64 CHECK \(default_width BETWEEN 16 AND 4096\)/,"the schema permits native sprite widths");
+assert.match(schema,/default_height integer NOT NULL DEFAULT 64 CHECK \(default_height BETWEEN 16 AND 4096\)/,"the schema permits native sprite heights");
 assert.match(js,/method:"DELETE"/,"sprite deletion uses the DELETE API method");
 assert.match(routes,/Somente o Mestre pode excluir sprites/,"only the Master can delete campaign sprites");
 assert.match(routes,/Este sprite está sendo utilizado por personagens/,"sprites used by map characters are protected from deletion");
