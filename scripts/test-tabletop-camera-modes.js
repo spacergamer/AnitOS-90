@@ -32,7 +32,9 @@ assert.match(routes,/tokenVisibleToUser\(token,targetUserId/,"follow targets mus
 assert.match(routes,/camera_mode=EXCLUDED\.camera_mode/,"camera mode persists per player");
 assert.match(html,/id="deleteSpriteButton"[^>]*>EXCLUIR SPRITE DA BIBLIOTECA/,"the sprite library exposes an explicit delete action");
 assert.match(js,/async function deleteSelectedSprite\(\)/,"the selected sprite can be deleted from the library");
-assert.match(js,/if\(state\.addingToken\|\|window\.__anitosTabletopAddTokenInFlight\)return/,"repeated clicks and duplicate script instances cannot start overlapping character additions");
+assert.match(js,/if\(state\.addingToken\|\|window\.__anitosTabletopAddTokenInFlight\|\|addStartedAt-\(Number\(window\.__anitosTabletopLastAddTokenAt\)\|\|0\)<900\)return/,"overlapping and rapid repeated clicks cannot start duplicate character additions");
+assert.match(js,/addStartedAt-\(Number\(window\.__anitosTabletopLastAddTokenAt\)\|\|0\)<900/,"rapid repeated clicks cannot create a second character immediately after the first request completes");
+assert.match(js,/window\.__anitosTabletopLastAddTokenAt=addStartedAt/,"the add cooldown is shared across duplicate script instances");
 assert.match(js,/window\.__anitosTabletopAddTokenInFlight=true;\s*state\.addingToken=true;\s*\$\("addTokenButton"\)\.disabled=true/,"the global operation lock and add button activate immediately");
 assert.match(js,/finally\{\s*state\.addingToken=false;\s*window\.__anitosTabletopAddTokenInFlight=false;\s*renderCharacterTools\(\);\s*\}/,"the operation locks are restored after character creation completes");
 assert.match(js,/disabled=state\.addingToken\|\|!owner/,"rendering character tools preserves the in-progress lock");

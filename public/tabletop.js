@@ -498,7 +498,9 @@
     return {x:Math.max(tokenWidth/2,Math.min(mapWidth-tokenWidth/2,Math.round(centerX))),y:Math.max(tokenHeight/2,Math.min(mapHeight-tokenHeight/2,Math.round(centerY)))};
   }
   async function addToken() {
-    if(state.addingToken||window.__anitosTabletopAddTokenInFlight)return;
+    const addStartedAt=Date.now();
+    if(state.addingToken||window.__anitosTabletopAddTokenInFlight||addStartedAt-(Number(window.__anitosTabletopLastAddTokenAt)||0)<900)return;
+    window.__anitosTabletopLastAddTokenAt=addStartedAt;
     window.__anitosTabletopAddTokenInFlight=true;
     state.addingToken=true;
     $("addTokenButton").disabled=true;
