@@ -38,6 +38,10 @@ assert.match(js,/width:pickedAsset\.width,height:pickedAsset\.height/,"tokens cr
 assert.match(routes,/boundedNumber\(req\.body\?\.width,16,4096,64\),height=boundedNumber\(req\.body\?\.height,16,4096,64\)/,"sprite dimensions accept the full supported image range");
 assert.match(schema,/default_width integer NOT NULL DEFAULT 64 CHECK \(default_width BETWEEN 16 AND 4096\)/,"the schema permits native sprite widths");
 assert.match(schema,/default_height integer NOT NULL DEFAULT 64 CHECK \(default_height BETWEEN 16 AND 4096\)/,"the schema permits native sprite heights");
+assert.match(routes,/boundedNumber\(req\.body\?\.width,16,4096,Number\(sprite\.default_width\)\|\|64\)/,"tokens retain native image widths");
+assert.match(routes,/boundedNumber\(req\.body\?\.height,16,4096,Number\(sprite\.default_height\)\|\|64\)/,"tokens retain native image heights");
+assert.match(schema,/width integer NOT NULL DEFAULT 64 CHECK \(width BETWEEN 16 AND 4096\)/,"the schema permits native token widths");
+assert.match(schema,/height integer NOT NULL DEFAULT 64 CHECK \(height BETWEEN 16 AND 4096\)/,"the schema permits native token heights");
 assert.match(js,/method:"DELETE"/,"sprite deletion uses the DELETE API method");
 assert.match(routes,/Somente o Mestre pode excluir sprites/,"only the Master can delete campaign sprites");
 assert.match(routes,/Este sprite está sendo utilizado por personagens/,"sprites used by map characters are protected from deletion");
