@@ -28,7 +28,9 @@ assert.match(roomAudio,/Pasta: /,"Folder cards display their folder name as a ti
 assert.match(roomAudio,/activeFolder\.id/,"Clicking a folder filters the list to every track in that folder");
 assert.match(roomAudio,/draggable=true|row\.draggable=true/,"Tracks can be dragged");
 assert.match(roomAudio,/text\/anitope-track/,"Track drag-and-drop uses a dedicated transfer type");
-assert.match(roomAudio,/makeDropTarget\(card,entry\.id\)/,"Folder cards accept dragged tracks");
+assert.match(roomAudio,/makeDropTarget\(card,targetFolderId\)/,"Folder cards accept dragged tracks");
+assert.match(roomAudio,/room-audio-folder-drop-targets/,"Opened folders expose drag-and-drop destinations for other folders");
+assert.match(roomAudio,/__unfiled__/,"Unfiled tracks have their own folder view");
 assert.match(roomHtml,/id="roomAudioFolderNav"/,"Room shows folder navigation and a back-to-folders control");
 assert.match(roomAudio,/duration_seconds/,"Room audio list displays track durations");
 assert.match(roomAudio,/room:audio:folder:create/,"Mestre can create folders");
