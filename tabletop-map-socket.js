@@ -57,12 +57,13 @@ function attachTabletopMapHandlers(socket,{
         return;
       }
       const map=result.rows[0];
-      if(!map||!await canAccessCampaign(socket.data.userId,map.campaign_id)) {
-        if(isCurrent())respond(ack,{success:false,error:"Mapa não encontrado ou sem permissão."});
-        return;
-      }
+      const allowed=map?await canAccessCampaign(socket.data.userId,map.campaign_id):false;
       if(!isCurrent()) {
         respond(ack,stale(mapId));
+        return;
+      }
+      if(!map||!allowed) {
+        respond(ack,{success:false,error:"Mapa não encontrado ou sem permissão."});
         return;
       }
 
