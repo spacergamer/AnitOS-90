@@ -728,6 +728,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const width=boundedNumber(req.body?.width,16,4096,64),height=boundedNumber(req.body?.height,16,4096,64);
       const created=await db.query("INSERT INTO anitos_tabletop_sprites(id,campaign_id,asset_id,name,default_width,default_height,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *",
         [crypto.randomUUID(),campaignId,assetId,name,width,height,req.user.id]);
+      emitCampaignChange(campaignId,"sprite-created");
       return res.status(201).json({sprite:created.rows[0]});
     } catch(error) {
       if (error.code==="23505") return sendError(res,409,"Esta imagem já está cadastrada como sprite.");
@@ -751,8 +752,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         if(!character.rows[0])return sendError(res,400,"A ficha selecionada não pertence a esta campanha.");
       }
       const saved=await db.query("UPDATE anitos_tabletop_sprites SET name=$1,character_id=$2,is_character=true WHERE id=$3 RETURNING *",[name,characterId,sprite.id]);
-      const io=app.get("io");
-      if(io)io.to("tabletop:campaign:"+sprite.campaign_id).emit("tabletop:campaign:changed",{campaign_id:sprite.campaign_id,action:"character-library-updated"});
+      emitCampaignChange(sprite.campaign_id,"sprite-updated");
       return res.json({sprite:saved.rows[0]});
     }catch(error){
       console.error("[tabletop] Falha ao atualizar biblioteca de personagens:",error.message);
@@ -771,6 +771,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const used=await db.query("SELECT 1 FROM anitos_tabletop_tokens WHERE sprite_id=$1 LIMIT 1",[sprite.id]);
       if(used.rows.length)return sendError(res,409,"Este sprite está sendo utilizado por personagens.");
       await db.query("DELETE FROM anitos_tabletop_sprites WHERE id=$1",[sprite.id]);
+      emitCampaignChange(sprite.campaign_id,"sprite-deleted");
       return res.json({success:true});
     } catch(error) {
       console.error("[tabletop] Falha ao excluir sprite:",error.message);

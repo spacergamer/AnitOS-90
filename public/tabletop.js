@@ -249,6 +249,7 @@
       const payload=await api(campaignUrl());
       state.maps=payload.maps||[];
       state.assets=payload.assets||[];
+      state.sprites=payload.sprites||[];
       state.canEdit=Boolean(payload.canEdit);
       state.campaignTitle=payload.campaignTitle||"";
       $("campaignTitle").textContent=state.campaignTitle||("CAMPANHA "+campaignId);
@@ -258,13 +259,13 @@
         if(state.maps.length){selectMap(state.maps[0].id);return;}
         if(state.map){selectMap("");return;}
         state.selectedAsset=null;
-        renderMapSelect();renderLibrary();renderInspector();updateControls();draw();
+        renderMapSelect();renderLibrary();renderInspector();renderCharacterTools();updateControls();draw();
         return;
       }
       state.map=nextMap;
       state.selectedObject=(nextMap.objects||[]).find(object=>object.id===selectedObjectId)||null;
       state.selectedAsset=state.assets.find(asset=>asset.id===selectedAssetId)||null;
-      renderMapSelect();renderLibrary();renderInspector();updateControls();draw();
+      renderMapSelect();renderLibrary();renderInspector();renderCharacterTools();updateControls();draw();
       if(refreshCharacters)await loadMapCharacters(nextMap.id);
     })();
     try{return await campaignRefreshPromise;}
