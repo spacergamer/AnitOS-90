@@ -183,8 +183,8 @@ CREATE TABLE IF NOT EXISTS anitos_tabletop_sprites (
   campaign_id text NOT NULL REFERENCES anitos_campaigns(id) ON DELETE CASCADE,
   asset_id text NOT NULL UNIQUE REFERENCES anitos_tabletop_assets(id) ON DELETE RESTRICT,
   name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 80),
-  default_width integer NOT NULL DEFAULT 64 CHECK (default_width BETWEEN 16 AND 1024),
-  default_height integer NOT NULL DEFAULT 64 CHECK (default_height BETWEEN 16 AND 1024),
+  default_width integer NOT NULL DEFAULT 64 CHECK (default_width BETWEEN 16 AND 4096),
+  default_height integer NOT NULL DEFAULT 64 CHECK (default_height BETWEEN 16 AND 4096),
   collision_enabled boolean NOT NULL DEFAULT true,
   created_by text REFERENCES anitos_users(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now()
