@@ -136,8 +136,7 @@ function createTabletopPresenceRegistry({
             const latest = campaigns.get(campaignId);
             if (latest?.get(userId) !== current || current.sessions.size) return;
             latest.delete(userId);
-            if (!latest.size) campaigns.delete(campaignId);
-            else broadcast(campaignId);
+            broadcast(campaignId);
           }, DISCONNECTED_RETENTION_MS);
           current.cleanupTimer?.unref?.();
         }, RECONNECT_WINDOW_MS);
