@@ -27,7 +27,11 @@ assert.match(tabletop,/state\.activeTool==="move"/,"the explicit Move tool is av
 assert.match(tabletop,/function activateInspectorTab\(key\)/,"selecting an object opens the matching inspector tab");
 assert.match(tabletop,/renderLibrary\(\);renderInspector\(\);activateInspectorTab\("tiles"\);draw\(\)/,"tile selection immediately reveals its properties");
 assert.match(tabletop,/function hitTest\(point\)[\s\S]*?const localX=/,"hit testing accounts for rotated objects and visible layers");
-assert.match(tabletop,/event\.button!==0\|\|state\.activeTool==="move"\)\{\s*state\.pointer=\{id:event\.pointerId,mode:"pan"/,"Move tool pans the camera instead of dragging objects");
+assert.match(tabletop,/if\(state\.activeTool==="move"\)[\s\S]*?event\.button===0[\s\S]*?mode:"pan"[\s\S]*?event\.button===2[\s\S]*?mode:"moveToken"/,"Move tool uses left drag for camera and right drag for characters");
+assert.match(tabletop,/if\(map\.grid_enabled&&!gameMode\)/,"game mode hides the map grid");
+assert.match(tabletop,/mode:"game-token-drag"[\s\S]*?token\.x=point\.x\+drag\.offsetX/,"game mode allows direct right-button character dragging");
+assert.match(tabletop,/mode:"game-object-drag"/,"game mode allows the owner to drag map objects with the right button");
+assert.match(tabletop,/if\(!\(state\.canEdit\|\|token\?\.can_control\)\|\|!token\)return/,"assigned players may move characters they control");
 assert.match(tabletop,/\["arrowleft","arrowright","arrowup","arrowdown"\][\s\S]*?nudgeSelection/,"arrow keys move the camera or selected objects");
 assert.match(tabletop,/async function nudgeSelection\(screenDx,screenDy\)/,"keyboard nudging supports multi-selection");
 assert.match(tabletop,/async function createLightAt\(point\)/,"the editor can place a light source");
