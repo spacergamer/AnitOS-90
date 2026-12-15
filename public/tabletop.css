@@ -300,3 +300,32 @@ html.tabletop-embedded.tabletop-game-mode .workspace{height:calc(100% - 42px)}
  #inspectorPanelCharacters>#spriteLibrary{grid-template-columns:repeat(2,minmax(0,1fr));min-height:88px;max-height:220px}
  #inspectorPanelCharacters>.sprite-card{padding:7px}
 }
+
+/* Character library and game-mode theater shelf. */
+.tile-subtabs{display:flex;flex-wrap:wrap;gap:4px;padding:5px;background:#b8b8b8;border-bottom:1px solid #777}
+.tile-subtabs button{flex:1 1 120px;min-width:0;font-size:16px}
+.tile-subtabs button[aria-selected="true"]{background:#dcecff;color:#000080}
+.tile-subpanel[hidden]{display:none!important}
+#tileSubpanelCharacters{min-height:180px}
+.tile-character-library{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:360px;overflow:auto;padding:6px;background:#e5e5e5;border:1px inset #888}
+.theater-character-card{display:flex;align-items:center;gap:7px;min-width:0;padding:6px;text-align:left;background:#eee;border:2px solid;border-color:#fff #888 #888 #fff;cursor:grab}
+.theater-character-card:active{cursor:grabbing}
+.theater-character-card img{width:48px;height:48px;flex:0 0 48px;object-fit:contain;background:#fff}
+.theater-character-details{display:grid;gap:2px;min-width:0}
+.theater-character-details strong,.theater-character-details small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.theater-character-details small{font-size:14px;color:#555}
+.character-theater-panel{position:fixed;z-index:10005;left:0;right:0;bottom:0;max-height:34vh;min-height:130px;padding:7px;background:#c0c0c0;border:3px solid;border-color:#fff #333 #333 #fff;box-shadow:0 -5px 18px #0008;display:flex;flex-direction:column;gap:5px}
+.character-theater-panel[hidden]{display:none!important}
+.character-theater-heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.character-theater-heading strong{color:#000080}
+.character-theater-heading span{font-size:15px;color:#444;margin-right:auto}
+.character-theater-list{display:flex;gap:7px;overflow-x:auto;overflow-y:hidden;min-height:82px;padding:4px;background:#dedede;border:1px inset #888}
+.character-theater-list .theater-character-card{flex:0 0 190px;max-width:220px}
+html.tabletop-game-mode .canvas-viewport{height:100%;min-height:0}
+html.tabletop-game-mode #mapCanvas{height:100%;min-height:0}
+@media(max-width:700px){
+ .tile-character-library{grid-template-columns:1fr;max-height:280px}
+ .character-theater-panel{max-height:42vh;min-height:118px}
+ .character-theater-heading span{display:none}
+ .character-theater-list .theater-character-card{flex-basis:160px}
+}
