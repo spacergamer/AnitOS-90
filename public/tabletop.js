@@ -1211,8 +1211,8 @@
     }
     if(token&&token.can_control){
       const theta=(Number(state.map.rotation)||0)*Math.PI/180,step=eventStep(),dx=(Math.cos(theta)*screenDx+Math.sin(theta)*screenDy)*step,dy=(-Math.sin(theta)*screenDx+Math.cos(theta)*screenDy)*step;
-      const x=Number(token.x)+dx,y=Number(token.y)+dy;token.x=x;token.y=y;draw();
-      try{const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({x:Math.round(x),y:Math.round(y)})});Object.assign(token,saved.token);}
+      const original={x:Number(token.x),y:Number(token.y)},x=original.x+dx,y=original.y+dy;token.x=x;token.y=y;draw();
+      try{const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({x:Math.round(x),y:Math.round(y),expected_x:original.x,expected_y:original.y})});Object.assign(token,saved.token);}
       catch(error){toast(error.message);await loadMapCharacters(state.map.id);}
       return;
     }
@@ -1565,11 +1565,13 @@
         return;
       }
       try{
-        const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({x:Math.round(token.x),y:Math.round(token.y)})});
+        const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({x:Math.round(token.x),y:Math.round(token.y),expected_x:drag.originX,expected_y:drag.originY})});
         Object.assign(token,saved.token);state.selectedToken=token;state.gameSelectedTokenId=token.id;
         setStatus("PERSONAGEM MOVIMENTADO.");
       }catch(error){
-        token.x=drag.originX;token.y=drag.originY;toast(error.message);setStatus("MOVIMENTO BLOQUEADO.");
+        if(error.status===409)await loadMapCharacters(state.map.id);
+        else{token.x=drag.originX;token.y=drag.originY;draw();}
+        toast(error.message);setStatus("MOVIMENTO BLOQUEADO.");
       }
       draw();return;
     }
@@ -1624,7 +1626,7 @@
     }
     if(drag.mode==="moveToken"&&drag.moved&&state.selectedToken) {
       try {
-        const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(state.selectedToken.id),{method:"PATCH",body:JSON.stringify({x:Math.round(state.selectedToken.x),y:Math.round(state.selectedToken.y),editor_mode:true})});
+        const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(state.selectedToken.id),{method:"PATCH",body:JSON.stringify({x:Math.round(state.selectedToken.x),y:Math.round(state.selectedToken.y),expected_x:drag.originX,expected_y:drag.originY,editor_mode:true})});
         Object.assign(state.selectedToken,saved.token);setStatus("Personagem movimentado.");
       } catch(error) {toast(error.message);await loadMapCharacters(state.map.id);}
     }
