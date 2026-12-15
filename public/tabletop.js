@@ -267,9 +267,9 @@
     finally{campaignRefreshPromise=null;}
   }
   function renderCharacterTheater() {
-    for(const list of [$("tileCharacterLibrary"),$("characterTheaterList")].filter(Boolean)){
+    const librarySprites=state.sprites.filter(sprite=>sprite.is_character);\n    for(const list of [$("tileCharacterLibrary"),$("characterTheaterList")].filter(Boolean)){
       list.replaceChildren();
-      if(!state.sprites.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Nenhum personagem cadastrado na biblioteca.";list.append(empty);continue;}
+      if(!librarySprites.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Nenhum personagem cadastrado na biblioteca.";list.append(empty);continue;}
       for(const sprite of state.sprites){
         const card=document.createElement("button");card.type="button";card.className="theater-character-card";card.draggable=Boolean(state.canEdit);
         const img=document.createElement("img");img.src=sprite.file_url;img.alt="";img.loading="lazy";
@@ -420,7 +420,7 @@
   async function saveCharacterToLibrary() {
     if(!state.canEdit||state.readOnly)return;
     const pickedAsset=state.assets.find(item=>item.id===$("spriteAssetSelect").value);
-    let sprite=state.sprites.find(item=>item.id===state.selectedSprite?.id)||(pickedAsset?state.sprites.find(item=>item.asset_id===pickedAsset.id):null);
+    let sprite=(pickedAsset?state.sprites.find(item=>item.asset_id===pickedAsset.id):null)||state.sprites.find(item=>item.id===state.selectedSprite?.id);
     const name=($("characterName").value.trim()||sprite?.name||pickedAsset?.name||"Personagem").slice(0,80);
     const characterId=$("characterSheetSelect").value||null;
     try{
@@ -1595,7 +1595,7 @@
   $("saveCharacterLibraryButton").addEventListener("click",saveCharacterToLibrary);
   $("importCharacterButton").addEventListener("click",()=>$("characterFileInput").click());
   $("characterFileInput").addEventListener("change",event=>{const file=event.target.files?.[0];if(file)uploadCharacterFile(file);event.target.value="";});
-  $("spriteAssetSelect").addEventListener("change",()=>{$("registerSpriteButton").disabled=!state.canEdit||!$("spriteAssetSelect").value;$("addTokenButton").disabled=!state.canEdit||!state.map||!($("spriteAssetSelect").value||state.selectedSprite);});
+  $("spriteAssetSelect").addEventListener("change",()=>{$("registerSpriteButton").disabled=!state.canEdit||!$("spriteAssetSelect").value;$("saveCharacterLibraryButton").disabled=!state.canEdit||!($("spriteAssetSelect").value||state.selectedSprite);$("addTokenButton").disabled=!state.canEdit||!state.map||!($("spriteAssetSelect").value||state.selectedSprite);});
   $("addTokenButton").addEventListener("click",addToken);
   $("saveTokenButton").addEventListener("click",saveTokenSettings);
   $("removeTokenButton").addEventListener("click",removeToken);
