@@ -25,7 +25,7 @@
     if(tokenMutation)state.tokenMutationRevision++;
     const response=await fetch(url,Object.assign({credentials:"same-origin",headers:{"Content-Type":"application/json"}},options));
     const payload=await response.json().catch(()=>({}));
-    if(!response.ok) throw new Error(payload.error||"A operação não foi concluída.");
+    if(!response.ok){const error=new Error(payload.error||"A operação não foi concluída.");error.status=response.status;throw error;}
     if(tokenMutation){
       state.tokenMutationRevision++;
       if(state.map)void loadMapCharacters(state.map.id);
@@ -1676,13 +1676,16 @@
     try{
       await animateTokenPosition(token,destination.x,destination.y);
       if(!state.map||state.map.id!==movementMapId||!state.tokens.some(item=>item.id===token.id))return;
-      const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({x:Math.round(destination.x),y:Math.round(destination.y)})});
+      const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({x:Math.round(destination.x),y:Math.round(destination.y),expected_x:original.x,expected_y:original.y})});
       if(!state.map||state.map.id!==movementMapId||!state.tokens.some(item=>item.id===token.id))return;
       Object.assign(token,saved.token);
       state.selectedToken=token;state.gameSelectedTokenId=token.id;renderCharacterTools();draw();setStatus("MOVIMENTO CONCLUÍDO.");
     }catch(error){
-      if(state.map?.id===movementMapId&&state.tokens.some(item=>item.id===token.id))await animateTokenPosition(token,original.x,original.y);
-      toast(error.message);setStatus("MOVIMENTO NÃO REALIZADO.");
+      if(state.map?.id===movementMapId&&state.tokens.some(item=>item.id===token.id)){
+        if(error.status===409)await loadMapCharacters(movementMapId);
+        else await animateTokenPosition(token,original.x,original.y);
+      }
+      toast(error.message);setStatus(error.status===409?"MOVIMENTO ATUALIZADO PELO SERVIDOR.":"MOVIMENTO NÃO REALIZADO.");
     }
   }
   async function loadMapAgain() {
