@@ -9,7 +9,7 @@ function attachTabletopMapHandlers(socket,{
   logger=console
 }={}) {
   if(!socket||typeof socket.on!=="function")throw new TypeError("A Socket.IO socket is required.");
-  if(typeof allowEvent!=="function"||!db||typeof db.query!=="function"||typeof canAccessCampaign!=="function") {
+  if(typeof allowEvent!=="function"||(db&&typeof db.query!=="function")||typeof canAccessCampaign!=="function") {
     throw new TypeError("Map room handler dependencies are incomplete.");
   }
   if(!socket.data)socket.data={};
