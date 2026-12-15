@@ -237,8 +237,8 @@
       if(options.requireRoom&&!roomJoined)return false;
       if(!state.map||state.map.id!==mapId||loadRevision!==state.tokenLoadRevision)return false;
       const payload=await api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/characters");
-      if(!state.map||state.map.id!==mapId||loadRevision!==state.tokenLoadRevision)return;
-      if(state.tokenMutationRevision!==mutationRevision)return loadMapCharacters(mapId);
+      if(!state.map||state.map.id!==mapId||loadRevision!==state.tokenLoadRevision)return false;
+      if(state.tokenMutationRevision!==mutationRevision)return loadMapCharacters(mapId,options);
       state.sprites=payload.sprites||[];
       const previousTokenId=state.selectedToken?.id;
       state.tokens=payload.tokens||[];
