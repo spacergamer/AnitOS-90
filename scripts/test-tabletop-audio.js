@@ -85,7 +85,7 @@ async function main(){
       assert.equal(streamed.headers.get("content-range"),"bytes 0-9/100");
       assert.equal(forwardedRange,"bytes=0-9","client byte ranges reach private storage");
       assert.equal(Buffer.from(await streamed.arrayBuffer()).toString(),"0123456789");
-      const downloaded=await oldFetch(base+"/api/tabletop/audio/track-1/stream?download=1",{headers:{"x-user":"owner-1"}});
+      const downloaded=await oldFetch(base+"/api/tabletop/audio/track-1/stream?download=1",{headers:{"x-user":"player-1"}});
       assert.equal(downloaded.status,206);
       assert.match(downloaded.headers.get("content-disposition")||"",/^attachment;/,"Mestre can download a private campaign track");
     }finally{
