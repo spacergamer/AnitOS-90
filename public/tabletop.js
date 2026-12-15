@@ -57,6 +57,7 @@
       joinCampaignRoom();
       state.maps=payload.maps||[];
       state.assets=payload.assets||[];
+      state.sprites=payload.sprites||[];
       state.canEdit=Boolean(payload.canEdit);
       $("campaignTitle").textContent=payload.campaignTitle||("CAMPANHA "+campaignId);
       setEditingEnabled(state.canEdit);
@@ -268,23 +269,55 @@
     finally{campaignRefreshPromise=null;}
   }
   function renderCharacterTheater() {
-    const librarySprites=state.sprites.filter(sprite=>sprite.is_character);
-    for(const list of [$("tileCharacterLibrary"),$("characterTheaterList")].filter(Boolean)){
+    const linkedCharacterIds=new Set(state.sprites.map(sprite=>sprite.character_id).filter(Boolean));
+    const characterEntries=state.characters.map(character=>{
+      const sprite=state.sprites.find(item=>item.character_id===character.id||item.id===character.data?.tabletopSpriteId)||null;
+      const player=state.players.find(item=>item.id===character.assigned_player_id);
+      return {key:"character:"+character.id,character,sprite,name:character.name,assigned:player?.display_name||sprite?.assigned_player_name||"Não atribuído"};
+    });
+    const manualEntries=state.sprites.filter(sprite=>sprite.is_character&&!linkedCharacterIds.has(sprite.character_id)&&!state.characters.some(character=>character.id===sprite.character_id)).map(sprite=>({
+      key:"sprite:"+sprite.id,character:null,sprite,name:sprite.name,assigned:sprite.assigned_player_name||"Não atribuído"
+    }));
+    const libraryEntries=[...characterEntries,...manualEntries];
+    const theaterEntries=[
+      ...state.sprites.map(sprite=>{
+        const character=state.characters.find(item=>item.id===sprite.character_id)||null;
+        const player=character&&state.players.find(item=>item.id===character.assigned_player_id);
+        return {key:"sprite:"+sprite.id,character,sprite,name:character?.name||sprite.name,assigned:player?.display_name||sprite.assigned_player_name||"Não atribuído"};
+      }),
+      ...characterEntries.filter(entry=>!entry.sprite)
+    ];
+    const renderList=(list,entries,emptyText)=>{
+      if(!list)return;
       list.replaceChildren();
-      if(!librarySprites.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Nenhum personagem cadastrado na biblioteca.";list.append(empty);continue;}
-      for(const sprite of librarySprites){
-        const card=document.createElement("button");card.type="button";card.className="theater-character-card";card.draggable=Boolean(state.canEdit&&gameMode);
-        const img=document.createElement("img");img.src=sprite.file_url;img.alt="";img.loading="lazy";
+      if(!entries.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent=emptyText;list.append(empty);return;}
+      for(const entry of entries){
+        const card=document.createElement("button");card.type="button";card.className="theater-character-card";card.draggable=Boolean(state.canEdit&&gameMode&&entry.sprite);
+        const img=document.createElement("span");img.className="theater-character-image";
+        if(entry.sprite){const image=document.createElement("img");image.src=entry.sprite.file_url;image.alt="";image.loading="lazy";img.append(image);}
+        else {img.classList.add("theater-character-placeholder");img.textContent=String(entry.name||"?").trim().slice(0,2).toUpperCase();}
         const details=document.createElement("span");details.className="theater-character-details";
-        const name=document.createElement("strong");name.textContent=sprite.name;
-        const assigned=document.createElement("small");assigned.textContent="Atribuído: "+(sprite.assigned_player_name||"Não atribuído");
-        const status=document.createElement("small");status.textContent=state.tokens.some(token=>token.sprite_id===sprite.id)?"No mapa":"Guardado";
+        const name=document.createElement("strong");name.textContent=entry.name;
+        const assigned=document.createElement("small");assigned.textContent="Atribuído: "+entry.assigned;
+        const onMap=entry.sprite&&state.tokens.some(token=>token.sprite_id===entry.sprite.id);
+        const status=document.createElement("small");status.textContent=entry.sprite?(onMap?"No mapa":"Guardado"):"Sem sprite";
         details.append(name,assigned,status);card.append(img,details);
-        card.addEventListener("click",()=>{state.selectedSprite=sprite;renderCharacterTools();});
-        card.addEventListener("dragstart",event=>{if(!state.canEdit||!gameMode){event.preventDefault();return;}event.dataTransfer.setData("text/anitope-character",sprite.id);event.dataTransfer.effectAllowed="copy";});
+        card.addEventListener("click",()=>{
+          if(!entry.sprite){toast("Este empregado ainda não possui sprite. Escolha um no ANITOPEBOARD.");return;}
+          state.selectedSprite=entry.sprite;
+          if(entry.character)$("characterSheetSelect").value=entry.character.id;
+          $("characterName").value=entry.name;
+          renderCharacterTools();
+        });
+        card.addEventListener("dragstart",event=>{
+          if(!state.canEdit||!gameMode||!entry.sprite){event.preventDefault();return;}
+          event.dataTransfer.setData("text/anitope-character",entry.sprite.id);event.dataTransfer.effectAllowed="copy";
+        });
         list.append(card);
       }
-    }
+    };
+    renderList($("tileCharacterLibrary"),libraryEntries,"Nenhuma ficha de empregado sincronizada do ANITOPEBOARD.");
+    renderList($("characterTheaterList"),theaterEntries,"Nenhum personagem ou sprite cadastrado na campanha.");
   }
   function renderCharacterTools() {
     const spriteSelect=$("spriteAssetSelect"),oldAsset=spriteSelect.value;
@@ -1138,6 +1171,11 @@
     viewport.setPointerCapture(event.pointerId);
     if(gameMode){
       if(event.button===0){
+        if(tokenHit&&(state.canEdit||tokenHit.can_control)){
+          state.selectedToken=tokenHit;state.gameSelectedTokenId=tokenHit.id;
+          state.pointer={id:event.pointerId,mode:"game-token-drag",tokenId:tokenHit.id,originX:Number(tokenHit.x),originY:Number(tokenHit.y),offsetX:Number(tokenHit.x)-point.x,offsetY:Number(tokenHit.y)-point.y};
+          renderCharacterTools();draw();return;
+        }
         if(!tokenHit){
           const objectHit=hitTest(point);
           if(objectHit&&objectHit.asset_category==="door"){
