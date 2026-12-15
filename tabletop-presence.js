@@ -50,10 +50,7 @@ function createTabletopPresenceRegistry({
       });
     }
 
-    if (!members.size) {
-      campaigns.delete(campaignId);
-      return participants;
-    }
+    if (!members.size) campaigns.delete(campaignId);
 
     io.to(PRESENCE_ROOM_PREFIX + campaignId).emit("tabletop:presence:update", {
       campaign_id: campaignId,
