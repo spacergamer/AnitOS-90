@@ -38,6 +38,11 @@ async function main() {
           if (sql.includes("INSERT INTO anitos_characters")) {
             return {rows: [{id: params[0]}]};
           }
+          if (sql.includes("SELECT id FROM anitos_tabletop_sprites")) {
+            return {rows: params[0] === "sprite-1" ? [{id: "sprite-1"}] : []};
+          }
+          if (sql.includes("UPDATE anitos_tabletop_sprites SET character_id=NULL,is_character=false")) return {rows: []};
+          if (sql.includes("UPDATE anitos_tabletop_sprites SET character_id=$1,is_character=true")) return {rows: []};
           if (sql.includes("DELETE FROM anitos_characters")) return {rows: [], rowCount: campaign.data.snapshots.chapterA.length === 0 ? 2 : 0};
           throw new Error("Unexpected client query: " + sql);
         },
@@ -96,6 +101,21 @@ async function main() {
     const batchInserts = calls.filter(call => call.sql.startsWith("INSERT INTO anitos_characters"));
     assert.equal(batchInserts.length, 3);
     assert.deepEqual(batchInserts.map(call => call.params[6]), ["chapterA", "chapterA", "chapterB"]);
+
+    calls.length = 0;
+    campaign.data.snapshots.chapterA = [{id: "char-with-sprite", nome: "Empregado com Sprite", tabletopSpriteId: "sprite-1"}];
+    const spriteSync = await fetch(base + "/api/campaigns/campaign-1/sync-board-characters", {
+      method: "POST",
+      headers: {cookie: "anitos_session=" + token, "content-type": "application/json"},
+      body: JSON.stringify({chapterId: "chapterA"})
+    });
+    assert.equal(spriteSync.status, 200);
+    assert.ok(calls.some(call => call.sql.includes("SELECT id FROM anitos_tabletop_sprites") && call.params[0] === "sprite-1"),
+      "the selected Board sprite must belong to the same campaign");
+    assert.ok(calls.some(call => call.sql.includes("UPDATE anitos_tabletop_sprites SET character_id=$1,is_character=true")),
+      "Board sync links the selected sprite to the newly synchronized ficha");
+    assert.ok(calls.some(call => call.sql.includes("UPDATE anitos_tabletop_sprites SET character_id=NULL,is_character=false")),
+      "a sprite is detached from any previous ficha before reassignment");
 
     calls.length = 0;
     campaign.data.snapshots.chapterB = [{id: "duplicate", nome: "Um"}, {id: "duplicate", nome: "Dois"}];
