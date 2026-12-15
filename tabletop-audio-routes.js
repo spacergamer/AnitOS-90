@@ -78,7 +78,7 @@ async function emitLibraryChange(app,db,campaignId,trackId,action){
   try{
     const maps=await db.query("SELECT id FROM anitos_tabletop_maps WHERE campaign_id=$1",[campaignId]);
     const io=app.get("io");
-    if(io)for(const map of maps.rows)io.to("tabletop:map:"+map.id+":all").emit("tabletop:audio:library",{map_id:map.id,track_id:trackId,action});
+    if(io){io.to("tabletop:campaign:"+campaignId).emit("tabletop:audio:library",{campaign_id:campaignId,track_id:trackId,action});for(const map of maps.rows)io.to("tabletop:map:"+map.id+":all").emit("tabletop:audio:library",{map_id:map.id,campaign_id:campaignId,track_id:trackId,action});}
   }catch(error){console.error("[tabletop-audio] Falha ao notificar biblioteca:",error.message);}
 }
 
@@ -158,9 +158,11 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
       if(!access)return fail(res,404,"Trilha não encontrada ou sem permissão.");
       if(track.owner_id!==req.user.id)return fail(res,403,"Somente o proprietário da campanha pode excluir trilhas.");
       const active=await db.query("UPDATE anitos_tabletop_audio_playback SET track_id=NULL,is_playing=false,position_seconds=0,playback_started_at=NULL,updated_by=$2,updated_at=now() WHERE track_id=$1 RETURNING map_id,volume,repeat_enabled",[track.id,req.user.id]);
+      const roomActive=await db.query("UPDATE anitos_tabletop_room_audio_playback SET track_id=NULL,is_playing=false,position_seconds=0,playback_started_at=NULL,updated_by=$2,updated_at=now() WHERE track_id=$1 RETURNING room_code,volume,repeat_enabled",[track.id,req.user.id]);
       await deleteAudio(track.storage_path);
       await db.query("DELETE FROM anitos_tabletop_audio_tracks WHERE id=$1",[track.id]);
       for(const row of active.rows)emitPlayback(app,row.map_id,{map_id:row.map_id,track_id:null,is_playing:false,position_seconds:0,playback_started_at:null,volume:row.volume,repeat_enabled:row.repeat_enabled,server_now:new Date().toISOString()});
+      const io=app.get("io");for(const row of roomActive.rows)if(io)io.to(row.room_code).emit("room:audio:state",{room_code:row.room_code,track_id:null,track_title:null,is_playing:false,position_seconds:0,playback_started_at:null,volume:row.volume,repeat_enabled:row.repeat_enabled,server_now:new Date().toISOString()});
       await emitLibraryChange(app,db,track.campaign_id,track.id,"deleted");
       return res.json({deleted:true});
     }catch(error){
@@ -174,6 +176,7 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
       const found=await db.query("SELECT t.*,c.owner_id FROM anitos_tabletop_audio_tracks t JOIN anitos_campaigns c ON c.id=t.campaign_id WHERE t.id=$1 LIMIT 1",[String(req.params.trackId||"")]);
       const track=found.rows[0];
       if(!track||!await campaignAccess(track.campaign_id,req.user.id))return fail(res,404,"Trilha não encontrada ou sem permissão.");
+
       const config=storageConfig();
       if(!config)return fail(res,503,"O armazenamento de áudio não está configurado.");
       const headers={apikey:config.key,authorization:"Bearer "+config.key};
@@ -185,7 +188,8 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
       res.setHeader("Accept-Ranges","bytes");
       res.setHeader("Cache-Control","private, max-age=3600");
       res.setHeader("X-Content-Type-Options","nosniff");
-      res.setHeader("Content-Disposition","inline; filename=\""+track.id+"."+MIME_EXTENSIONS[track.mime_type]+"\"");
+      const safeName=(String(track.title||"trilha").normalize("NFKD").replace(/[^a-zA-Z0-9_-]+/g,"_").replace(/^_+|_+$/g,"").slice(0,80)||"trilha")+"."+MIME_EXTENSIONS[track.mime_type];
+      res.setHeader("Content-Disposition",(req.query.download==="1"?"attachment":"inline")+"; filename=\""+safeName+"\"");
       for(const name of ["content-length","content-range","etag","last-modified"])if(upstream.headers.get(name))res.setHeader(name,upstream.headers.get(name));
       if(!upstream.body)return res.end();
       Readable.fromWeb(upstream.body).on("error",error=>{console.error("[tabletop-audio] Falha no stream:",error.message);if(!res.headersSent)res.status(502);res.end();}).pipe(res);

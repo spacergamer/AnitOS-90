@@ -276,18 +276,19 @@ function promoteAdmin(r){
 function removePlayer(r,p){
  if(p.resumeTimer)clearTimeout(p.resumeTimer);
  r.players.delete(p.id);
- if(!r.players.size){rooms.delete(r.code);persistState();return}
+ if(!r.players.size){rooms.delete(r.code);if(db)void db.query("DELETE FROM anitos_tabletop_room_audio_playback WHERE room_code=$1",[r.code]).catch(()=>{});persistState();return}
  promoteAdmin(r);
  sync(r);
  persistState();
 }
 function leave(s){
- const c=s.data.roomCode,playerId=s.data.playerId;
+ const c=s.data.roomCode,playerId=s.data.playerId,r=rooms.get(c);
  if(c)s.leave(c);
+ if(r?.campaignId)s.leave("tabletop:campaign:"+r.campaignId);
  s.data.roomCode=null;
  s.data.playerId=null;
  if(!c||!playerId)return;
- const r=rooms.get(c),p=r?.players.get(playerId);
+ const p=r?.players.get(playerId);
  if(r&&p)removePlayer(r,p);
 }
 function findPlayerByToken(token){
@@ -477,6 +478,40 @@ io.on("connection",s=>{
   }
   connectPlayer(s,r,player);
  });
+ s.on("room:audio:join",async(_payload,ack)=>{
+  if(!allowEvent(s,"room:audio:join",12,60_000))return;
+  const r=rooms.get(s.data.roomCode),pl=r?.players.get(s.data.playerId);
+  if(!r||!pl||!pl.connected||pl.socketId!==s.id){if(typeof ack==="function")ack({success:false,error:"Entre em uma Room antes de carregar o áudio."});return;}
+  if(!r.campaignId||!s.data.userId||!await canAccessCampaign(s.data.userId,r.campaignId)){if(typeof ack==="function")ack({success:false,error:"Esta Room não está vinculada a uma campanha acessível."});return;}
+  try{
+   const [tracks,playback]=await Promise.all([
+    db.query("SELECT id,title,mime_type,file_size,duration_seconds FROM anitos_tabletop_audio_tracks WHERE campaign_id=$1 ORDER BY created_at DESC",[r.campaignId]),
+    db.query("SELECT p.*,t.title AS track_title,t.duration_seconds,now() AS server_now FROM anitos_tabletop_room_audio_playback p LEFT JOIN anitos_tabletop_audio_tracks t ON t.id=p.track_id WHERE p.room_code=$1 LIMIT 1",[r.code])
+   ]);
+   s.join("tabletop:campaign:"+r.campaignId);
+   const state=playback.rows[0]||{room_code:r.code,campaign_id:r.campaignId,track_id:null,track_title:null,is_playing:false,position_seconds:0,playback_started_at:null,volume:0.7,repeat_enabled:false,server_now:new Date().toISOString()};
+   if(typeof ack==="function")ack({success:true,tracks:tracks.rows,playback:state,isAdmin:Boolean(pl.admin)});
+  }catch(error){console.error("[room-audio] Falha ao carregar trilhas:",error.message);if(typeof ack==="function")ack({success:false,error:"Não foi possível carregar o áudio da Room."});}
+ });
+ s.on("room:audio:control",async(payload,ack)=>{
+  if(!allowEvent(s,"room:audio:control",20,10_000))return;
+  const r=rooms.get(s.data.roomCode),pl=r?.players.get(s.data.playerId);
+  if(!r||!pl||!pl.connected||pl.socketId!==s.id){if(typeof ack==="function")ack({success:false,error:"Entre em uma Room antes de controlar o áudio."});return;}
+  if(!pl.admin){if(typeof ack==="function")ack({success:false,error:"Somente o Mestre pode controlar a trilha."});return;}
+  if(!r.campaignId||!s.data.userId||!await canAccessCampaign(s.data.userId,r.campaignId)){if(typeof ack==="function")ack({success:false,error:"Campanha sem acesso."});return;}
+  const trackId=payload?.track_id===null||payload?.track_id===""?null:String(payload?.track_id||"");
+  const position=Number(payload?.position_seconds),volume=Number(payload?.volume);
+  if((trackId!==null&&!/^[a-zA-Z0-9_-]{1,100}$/.test(trackId))||!Number.isFinite(position)||position<0||position>86400||!Number.isFinite(volume)||volume<0||volume>1||typeof payload?.is_playing!=="boolean"||typeof payload?.repeat_enabled!=="boolean"||(payload.is_playing&&!trackId)){if(typeof ack==="function")ack({success:false,error:"Estado de reprodução inválido."});return;}
+  try{
+   let duration=0,trackTitle=null;
+   if(trackId){const found=await db.query("SELECT title,duration_seconds FROM anitos_tabletop_audio_tracks WHERE id=$1 AND campaign_id=$2 LIMIT 1",[trackId,r.campaignId]);if(!found.rows[0]){if(typeof ack==="function")ack({success:false,error:"Esta trilha não pertence à campanha."});return;}duration=Number(found.rows[0].duration_seconds)||0;trackTitle=found.rows[0].title;}
+   const boundedPosition=duration>0?(payload.repeat_enabled?position%duration:Math.min(position,duration)):position;
+   const saved=await db.query("INSERT INTO anitos_tabletop_room_audio_playback(room_code,campaign_id,track_id,is_playing,position_seconds,playback_started_at,volume,repeat_enabled,updated_by) VALUES($1,$2,$3,$4,$5,CASE WHEN $4 THEN now() ELSE NULL END,$6,$7,$8) ON CONFLICT(room_code) DO UPDATE SET campaign_id=EXCLUDED.campaign_id,track_id=EXCLUDED.track_id,is_playing=EXCLUDED.is_playing,position_seconds=EXCLUDED.position_seconds,playback_started_at=EXCLUDED.playback_started_at,volume=EXCLUDED.volume,repeat_enabled=EXCLUDED.repeat_enabled,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING *,now() AS server_now",[r.code,r.campaignId,trackId,payload.is_playing,boundedPosition,volume,payload.repeat_enabled,s.data.userId]);
+   const state=Object.assign({},saved.rows[0],{track_title:trackTitle,duration_seconds:duration});
+   io.to(r.code).emit("room:audio:state",state);
+   if(typeof ack==="function")ack({success:true,playback:state});
+  }catch(error){console.error("[room-audio] Falha ao sincronizar áudio:",error.message);if(typeof ack==="function")ack({success:false,error:"Não foi possível sincronizar o áudio."});}
+ });
  s.on("dice:roll",p=>{
   if(!allowEvent(s,"dice:roll",8,1_000))return;
   const r=rooms.get(s.data.roomCode),playerId=s.data.playerId,pl=r?.players.get(playerId);
@@ -545,7 +580,7 @@ io.on("connection",s=>{
   const member=target.socketId&&io.sockets.sockets.get(target.socketId);
   if(member){
    member.emit("room:banned","Você foi removido e banido desta sala pelo administrador.");
-   member.leave(r.code);member.data.roomCode=null;member.data.playerId=null;
+   member.leave(r.code);if(r.campaignId)member.leave("tabletop:campaign:"+r.campaignId);member.data.roomCode=null;member.data.playerId=null;
   }
   removePlayer(r,target);
   persistState();
@@ -561,11 +596,13 @@ io.on("connection",s=>{
    const member=player.socketId&&io.sockets.sockets.get(player.socketId);
    if(member){
     member.leave(c);
+    if(r.campaignId)member.leave("tabletop:campaign:"+r.campaignId);
     member.data.roomCode=null;
     member.data.playerId=null;
    }
   }
   rooms.delete(c);
+  if(db)void db.query("DELETE FROM anitos_tabletop_room_audio_playback WHERE room_code=$1",[c]).catch(()=>{});
   persistState();
  });
  s.on("room:leave",()=>{
