@@ -276,7 +276,7 @@ function promoteAdmin(r){
 function removePlayer(r,p){
  if(p.resumeTimer)clearTimeout(p.resumeTimer);
  r.players.delete(p.id);
- if(!r.players.size){rooms.delete(r.code);persistState();return}
+ if(!r.players.size){rooms.delete(r.code);if(db)void db.query("DELETE FROM anitos_tabletop_room_audio_playback WHERE room_code=$1",[r.code]).catch(()=>{});persistState();return}
  promoteAdmin(r);
  sync(r);
  persistState();
@@ -596,11 +596,13 @@ io.on("connection",s=>{
    const member=player.socketId&&io.sockets.sockets.get(player.socketId);
    if(member){
     member.leave(c);
+    if(r.campaignId)member.leave("tabletop:campaign:"+r.campaignId);
     member.data.roomCode=null;
     member.data.playerId=null;
    }
   }
   rooms.delete(c);
+  if(db)void db.query("DELETE FROM anitos_tabletop_room_audio_playback WHERE room_code=$1",[c]).catch(()=>{});
   persistState();
  });
  s.on("room:leave",()=>{
