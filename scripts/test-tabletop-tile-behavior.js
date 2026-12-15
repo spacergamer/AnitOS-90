@@ -19,6 +19,8 @@ assert.match(tabletop,/const lightingCanvas = document\.createElement\("canvas"\
 assert.match(tabletop,/function drawTileLighting\(object,lights=\[\]\)[\s\S]*?rgba\(0,0,0,\.72\)[\s\S]*?destination-out[\s\S]*?createRadialGradient/,"tiles are darkened by default and light softly removes darkness within its reach");
 assert.match(tabletop,/function drawWallCastShadow\(object,image,lights=\[\]\)[\s\S]*?shadowOffsetX[\s\S]*?shadowOffsetY[\s\S]*?ctx\.drawImage\(image/,"walls cast soft directional shadows onto the floor using their image silhouette");
 assert.match(tabletop,/function uploadCharacterFile\(file\)[\s\S]*?category:"character"[\s\S]*?campaignUrl\("\/sprites"\)/,"characters have an independent image import and sprite registration flow");
+assert.match(tabletop,/id="importCharacterButton"/,"character panel has a dedicated import button");
+assert.match(tabletop,/editor_mode:true/,"editor token movement and settings persist without collision checks");
 assert.match(tabletop,/state\.assets\.filter\(asset=>asset\.category!=="character"/,"character images are excluded from tile library");
 assert.match(routes,/new Set\(\["background".*"character"\]\)/,"server accepts the dedicated character asset category");
 assert.match(routes,/checkTokenPath\(found\.map,candidate,x,y,\{ignoreCollisions:true\}\)/,"editor character placement ignores object collisions");
