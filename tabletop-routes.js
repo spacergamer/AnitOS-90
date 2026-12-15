@@ -795,8 +795,8 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         if(!character)return sendError(res,400,"A ficha selecionada não pertence a esta campanha.");
       }
       const x=Number(req.body?.x),y=Number(req.body?.y);
-      const width=boundedNumber(req.body?.width,16,1024,Number(sprite.default_width)||64);
-      const height=boundedNumber(req.body?.height,16,1024,Number(sprite.default_height)||64);
+      const width=boundedNumber(req.body?.width,16,4096,Number(sprite.default_width)||64);
+      const height=boundedNumber(req.body?.height,16,4096,Number(sprite.default_height)||64);
       if(!Number.isFinite(x)||!Number.isFinite(y)||x<width/2||y<height/2||x>Number(found.map.width)-width/2||y>Number(found.map.height)-height/2)return sendError(res,400,"A posição inicial precisa ficar dentro do mapa.");
       const displayName=normalizeName(req.body?.display_name,character?.name||sprite.name,100);
       const visibilityMode=String(req.body?.visibility_mode||"everyone");
