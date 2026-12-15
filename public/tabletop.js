@@ -290,8 +290,8 @@
       try{
         const campaignJoined=await joinCampaignRoom();
         if(!campaignJoined||!isCurrent())return false;
-        await refreshCampaignData(false);
-        if(!isCurrent())return false;
+        const campaignRefreshed=await refreshCampaignData(false);
+        if(campaignRefreshed===false||!isCurrent())return false;
         const mapId=state.map?.id||null;
         if(mapId){
           const synchronized=await loadMapCharacters(mapId,{requireRoom:true});
@@ -330,20 +330,21 @@
       setEditingEnabled(state.canEdit);
       const nextMap=state.maps.find(map=>map.id===currentMapId)||null;
       if(!nextMap){
-        if(state.maps.length){selectMap(state.maps[0].id);return;}
-        if(state.map){selectMap("");return;}
+        if(state.maps.length){selectMap(state.maps[0].id);return true;}
+        if(state.map){selectMap("");return true;}
         state.selectedAsset=null;
         renderMapSelect();renderLibrary();renderInspector();renderCharacterTools();updateControls();draw();
-        return;
+        return true;
       }
       state.map=nextMap;
       state.selectedObject=(nextMap.objects||[]).find(object=>object.id===selectedObjectId)||null;
       state.selectedAsset=state.assets.find(asset=>asset.id===selectedAssetId)||null;
       renderMapSelect();renderLibrary();renderInspector();renderCharacterTools();updateControls();draw();
       if(refreshCharacters)await loadMapCharacters(nextMap.id);
+      return true;
     })();
     try{return await campaignRefreshPromise;}
-    catch(error){toast(error.message);}
+    catch(error){toast(error.message);return false;}
     finally{campaignRefreshPromise=null;}
   }
   function renderCharacterTheater() {
