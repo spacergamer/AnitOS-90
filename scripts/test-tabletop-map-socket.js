@@ -23,6 +23,12 @@ function deferred() {
 }
 
 async function main() {
+  const offlineSocket=new FakeSocket();
+  attachTabletopMapHandlers(offlineSocket,{allowEvent:()=>true,db:null,canAccessCampaign:async()=>true});
+  let offlineAck=null;
+  await offlineSocket.trigger("tabletop:join",{mapId:"map-offline",revision:1},value=>{offlineAck=value;});
+  assert.equal(offlineAck?.success,false,"map joins fail cleanly when the database is unavailable");
+
   const pending=new Map();
   const socket=new FakeSocket();
   attachTabletopMapHandlers(socket,{
