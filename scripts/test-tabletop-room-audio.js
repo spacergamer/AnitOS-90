@@ -12,13 +12,13 @@ assert.doesNotMatch(tabletopHtml,/tabletopAudioPlayer|audioPlayPause|audioMaster
 assert.doesNotMatch(tabletopAudio,/download=1|BAIXAR/,"Tabletop library does not expose music downloads");
 assert.match(roomHtml,/id="roomAudioPreview"/,"Room displays the current track name in its upper-left header");
 assert.match(roomHtml,/id="roomAudioPanel"/,"Room owns the audio controls");
-assert.match(roomHtml,/roomPaneTabletop[\\s\\S]*?roomAudioPanel/,"audio panel is located below the Tabletop inside the Mesa tab");
-assert.match(roomHtml,/id="roomAudioLibrary"[\\s\\S]*?summary/,"track list can be collapsed and expanded");
+assert.match(roomHtml,/roomPaneTabletop[\s\S]*?roomAudioPanel/,"audio panel is located below the Tabletop inside the Mesa tab");
+assert.match(roomHtml,/id="roomAudioLibrary"[\s\S]*?summary/,"track list can be collapsed and expanded");
 assert.doesNotMatch(roomHtml,/roomAudioEnable|HABILITAR ÁUDIO/,"no manual audio enable button is shown");
 assert.match(roomHtml,/room-audio\.js/,"Room loads its audio client");
 assert.match(roomAudio,/room:audio:join/,"Room loads its campaign audio library and current playback state");
 assert.match(roomAudio,/unlocked:true/,"audio is enabled automatically when entering the Room");
-assert.match(roomAudio,/document.addEventListener\\("pointerdown"/,"browser autoplay restrictions are retried on the first user interaction");
+assert.match(roomAudio,/document.addEventListener\("pointerdown"/,"browser autoplay restrictions are retried on the first user interaction");
 assert.match(roomAudio,/room:audio:control/,"Room sends playback controls through its authenticated socket");
 assert.doesNotMatch(roomAudio,/download=1|BAIXAR/,"Room playlist does not expose music downloads");
 assert.match(roomAudio,/room:audio:state/,"Room synchronizes playback state to all connected participants");
