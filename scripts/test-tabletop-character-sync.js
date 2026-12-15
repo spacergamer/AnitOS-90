@@ -37,6 +37,7 @@ assert.match(removed,/state\.gameSelectedTokenId=null/,"removing the active game
 
 const movement=source.slice(source.indexOf("async function moveGameToken"),source.indexOf("async function loadMapAgain"));
 assert.match(movement,/!state\.tokens\.some\(item=>item\.id===token\.id\)\)return/,"a cancelled or removed token is not sent back to the API");
-assert.match(movement,/if\(state\.map\?\.id===movementMapId&&state\.tokens\.some\(item=>item\.id===token\.id\)\)await animateTokenPosition/,"a failed stale movement cannot resurrect a removed token visually");
+assert.match(movement,/if\(error\.status===409\)await loadMapCharacters\(movementMapId\)/,"a stale movement conflict reloads the authoritative position instead of animating back to an outdated origin");
+assert.match(movement,/else await animateTokenPosition\(token,original\.x,original\.y\)/,"only non-conflict movement failures roll back the local animation");
 
 console.log("Tabletop character realtime consistency tests passed.");

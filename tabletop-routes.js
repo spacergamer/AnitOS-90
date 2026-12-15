@@ -636,8 +636,8 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     if (token.visibility_mode === "selected" && Array.isArray(token.visible_to_user_ids)) token.visible_to_user_ids.forEach(id=>recipients.add(id));
     for (const userId of recipients) if (userId) io.to(tabletopUserRoom(token.map_id,userId)).emit(event,payload);
   };
-  const readToken = async (tokenId) => {
-    const result = await db.query(
+  const readToken = async (tokenId,executor=db) => {
+    const result = await executor.query(
       "SELECT t.*,s.name AS sprite_name,s.asset_id,a.shape AS sprite_shape,a.width AS asset_width,a.height AS asset_height,ch.name AS sheet_name,ch.assigned_player_id FROM anitos_tabletop_tokens t JOIN anitos_tabletop_sprites s ON s.id=t.sprite_id JOIN anitos_tabletop_assets a ON a.id=s.asset_id LEFT JOIN anitos_characters ch ON ch.id=t.character_id WHERE t.id=$1 LIMIT 1",
       [tokenId]
     );
@@ -657,12 +657,13 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     const distance = Math.hypot(targetX-startX,targetY-startY);
     const steps = Math.max(1,Math.ceil(distance/Math.max(8,Math.min(Number(token.width),Number(token.height))/3)));
     if (steps > 600) return "Movimento muito longo. Divida o deslocamento em etapas menores.";
+    const query=options.query||db;
     const [obstaclesResult,tokensResult] = await Promise.all([
-      db.query(
+      query.query(
         "SELECT o.x,o.y,o.width,o.height,o.rotation,a.category FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_assets a ON a.id=o.asset_id WHERE o.map_id=$1 AND a.category IN ('wall','window')",
         [map.id]
       ),
-      db.query(
+      query.query(
         "SELECT t.id,t.x,t.y,t.width,t.height,t.collision_enabled,t.blocks_movement FROM anitos_tabletop_tokens t WHERE t.map_id=$1 AND t.id<>$2",
         [map.id,token.id || ""]
       )
@@ -832,16 +833,39 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
   });
 
   app.patch("/api/tabletop/tokens/:tokenId", ...authenticated, async (req,res) => {
+    let client=null,transactionOpen=false;
     try {
-      const token=await readToken(String(req.params.tokenId||""));
-      if(!token)return sendError(res,404,"Personagem não encontrado.");
-      const found=await mapAccess(token.map_id,req.user.id);
+      const initialToken=await readToken(String(req.params.tokenId||""));
+      if(!initialToken)return sendError(res,404,"Personagem não encontrado.");
+      const found=await mapAccess(initialToken.map_id,req.user.id);
       if(!found)return sendError(res,404,"Personagem não encontrado ou sem permissão.");
+
+      // Serialize every token mutation in this map. Collision checks and the
+      // final UPDATE must use this same transaction/connection.
+      client=await db.connect();
+      await client.query("BEGIN");
+      transactionOpen=true;
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))",["anitos-tabletop-token-map",initialToken.map_id]);
+
+      const token=await readToken(initialToken.id,client);
+      if(!token)return sendError(res,404,"Personagem não encontrado.");
+      if(token.map_id!==initialToken.map_id)return sendError(res,409,"O personagem mudou de mapa. Atualize a mesa.");
+
       const owner=ownerOnly(found.access,req.user.id);
-      const controller=token.assigned_player_id===req.user.id && Boolean(token.character_id);
+      const controller=token.assigned_player_id===req.user.id&&Boolean(token.character_id);
       if(!owner&&!controller)return sendError(res,403,"Você não controla este personagem.");
-      const allowed=owner?["x","y","width","height","rotation","display_name","sprite_id","collision_enabled","blocks_movement","visibility_mode","visible_to_user_ids","z_index","editor_mode"]:["x","y"];
+      const allowed=owner?["x","y","width","height","rotation","display_name","sprite_id","collision_enabled","blocks_movement","visibility_mode","visible_to_user_ids","z_index","editor_mode","expected_x","expected_y"]:["x","y","expected_x","expected_y"];
       if(Object.keys(req.body||{}).some(key=>!allowed.includes(key)))return sendError(res,403,"Jogadores só podem movimentar seus próprios personagens.");
+      const hasExpectedX=Object.prototype.hasOwnProperty.call(req.body||{},"expected_x");
+      const hasExpectedY=Object.prototype.hasOwnProperty.call(req.body||{},"expected_y");
+      if(hasExpectedX!==hasExpectedY)return sendError(res,400,"A posição de origem está incompleta.");
+      const changesPosition=Object.prototype.hasOwnProperty.call(req.body||{},"x")||Object.prototype.hasOwnProperty.call(req.body||{},"y");
+      if(changesPosition&&!hasExpectedX)return sendError(res,400,"Envie a posição de origem para validar este movimento.");
+      if(hasExpectedX){
+        const expectedX=Number(req.body.expected_x),expectedY=Number(req.body.expected_y);
+        if(!Number.isFinite(expectedX)||!Number.isFinite(expectedY))return sendError(res,400,"A posição de origem é inválida.");
+        if(Math.abs(expectedX-Number(token.x))>0.5||Math.abs(expectedY-Number(token.y))>0.5)return sendError(res,409,"A posição deste personagem foi alterada por outro jogador. A mesa será atualizada.");
+      }
       const updates=[],values=[];
       const fields={
         x:value=>Number.isFinite(Number(value))&&Math.abs(Number(value))<=100000?Number(value):null,
@@ -861,11 +885,12 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         if(!Object.prototype.hasOwnProperty.call(req.body||{},key))continue;
         const value=fields[key](req.body[key]);
         if(value===null||value===undefined||key==="sprite_id"&&!value)return sendError(res,400,"Valor inválido para "+key+".");
-        values.push(key==="visible_to_user_ids"?JSON.stringify(value):value);updates.push(key+"=$"+values.length+(key==="visible_to_user_ids"?"::jsonb":""));
+        values.push(key==="visible_to_user_ids"?JSON.stringify(value):value);
+        updates.push(key+"=$"+values.length+(key==="visible_to_user_ids"?"::jsonb":""));
       }
       if(!updates.length)return sendError(res,400,"Nenhuma alteração válida foi enviada.");
       if(Object.prototype.hasOwnProperty.call(req.body||{},"sprite_id")){
-        const sprite=await db.query("SELECT id FROM anitos_tabletop_sprites WHERE id=$1 AND campaign_id=$2",[String(req.body.sprite_id),token.campaign_id]);
+        const sprite=await client.query("SELECT id FROM anitos_tabletop_sprites WHERE id=$1 AND campaign_id=$2",[String(req.body.sprite_id),token.campaign_id]);
         if(!sprite.rows[0])return sendError(res,400,"O sprite precisa pertencer à mesma campanha.");
       }
       if(Object.prototype.hasOwnProperty.call(req.body||{},"visible_to_user_ids")&&!await validateVisibilityUsers(token.campaign_id,req.body.visible_to_user_ids))return sendError(res,400,"A lista de jogadores visíveis contém contas que não participam da campanha.");
@@ -874,22 +899,28 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const targetY=Object.hasOwn(req.body||{},"y")?Number(req.body.y):Number(token.y);
       if(Object.hasOwn(req.body||{},"x")||Object.hasOwn(req.body||{},"y")||Object.hasOwn(req.body||{},"width")||Object.hasOwn(req.body||{},"height")||Object.hasOwn(req.body||{},"rotation")||Object.hasOwn(req.body||{},"collision_enabled")){
         const nextToken=Object.assign({},token,{width:Object.hasOwn(req.body||{},"width")?Number(req.body.width):Number(token.width),height:Object.hasOwn(req.body||{},"height")?Number(req.body.height):Number(token.height),rotation:Object.hasOwn(req.body||{},"rotation")?Number(req.body.rotation):Number(token.rotation),collision_enabled:Object.hasOwn(req.body||{},"collision_enabled")?req.body.collision_enabled:token.collision_enabled});
-        const collision=await checkTokenPath(found.map,nextToken,targetX,targetY,{ignoreCollisions:owner&&req.body?.editor_mode===true});
+        const collision=await checkTokenPath(found.map,nextToken,targetX,targetY,{ignoreCollisions:owner&&req.body?.editor_mode===true,query:client});
         if(collision)return sendError(res,409,collision);
       }
       values.push(token.id);
       const visibilityChanged=Object.hasOwn(req.body||{},"visibility_mode")||Object.hasOwn(req.body||{},"visible_to_user_ids");
-      const saved=await db.query("UPDATE anitos_tabletop_tokens SET "+updates.join(",")+",updated_at=now() WHERE id=$"+values.length+" RETURNING *",values);
-      const updated=await readToken(saved.rows[0].id);
-      const io=app.get("io");if(visibilityChanged&&io)io.to(tabletopRoom(updated.map_id)).emit("tabletop:character:visibility-check",{id:updated.id,map_id:updated.map_id});
+      const saved=await client.query("UPDATE anitos_tabletop_tokens SET "+updates.join(",")+",updated_at=now() WHERE id=$"+values.length+" RETURNING *",values);
+      if(!saved.rows[0])return sendError(res,404,"Personagem não encontrado.");
+      const updated=await readToken(saved.rows[0].id,client);
+      await client.query("COMMIT");
+      transactionOpen=false;
+      const io=app.get("io");
+      if(visibilityChanged&&io)io.to(tabletopRoom(updated.map_id)).emit("tabletop:character:visibility-check",{id:updated.id,map_id:updated.map_id});
       emitToken("tabletop:character:updated",updated,found.access.owner_id);
       return res.json({token:Object.assign({},updated,{can_control:owner||controller,file_url:"/api/tabletop/assets/"+updated.asset_id+"/file"})});
     } catch(error) {
       console.error("[tabletop] Falha ao atualizar personagem:",error.message);
       return sendError(res,500,"Não foi possível atualizar o personagem.");
+    } finally {
+      if(transactionOpen&&client)await client.query("ROLLBACK").catch(()=>{});
+      if(client)client.release();
     }
   });
-
   app.delete("/api/tabletop/tokens/:tokenId", ...authenticated, async (req,res) => {
     try {
       const token=await readToken(String(req.params.tokenId||""));

@@ -35,6 +35,16 @@ async function main() {
         return {rows:[token]};
       }
       throw new Error("Unexpected query: "+q);
+    },
+    async connect(){
+      return {
+        async query(sql,params=[]){
+          const q=String(sql).replace(/\\s+/g," ").trim();
+          if(["BEGIN","COMMIT","ROLLBACK"].includes(q)||q.startsWith("SELECT pg_advisory_xact_lock"))return {rows:[]};
+          return db.query(sql,params);
+        },
+        release(){}
+      };
     }
   };
   const app=express();app.use(express.json());
@@ -56,14 +66,24 @@ async function main() {
     assert.equal(playerCreate.status,403,"players cannot create or reassign map tokens");
 
     obstacles=[{x:1300,y:800,width:40,height:180,rotation:0,category:"wall"}];
-    const blocked=await request("/api/tabletop/tokens/token-1","player-1","PATCH",{x:1400,y:800});
+    const blocked=await request("/api/tabletop/tokens/token-1","player-1","PATCH",{x:1400,y:800,expected_x:1200,expected_y:800});
     assert.equal(blocked.status,409,"server rejects movement through wall collision geometry");
     assert.match((await blocked.json()).error,/parede/);
 
     obstacles=[];
-    const moved=await request("/api/tabletop/tokens/token-1","player-1","PATCH",{x:1100,y:800});
+    const missingOrigin=await request("/api/tabletop/tokens/token-1","player-1","PATCH",{x:1100,y:800});
+    assert.equal(missingOrigin.status,400,"movement without an expected origin is rejected");
+    const moved=await request("/api/tabletop/tokens/token-1","player-1","PATCH",{x:1100,y:800,expected_x:1200,expected_y:800});
     assert.equal(moved.status,200,"the assigned player can move their own character");
     assert.equal((await moved.json()).token.x,1100);
+
+    const staleMove=await request("/api/tabletop/tokens/token-1","player-1","PATCH",{x:1000,y:800,expected_x:1200,expected_y:800});
+    assert.equal(staleMove.status,409,"server rejects a movement based on a position another player already changed");
+    assert.match((await staleMove.json()).error,/alterada por outro jogador/);
+
+    const freshMove=await request("/api/tabletop/tokens/token-1","player-1","PATCH",{x:1050,y:800,expected_x:1100,expected_y:800});
+    assert.equal(freshMove.status,200,"a movement based on the latest persisted position is accepted");
+    assert.equal((await freshMove.json()).token.x,1050);
 
     const forbiddenEdit=await request("/api/tabletop/tokens/token-1","player-1","PATCH",{visibility_mode:"selected"});
     assert.equal(forbiddenEdit.status,403,"players cannot change token visibility or other master settings");
