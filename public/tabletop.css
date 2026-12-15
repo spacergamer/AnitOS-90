@@ -343,3 +343,9 @@ html.tabletop-embedded:not(.tabletop-game-mode) .workspace{display:flex;flex-dir
 html.tabletop-embedded:not(.tabletop-game-mode) .map-panel{order:-1;flex:none;min-height:calc(100vh - 170px)}
 html.tabletop-embedded:not(.tabletop-game-mode) .canvas-viewport{min-height:calc(100vh - 210px)}
 }
+
+/* Linhas das abas não podem ser espremidas: listas com rolagem colapsavam para ~8px
+   e o texto vazava sobre os controles seguintes. Botões longos quebram linha. */
+.inspector-tab-panel{grid-auto-rows:min-content}
+.inspector-tab-panel button{white-space:normal;line-height:1.05;height:auto}
+.inspector-tab-panel .interaction-list,.inspector-tab-panel .sprite-library,.inspector-tab-panel .tile-character-library{min-height:56px}
