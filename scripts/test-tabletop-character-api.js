@@ -22,6 +22,7 @@ async function main() {
       if(q.startsWith("SELECT id,name,assigned_player_id FROM anitos_characters"))return {rows:[{id:"character-1",name:"Herói",assigned_player_id:"player-1"}]};
       if(q.startsWith("SELECT o.x,o.y"))return {rows:obstacles};
       if(q.startsWith("SELECT t.id,t.x,t.y"))return {rows:[]};
+      if(q.startsWith("SELECT id FROM anitos_tabletop_tokens WHERE map_id=$1 AND sprite_id=$2"))return {rows:[]};
       if(q.startsWith("INSERT INTO anitos_tabletop_tokens"))return {rows:[{id:"token-1"}]};
       if(q.startsWith("SELECT t.*,s.name AS sprite_name"))return {rows:[token]};
       if(q.startsWith("SELECT u.id FROM anitos_users"))return {rows:params[0]==="player-1"?[{id:"player-1"}]:[]};
