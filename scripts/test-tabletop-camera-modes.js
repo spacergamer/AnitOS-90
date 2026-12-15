@@ -19,7 +19,7 @@ assert.match(js,/cameraMode!=="free"/,"non-free player cameras cannot be moved f
 assert.match(js,/function startInertialFollowCamera\(token\)/,"follow mode uses an independent inertial camera");
 assert.match(js,/const stiffness=24/,"the camera accelerates toward its target like a spring");
 assert.match(js,/const damping=8\.5/,"the camera applies damping to brake smoothly");
-assert.match(js,/motion\.vx\+=(stiffness\*errorX-damping\*motion\.vx)\*dt/,"camera velocity integrates acceleration and momentum");
+assert.match(js,/motion\.vx\+=\(stiffness\*errorX-damping\*motion\.vx\)\*dt/,"camera velocity integrates acceleration and momentum");
 assert.match(js,/startInertialFollowCamera\(token\)/,"token movement starts inertial camera tracking");
 assert.doesNotMatch(js,/setCameraCenter\(token\.x,token\.y,state\.zoom,false\)/,"the camera is not rigidly locked to the token on each frame");
 assert.match(routes,/Somente o Mestre pode definir a visão dos jogadores/,"only the Master can assign player camera modes");
