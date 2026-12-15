@@ -848,6 +848,32 @@
     if(!state.map)return null;
     return state.tokens.slice().reverse().find(token=>Math.abs(point.x-Number(token.x))<=Number(token.width)/2&&Math.abs(point.y-Number(token.y))<=Number(token.height)/2)||null;
   }
+  function resolveTokenMovementPoint(token,targetX,targetY) {
+    if(!state.map)return {x:Number(token.x),y:Number(token.y)};
+    const startX=Number(token.x),startY=Number(token.y),distance=Math.hypot(targetX-startX,targetY-startY);
+    if(distance<1)return {x:startX,y:startY};
+    const steps=Math.max(1,Math.ceil(distance/Math.max(2,Math.min(Number(token.width),Number(token.height))/8)));
+    const obstacles=(state.map.objects||[]).filter(object=>object.asset_category==="wall"||object.asset_category==="window");
+    const boundsOf=object=>{
+      const angle=Number(object.rotation||0)*Math.PI/180,cosine=Math.abs(Math.cos(angle)),sine=Math.abs(Math.sin(angle));
+      const halfWidth=Number(object.width)/2,halfHeight=Number(object.height)/2;
+      return {left:Number(object.x)-cosine*halfWidth-sine*halfHeight,right:Number(object.x)+cosine*halfWidth+sine*halfHeight,top:Number(object.y)-sine*halfWidth-cosine*halfHeight,bottom:Number(object.y)+sine*halfWidth+cosine*halfHeight};
+    };
+    let last={x:startX,y:startY};
+    for(let index=1;index<=steps;index++){
+      const progress=index/steps;
+      const candidate={x:startX+(targetX-startX)*progress,y:startY+(targetY-startY)*progress};
+      const bounds=boundsOf(Object.assign({},token,candidate));
+      if(bounds.left<0||bounds.top<0||bounds.right>Number(state.map.width)||bounds.bottom>Number(state.map.height))break;
+      const collides=obstacles.some(obstacle=>{
+        const wall=boundsOf(obstacle);
+        return bounds.left<wall.right&&bounds.right>wall.left&&bounds.top<wall.bottom&&bounds.bottom>wall.top;
+      });
+      if(collides)break;
+      last=candidate;
+    }
+    return last;
+  }
   function tokenPathIsClear(token,targetX,targetY,ignoreCollisions=false) {
     if(!state.map)return false;
     const startX=Number(token.x),startY=Number(token.y),distance=Math.hypot(targetX-startX,targetY-startY);
@@ -1410,15 +1436,15 @@
     const targetY=Math.max(Number(token.height)/2,Math.min(Number(state.map.height)-Number(token.height)/2,Math.round(point.y)));
     const original={x:Number(token.x),y:Number(token.y)};
     if(Math.hypot(targetX-original.x,targetY-original.y)<1)return;
-    if(!tokenPathIsClear(token,targetX,targetY)){
-      setStatus("CAMINHO BLOQUEADO.");
-      toast("O personagem não pode atravessar paredes ou janelas.");
+    const destination=resolveTokenMovementPoint(token,targetX,targetY);
+    if(Math.hypot(destination.x-original.x,destination.y-original.y)<1){
+      setStatus("COLISÃO DETECTADA.");
       return;
     }
     setStatus("MOVENDO "+(token.display_name||token.sheet_name||"PERSONAGEM")+"...");
     try{
-      await animateTokenPosition(token,targetX,targetY);
-      const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({x:targetX,y:targetY})});
+      await animateTokenPosition(token,destination.x,destination.y);
+      const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({x:Math.round(destination.x),y:Math.round(destination.y)})});
       Object.assign(token,saved.token);state.animatingTokenIds.delete(token.id);
       state.selectedToken=token;state.gameSelectedTokenId=token.id;renderCharacterTools();draw();setStatus("MOVIMENTO CONCLUÍDO.");
     }catch(error){
