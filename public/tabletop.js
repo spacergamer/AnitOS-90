@@ -531,7 +531,7 @@
       const displayName=($("characterName").value.trim()||state.selectedSprite.name).slice(0,80);
       const savedSprite=await api("/api/tabletop/sprites/"+encodeURIComponent(state.selectedSprite.id),{method:"PATCH",body:JSON.stringify({name:displayName,character_id:characterId})});
       Object.assign(state.selectedSprite,savedSprite.sprite);
-      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/tokens",{method:"POST",body:JSON.stringify({sprite_id:state.selectedSprite.id,character_id:characterId,x:placement.x,y:placement.y,width:state.selectedSprite.default_width,height:state.selectedSprite.default_height,display_name:displayName,editor_mode:true})});
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/tokens",{method:"POST",body:JSON.stringify({operation_id:crypto.randomUUID(),sprite_id:state.selectedSprite.id,character_id:characterId,x:placement.x,y:placement.y,width:state.selectedSprite.default_width,height:state.selectedSprite.default_height,display_name:displayName,editor_mode:true})});
       await loadMapCharacters(state.map.id);state.selectedToken=state.tokens.find(token=>token.id===payload.token.id)||payload.token;renderCharacterTools();draw();toast("Personagem adicionado ao mapa e à biblioteca.");
     }catch(error){toast(error.message);}
     finally{
@@ -1935,7 +1935,7 @@
     const point=screenToWorld(event.clientX,event.clientY),w=Number(sprite.default_width)||64,h=Number(sprite.default_height)||64;
     const x=Math.max(w/2,Math.min(Number(state.map.width)-w/2,point.x)),y=Math.max(h/2,Math.min(Number(state.map.height)-h/2,point.y));
     try{
-      const result=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/tokens",{method:"POST",body:JSON.stringify({sprite_id:sprite.id,character_id:sprite.character_id||null,x:Math.round(x),y:Math.round(y),width:w,height:h,display_name:sprite.name,editor_mode:true})});
+      const result=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/tokens",{method:"POST",body:JSON.stringify({operation_id:crypto.randomUUID(),sprite_id:sprite.id,character_id:sprite.character_id||null,x:Math.round(x),y:Math.round(y),width:w,height:h,display_name:sprite.name,editor_mode:true})});
       const existing=state.tokens.find(item=>item.id===result.token.id);if(!existing)state.tokens.push(result.token);state.selectedToken=existing||result.token;renderCharacterTools();draw();toast(sprite.name+" colocado no mapa.");
     }catch(error){toast(error.message);}
   });
