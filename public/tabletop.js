@@ -131,7 +131,7 @@
     }
     const filter=$("categoryFilter").value;
     const assets=state.assets.filter(asset=>asset.category!=="character"&&(filter==="all"||asset.category===filter));
-    $("assetCount").textContent=String(state.assets.length);
+    $("assetCount").textContent=String(state.assets.filter(asset=>asset.category!=="character").length);
     const options=[["customTileA","Imagem A"],["customTileB","Imagem B"]];
     for(const [id,label] of options) {
       const select=$(id),old=select.value; select.replaceChildren();
