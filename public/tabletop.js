@@ -20,9 +20,16 @@
     clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.classList.remove("visible"),3200);
   }
   async function api(url,options={}) {
+    const method=String(options.method||"GET").toUpperCase();
+    const tokenMutation=["POST","PATCH","DELETE"].includes(method)&&/\/tokens(?:\/|$)/.test(String(url));
+    if(tokenMutation)state.tokenMutationRevision++;
     const response=await fetch(url,Object.assign({credentials:"same-origin",headers:{"Content-Type":"application/json"}},options));
     const payload=await response.json().catch(()=>({}));
     if(!response.ok) throw new Error(payload.error||"A operação não foi concluída.");
+    if(tokenMutation){
+      state.tokenMutationRevision++;
+      if(state.map)void loadMapCharacters(state.map.id);
+    }
     return payload;
   }
   function campaignUrl(suffix) { return "/api/campaigns/"+encodeURIComponent(campaignId)+"/tabletop"+(suffix||""); }
