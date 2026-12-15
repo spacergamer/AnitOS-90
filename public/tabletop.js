@@ -4,7 +4,7 @@
   const campaignId = params.get("campaign") || "";
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null};
   const canvas = $("mapCanvas"), mainCtx = canvas.getContext("2d");
   let ctx = mainCtx;
   const lightingCanvas = document.createElement("canvas");
@@ -190,6 +190,7 @@
     return promise;
   }
   function selectMap(id) {
+    state.tokenLoadRevision++;
     const previousMapId=state.map?.id;
     if(previousMapId&&socket)socket.emit("tabletop:leave",{mapId:previousMapId});
     clearTimeout(state.cameraTimer);
@@ -207,14 +208,34 @@
     else { state.tokens=[];state.sprites=[];state.characters=[];state.selectedToken=null;renderCharacterTools();draw(); }
   }
 
+  async function joinMapRoom(mapId) {
+    if(!socket||!socket.connected)return true;
+    return new Promise(resolve=>{
+      socket.timeout(5000).emit("tabletop:join",{mapId},(error,response)=>{
+        if(error||!response?.success){
+          toast(response?.error||"Não foi possível sincronizar a mesa.");
+          resolve(false);
+          return;
+        }
+        resolve(true);
+      });
+    });
+  }
+
   async function loadMapCharacters(mapId) {
+    const loadRevision=++state.tokenLoadRevision;
+    const mutationRevision=state.tokenMutationRevision;
     try {
+      await joinMapRoom(mapId);
+      if(!state.map||state.map.id!==mapId||loadRevision!==state.tokenLoadRevision)return;
       const payload=await api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/characters");
-      if(!state.map||state.map.id!==mapId)return;
+      if(!state.map||state.map.id!==mapId||loadRevision!==state.tokenLoadRevision)return;
+      if(state.tokenMutationRevision!==mutationRevision)return loadMapCharacters(mapId);
       state.sprites=payload.sprites||[];
       const previousTokenId=state.selectedToken?.id;
       state.tokens=payload.tokens||[];
       state.selectedToken=state.tokens.find(token=>token.id===previousTokenId)||null;
+      if(!state.tokens.some(token=>token.id===state.gameSelectedTokenId))state.gameSelectedTokenId=null;
       state.characters=payload.characters||[];
       state.players=payload.players||[];
       state.userId=payload.userId||null;
@@ -228,7 +249,6 @@
         if(state.cameraMode==="free"&&assigned)setCameraCenter(assigned.x,assigned.y,state.zoom);
         else applyCamera(payload.map||{},payload.camera||null);
       }else applyCamera(payload.map||{},payload.camera||null);
-      if(socket&&socket.connected)socket.emit("tabletop:join",{mapId},response=>{if(!response?.success)toast(response?.error||"Não foi possível sincronizar a mesa.");});
       draw();
     } catch(error) {toast(error.message);}
   }
@@ -586,7 +606,7 @@
     const token=state.selectedToken;if(!token||!state.canEdit||!confirm("Remover este personagem do mapa?"))return;
     try{
       await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"DELETE"});
-      state.tokens=state.tokens.filter(item=>item.id!==token.id);state.selectedToken=null;renderCharacterTools();draw();toast("Personagem removido.");
+      state.tokens=state.tokens.filter(item=>item.id!==token.id);cancelTokenAnimation(token.id);state.selectedToken=null;if(state.gameSelectedTokenId===token.id)state.gameSelectedTokenId=null;renderCharacterTools();draw();toast("Personagem removido.");
     }catch(error){toast(error.message);}
   }
   async function saveCameraMode() {
@@ -1533,7 +1553,7 @@
       if(!token)return;
       const theater=$("characterTheaterPanel"),theaterRect=theater.getBoundingClientRect();
       if(!theater.hidden&&event.clientY>=theaterRect.top){
-        try{await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"DELETE"});state.tokens=state.tokens.filter(item=>item.id!==token.id);if(state.selectedToken?.id===token.id)state.selectedToken=null;renderCharacterTools();draw();toast(token.display_name+" guardado na biblioteca.");}
+        try{await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"DELETE"});state.tokens=state.tokens.filter(item=>item.id!==token.id);cancelTokenAnimation(token.id);if(state.selectedToken?.id===token.id)state.selectedToken=null;if(state.gameSelectedTokenId===token.id)state.gameSelectedTokenId=null;renderCharacterTools();draw();toast(token.display_name+" guardado na biblioteca.");}
         catch(error){token.x=drag.originX;token.y=drag.originY;toast(error.message);draw();}
         return;
       }
@@ -1604,17 +1624,31 @@
     if(drag.mode==="pan")scheduleCameraSave();
     draw();
   }
+  function cancelTokenAnimation(tokenId) {
+    state.tokenAnimationRuns.delete(tokenId);
+    state.animatingTokenIds.delete(tokenId);
+  }
   function animateTokenPosition(token,targetX,targetY,duration=420) {
     return new Promise(resolve=>{
+      const animationId=++state.tokenAnimationSequence;
       const startX=Number(token.x),startY=Number(token.y),started=performance.now();
+      state.tokenAnimationRuns.set(token.id,animationId);
       state.animatingTokenIds.add(token.id);
       if(!state.canEdit&&state.cameraMode==="follow"&&state.camera?.target_token_id===token.id)startInertialFollowCamera(token);
       const frame=now=>{
+        if(state.tokenAnimationRuns.get(token.id)!==animationId){resolve();return;}
         const progress=Math.min(1,(now-started)/duration),eased=progress<.5?2*progress*progress:1-Math.pow(-2*progress+2,2)/2;
         token.x=startX+(targetX-startX)*eased;token.y=startY+(targetY-startY)*eased;
         // The inertial camera follows independently, with spring acceleration and damping.
         draw();
-        if(progress<1)requestAnimationFrame(frame);else resolve();
+        if(progress<1)requestAnimationFrame(frame);
+        else{
+          if(state.tokenAnimationRuns.get(token.id)===animationId){
+            state.tokenAnimationRuns.delete(token.id);
+            state.animatingTokenIds.delete(token.id);
+          }
+          resolve();
+        }
       };
       requestAnimationFrame(frame);
     });
@@ -1634,10 +1668,10 @@
     try{
       await animateTokenPosition(token,destination.x,destination.y);
       const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({x:Math.round(destination.x),y:Math.round(destination.y)})});
-      Object.assign(token,saved.token);state.animatingTokenIds.delete(token.id);
+      Object.assign(token,saved.token);
       state.selectedToken=token;state.gameSelectedTokenId=token.id;renderCharacterTools();draw();setStatus("MOVIMENTO CONCLUÍDO.");
     }catch(error){
-      await animateTokenPosition(token,original.x,original.y);state.animatingTokenIds.delete(token.id);
+      await animateTokenPosition(token,original.x,original.y);
       toast(error.message);setStatus("MOVIMENTO NÃO REALIZADO.");
     }
   }
@@ -1894,26 +1928,33 @@
     socket.on("tabletop:map:changed",payload=>{
       if(payload?.map_id===state.map?.id)refreshCampaignData(false);
     });
-    socket.on("tabletop:character:created",token=>{if(!state.map||token.map_id!==state.map.id)return;if(!state.tokens.some(item=>item.id===token.id)){state.tokens.push(Object.assign({},token,{can_control:state.canEdit||token.assigned_player_id===state.userId,file_url:"/api/tabletop/assets/"+token.asset_id+"/file"}));ensureImage({id:token.asset_id,file_url:"/api/tabletop/assets/"+token.asset_id+"/file",name:token.sprite_name}).catch(()=>{});renderCharacterTools();draw();}});
+    socket.on("tabletop:character:created",token=>{
+      if(!state.map||token.map_id!==state.map.id)return;
+      state.tokenMutationRevision++;
+      const existing=state.tokens.find(item=>item.id===token.id);
+      const normalized=Object.assign({},token,{can_control:state.canEdit||token.assigned_player_id===state.userId,file_url:"/api/tabletop/assets/"+token.asset_id+"/file"});
+      if(existing)Object.assign(existing,normalized);
+      else state.tokens.push(normalized);
+      if(state.selectedToken?.id===token.id)state.selectedToken=existing||normalized;
+      ensureImage({id:token.asset_id,file_url:normalized.file_url,name:token.sprite_name}).catch(()=>{});
+      renderCharacterTools();draw();
+    });
     socket.on("tabletop:character:updated",token=>{
       if(!state.map||token.map_id!==state.map.id)return;
+      state.tokenMutationRevision++;
       const existing=state.tokens.find(item=>item.id===token.id);
       let remoteAnimation=false;
       if(existing){
-        const alreadyAnimating=state.animatingTokenIds.has(token.id);
         const start={x:Number(existing.x),y:Number(existing.y)};
         const target={x:Number(token.x),y:Number(token.y)};
-        const shouldAnimate=!alreadyAnimating&&(Math.hypot(target.x-start.x,target.y-start.y)>1);
+        const shouldAnimate=Math.hypot(target.x-start.x,target.y-start.y)>1;
         Object.assign(existing,token,{can_control:state.canEdit||token.assigned_player_id===state.userId});
-        if(alreadyAnimating||shouldAnimate){existing.x=start.x;existing.y=start.y;}
-        if(state.selectedToken?.id===token.id)state.selectedToken=existing;
         if(shouldAnimate){
+          existing.x=start.x;existing.y=start.y;
           remoteAnimation=true;
-          animateTokenPosition(existing,target.x,target.y).then(()=>{
-            state.animatingTokenIds.delete(token.id);
-            draw();
-          });
+          animateTokenPosition(existing,target.x,target.y).then(draw);
         }
+        if(state.selectedToken?.id===token.id)state.selectedToken=existing;
       }else state.tokens.push(Object.assign({},token,{can_control:state.canEdit||token.assigned_player_id===state.userId}));
       if(gameMode&&!state.canEdit&&token.assigned_player_id===state.userId&&token.character_id){
         state.gameSelectedTokenId=token.id;
@@ -1921,7 +1962,15 @@
       }else if(state.camera?.target_token_id===token.id&&!remoteAnimation&&!state.animatingTokenIds.has(token.id))setCameraCenter(token.x,token.y,state.zoom);
       renderCharacterTools();draw();
     });
-    socket.on("tabletop:character:removed",payload=>{if(!state.map||payload.map_id!==state.map.id)return;state.tokens=state.tokens.filter(token=>token.id!==payload.id);if(state.selectedToken?.id===payload.id)state.selectedToken=null;renderCharacterTools();draw();});
+    socket.on("tabletop:character:removed",payload=>{
+      if(!state.map||payload.map_id!==state.map.id)return;
+      state.tokenMutationRevision++;
+      cancelTokenAnimation(payload.id);
+      state.tokens=state.tokens.filter(token=>token.id!==payload.id);
+      if(state.selectedToken?.id===payload.id)state.selectedToken=null;
+      if(state.gameSelectedTokenId===payload.id)state.gameSelectedTokenId=null;
+      renderCharacterTools();draw();
+    });
     socket.on("tabletop:character:visibility-check",payload=>{if(state.map&&payload.map_id===state.map.id)loadMapCharacters(state.map.id);});
     socket.on("tabletop:camera:mode",settings=>{if(!state.map)return;state.cameraMode=state.canEdit?"free":(state.camera?.camera_mode||(settings.camera_mode==="fixed"?"fixed":"free"));state.map.camera_mode=settings.camera_mode;state.map.fixed_camera_x=settings.fixed_camera_x;state.map.fixed_camera_y=settings.fixed_camera_y;state.map.fixed_camera_zoom=settings.fixed_camera_zoom;if(state.cameraMode==="fixed")applyCamera(settings,null);renderCharacterTools();});
     socket.on("tabletop:camera:policy",payload=>{if(!state.map||!payload?.camera)return;const camera=payload.camera;state.cameraPolicies=state.cameraPolicies.filter(item=>item.user_id!==camera.user_id).concat(camera);if(camera.user_id===state.userId){state.camera=camera;state.cameraMode=camera.camera_mode||"free";applyCamera(state.map,camera);updateControls();}renderCharacterTools();});
