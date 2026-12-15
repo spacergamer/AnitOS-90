@@ -100,6 +100,11 @@ async function main() {
   const refresh=interactions.slice(refreshStart,refreshEnd);
   assert.match(refresh,/mapId=s\.map\?\.id/,"interaction refresh captures the requested map ID");
   assert.match(refresh,/current\.map\.objects/,"interaction metadata is applied to the current map object after refresh");
+  const mapChangeStart=interactions.indexOf('window.addEventListener("anitope:tabletop:map"');
+  const mapChangeEnd=interactions.indexOf('window.addEventListener("anitope:tabletop:sync"',mapChangeStart);
+  const mapChange=interactions.slice(mapChangeStart,mapChangeEnd);
+  assert.match(mapChange,/data\\.containers=\\[\\]/,"map changes clear map-scoped interaction data immediately");
+  assert.match(mapChange,/render\\(\\);\\s*refresh\\(\\)/,"the interaction panel redraws before requesting the new map snapshot");
   assert.match(refresh,/current\.map\.id!==mapId/,"interaction snapshots are discarded after a map switch");
   assert.match(refresh,/revision!==refreshRevision/,"older interaction snapshots cannot overwrite newer requests");
 
