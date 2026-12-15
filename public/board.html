@@ -897,7 +897,7 @@ input,select,textarea{width:100%}
             <div class="flex-row">Nome: <input type="text" id="new-char-name" style="width:100%;"></div>
             <div class="flex-row" style="align-items:center; gap:8px; margin-top:8px;">
                 <label for="new-char-sprite" style="min-width:90px;">Sprite:</label>
-                <select id="new-char-sprite" style="width:100%;">
+                <select id="new-char-sprite" style="width:100%;" onchange="updateNewCharSpritePreview()">
                     <option value="">Sem sprite (adicionar depois)</option>
                 </select>
             </div>
