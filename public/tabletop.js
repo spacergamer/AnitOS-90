@@ -1184,6 +1184,11 @@
             window.dispatchEvent(new Event("anitope:tabletop:interact"));
             return;
           }
+          const selectedToken=state.tokens.find(token=>token.id===state.gameSelectedTokenId)||state.selectedToken;
+          if(selectedToken&&(state.canEdit||selectedToken.can_control)){
+            state.pointer={id:event.pointerId,mode:"game-destination",tokenId:selectedToken.id,destination:point,startClientX:event.clientX,startClientY:event.clientY};
+            return;
+          }
         }
         state.pointer={id:event.pointerId,mode:"pan",startClientX:event.clientX,startClientY:event.clientY,originPanX:state.panX,originPanY:state.panY};
         return;
@@ -1405,6 +1410,11 @@
     const targetY=Math.max(Number(token.height)/2,Math.min(Number(state.map.height)-Number(token.height)/2,Math.round(point.y)));
     const original={x:Number(token.x),y:Number(token.y)};
     if(Math.hypot(targetX-original.x,targetY-original.y)<1)return;
+    if(!tokenPathIsClear(token,targetX,targetY)){
+      setStatus("CAMINHO BLOQUEADO.");
+      toast("O personagem não pode atravessar paredes ou janelas.");
+      return;
+    }
     setStatus("MOVENDO "+(token.display_name||token.sheet_name||"PERSONAGEM")+"...");
     try{
       await animateTokenPosition(token,targetX,targetY);
