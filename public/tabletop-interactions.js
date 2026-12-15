@@ -14,19 +14,25 @@
     if(buttonText){const button=document.createElement("button");button.type="button";button.textContent=buttonText;button.addEventListener("click",handler);row.append(button);}
     parent.append(row);
   }
+  let refreshRevision=0;
   async function refresh(){
-    const s=state();if(!s.map)return;
+    const s=state(),map=s.map,mapId=map?.id||null;
+    const revision=++refreshRevision;
+    if(!mapId)return;
     try{
-      const payload=await bridge.api("/api/tabletop/maps/"+encodeURIComponent(s.map.id)+"/interactions");
-      if(!state().map||state().map.id!==s.map.id)return;
+      const payload=await bridge.api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/interactions");
+      const current=state();
+      if(!current.map||current.map.id!==mapId||revision!==refreshRevision)return;
       Object.assign(data,payload);
-      for(const object of s.map.objects||[]){
+      for(const object of map.objects||[]){
         const event=data.events.find(item=>item.object_id===object.id);
         object.event_type=event?.event_type||null;
         object.event_config=event?.config||null;
       }
       render();
-    }catch(error){bridge.toast(error.message);}
+    }catch(error){
+      if(revision===refreshRevision&&state().map?.id===mapId)bridge.toast(error.message);
+    }
   }
   function render(){
     const s=state(),owner=Boolean(data.isOwner);
