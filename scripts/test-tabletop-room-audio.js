@@ -15,6 +15,7 @@ assert.match(roomHtml,/id="roomAudioPanel"/,"Room owns the audio controls");
 assert.match(roomHtml,/room-audio\.js/,"Room loads its audio client");
 assert.match(roomAudio,/room:audio:join/,"Room loads its campaign audio library and current playback state");
 assert.match(roomAudio,/room:audio:control/,"Room sends playback controls through its authenticated socket");
+assert.match(roomAudio,/download=1/,"the Mestre can download campaign tracks directly from the Room playlist");
 assert.match(roomAudio,/room:audio:state/,"Room synchronizes playback state to all connected participants");
 assert.match(roomAudio,/\/api\/tabletop\/audio\/.*\/stream/,"Participants stream audio from private campaign storage");
 assert.match(server,/if\(!pl\.admin\)[\s\S]*?Somente o Mestre pode controlar a trilha/,"only the Room Mestre can control shared playback");
