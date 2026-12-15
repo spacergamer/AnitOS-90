@@ -401,8 +401,8 @@
     const motion={x:center.x,y:center.y,vx:0,vy:0,lastTime:0};
     state.cameraFollowMotion=motion;
     state.cameraFollowTokenId=token.id;
-    const stiffness=8;
-    const damping=2.8;
+    const stiffness=14;
+    const damping=5.5;
     const frame=now=>{
       if(!state.map||state.canEdit||state.cameraMode!=="follow"||state.camera?.target_token_id!==token.id){
         state.cameraFollowFrame=null;state.cameraFollowTokenId=null;state.cameraFollowMotion=null;return;
