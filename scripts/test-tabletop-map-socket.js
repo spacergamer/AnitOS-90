@@ -99,6 +99,14 @@ async function main() {
   assert.match(refresh,/current\.map\.id!==mapId/,"interaction snapshots are discarded after a map switch");
   assert.match(refresh,/revision!==refreshRevision/,"older interaction snapshots cannot overwrite newer requests");
 
+  const campaignRefreshStart=client.indexOf("async function refreshCampaignData(refreshCharacters=false)");
+  const campaignRefreshEnd=client.indexOf("function renderCharacterTheater()",campaignRefreshStart);
+  const campaignRefresh=client.slice(campaignRefreshStart,campaignRefreshEnd);
+  assert.match(campaignRefresh,/const mapSelectionRevision=state\\.mapRoomRevision/,"campaign refresh captures the map selection revision");
+  assert.match(campaignRefresh,/mapSelectionRevision!==state\\.mapRoomRevision\\)return false/,"a stale campaign response cannot revert a newer map selection");
+  assert.match(campaignRefresh,/campaignRefreshQueued=true/,"refreshes requested during an in-flight request are queued");
+  assert.match(campaignRefresh,/if\\(shouldRefresh\\)void refreshCampaignData/,"a refresh invalidated by a map switch is retried for the current map");
+
   assert.match(server,/attachTabletopMapHandlers\(s/,"the server attaches the tested map-room protocol");
   assert.doesNotMatch(server,/s\.on\("tabletop:join"/,"map room protocol is not duplicated inline in server.js");
   console.log("Tabletop map room and stale interaction synchronization tests passed.");
