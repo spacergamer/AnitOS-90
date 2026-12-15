@@ -42,7 +42,7 @@ assert.match(tabletop,/if\(map\.grid_enabled&&!gameMode\)/,"game mode hides the 
 assert.match(tabletop,/mode:"game-token-drag"[\s\S]*?const nextX=point\.x\+drag\.offsetX[\s\S]*?tokenPathIsClear\(token,nextX,nextY\)/,"game mode allows right-button character dragging while checking wall collisions");
 assert.match(tabletop,/mode:"game-object-drag"/,"game mode allows the owner to drag map objects with the right button");
 assert.match(tabletop,/if\(!\(state\.canEdit\|\|token\?\.can_control\)\|\|!token\)return/,"assigned players may move characters they control");
-assert.match(tabletop,/function tokenPathIsClear\(token,targetX,targetY\)[\s\S]*?asset_category==="wall"\|\|object\.asset_category==="window"[\s\S]*?bounds\.left<wall\.right&&bounds\.right>wall\.left/,"character dragging stops at walls while allowing edge contact");
+assert.match(tabletop,/function tokenPathIsClear\(token,targetX,targetY(?:,ignoreCollisions=false)?\)[\s\S]*?asset_category==="wall"\|\|object\.asset_category==="window"[\s\S]*?bounds\.left<wall\.right&&bounds\.right>wall\.left/,"character dragging stops at walls in game mode while editor mode can ignore collisions");
 assert.match(tabletop,/\["arrowleft","arrowright","arrowup","arrowdown"\][\s\S]*?nudgeSelection/,"arrow keys move the camera or selected objects");
 assert.match(tabletop,/async function nudgeSelection\(screenDx,screenDy\)/,"keyboard nudging supports multi-selection");
 assert.match(tabletop,/async function createLightAt\(point\)/,"the editor can place a light source");
