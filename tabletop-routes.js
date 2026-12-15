@@ -2,7 +2,7 @@ const crypto = require("node:crypto");
 
 const BUCKET = "anitos-tabletop-assets";
 const MAX_ASSET_BYTES = 10 * 1024 * 1024;
-const CATEGORIES = new Set(["background", "ground", "wall", "door", "window", "decoration", "custom"]);
+const CATEGORIES = new Set(["background", "ground", "wall", "door", "window", "decoration", "custom", "character"]);
 const SHAPES = new Set(["square", "rectangle", "circle", "triangle", "pentagon", "hexagon", "heptagon", "octagon"]);
 const MIME_EXTENSIONS = {"image/png":"png","image/jpeg":"jpg","image/webp":"webp"};
 
@@ -651,7 +651,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     );
     return result.rows.length === new Set(ids).size;
   };
-  const checkTokenPath = async (map, token, targetX, targetY) => {
+  const checkTokenPath = async (map, token, targetX, targetY, options={}) => {
     const startX = Number(token.x), startY = Number(token.y);
     const distance = Math.hypot(targetX-startX,targetY-startY);
     const steps = Math.max(1,Math.ceil(distance/Math.max(8,Math.min(Number(token.width),Number(token.height))/3)));
@@ -676,8 +676,8 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       };
       const bounds=rotatedBounds(candidate);
       if (bounds.left<0 || bounds.top<0 || bounds.right>Number(map.width) || bounds.bottom>Number(map.height)) return "O personagem não pode sair dos limites do mapa.";
-      if (obstacles.some(obstacle=>boxesOverlap(candidate,obstacle))) return "Movimento bloqueado por uma parede ou janela.";
-      if (token.collision_enabled && blockers.some(other=>boxesOverlap(candidate,other))) return "Movimento bloqueado por outro personagem.";
+      if (!options.ignoreCollisions && obstacles.some(obstacle=>boxesOverlap(candidate,obstacle))) return "Movimento bloqueado por uma parede ou janela.";
+      if (!options.ignoreCollisions && token.collision_enabled && blockers.some(other=>boxesOverlap(candidate,other))) return "Movimento bloqueado por outro personagem.";
     }
     return null;
   };
@@ -777,7 +777,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const visibleUsers=Array.isArray(req.body?.visible_to_user_ids)?req.body.visible_to_user_ids:[];
       if(!await validateVisibilityUsers(found.map.campaign_id,visibleUsers))return sendError(res,400,"A lista de jogadores visíveis contém contas que não participam da campanha.");
       const candidate={x,y,width,height,collision_enabled:sprite.collision_enabled!==false};
-      const placementCollision=await checkTokenPath(found.map,candidate,x,y);
+      const placementCollision=await checkTokenPath(found.map,candidate,x,y,{ignoreCollisions:true});
       if(placementCollision)return sendError(res,409,placementCollision);
       const inserted=await db.query(
         "INSERT INTO anitos_tabletop_tokens(id,campaign_id,map_id,sprite_id,character_id,display_name,x,y,width,height,collision_enabled,blocks_movement,visibility_mode,visible_to_user_ids,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15) RETURNING *",
@@ -802,7 +802,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const owner=ownerOnly(found.access,req.user.id);
       const controller=token.assigned_player_id===req.user.id && Boolean(token.character_id);
       if(!owner&&!controller)return sendError(res,403,"Você não controla este personagem.");
-      const allowed=owner?["x","y","width","height","rotation","display_name","sprite_id","collision_enabled","blocks_movement","visibility_mode","visible_to_user_ids","z_index"]:["x","y"];
+      const allowed=owner?["x","y","width","height","rotation","display_name","sprite_id","collision_enabled","blocks_movement","visibility_mode","visible_to_user_ids","z_index","editor_mode"]:["x","y"];
       if(Object.keys(req.body||{}).some(key=>!allowed.includes(key)))return sendError(res,403,"Jogadores só podem movimentar seus próprios personagens.");
       const updates=[],values=[];
       const fields={
@@ -836,7 +836,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const targetY=Object.hasOwn(req.body||{},"y")?Number(req.body.y):Number(token.y);
       if(Object.hasOwn(req.body||{},"x")||Object.hasOwn(req.body||{},"y")||Object.hasOwn(req.body||{},"width")||Object.hasOwn(req.body||{},"height")||Object.hasOwn(req.body||{},"rotation")||Object.hasOwn(req.body||{},"collision_enabled")){
         const nextToken=Object.assign({},token,{width:Object.hasOwn(req.body||{},"width")?Number(req.body.width):Number(token.width),height:Object.hasOwn(req.body||{},"height")?Number(req.body.height):Number(token.height),rotation:Object.hasOwn(req.body||{},"rotation")?Number(req.body.rotation):Number(token.rotation),collision_enabled:Object.hasOwn(req.body||{},"collision_enabled")?req.body.collision_enabled:token.collision_enabled});
-        const collision=await checkTokenPath(found.map,nextToken,targetX,targetY);
+        const collision=await checkTokenPath(found.map,nextToken,targetX,targetY,{ignoreCollisions:owner&&req.body?.editor_mode===true});
         if(collision)return sendError(res,409,collision);
       }
       values.push(token.id);
