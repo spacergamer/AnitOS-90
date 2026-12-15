@@ -28,6 +28,7 @@
   function currentMapUrl(suffix) { return "/api/tabletop/maps/"+encodeURIComponent(state.map.id)+(suffix||""); }
   function setGameMode(enabled) {
     gameMode=Boolean(enabled);
+    if(!gameMode)state.characterTheaterOpen=false;
     document.documentElement.classList.toggle("tabletop-game-mode",gameMode);
     const button=$("gameModeButton");
     if(button){button.hidden=!state.canEdit;button.textContent=gameMode?"VOLTAR AO EDITOR":"MODO JOGO";button.setAttribute("aria-pressed",String(gameMode));}
