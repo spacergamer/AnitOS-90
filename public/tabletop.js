@@ -273,7 +273,7 @@
     const characterEntries=state.characters.map(character=>{
       const sprite=state.sprites.find(item=>item.character_id===character.id||item.id===character.data?.tabletopSpriteId)||null;
       const player=state.players.find(item=>item.id===character.assigned_player_id);
-      return {key:"character:"+character.id,character,sprite,name:character.name,assigned:player?.display_name||sprite?.assigned_player_name||"Não atribuído"};
+      return {key:"character:"+character.id,character,sprite,name:character.name,assigned:player?.display_name||character.assigned_player_name||sprite?.assigned_player_name||"Não atribuído"};
     });
     const manualEntries=state.sprites.filter(sprite=>sprite.is_character&&!linkedCharacterIds.has(sprite.character_id)&&!state.characters.some(character=>character.id===sprite.character_id)).map(sprite=>({
       key:"sprite:"+sprite.id,character:null,sprite,name:sprite.name,assigned:sprite.assigned_player_name||"Não atribuído"
