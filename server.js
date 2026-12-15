@@ -7,6 +7,7 @@ const path=require("node:path");
 const {initializeAuthSchema,registerAuthRoutes}=require("./auth");
 const {applyHttpSecurity,allowSocketOrigin}=require("./http-security");
 const {createTabletopPresenceRegistry}=require("./tabletop-presence");
+const {attachTabletopPresenceHandlers}=require("./tabletop-presence-socket");
 
 const app=express();
 app.set("trust proxy",1);
@@ -364,27 +365,12 @@ function removeTabletopPresenceSocket(socket) {
 }
 
 io.on("connection",s=>{
- s.on("tabletop:presence:heartbeat",payload=>{
-  if(!allowEvent(s,"tabletop:presence:heartbeat",10,60_000))return;
-  const campaignId=String(payload?.campaignId||"");
-  if(!s.data.userId||!s.data.tabletopCampaigns?.has(campaignId))return;
-  tabletopPresence.heartbeat(s,campaignId,payload?.active!==false);
- });
-
- s.on("tabletop:campaign:join",async(payload,ack)=>{
-  if(!allowEvent(s,"tabletop:campaign:join",20,60_000))return;
-  if(!s.data.userId||!db){if(typeof ack==="function")ack({success:false,error:"Entre na sua conta para acessar a campanha."});return}
-  const campaignId=String(payload?.campaignId||"");
-  if(!/^[a-zA-Z0-9_-]{1,100}$/.test(campaignId)){if(typeof ack==="function")ack({success:false,error:"Campanha inválida."});return}
-  try{
-   if(!await canAccessCampaign(s.data.userId,campaignId)){if(typeof ack==="function")ack({success:false,error:"Campanha não encontrada ou sem permissão."});return}
-   s.join("tabletop:campaign:"+campaignId);
-   await registerTabletopPresence(s,campaignId);
-   if(typeof ack==="function")ack({success:true,campaignId});
-  }catch(error){
-   console.error("[tabletop] Falha ao entrar no canal da campanha:",error.message);
-   if(typeof ack==="function")ack({success:false,error:"Não foi possível sincronizar a campanha."});
-  }
+ attachTabletopPresenceHandlers(s,{
+  allowEvent,
+  canAccessCampaign,
+  registerPresence:registerTabletopPresence,
+  tabletopPresence,
+  hasDatabase:Boolean(db)
  });
  s.on("tabletop:join",async(payload,ack)=>{
   if(!allowEvent(s,"tabletop:join",20,60_000))return;
