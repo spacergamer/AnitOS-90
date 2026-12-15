@@ -696,16 +696,18 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         ),
         db.query("SELECT ch.id,ch.name,ch.assigned_player_id,ch.data,ch.source_key,ch.source_chapter_id,COALESCE(NULLIF(trim(u.display_name),''),u.username) AS assigned_player_name FROM anitos_characters ch LEFT JOIN anitos_users u ON u.id=ch.assigned_player_id WHERE ch.campaign_id=$1 AND ($2::boolean OR ch.assigned_player_id=$3) ORDER BY ch.created_at",[found.map.campaign_id,owner,req.user.id]),
         owner ? db.query("SELECT u.id,u.username,COALESCE(NULLIF(trim(u.display_name),''),u.username) AS display_name FROM anitos_users u WHERE u.id=(SELECT owner_id FROM anitos_campaigns WHERE id=$1) OR EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=$1 AND m.user_id=u.id) ORDER BY display_name",[found.map.campaign_id]) : Promise.resolve({rows:[]}),
-        db.query("SELECT * FROM anitos_tabletop_cameras WHERE map_id=$1 AND user_id=$2 LIMIT 1",[found.map.id,req.user.id])
+        owner ? db.query("SELECT * FROM anitos_tabletop_cameras WHERE map_id=$1 ORDER BY updated_at DESC",[found.map.id]) : db.query("SELECT * FROM anitos_tabletop_cameras WHERE map_id=$1 AND user_id=$2 LIMIT 1",[found.map.id,req.user.id])
       ]);
       const tokens = tokensResult.rows.map(token=>Object.assign({},token,{
         can_control:owner || token.assigned_player_id===req.user.id,
         file_url:"/api/tabletop/assets/"+token.asset_id+"/file"
       }));
+      const cameraPolicies=owner?cameraResult.rows:[];
+      const camera=owner?cameraResult.rows.find(item=>item.user_id===req.user.id)||null:cameraResult.rows[0]||null;
       return res.json({
         map:{id:found.map.id,campaign_id:found.map.campaign_id,camera_mode:found.map.camera_mode||"individual",fixed_camera_x:found.map.fixed_camera_x,fixed_camera_y:found.map.fixed_camera_y,fixed_camera_zoom:found.map.fixed_camera_zoom},
         sprites:spritesResult.rows.map(sprite=>Object.assign({},sprite,{file_url:"/api/tabletop/assets/"+sprite.asset_id+"/file"})),
-        tokens,characters:charactersResult.rows,players:playersResult.rows,camera:cameraResult.rows[0]||null,isOwner:owner,userId:req.user.id
+        tokens,characters:charactersResult.rows,players:playersResult.rows,camera,cameraPolicies,isOwner:owner,userId:req.user.id
       });
     } catch(error) {
       console.error("[tabletop] Falha ao carregar personagens:",error.message);
@@ -903,35 +905,37 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const found=await mapAccess(String(req.params.mapId||""),req.user.id);
       if(!found)return sendError(res,404,"Mapa não encontrado ou sem permissão.");
       const owner=ownerOnly(found.access,req.user.id);
-      const mode=req.body?.mode;
-      if(mode!==undefined){
-        if(!owner)return sendError(res,403,"Somente o Mestre pode alterar o modo de câmera da mesa.");
-        if(!["individual","fixed"].includes(mode))return sendError(res,400,"Modo de câmera inválido.");
-        if(mode==="fixed"){
-          const x=Number(req.body.x),y=Number(req.body.y),zoom=boundedNumber(req.body.zoom,0.08,4,null);
-          if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>100000||Math.abs(y)>100000||zoom===null)return sendError(res,400,"Posição ou zoom da câmera fixa inválido.");
-          await db.query("UPDATE anitos_tabletop_maps SET camera_mode='fixed',fixed_camera_x=$1,fixed_camera_y=$2,fixed_camera_zoom=$3,updated_at=now() WHERE id=$4",[x,y,zoom,found.map.id]);
-        }else{
-          await db.query("UPDATE anitos_tabletop_maps SET camera_mode='individual',updated_at=now() WHERE id=$1",[found.map.id]);
-        }
-      }else{
-        if((found.map.camera_mode||"individual")==="fixed")return sendError(res,403,"A câmera desta mesa está fixa pelo Mestre.");
-        const x=Number(req.body?.x),y=Number(req.body?.y),zoom=boundedNumber(req.body?.zoom,0.08,4,null);
-        const targetTokenId=String(req.body?.target_token_id||"")||null;
+      const mode=String(req.body?.mode||"");
+      const targetUserId=String(req.body?.player_id||"");
+      if(targetUserId){
+        if(!owner)return sendError(res,403,"Somente o Mestre pode definir a visão dos jogadores.");
+        if(!["free","follow","fixed"].includes(mode))return sendError(res,400,"Modo de visão inválido.");
+        const member=await db.query("SELECT u.id FROM anitos_users u WHERE u.id=$1 AND (u.id=(SELECT owner_id FROM anitos_campaigns WHERE id=$2) OR EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=$2 AND m.user_id=u.id))",[targetUserId,found.map.campaign_id]);
+        if(!member.rows[0]||targetUserId===found.access.owner_id)return sendError(res,400,"Selecione um jogador da campanha.");
+        let x=Number(req.body?.x),y=Number(req.body?.y),zoom=boundedNumber(req.body?.zoom,0.08,4,null);
+        let targetTokenId=String(req.body?.target_token_id||"")||null;
+        if(mode==="follow"){
+          const token=targetTokenId?await readToken(targetTokenId):null;
+          if(!token||token.map_id!==found.map.id||!tokenVisibleToUser(token,targetUserId,found.access.owner_id))return sendError(res,400,"O personagem escolhido não está visível para o jogador selecionado.");
+          x=Number(token.x);y=Number(token.y);
+        }else if(mode==="free")targetTokenId=null;
         if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>100000||Math.abs(y)>100000||zoom===null)return sendError(res,400,"Posição ou zoom da câmera inválido.");
-        if(targetTokenId){
-          const token=await readToken(targetTokenId);
-          if(!token||token.map_id!==found.map.id||!tokenVisibleToUser(token,req.user.id,found.access.owner_id))return sendError(res,400,"O personagem seguido não está visível para esta conta.");
-        }
         const saved=await db.query(
-          "INSERT INTO anitos_tabletop_cameras(id,map_id,user_id,x,y,zoom,target_token_id) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(map_id,user_id) DO UPDATE SET x=EXCLUDED.x,y=EXCLUDED.y,zoom=EXCLUDED.zoom,target_token_id=EXCLUDED.target_token_id,updated_at=now() RETURNING *",
-          [crypto.randomUUID(),found.map.id,req.user.id,x,y,zoom,targetTokenId]
+          "INSERT INTO anitos_tabletop_cameras(id,map_id,user_id,x,y,zoom,target_token_id,camera_mode) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(map_id,user_id) DO UPDATE SET x=EXCLUDED.x,y=EXCLUDED.y,zoom=EXCLUDED.zoom,target_token_id=EXCLUDED.target_token_id,camera_mode=EXCLUDED.camera_mode,updated_at=now() RETURNING *",
+          [crypto.randomUUID(),found.map.id,targetUserId,x,y,zoom,targetTokenId,mode]
         );
+        const io=app.get("io");if(io)io.to(tabletopRoom(found.map.id)).emit("tabletop:camera:policy",{user_id:targetUserId,camera:saved.rows[0]});
         return res.json({camera:saved.rows[0]});
       }
-      const updated=await db.query("SELECT camera_mode,fixed_camera_x,fixed_camera_y,fixed_camera_zoom FROM anitos_tabletop_maps WHERE id=$1",[found.map.id]);
-      const io=app.get("io");if(io)io.to(tabletopRoom(found.map.id)).emit("tabletop:camera:mode",updated.rows[0]);
-      return res.json({map:updated.rows[0]});
+      const current=await db.query("SELECT camera_mode FROM anitos_tabletop_cameras WHERE map_id=$1 AND user_id=$2 LIMIT 1",[found.map.id,req.user.id]);
+      if(!owner&&current.rows[0]?.camera_mode&&current.rows[0].camera_mode!=="free")return sendError(res,403,"O Mestre controla a câmera deste jogador.");
+      const x=Number(req.body?.x),y=Number(req.body?.y),zoom=boundedNumber(req.body?.zoom,0.08,4,null);
+      if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>100000||Math.abs(y)>100000||zoom===null)return sendError(res,400,"Posição ou zoom da câmera inválido.");
+      const saved=await db.query(
+        "INSERT INTO anitos_tabletop_cameras(id,map_id,user_id,x,y,zoom,target_token_id,camera_mode) VALUES($1,$2,$3,$4,$5,$6,NULL,'free') ON CONFLICT(map_id,user_id) DO UPDATE SET x=EXCLUDED.x,y=EXCLUDED.y,zoom=EXCLUDED.zoom,target_token_id=NULL,camera_mode='free',updated_at=now() RETURNING *",
+        [crypto.randomUUID(),found.map.id,req.user.id,x,y,zoom]
+      );
+      return res.json({camera:saved.rows[0]});
     }catch(error){
       console.error("[tabletop] Falha ao salvar câmera:",error.message);
       return sendError(res,500,"Não foi possível salvar as configurações da câmera.");
