@@ -4,7 +4,7 @@
   const campaignId = params.get("campaign") || "";
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0};
   const canvas = $("mapCanvas"), mainCtx = canvas.getContext("2d");
   let ctx = mainCtx;
   const lightingCanvas = document.createElement("canvas");
@@ -216,7 +216,7 @@
   }
 
   async function joinMapRoom(mapId) {
-    if(!socket||!socket.connected)return true;
+    if(!socket||!socket.connected)return false;
     return new Promise(resolve=>{
       socket.timeout(5000).emit("tabletop:join",{mapId},(error,response)=>{
         if(error||!response?.success){
@@ -229,12 +229,13 @@
     });
   }
 
-  async function loadMapCharacters(mapId) {
+  async function loadMapCharacters(mapId,options={}) {
     const loadRevision=++state.tokenLoadRevision;
     const mutationRevision=state.tokenMutationRevision;
     try {
-      await joinMapRoom(mapId);
-      if(!state.map||state.map.id!==mapId||loadRevision!==state.tokenLoadRevision)return;
+      const roomJoined=options.roomAlreadyJoined===true||await joinMapRoom(mapId);
+      if(options.requireRoom&&!roomJoined)return false;
+      if(!state.map||state.map.id!==mapId||loadRevision!==state.tokenLoadRevision)return false;
       const payload=await api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/characters");
       if(!state.map||state.map.id!==mapId||loadRevision!==state.tokenLoadRevision)return;
       if(state.tokenMutationRevision!==mutationRevision)return loadMapCharacters(mapId);
@@ -257,13 +258,59 @@
         else applyCamera(payload.map||{},payload.camera||null);
       }else applyCamera(payload.map||{},payload.camera||null);
       draw();
-    } catch(error) {toast(error.message);}
+      return true;
+    } catch(error) {toast(error.message);return false;}
   }
 
   function joinCampaignRoom() {
-    if(socket&&socket.connected&&campaignId)socket.emit("tabletop:campaign:join",{campaignId},response=>{
-      if(!response?.success)toast(response?.error||"Não foi possível sincronizar a campanha.");
+    if(!socket||!socket.connected||!campaignId)return Promise.resolve(false);
+    return new Promise(resolve=>{
+      socket.timeout(5000).emit("tabletop:campaign:join",{campaignId},(error,response)=>{
+        if(error||!response?.success){
+          toast(response?.error||"Não foi possível sincronizar a campanha.");
+          resolve(false);
+          return;
+        }
+        resolve(true);
+      });
     });
+  }
+
+  let realtimeRecoveryRun=null;
+  async function recoverRealtimeSession() {
+    if(!socket||!socket.connected)return false;
+    const socketId=socket.id;
+    if(realtimeRecoveryRun?.socketId===socketId)return realtimeRecoveryRun.promise;
+    const recoveryRevision=++state.realtimeRecoveryRevision;
+    const run={socketId,promise:null};
+    realtimeRecoveryRun=run;
+    state.realtimeRecovering=true;
+    const isCurrent=()=>socket.connected&&socket.id===socketId&&state.realtimeRecoveryRevision===recoveryRevision;
+    run.promise=(async()=>{
+      try{
+        const campaignJoined=await joinCampaignRoom();
+        if(!campaignJoined||!isCurrent())return false;
+        await refreshCampaignData(false);
+        if(!isCurrent())return false;
+        const mapId=state.map?.id||null;
+        if(mapId){
+          const synchronized=await loadMapCharacters(mapId,{requireRoom:true});
+          if(!synchronized||!isCurrent())return false;
+        }
+        if(!isCurrent())return false;
+        state.realtimeConnected=true;
+        setStatus("CONEXÃO RESTABELECIDA. MESA SINCRONIZADA.");
+        window.dispatchEvent(new Event("anitope:tabletop:sync"));
+        return true;
+      }finally{
+        if(state.realtimeRecoveryRevision===recoveryRevision)state.realtimeRecovering=false;
+        if(realtimeRecoveryRun===run)realtimeRecoveryRun=null;
+      }
+    })().catch(error=>{
+      if(isCurrent())toast(error.message||"Não foi possível recuperar a conexão da mesa.");
+      return false;
+    });
+    return run.promise;
   }
 
   let campaignRefreshPromise=null;
@@ -1934,8 +1981,19 @@
   $("cameraFollowSelect").addEventListener("change",()=>{const token=state.tokens.find(item=>item.id===$("cameraFollowSelect").value);if(token)setCameraCenter(token.x,token.y,state.zoom);});
   if(socket){
     socket.on("connect",()=>{
-      joinCampaignRoom();
-      if(state.map)refreshCampaignData(true).then(()=>window.dispatchEvent(new Event("anitope:tabletop:sync")));
+      state.realtimeConnected=false;
+      void recoverRealtimeSession();
+    });
+    socket.on("disconnect",()=>{
+      state.realtimeConnected=false;
+      state.realtimeRecovering=false;
+      state.realtimeRecoveryRevision++;
+      state.tokenLoadRevision++;
+      setStatus("CONEXÃO PERDIDA. SINCRONIZAÇÃO EM TEMPO REAL PAUSADA; TENTANDO RECONECTAR.");
+    });
+    socket.on("connect_error",()=>{
+      state.realtimeConnected=false;
+      setStatus("NÃO FOI POSSÍVEL CONECTAR À MESA. NOVA TENTATIVA EM ANDAMENTO.");
     });
     socket.on("tabletop:campaign:changed",payload=>{
       if(payload?.campaign_id===campaignId)refreshCampaignData(false);
