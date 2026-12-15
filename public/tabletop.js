@@ -346,13 +346,21 @@
   }
 
   let campaignRefreshPromise=null;
+  let campaignRefreshQueued=false;
+  let campaignRefreshQueuedCharacters=false;
   async function refreshCampaignData(refreshCharacters=false) {
-    if(campaignRefreshPromise)return campaignRefreshPromise;
+    if(campaignRefreshPromise){
+      campaignRefreshQueued=true;
+      campaignRefreshQueuedCharacters=campaignRefreshQueuedCharacters||refreshCharacters;
+      return campaignRefreshPromise;
+    }
+    const mapSelectionRevision=state.mapRoomRevision;
+    const currentMapId=state.map?.id||null;
     campaignRefreshPromise=(async()=>{
-      const currentMapId=state.map?.id||null;
       const selectedObjectId=state.selectedObject?.id||null;
       const selectedAssetId=state.selectedAsset?.id||null;
       const payload=await api(campaignUrl());
+      if(mapSelectionRevision!==state.mapRoomRevision)return false;
       state.maps=payload.maps||[];
       state.assets=payload.assets||[];
       state.sprites=payload.sprites||[];
@@ -377,7 +385,15 @@
     })();
     try{return await campaignRefreshPromise;}
     catch(error){toast(error.message);return false;}
-    finally{campaignRefreshPromise=null;}
+    finally{
+      const selectionChanged=mapSelectionRevision!==state.mapRoomRevision;
+      const shouldRefresh=campaignRefreshQueued||selectionChanged;
+      const refreshQueuedCharacters=campaignRefreshQueuedCharacters||refreshCharacters;
+      campaignRefreshPromise=null;
+      campaignRefreshQueued=false;
+      campaignRefreshQueuedCharacters=false;
+      if(shouldRefresh)void refreshCampaignData(refreshQueuedCharacters);
+    }
   }
   function renderCharacterTheater() {
     const linkedCharacterIds=new Set(state.sprites.map(sprite=>sprite.character_id).filter(Boolean));
