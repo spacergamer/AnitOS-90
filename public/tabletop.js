@@ -4,7 +4,7 @@
   const campaignId = params.get("campaign") || "";
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],characterTheaterOpen:false,camera:null,userId:null,cameraMode:"individual",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null};
   const canvas = $("mapCanvas"), ctx = canvas.getContext("2d");
   const lightingCanvas = document.createElement("canvas");
   const lightingCtx = lightingCanvas.getContext("2d");
@@ -32,6 +32,7 @@
     const button=$("gameModeButton");
     if(button){button.hidden=!state.canEdit;button.textContent=gameMode?"VOLTAR AO EDITOR":"MODO JOGO";button.setAttribute("aria-pressed",String(gameMode));}
     if(gameMode){state.selectedAsset=null;state.brushEnabled=false;state.eraserEnabled=false;state.pendingLightPlacement=false;state.selectedObject=null;state.selectedObjectIds.clear();renderLibrary();renderInspector();}
+    $("characterTheaterPanel").hidden=!(gameMode&&state.characterTheaterOpen&&state.canEdit);
     draw();
     requestAnimationFrame(resizeCanvas);
   }
@@ -265,6 +266,24 @@
     catch(error){toast(error.message);}
     finally{campaignRefreshPromise=null;}
   }
+  function renderCharacterTheater() {
+    for(const list of [$("tileCharacterLibrary"),$("characterTheaterList")].filter(Boolean)){
+      list.replaceChildren();
+      if(!state.sprites.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Nenhum personagem cadastrado na biblioteca.";list.append(empty);continue;}
+      for(const sprite of state.sprites){
+        const card=document.createElement("button");card.type="button";card.className="theater-character-card";card.draggable=Boolean(state.canEdit);
+        const img=document.createElement("img");img.src=sprite.file_url;img.alt="";img.loading="lazy";
+        const details=document.createElement("span");details.className="theater-character-details";
+        const name=document.createElement("strong");name.textContent=sprite.name;
+        const assigned=document.createElement("small");assigned.textContent="Atribuído: "+(sprite.assigned_player_name||"Não atribuído");
+        const status=document.createElement("small");status.textContent=state.tokens.some(token=>token.sprite_id===sprite.id)?"No mapa":"Guardado";
+        details.append(name,assigned,status);card.append(img,details);
+        card.addEventListener("click",()=>{state.selectedSprite=sprite;renderCharacterTools();});
+        card.addEventListener("dragstart",event=>{if(!state.canEdit||!gameMode){event.preventDefault();return;}event.dataTransfer.setData("text/anitope-character",sprite.id);event.dataTransfer.effectAllowed="copy";});
+        list.append(card);
+      }
+    }
+  }
   function renderCharacterTools() {
     const spriteSelect=$("spriteAssetSelect"),oldAsset=spriteSelect.value;
     spriteSelect.replaceChildren();
@@ -289,6 +308,8 @@
       list.append(card);
     }
     const selected=state.selectedToken,owner=state.canEdit;
+    $("saveCharacterLibraryButton").disabled=!owner||(!state.selectedSprite&&!spriteSelect.value);
+    renderCharacterTheater();
     $("addTokenButton").disabled=!owner||!state.map||!(state.selectedSprite||spriteSelect.value);
     $("selectedTokenInfo").textContent=selected?(selected.display_name+" · "+(selected.sheet_name||"Sem ficha vinculada")):"Nenhum personagem selecionado.";
     for(const id of ["tokenWidth","tokenHeight","tokenRotation","tokenVisibility","tokenVisibleUsers","tokenCollision","tokenBlocksMovement","saveTokenButton","removeTokenButton"])$(id).disabled=!selected||!owner;
@@ -396,6 +417,25 @@
       state.tokens.push(payload.token);state.selectedToken=payload.token;ensureImage({id:payload.token.asset_id,file_url:payload.token.file_url,name:payload.token.sprite_name}).catch(()=>{});renderCharacterTools();draw();toast("Personagem adicionado ao mapa.");
     }catch(error){toast(error.message);}
   }
+  async function saveCharacterToLibrary() {
+    if(!state.canEdit||state.readOnly)return;
+    const pickedAsset=state.assets.find(item=>item.id===$("spriteAssetSelect").value);
+    let sprite=state.sprites.find(item=>item.id===state.selectedSprite?.id)||(pickedAsset?state.sprites.find(item=>item.asset_id===pickedAsset.id):null);
+    const name=($("characterName").value.trim()||sprite?.name||pickedAsset?.name||"Personagem").slice(0,80);
+    const characterId=$("characterSheetSelect").value||null;
+    try{
+      if(!sprite&&pickedAsset){
+        const cell=Math.max(16,Math.min(1024,Number(state.map?.grid_size)||64));
+        const created=await api(campaignUrl("/sprites"),{method:"POST",body:JSON.stringify({asset_id:pickedAsset.id,name,width:cell,height:cell})});
+        sprite=Object.assign({},created.sprite,{asset_id:pickedAsset.id,file_url:pickedAsset.file_url});
+        state.sprites.unshift(sprite);state.selectedSprite=sprite;
+      }
+      if(!sprite)return toast("Selecione ou importe uma imagem de personagem primeiro.");
+      const saved=await api("/api/tabletop/sprites/"+encodeURIComponent(sprite.id),{method:"PATCH",body:JSON.stringify({name,character_id:characterId})});
+      Object.assign(sprite,saved.sprite);renderCharacterTools();toast("Personagem adicionado à biblioteca da campanha.");
+    }catch(error){toast(error.message);}
+  }
+
   async function saveTokenSettings() {
     const token=state.selectedToken;if(!token||!state.canEdit)return;
     const width=Number($("tokenWidth").value),height=Number($("tokenHeight").value),rotation=Number($("tokenRotation").value);
@@ -1231,6 +1271,12 @@
     if(drag.mode==="game-token-drag"){
       const token=state.tokens.find(item=>item.id===drag.tokenId);
       if(!token)return;
+      const theater=$("characterTheaterPanel"),theaterRect=theater.getBoundingClientRect();
+      if(!theater.hidden&&event.clientY>=theaterRect.top){
+        try{await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"DELETE"});state.tokens=state.tokens.filter(item=>item.id!==token.id);if(state.selectedToken?.id===token.id)state.selectedToken=null;renderCharacterTools();draw();toast(token.display_name+" guardado na biblioteca.");}
+        catch(error){token.x=drag.originX;token.y=drag.originY;toast(error.message);draw();}
+        return;
+      }
       try{
         const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({x:Math.round(token.x),y:Math.round(token.y)})});
         Object.assign(token,saved.token);state.selectedToken=token;state.gameSelectedTokenId=token.id;
@@ -1546,6 +1592,7 @@
   $("createCustomPattern").addEventListener("click",createCustomPattern);
 
   $("registerSpriteButton").addEventListener("click",registerSprite);
+  $("saveCharacterLibraryButton").addEventListener("click",saveCharacterToLibrary);
   $("importCharacterButton").addEventListener("click",()=>$("characterFileInput").click());
   $("characterFileInput").addEventListener("change",event=>{const file=event.target.files?.[0];if(file)uploadCharacterFile(file);event.target.value="";});
   $("spriteAssetSelect").addEventListener("change",()=>{$("registerSpriteButton").disabled=!state.canEdit||!$("spriteAssetSelect").value;$("addTokenButton").disabled=!state.canEdit||!state.map||!($("spriteAssetSelect").value||state.selectedSprite);});
@@ -1556,6 +1603,10 @@
   $("cameraModeSelect").addEventListener("change",()=>{$("saveCameraButton").disabled=!state.canEdit;});
   $("saveCameraButton").addEventListener("click",saveCameraMode);
   $("gameModeButton").addEventListener("click",()=>setGameMode(!gameMode));
+  $("closeCharacterTheater").addEventListener("click",()=>{state.characterTheaterOpen=false;setGameMode(gameMode);});
+  $("tileSubTabTiles").addEventListener("click",()=>{$("tileSubpanelTiles").hidden=false;$("tileSubpanelCharacters").hidden=true;$("tileSubTabTiles").setAttribute("aria-selected","true");$("tileSubTabCharacters").setAttribute("aria-selected","false");});
+  $("tileSubTabCharacters").addEventListener("click",()=>{$("tileSubpanelTiles").hidden=true;$("tileSubpanelCharacters").hidden=false;$("tileSubTabTiles").setAttribute("aria-selected","false");$("tileSubTabCharacters").setAttribute("aria-selected","true");renderCharacterTheater();});
+
   $("cameraFollowSelect").addEventListener("change",()=>{const token=state.tokens.find(item=>item.id===$("cameraFollowSelect").value);if(token)setCameraCenter(token.x,token.y,state.zoom);scheduleCameraSave();});
   if(socket){
     socket.on("connect",()=>{
@@ -1575,7 +1626,22 @@
     socket.on("tabletop:camera:mode",settings=>{if(!state.map)return;state.cameraMode=settings.camera_mode;state.map.camera_mode=settings.camera_mode;state.map.fixed_camera_x=settings.fixed_camera_x;state.map.fixed_camera_y=settings.fixed_camera_y;state.map.fixed_camera_zoom=settings.fixed_camera_zoom;if(state.cameraMode==="fixed")applyCamera(settings,null);renderCharacterTools();});
   }
 
+  viewport.addEventListener("dragover",event=>{if(gameMode&&state.canEdit&&event.dataTransfer?.types.includes("text/anitope-character")){event.preventDefault();event.dataTransfer.dropEffect="copy";}});
+  viewport.addEventListener("drop",async event=>{
+    if(!gameMode||!state.canEdit||!state.map)return;
+    const spriteId=event.dataTransfer?.getData("text/anitope-character");if(!spriteId)return;
+    event.preventDefault();const sprite=state.sprites.find(item=>item.id===spriteId);if(!sprite)return;
+    const point=screenToWorld(event.clientX,event.clientY),w=Number(sprite.default_width)||64,h=Number(sprite.default_height)||64;
+    const x=Math.max(w/2,Math.min(Number(state.map.width)-w/2,point.x)),y=Math.max(h/2,Math.min(Number(state.map.height)-h/2,point.y));
+    try{
+      const result=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/tokens",{method:"POST",body:JSON.stringify({sprite_id:sprite.id,character_id:sprite.character_id||null,x:Math.round(x),y:Math.round(y),width:w,height:h,display_name:sprite.name,editor_mode:true})});
+      state.tokens.push(result.token);state.selectedToken=result.token;renderCharacterTools();draw();toast(sprite.name+" colocado no mapa.");
+    }catch(error){toast(error.message);}
+  });
   window.addEventListener("keydown",event=>{
+    if(gameMode&&state.canEdit&&event.ctrlKey&&event.key.toLowerCase()==="q"){
+      event.preventDefault();state.characterTheaterOpen=!state.characterTheaterOpen;setGameMode(gameMode);return;
+    }
     if(event.key==="Escape"&&gameMode&&state.canEdit){
       state.gameSelectedTokenId=null;state.selectedToken=null;renderCharacterTools();draw();
     }
