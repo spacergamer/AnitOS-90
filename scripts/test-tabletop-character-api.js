@@ -24,6 +24,9 @@ async function main() {
       if(q.startsWith("SELECT t.id,t.x,t.y"))return {rows:[]};
       if(q.startsWith("INSERT INTO anitos_tabletop_tokens"))return {rows:[{id:"token-1"}]};
       if(q.startsWith("SELECT t.*,s.name AS sprite_name"))return {rows:[token]};
+      if(q.startsWith("SELECT u.id FROM anitos_users"))return {rows:params[0]==="player-1"?[{id:"player-1"}]:[]};
+      if(q.startsWith("SELECT camera_mode FROM anitos_tabletop_cameras"))return {rows:[]};
+      if(q.startsWith("INSERT INTO anitos_tabletop_cameras"))return {rows:[{id:"camera-1",map_id:"map-1",user_id:params[2],x:params[3],y:params[4],zoom:params[5],target_token_id:params[6],camera_mode:params[7]}]};
       if(q.startsWith("UPDATE anitos_tabletop_tokens SET")) {
         const set=q.slice(q.indexOf(" SET ")+5,q.indexOf(" WHERE "));
         const keys=set.split(",").filter(x=>!x.endsWith("updated_at=now()")).map(x=>x.split("=")[0]);
@@ -66,6 +69,14 @@ async function main() {
 
     const outsider=await request("/api/tabletop/tokens/token-1","outsider-1","PATCH",{x:900,y:800});
     assert.equal(outsider.status,404,"users outside the campaign cannot inspect or move its tokens");
+    const playerCameraPolicy=await request("/api/tabletop/maps/map-1/camera","player-1","PATCH",{player_id:"player-1",mode:"fixed",x:900,y:700,zoom:1});
+    assert.equal(playerCameraPolicy.status,403,"players cannot assign camera modes to themselves or others");
+
+    const masterCameraPolicy=await request("/api/tabletop/maps/map-1/camera","owner-1","PATCH",{player_id:"player-1",mode:"follow",target_token_id:"token-1",x:900,y:700,zoom:1});
+    assert.equal(masterCameraPolicy.status,200,"the Master can assign a visible character as a player's camera target");
+    assert.equal((await masterCameraPolicy.json()).camera.camera_mode,"follow");
+    assert.ok(queries.some(entry=>entry.q.startsWith("INSERT INTO anitos_tabletop_cameras")),"per-player camera policy persists through PostgreSQL");
+
     assert.ok(queries.some(entry=>entry.q.startsWith("INSERT INTO anitos_tabletop_tokens")),"token placement persists through PostgreSQL");
     console.log("Tabletop character API and collision tests passed.");
   } finally {
