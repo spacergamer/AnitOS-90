@@ -727,6 +727,28 @@
     if(!state.map)return null;
     return state.tokens.slice().reverse().find(token=>Math.abs(point.x-Number(token.x))<=Number(token.width)/2&&Math.abs(point.y-Number(token.y))<=Number(token.height)/2)||null;
   }
+  function tokenPathIsClear(token,targetX,targetY) {
+    if(!state.map)return false;
+    const startX=Number(token.x),startY=Number(token.y),distance=Math.hypot(targetX-startX,targetY-startY);
+    const steps=Math.max(1,Math.ceil(distance/Math.max(8,Math.min(Number(token.width),Number(token.height))/3)));
+    if(steps>600)return false;
+    const obstacles=(state.map.objects||[]).filter(object=>object.asset_category==="wall"||object.asset_category==="window");
+    const boundsOf=object=>{
+      const angle=Number(object.rotation||0)*Math.PI/180,cosine=Math.abs(Math.cos(angle)),sine=Math.abs(Math.sin(angle));
+      const halfWidth=Number(object.width)/2,halfHeight=Number(object.height)/2;
+      return {left:Number(object.x)-cosine*halfWidth-sine*halfHeight,right:Number(object.x)+cosine*halfWidth+sine*halfHeight,top:Number(object.y)-sine*halfWidth-cosine*halfHeight,bottom:Number(object.y)+sine*halfWidth+cosine*halfHeight};
+    };
+    for(let index=1;index<=steps;index++){
+      const candidate=Object.assign({},token,{x:startX+(targetX-startX)*index/steps,y:startY+(targetY-startY)*index/steps});
+      const bounds=boundsOf(candidate);
+      if(bounds.left<0||bounds.top<0||bounds.right>Number(state.map.width)||bounds.bottom>Number(state.map.height))return false;
+      if(obstacles.some(obstacle=>{
+        const wall=boundsOf(obstacle);
+        return bounds.left<wall.right&&bounds.right>wall.left&&bounds.top<wall.bottom&&bounds.bottom>wall.top;
+      }))return false;
+    }
+    return true;
+  }
   function hitTest(point) {
     if(!state.map)return null;
     const layers=new Map((state.map.layers||[]).map(layer=>[layer.id,layer]));
@@ -1138,7 +1160,10 @@
     }
     if(drag.mode==="game-token-drag"){
       const token=state.tokens.find(item=>item.id===drag.tokenId);
-      if(token){token.x=point.x+drag.offsetX;token.y=point.y+drag.offsetY;scheduleDraw();}
+      if(token){
+        const nextX=point.x+drag.offsetX,nextY=point.y+drag.offsetY;
+        if(tokenPathIsClear(token,nextX,nextY)){token.x=nextX;token.y=nextY;scheduleDraw();}
+      }
       return;
     }
     if(drag.mode==="game-object-drag"){
@@ -1153,7 +1178,8 @@
       state.selectedObject.x=drag.originX+(point.x-drag.startX);state.selectedObject.y=drag.originY+(point.y-drag.startY);drag.moved=true;scheduleDraw();
     }
     if(drag.mode==="moveToken"&&state.selectedToken) {
-      state.selectedToken.x=drag.originX+(point.x-drag.startX);state.selectedToken.y=drag.originY+(point.y-drag.startY);drag.moved=true;scheduleDraw();
+      const nextX=drag.originX+(point.x-drag.startX),nextY=drag.originY+(point.y-drag.startY);
+      if(tokenPathIsClear(state.selectedToken,nextX,nextY)){state.selectedToken.x=nextX;state.selectedToken.y=nextY;drag.moved=true;scheduleDraw();}
     }
   }
   async function pointerUp(event) {
