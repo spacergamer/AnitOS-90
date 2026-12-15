@@ -630,7 +630,7 @@
     const rotation=(Number(map.rotation)||0)*Math.PI/180;
     ctx.save();ctx.translate(w/2+state.panX,h/2+state.panY);ctx.scale(state.zoom,state.zoom);ctx.rotate(rotation);ctx.translate(-map.width/2,-map.height/2);
     ctx.fillStyle=map.background_color||"#fff";ctx.fillRect(0,0,map.width,map.height);
-    if(map.grid_enabled) {
+    if(map.grid_enabled&&!gameMode) {
       const step=Number(map.grid_size)||64;
       ctx.beginPath();ctx.strokeStyle=map.grid_color||"#9aa0a6";ctx.lineWidth=1/state.zoom;
       const firstX=Math.max(0,Math.floor(visible.left/step)*step),lastX=Math.min(map.width,visible.right);
@@ -1027,30 +1027,51 @@
     }
     viewport.setPointerCapture(event.pointerId);
     if(gameMode){
-      if(event.button===0&&!tokenHit){
-        const objectHit=hitTest(point);
-        if(objectHit&&objectHit.asset_category==="door"){
-          state.selectedObject=objectHit;state.selectedObjectIds=new Set([objectHit.id]);
-          window.dispatchEvent(new Event("anitope:tabletop:selection"));
-          window.dispatchEvent(new Event("anitope:tabletop:interact"));
-          return;
+      if(event.button===0){
+        if(!tokenHit){
+          const objectHit=hitTest(point);
+          if(objectHit&&objectHit.asset_category==="door"){
+            state.selectedObject=objectHit;state.selectedObjectIds=new Set([objectHit.id]);
+            window.dispatchEvent(new Event("anitope:tabletop:selection"));
+            window.dispatchEvent(new Event("anitope:tabletop:interact"));
+            return;
+          }
         }
-      }
-      if(event.button!==0){
         state.pointer={id:event.pointerId,mode:"pan",startClientX:event.clientX,startClientY:event.clientY,originPanX:state.panX,originPanY:state.panY};
         return;
       }
-      if(tokenHit){
-        state.selectedToken=tokenHit;
-        if(state.canEdit)state.gameSelectedTokenId=tokenHit.id;
-        state.pointer={id:event.pointerId,mode:"game-token",tokenId:tokenHit.id,startClientX:event.clientX,startClientY:event.clientY};
-        renderCharacterTools();draw();return;
+      if(event.button===2){
+        if(tokenHit&&(state.canEdit||tokenHit.can_control)){
+          state.selectedToken=tokenHit;state.gameSelectedTokenId=tokenHit.id;
+          state.pointer={id:event.pointerId,mode:"game-token-drag",tokenId:tokenHit.id,originX:Number(tokenHit.x),originY:Number(tokenHit.y),offsetX:Number(tokenHit.x)-point.x,offsetY:Number(tokenHit.y)-point.y};
+          renderCharacterTools();draw();return;
+        }
+        const objectHit=hitTest(point);
+        if(objectHit&&state.canEdit){
+          state.pointer={id:event.pointerId,mode:"game-object-drag",object:objectHit,originX:Number(objectHit.x),originY:Number(objectHit.y),offsetX:Number(objectHit.x)-point.x,offsetY:Number(objectHit.y)-point.y};
+          return;
+        }
       }
-      if(state.canEdit&&state.gameSelectedTokenId&&event.button===0){
-        state.pointer={id:event.pointerId,mode:"game-destination",tokenId:state.gameSelectedTokenId,destination:point,startClientX:event.clientX,startClientY:event.clientY};
+      return;
+    }
+    if(state.activeTool==="move"){
+      if(event.button===0){
+        state.pointer={id:event.pointerId,mode:"pan",startClientX:event.clientX,startClientY:event.clientY,originPanX:state.panX,originPanY:state.panY};
         return;
       }
-      state.pointer={id:event.pointerId,mode:"pan",startClientX:event.clientX,startClientY:event.clientY,originPanX:state.panX,originPanY:state.panY};
+      if(event.button===2&&!state.readOnly){
+        if(tokenHit){
+          state.selectedToken=tokenHit;state.selectedObject=null;state.selectedObjectIds.clear();
+          state.pointer={id:event.pointerId,mode:"moveToken",tokenId:tokenHit.id,originX:Number(tokenHit.x),originY:Number(tokenHit.y),startX:point.x,startY:point.y,moved:false};
+          renderCharacterTools();renderInspector();draw();return;
+        }
+        const hit=hitTest(point);
+        if(hit){
+          state.selectedObject=hit;state.selectedObjectIds=new Set([hit.id]);state.selectedToken=null;
+          state.pointer={id:event.pointerId,mode:"move",object:hit,originX:Number(hit.x),originY:Number(hit.y),startX:point.x,startY:point.y,moved:false,snapshot:{mapId:state.map.id,objects:(state.map.objects||[]).map(object=>Object.assign({},object,{metadata:object.metadata&&typeof object.metadata==="object"?Object.assign({},object.metadata):object.metadata}))}};
+          renderInspector();renderCharacterTools();draw();return;
+        }
+      }
       return;
     }
     if(state.activeTool==="light"&&event.button===0&&!state.readOnly){
@@ -1115,6 +1136,14 @@
     if(drag.mode==="light-create"){
       drag.point=point;drag.previewLight.x=point.x;drag.previewLight.y=point.y;scheduleDraw();return;
     }
+    if(drag.mode==="game-token-drag"){
+      const token=state.tokens.find(item=>item.id===drag.tokenId);
+      if(token){token.x=point.x+drag.offsetX;token.y=point.y+drag.offsetY;scheduleDraw();}
+      return;
+    }
+    if(drag.mode==="game-object-drag"){
+      drag.object.x=point.x+drag.offsetX;drag.object.y=point.y+drag.offsetY;scheduleDraw();return;
+    }
     if(drag.mode==="light-move"){
       drag.object.x=Math.max(0,Math.min(Number(state.map.width),point.x));drag.object.y=Math.max(0,Math.min(Number(state.map.height),point.y));drag.moved=Math.hypot(drag.object.x-drag.originX,drag.object.y-drag.originY)>1;scheduleDraw();return;
     }
@@ -1130,6 +1159,27 @@
   async function pointerUp(event) {
     const drag=state.pointer;if(!drag||drag.id!==event.pointerId)return;
     state.pointer=null;
+    if(drag.mode==="game-token-drag"){
+      const token=state.tokens.find(item=>item.id===drag.tokenId);
+      if(!token)return;
+      try{
+        const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({x:Math.round(token.x),y:Math.round(token.y)})});
+        Object.assign(token,saved.token);state.selectedToken=token;state.gameSelectedTokenId=token.id;
+        setStatus("PERSONAGEM MOVIMENTADO.");
+      }catch(error){
+        token.x=drag.originX;token.y=drag.originY;toast(error.message);setStatus("MOVIMENTO BLOQUEADO.");
+      }
+      draw();return;
+    }
+    if(drag.mode==="game-object-drag"){
+      try{
+        const saved=await api("/api/tabletop/objects/"+encodeURIComponent(drag.object.id),{method:"PATCH",body:JSON.stringify({x:Math.round(drag.object.x),y:Math.round(drag.object.y)})});
+        Object.assign(drag.object,saved.object);setStatus("ITEM MOVIMENTADO.");
+      }catch(error){
+        drag.object.x=drag.originX;drag.object.y=drag.originY;toast(error.message);
+      }
+      draw();return;
+    }
     if(drag.mode==="game-token")return;
     if(drag.mode==="light-create"){await createLightAt(drag.point||screenToWorld(event.clientX,event.clientY));draw();return;}
     if(drag.mode==="light-move"){
@@ -1161,6 +1211,15 @@
     if(drag.mode==="place"&&state.selectedAsset) {
       await placeAsset(state.selectedAsset,drag.point,{width:state.brushWidth||state.selectedAsset.width,height:state.brushHeight||state.selectedAsset.height});return;
     }
+    if(drag.mode==="move"&&drag.moved&&drag.object){
+      state.undoStack.push(drag.snapshot);if(state.undoStack.length>40)state.undoStack.shift();updateControls();
+      try{
+        const saved=await api("/api/tabletop/objects/"+encodeURIComponent(drag.object.id),{method:"PATCH",body:JSON.stringify({x:Math.round(drag.object.x),y:Math.round(drag.object.y)})});
+        Object.assign(drag.object,saved.object);state.selectedObject=drag.object;setStatus("ITEM MOVIMENTADO.");
+      }catch(error){
+        drag.object.x=drag.originX;drag.object.y=drag.originY;state.undoStack.pop();updateControls();toast(error.message);
+      }
+    }
     if(drag.mode==="moveToken"&&drag.moved&&state.selectedToken) {
       try {
         const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(state.selectedToken.id),{method:"PATCH",body:JSON.stringify({x:Math.round(state.selectedToken.x),y:Math.round(state.selectedToken.y)})});
@@ -1183,7 +1242,7 @@
     });
   }
   async function moveGameToken(token,point) {
-    if(!state.canEdit||!token)return;
+    if(!(state.canEdit||token?.can_control)||!token)return;
     const targetX=Math.max(Number(token.width)/2,Math.min(Number(state.map.width)-Number(token.width)/2,Math.round(point.x)));
     const targetY=Math.max(Number(token.height)/2,Math.min(Number(state.map.height)-Number(token.height)/2,Math.round(point.y)));
     const original={x:Number(token.x),y:Number(token.y)};
