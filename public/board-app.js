@@ -57,6 +57,55 @@
         };
 
         const remoteCampaignId = new URLSearchParams(window.location.search).get('campaign');
+        let boardTabletopSprites = [];
+        async function loadBoardTabletopSprites() {
+            const select = document.getElementById('new-char-sprite');
+            const preview = document.getElementById('new-char-sprite-preview');
+            if (!select) return;
+            select.innerHTML = '<option value="">Sem sprite (adicionar depois)</option>';
+            if (!remoteCampaignId) {
+                preview.textContent = 'Abra este Board a partir de uma campanha para selecionar sprites.';
+                return;
+            }
+            const response = await fetch('/api/campaigns/' + encodeURIComponent(remoteCampaignId) + '/tabletop', { credentials: 'same-origin' });
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(payload.error || 'Não foi possível carregar os sprites do Tabletop.');
+            boardTabletopSprites = (payload.sprites || []).filter(sprite => sprite.asset_category === 'character');
+            boardTabletopSprites.forEach(sprite => {
+                const option = document.createElement('option');
+                option.value = sprite.id;
+                option.textContent = sprite.name;
+                select.append(option);
+            });
+            updateNewCharSpritePreview();
+            if (!boardTabletopSprites.length) preview.textContent = 'Nenhum sprite de personagem cadastrado no Tabletop. Você pode importar um depois.';
+        }
+        function updateNewCharSpritePreview() {
+            const select = document.getElementById('new-char-sprite');
+            const preview = document.getElementById('new-char-sprite-preview');
+            if (!select || !preview) return;
+            const sprite = boardTabletopSprites.find(item => item.id === select.value);
+            preview.replaceChildren();
+            if (!sprite) {
+                const label = document.createElement('span');
+                label.textContent = 'Sem sprite vinculado. Você poderá escolher um depois.';
+                preview.append(label);
+                return;
+            }
+            const image = document.createElement('img');
+            image.src = sprite.file_url;
+            image.alt = '';
+            image.style.cssText = 'width:44px;height:44px;object-fit:contain;background:#eee;';
+            const label = document.createElement('strong');
+            label.textContent = sprite.name;
+            preview.append(image, label);
+        }
+        async function openAddCharModal() {
+            document.getElementById('add-char-modal').classList.remove('hidden');
+            try { await loadBoardTabletopSprites(); }
+            catch (error) { alert(error.message || 'Falha ao carregar sprites.'); }
+        }
+
         const boardMesaTab = document.getElementById('boardMesaTab');
         if (boardMesaTab && remoteCampaignId) {
             boardMesaTab.href = '/tabletop.html?campaign=' + encodeURIComponent(remoteCampaignId);
@@ -986,7 +1035,7 @@
                     ? (boardAssignments[boardAssignmentKey(activeChap, c.id)] || '')
                     : (c.assignedHandle || '');
             });
-            let html = `<button onclick="document.getElementById('add-char-modal').classList.remove('hidden')" style="margin-bottom:10px;">+ ADICIONAR EMPREGADO</button>`;
+            let html = `<button onclick="openAddCharModal()" style="margin-bottom:10px;">+ ADICIONAR EMPREGADO</button>`;
 
             chars.forEach((c, i) => {
                 html += `<div class="char-card">
@@ -1965,6 +2014,7 @@
             if (nome.trim() !== "") {
                 appData.snapshots[activeChap].push({
                     id: nome, nome: nome, classFont: font, color: cor,
+                    tabletopSpriteId: document.getElementById('new-char-sprite')?.value || null,
                     resumo: { hp: 100, hpMax: 100, sta: 50, staMax: 50, atk: 10, def: 10, agi: 10, iq: 100 },
                     status: { cond: '', neu: 100, neuMax: 100, o2: 100, o2Max: 100, temp: 0 },
                     inv: { cabeca: '', torso: '', pernas: '', maoe: '', maod: '', itens: '', peso: 0, amizade: '', dinheiro: 0 },
