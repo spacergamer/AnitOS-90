@@ -1,0 +1,101 @@
+"use strict";
+
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const {attachTabletopMapHandlers}=require("../tabletop-map-socket");
+
+class FakeSocket {
+  constructor() {
+    this.data={userId:"user-1"};
+    this.rooms=new Set(["socket-1"]);
+    this.handlers=new Map();
+  }
+  on(event,handler){this.handlers.set(event,handler);}
+  join(room){this.rooms.add(room);}
+  leave(room){this.rooms.delete(room);}
+  async trigger(event,...args){return this.handlers.get(event)(...args);}
+}
+
+function deferred() {
+  let resolve;
+  const promise=new Promise(done=>{resolve=done;});
+  return {promise,resolve};
+}
+
+async function main() {
+  const pending=new Map();
+  const socket=new FakeSocket();
+  attachTabletopMapHandlers(socket,{
+    allowEvent:()=>true,
+    db:{query:(_sql,params)=>pending.get(params[0]).promise},
+    canAccessCampaign:async()=>true,
+    logger:{error:message=>{throw new Error(String(message));}}
+  });
+
+  const acknowledgements=[];
+  pending.set("map-a",deferred());
+  const oldJoin=socket.trigger("tabletop:join",{mapId:"map-a",revision:1},value=>acknowledgements.push(value));
+  await socket.trigger("tabletop:leave",{mapId:"map-a",revision:2});
+  pending.set("map-b",deferred());
+  const currentJoin=socket.trigger("tabletop:join",{mapId:"map-b",revision:2},value=>acknowledgements.push(value));
+
+  pending.get("map-a").resolve({rows:[{campaign_id:"campaign-a"}]});
+  await oldJoin;
+  assert.equal(acknowledgements[0]?.success,false,"a map join superseded during its database lookup is rejected");
+  assert.equal(acknowledgements[0]?.stale,true,"superseded joins are identified as stale");
+  assert.equal(socket.rooms.has("tabletop:map:map-a:all"),false,"a late old-map join cannot restore its room");
+
+  pending.get("map-b").resolve({rows:[{campaign_id:"campaign-b"}]});
+  await currentJoin;
+  assert.equal(acknowledgements[1]?.success,true,"the current map join succeeds");
+  assert.equal(socket.rooms.has("tabletop:map:map-b:all"),true);
+  assert.equal(socket.rooms.has("tabletop:map:map-b:user:user-1"),true);
+  assert.equal(socket.rooms.has("tabletop:campaign:campaign-b"),true);
+  assert.equal(socket.rooms.has("tabletop:map:map-a:all"),false);
+
+  await socket.trigger("tabletop:leave",{mapId:"map-a",revision:1});
+  assert.equal(socket.rooms.has("tabletop:map:map-b:all"),true,"a delayed old leave cannot remove the current map subscription");
+
+  pending.set("map-c",deferred());
+  const nextJoin=socket.trigger("tabletop:join",{mapId:"map-c",revision:3},value=>acknowledgements.push(value));
+  pending.get("map-c").resolve({rows:[{campaign_id:"campaign-c"}]});
+  await nextJoin;
+  assert.equal(acknowledgements[2]?.success,true);
+  assert.equal(socket.rooms.has("tabletop:map:map-b:all"),false,"joining a new map cleans up any previous map rooms");
+  assert.equal(socket.rooms.has("tabletop:map:map-c:all"),true);
+
+  pending.set("map-d",deferred());
+  const abandonedJoin=socket.trigger("tabletop:join",{mapId:"map-d",revision:4},value=>acknowledgements.push(value));
+  await socket.trigger("tabletop:leave",{mapId:"map-d",revision:5});
+  pending.get("map-d").resolve({rows:[{campaign_id:"campaign-d"}]});
+  await abandonedJoin;
+  assert.equal(acknowledgements[3]?.stale,true,"leaving a map invalidates its pending join even without a replacement join");
+  assert.equal(socket.rooms.has("tabletop:map:map-d:all"),false);
+
+  const client=fs.readFileSync("public/tabletop.js","utf8");
+  const interactions=fs.readFileSync("public/tabletop-interactions.js","utf8");
+  const server=fs.readFileSync("server.js","utf8");
+  const selectStart=client.indexOf("function selectMap(id)");
+  const selectEnd=client.indexOf("async function joinMapRoom",selectStart);
+  const selection=client.slice(selectStart,selectEnd);
+  assert.match(selection,/mapRoomRevision:\s*0|\+\+state\.mapRoomRevision/,"map switches use a monotonic room revision");
+  assert.match(selection,/tabletop:leave.*revision:mapRoomRevision/,"leaving a map invalidates older pending joins");
+  const joinStart=client.indexOf("async function joinMapRoom(mapId)");
+  const joinEnd=client.indexOf("async function loadMapCharacters",joinStart);
+  const join=client.slice(joinStart,joinEnd);
+  assert.match(join,/revision:state\.mapRoomRevision/,"map joins carry the current revision");
+  assert.match(join,/revision!==state\.mapRoomRevision/,"stale acknowledgements are ignored by the client");
+
+  const refreshStart=interactions.indexOf("async function refresh()");
+  const refreshEnd=interactions.indexOf("function render()",refreshStart);
+  const refresh=interactions.slice(refreshStart,refreshEnd);
+  assert.match(refresh,/const mapId=s\.map\?\.id/,"interaction refresh captures the requested map ID");
+  assert.match(refresh,/current\.map\.id!==mapId/,"interaction snapshots are discarded after a map switch");
+  assert.match(refresh,/revision!==refreshRevision/,"older interaction snapshots cannot overwrite newer requests");
+
+  assert.match(server,/attachTabletopMapHandlers\(s/,"the server attaches the tested map-room protocol");
+  assert.doesNotMatch(server,/s\.on\("tabletop:join"/,"map room protocol is not duplicated inline in server.js");
+  console.log("Tabletop map room and stale interaction synchronization tests passed.");
+}
+
+main().catch(error=>{console.error(error);process.exitCode=1;});
