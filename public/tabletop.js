@@ -1699,7 +1699,33 @@
       if(payload?.map_id===state.map?.id)refreshCampaignData(false);
     });
     socket.on("tabletop:character:created",token=>{if(!state.map||token.map_id!==state.map.id)return;if(!state.tokens.some(item=>item.id===token.id)){state.tokens.push(Object.assign({},token,{can_control:state.canEdit||token.assigned_player_id===state.userId,file_url:"/api/tabletop/assets/"+token.asset_id+"/file"}));ensureImage({id:token.asset_id,file_url:"/api/tabletop/assets/"+token.asset_id+"/file",name:token.sprite_name}).catch(()=>{});renderCharacterTools();draw();}});
-    socket.on("tabletop:character:updated",token=>{if(!state.map||token.map_id!==state.map.id)return;const existing=state.tokens.find(item=>item.id===token.id);if(existing){const animated=state.animatingTokenIds.has(token.id);const position=animated?{x:existing.x,y:existing.y}:null;Object.assign(existing,token,{can_control:state.canEdit||token.assigned_player_id===state.userId});if(position){existing.x=position.x;existing.y=position.y;}if(state.selectedToken?.id===token.id)state.selectedToken=existing;}else state.tokens.push(Object.assign({},token,{can_control:state.canEdit||token.assigned_player_id===state.userId}));if(gameMode&&!state.canEdit&&token.assigned_player_id===state.userId&&token.character_id){state.gameSelectedTokenId=token.id;if(!state.animatingTokenIds.has(token.id))setCameraCenter(token.x,token.y,state.zoom);}else if(state.camera?.target_token_id===token.id)setCameraCenter(token.x,token.y,state.zoom);renderCharacterTools();draw();});
+    socket.on("tabletop:character:updated",token=>{
+      if(!state.map||token.map_id!==state.map.id)return;
+      const existing=state.tokens.find(item=>item.id===token.id);
+      let remoteAnimation=false;
+      if(existing){
+        const alreadyAnimating=state.animatingTokenIds.has(token.id);
+        const start={x:Number(existing.x),y:Number(existing.y)};
+        const target={x:Number(token.x),y:Number(token.y)};
+        const shouldAnimate=!alreadyAnimating&&(Math.hypot(target.x-start.x,target.y-start.y)>1);
+        Object.assign(existing,token,{can_control:state.canEdit||token.assigned_player_id===state.userId});
+        if(alreadyAnimating||shouldAnimate){existing.x=start.x;existing.y=start.y;}
+        if(state.selectedToken?.id===token.id)state.selectedToken=existing;
+        if(shouldAnimate){
+          remoteAnimation=true;
+          animateTokenPosition(existing,target.x,target.y).then(()=>{
+            state.animatingTokenIds.delete(token.id);
+            if(state.camera?.target_token_id===token.id)setCameraCenter(target.x,target.y,state.zoom);
+            draw();
+          });
+        }
+      }else state.tokens.push(Object.assign({},token,{can_control:state.canEdit||token.assigned_player_id===state.userId}));
+      if(gameMode&&!state.canEdit&&token.assigned_player_id===state.userId&&token.character_id){
+        state.gameSelectedTokenId=token.id;
+        if(!state.animatingTokenIds.has(token.id)&&!remoteAnimation)setCameraCenter(token.x,token.y,state.zoom);
+      }else if(state.camera?.target_token_id===token.id&&!remoteAnimation&&!state.animatingTokenIds.has(token.id))setCameraCenter(token.x,token.y,state.zoom);
+      renderCharacterTools();draw();
+    });
     socket.on("tabletop:character:removed",payload=>{if(!state.map||payload.map_id!==state.map.id)return;state.tokens=state.tokens.filter(token=>token.id!==payload.id);if(state.selectedToken?.id===payload.id)state.selectedToken=null;renderCharacterTools();draw();});
     socket.on("tabletop:character:visibility-check",payload=>{if(state.map&&payload.map_id===state.map.id)loadMapCharacters(state.map.id);});
     socket.on("tabletop:camera:mode",settings=>{if(!state.map)return;state.cameraMode=settings.camera_mode;state.map.camera_mode=settings.camera_mode;state.map.fixed_camera_x=settings.fixed_camera_x;state.map.fixed_camera_y=settings.fixed_camera_y;state.map.fixed_camera_zoom=settings.fixed_camera_zoom;if(state.cameraMode==="fixed")applyCamera(settings,null);renderCharacterTools();});
