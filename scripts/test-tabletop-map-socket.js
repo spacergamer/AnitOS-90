@@ -91,6 +91,8 @@ async function main() {
   const join=client.slice(joinStart,joinEnd);
   assert.match(join,/revision:state\.mapRoomRevision/,"map joins carry the current revision");
   assert.match(join,/revision!==state\.mapRoomRevision/,"stale acknowledgements are ignored by the client");
+  assert.match(join,/mapRoomJoinedId===mapId&&state\.mapRoomJoinedSocketId===socketId/,"confirmed subscriptions are reused instead of consuming join rate limits");
+  assert.match(join,/state\.mapRoomJoinedId=mapId/,"the client caches only a successful map room acknowledgement");
 
   const refreshStart=interactions.indexOf("async function refresh()");
   const refreshEnd=interactions.indexOf("function render()",refreshStart);
