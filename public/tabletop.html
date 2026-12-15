@@ -175,7 +175,9 @@
         </section>
         <section class="inspector-section inspector-tab-panel tabletop-character-tools" id="inspectorPanelCharacters" role="tabpanel" aria-labelledby="inspectorTabCharacters" data-inspector-panel="characters" hidden>
           <strong>SPRITES E PERSONAGENS</strong>
-          <label for="spriteAssetSelect">Imagem da biblioteca</label>
+          <button id="importCharacterButton" type="button">IMPORTAR PERSONAGEM</button>
+          <input id="characterFileInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <label for="spriteAssetSelect">Imagem de personagem importada</label>
           <select id="spriteAssetSelect"><option value="">Selecione uma imagem</option></select>
           <button id="registerSpriteButton" type="button" disabled>SALVAR SÓ COMO SPRITE</button>
           <div id="spriteLibrary" class="sprite-library"><p class="empty-state">Nenhum sprite cadastrado.</p></div>
