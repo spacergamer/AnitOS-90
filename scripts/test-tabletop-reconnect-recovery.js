@@ -31,6 +31,7 @@ assert.ok(recovery.indexOf("await refreshCampaignData(false)")<recovery.indexOf(
 assert.match(recovery,/const socketId=socket\.id/,"each recovery run is tied to the exact Socket.IO connection");
 assert.match(recovery,/socket\.id===socketId&&state\.realtimeRecoveryRevision===recoveryRevision/,"stale recovery runs cannot mark a newer connection as synchronized");
 assert.match(recovery,/state\.realtimeConnected=true/,"connection is marked recovered only after room joins and snapshot loading");
+assert.match(recovery,/while\(isCurrent\(\)\)[\s\S]*mapSelectionRevision!==state\.mapRoomRevision[\s\S]*continue/,"recovery retries the latest map when the user switches maps mid-reconnect");
 assert.match(recovery,/anitope:tabletop:sync/,"other Tabletop modules are notified after recovery");
 
 const handlers=client.slice(client.indexOf("if(socket){",client.indexOf("cameraFollowSelect").valueOf()),client.indexOf('socket.on("tabletop:campaign:changed"'));
