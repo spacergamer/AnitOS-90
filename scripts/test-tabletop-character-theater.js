@@ -15,5 +15,6 @@ assert.match(js,/assigned_player_name\|\|"Não atribuído"/,"the library display
 assert.match(routes,/app\.patch\("\/api\/tabletop\/sprites\/:spriteId"/,"Mestre can link a sprite to a campaign character sheet");
 assert.match(routes,/LEFT JOIN anitos_characters ch ON ch\.id=s\.character_id/,"sprite library reads the linked character sheet");
 assert.match(migration,/ADD COLUMN IF NOT EXISTS character_id text REFERENCES anitos_characters\(id\) ON DELETE SET NULL/,"sprite-to-sheet link is persisted safely");
+assert.match(migration,/ADD COLUMN IF NOT EXISTS is_character boolean NOT NULL DEFAULT false/,"only explicitly registered characters enter the character library");
 assert.match(css,/\.character-theater-panel/,"the game-mode shelf is a lower overlay");
 console.log("Tabletop character theater regression tests passed.");
