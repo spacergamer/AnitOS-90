@@ -1,0 +1,34 @@
+"use strict";
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const source=fs.readFileSync("public/tabletop.js","utf8");
+
+const loadStart=source.indexOf("async function loadMapCharacters(mapId)");
+const loadEnd=source.indexOf("\n  function joinCampaignRoom",loadStart);
+assert(loadStart>=0&&loadEnd>loadStart,"the map character loader must exist");
+const loader=source.slice(loadStart,loadEnd);
+assert.match(loader,/await joinMapRoom\(mapId\)/,"the client joins the authorized map room before fetching its snapshot");
+assert.ok(loader.indexOf("await joinMapRoom(mapId)")<loader.indexOf('api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/characters")'),"the realtime subscription must be active before the initial snapshot request");
+assert.match(loader,/loadRevision=\+\+state\.tokenLoadRevision/,"each snapshot request has a monotonically increasing request revision");
+assert.match(loader,/loadRevision!==state\.tokenLoadRevision/,"responses from older maps or requests are discarded");
+assert.match(loader,/state\.tokenMutationRevision!==mutationRevision\)return loadMapCharacters\(mapId\)/,"a snapshot racing a realtime mutation is fetched again");
+assert.match(source,/state\.tokenLoadRevision\+\+;\s*const previousMapId/,"switching maps invalidates pending character snapshots");
+
+assert.match(source,/tokenAnimationRuns:new Map\(\),tokenAnimationSequence:0/,"character animations have unique run identities");
+assert.match(source,/if\(state\.tokenAnimationRuns\.get\(token\.id\)!==animationId\)\{resolve\(\);return;\}/,"superseded animation frames cannot overwrite the newest position");
+assert.match(source,/function cancelTokenAnimation\(tokenId\)[\s\S]*?tokenAnimationRuns\.delete\(tokenId\)[\s\S]*?animatingTokenIds\.delete\(tokenId\)/,"removing a token cancels its active animation");
+
+const updated=source.slice(source.indexOf('socket.on("tabletop:character:updated"'),source.indexOf('socket.on("tabletop:character:removed"'));
+assert.match(updated,/state\.tokenMutationRevision\+\+/,"updated events invalidate in-flight snapshots");
+assert.match(updated,/animateTokenPosition\(existing,target\.x,target\.y\)/,"new server positions supersede an older animation instead of being ignored");
+
+const removed=source.slice(source.indexOf('socket.on("tabletop:character:removed"'),source.indexOf('socket.on("tabletop:character:visibility-check"'));
+assert.match(removed,/cancelTokenAnimation\(payload\.id\)/,"removed tokens stop moving immediately");
+assert.match(removed,/state\.selectedToken=null/,"removing a selected token clears the inspector selection");
+assert.match(removed,/state\.gameSelectedTokenId=null/,"removing the active game token clears game-mode selection");
+
+const movement=source.slice(source.indexOf("async function moveGameToken"),source.indexOf("async function loadMapAgain"));
+assert.match(movement,/!state\.tokens\.some\(item=>item\.id===token\.id\)\)return/,"a cancelled or removed token is not sent back to the API");
+assert.match(movement,/if\(state\.map\?\.id===movementMapId&&state\.tokens\.some\(item=>item\.id===token\.id\)\)await animateTokenPosition/,"a failed stale movement cannot resurrect a removed token visually");
+
+console.log("Tabletop character realtime consistency tests passed.");
