@@ -397,7 +397,17 @@ function removeTabletopPresenceSocket(socket) {
    if(entry.cleanupTimer)clearTimeout(entry.cleanupTimer);
    entry.cleanupTimer=setTimeout(()=>{
     const current=tabletopPresence.get(campaignId)?.get(socket.data.userId);
-    if(current===entry&&!current.sessions.size)broadcastTabletopPresence(campaignId);
+    if(current!==entry||current.sessions.size)return;
+    broadcastTabletopPresence(campaignId);
+    current.cleanupTimer=setTimeout(()=>{
+     const latest=tabletopPresence.get(campaignId);
+     if(latest?.get(socket.data.userId)===current&&!current.sessions.size){
+      latest.delete(socket.data.userId);
+      if(!latest.size)tabletopPresence.delete(campaignId);
+      else broadcastTabletopPresence(campaignId);
+     }
+    },5*60_000);
+    if(current.cleanupTimer.unref)current.cleanupTimer.unref();
    },30_000);
    if(entry.cleanupTimer.unref)entry.cleanupTimer.unref();
   }
