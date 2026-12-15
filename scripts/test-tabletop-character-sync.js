@@ -3,6 +3,14 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const source=fs.readFileSync("public/tabletop.js","utf8");
 
+const apiStart=source.indexOf("async function api(url,options={})");
+const apiEnd=source.indexOf("\n  function campaignUrl",apiStart);
+const apiHelper=source.slice(apiStart,apiEnd);
+assert.match(apiHelper,/\["POST","PATCH","DELETE"\]\.includes\(method\).*\/tokens/,"token mutations are identified centrally");
+assert.match(apiHelper,/if\(tokenMutation\)state\.tokenMutationRevision\+\+/,"starting a token mutation invalidates snapshots already in flight");
+assert.match(apiHelper,/if\(state\.map\)void loadMapCharacters\(state\.map\.id\)/,"successful token mutations trigger a persisted-state reconciliation even without Socket.IO");
+assert.match(apiHelper,/state\.tokenMutationRevision\+\+;\s*if\(state\.map\)/,"successful mutations invalidate snapshots started while the request was pending");
+
 const loadStart=source.indexOf("async function loadMapCharacters(mapId)");
 const loadEnd=source.indexOf("\n  function joinCampaignRoom",loadStart);
 assert(loadStart>=0&&loadEnd>loadStart,"the map character loader must exist");
