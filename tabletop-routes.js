@@ -725,7 +725,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const asset=await db.query("SELECT id,campaign_id FROM anitos_tabletop_assets WHERE id=$1 AND campaign_id=$2",[assetId,campaignId]);
       if (!asset.rows[0]) return sendError(res,400,"Imagem inválida para esta campanha.");
       const name=normalizeName(req.body?.name,"Sprite");
-      const width=boundedNumber(req.body?.width,16,1024,64),height=boundedNumber(req.body?.height,16,1024,64);
+      const width=boundedNumber(req.body?.width,16,4096,64),height=boundedNumber(req.body?.height,16,4096,64);
       const created=await db.query("INSERT INTO anitos_tabletop_sprites(id,campaign_id,asset_id,name,default_width,default_height,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *",
         [crypto.randomUUID(),campaignId,assetId,name,width,height,req.user.id]);
       return res.status(201).json({sprite:created.rows[0]});
