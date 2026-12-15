@@ -58,7 +58,6 @@ CREATE TABLE IF NOT EXISTS anitos_tabletop_cameras (
   y double precision NOT NULL DEFAULT 800,
   zoom numeric(5,3) NOT NULL DEFAULT 1 CHECK (zoom BETWEEN 0.08 AND 4),
   target_token_id text REFERENCES anitos_tabletop_tokens(id) ON DELETE SET NULL,
-  camera_mode text NOT NULL DEFAULT 'free' CHECK (camera_mode IN ('free','follow','fixed')),
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE(map_id,user_id)
 );
