@@ -103,8 +103,8 @@
   $("roomAudioEnable").addEventListener("click",()=>{data.unlocked=true;$("roomAudioEnable").textContent="ÁUDIO HABILITADO";if(data.playback?.is_playing)sync(data.playback);else status("Áudio habilitado. Aguardando o Mestre.");});
   $("roomAudioPlayPause").addEventListener("click",()=>{if(!data.isAdmin)return;data.unlocked=true;const playing=data.playback?.is_playing&&data.playback?.track_id===data.selectedTrackId;send({track_id:data.selectedTrackId,is_playing:!playing,position_seconds:playing?position(data.playback):(data.playback?.track_id===data.selectedTrackId?position(data.playback):0)});});
   $("roomAudioStop").addEventListener("click",()=>{if(data.isAdmin)send({is_playing:false,position_seconds:0});});
-  $("roomAudioSeek").addEventListener("input",()=>{data.seeking=true;const duration=Number(trackById(data.selectedTrackId)?.duration_seconds)||audio.duration||0;if(duration>0)status("Posição: "+formatTime(duration*Number($("roomAudioSeek").value)/1000));});
-  $("roomAudioSeek").addEventListener("change",()=>{data.seeking=false;const duration=Number(trackById(data.selectedTrackId)?.duration_seconds)||audio.duration||0;if(data.isAdmin&&duration>0)send({position_seconds:duration*Number($("roomAudioSeek").value)/1000});});
+  $("roomAudioSeek").addEventListener("input",()=>{data.seeking=true;const duration=Number(trackById(data.playback?.track_id)?.duration_seconds)||audio.duration||0;if(duration>0)status("Posição: "+formatTime(duration*Number($("roomAudioSeek").value)/1000));});
+  $("roomAudioSeek").addEventListener("change",()=>{data.seeking=false;const duration=Number(trackById(data.playback?.track_id)?.duration_seconds)||audio.duration||0;if(data.isAdmin&&duration>0)send({position_seconds:duration*Number($("roomAudioSeek").value)/1000});});
   $("roomAudioMasterVolume").addEventListener("input",setVolume);
   $("roomAudioMasterVolume").addEventListener("change",()=>{if(data.isAdmin)send({volume:Number($("roomAudioMasterVolume").value)/100});});
   $("roomAudioLocalVolume").addEventListener("input",setVolume);
