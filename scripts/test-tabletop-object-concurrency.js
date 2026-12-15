@@ -6,7 +6,7 @@ const {registerTabletopRoutes}=require("../tabletop-routes");
 
 async function main(){
   const client=fs.readFileSync("public/tabletop.js","utf8");
-  const objectPatchLines=client.split("\\n").filter(line=>line.includes("/api/tabletop/objects/")&&line.includes('method:"PATCH"'));
+  const objectPatchLines=client.split("\n").filter(line=>line.includes("/api/tabletop/objects/")&&line.includes('method:"PATCH"'));
   const revisionCount=(client.match(/expected_revision:/g)||[]).length;
   assert.ok(objectPatchLines.length>=8,"all object update flows must remain covered by revision checks");
   assert.equal(revisionCount,objectPatchLines.length,"every object PATCH request must send its known revision");
