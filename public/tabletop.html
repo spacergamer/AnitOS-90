@@ -111,9 +111,13 @@
       </section>
 
       <aside class="audio-panel panel" id="audioPanel">
-        <div class="panel-heading"><strong>MÚSICAS DA CAMPANHA</strong><span id="audioTrackCount">0</span></div>
+        <div class="panel-heading"><strong>BIBLIOTECA DE TRILHAS</strong><span id="audioTrackCount">0</span></div>
+        <div id="audioStatus" class="selected-info" aria-live="polite">Aguardando campanha...</div>
+        <label for="audioTrackTitle">Nome da trilha</label><input id="audioTrackTitle" maxlength="100" placeholder="Nome exibido na Room">
+        <label for="audioFileInput">Arquivo de áudio (até 20 MB)</label><input id="audioFileInput" type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/webm,audio/mp4,audio/aac,.mp3,.wav,.ogg,.webm,.m4a,.aac">
+        <button id="uploadAudioTrack" type="button" disabled>IMPORTAR TRILHA</button>
         <div id="audioTrackList" class="audio-track-list interaction-list" aria-label="Trilhas da campanha" aria-live="polite"><p class="interaction-empty">Carregando trilhas…</p></div>
-        <p class="hint audio-panel-hint">Selecione uma trilha para prepará-la no player da aba ÁUDIO.</p>
+        <p class="hint audio-panel-hint">O Tabletop não reproduz áudio. O Mestre pode baixar as trilhas aqui e transmiti-las na Room da campanha.</p>
       </aside>
       <aside class="inspector-panel panel">
         <div class="panel-heading"><strong>PROPRIEDADES</strong></div>
@@ -262,14 +266,8 @@
           <p class="hint">Triggers usam ações declarativas permitidas pelo servidor; nenhum código externo é executado.</p>
         </section>
         <section class="inspector-section inspector-tab-panel tabletop-audio-tools" id="inspectorPanelAudio" role="tabpanel" aria-labelledby="inspectorTabAudio" data-inspector-panel="audio" hidden>
-          <strong>BIBLIOTECA DE TRILHAS</strong>
-          <div id="audioStatus" class="selected-info" aria-live="polite">Aguardando mapa...</div>
-          <label for="audioTrackTitle">Nome da trilha</label><input id="audioTrackTitle" maxlength="100" placeholder="Nome exibido na Room">
-          <label for="audioFileInput">Arquivo de áudio (até 20 MB)</label><input id="audioFileInput" type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/webm,audio/mp4,audio/aac,.mp3,.wav,.ogg,.webm,.m4a,.aac">
-          <button id="uploadAudioTrack" type="button" disabled>IMPORTAR TRILHA</button>
-          <div class="audio-library-heading">TRILHAS DISPONÍVEIS <span id="audioTrackCount">0</span></div>
-          <div id="audioTrackList" class="interaction-list"><p class="empty-state">Nenhuma trilha cadastrada.</p></div>
-          <p class="hint">O Tabletop não reproduz áudio. O Mestre pode baixar os arquivos aqui e controlar a transmissão sincronizada na Room da campanha.</p>
+          <strong>TRANSMISSÃO DE ÁUDIO</strong>
+          <p class="hint">A reprodução não acontece no editor. Abra a Room da campanha para selecionar uma trilha, transmitir para os participantes e controlar a reprodução sincronizada.</p>
         </section>
       </aside>
     </section>
