@@ -284,3 +284,6 @@ html.tabletop-embedded.tabletop-game-mode .workspace{height:calc(100% - 42px)}
 #mapCanvas.tool-move:active{cursor:grabbing}
 #mapCanvas.tool-light{cursor:grab}#mapCanvas.tool-light:active{cursor:grabbing}
 
+
+.audio-download-link{display:inline-flex;align-items:center;padding:3px 7px;border:1px solid #000080;background:#c0c0c0;color:#000080;text-decoration:none;font-size:16px}
+.audio-library-heading{display:flex;justify-content:space-between;margin-top:10px;font-weight:bold}
