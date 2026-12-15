@@ -28,6 +28,30 @@ function createTabletopPresenceRegistry({
       : "disconnected";
   }
 
+  function scheduleHeartbeatExpiry(campaignId, userId, session) {
+    if (session.staleTimer) clearTimer(session.staleTimer);
+    session.staleTimer = null;
+    if (!session.active) return;
+
+    const checkExpiry = () => {
+      const current = campaigns.get(campaignId)?.get(userId);
+      if (current?.sessions.get(session.socketId) !== session) return;
+
+      const remaining = HEARTBEAT_TIMEOUT_MS - (now() - session.lastActivity);
+      if (remaining > 0) {
+        session.staleTimer = setTimer(checkExpiry, remaining);
+        session.staleTimer?.unref?.();
+        return;
+      }
+
+      session.staleTimer = null;
+      broadcast(campaignId);
+    };
+
+    session.staleTimer = setTimer(checkExpiry, HEARTBEAT_TIMEOUT_MS);
+    session.staleTimer?.unref?.();
+  }
+
   function broadcast(campaignId) {
     const members = campaigns.get(campaignId);
     if (!members) return [];
@@ -88,7 +112,11 @@ function createTabletopPresenceRegistry({
     }
 
     entry.displayName = displayName;
-    entry.sessions.set(socket.id, { active: true, lastActivity: now() });
+    const previousSession = entry.sessions.get(socket.id);
+    if (previousSession?.staleTimer) clearTimer(previousSession.staleTimer);
+    const session = { socketId: socket.id, active: true, lastActivity: now(), staleTimer: null };
+    entry.sessions.set(socket.id, session);
+    scheduleHeartbeatExpiry(campaignId, userId, session);
     entry.lastSeen = now();
     entry.disconnectedAt = null;
 
@@ -108,6 +136,7 @@ function createTabletopPresenceRegistry({
 
     session.active = active !== false;
     session.lastActivity = now();
+    scheduleHeartbeatExpiry(campaignId, userId, session);
     entry.lastSeen = now();
     broadcast(campaignId);
     return true;
@@ -120,6 +149,8 @@ function createTabletopPresenceRegistry({
       const entry = members?.get(userId);
       if (!entry) continue;
 
+      const session = entry.sessions.get(socket.id);
+      if (session?.staleTimer) clearTimer(session.staleTimer);
       entry.sessions.delete(socket.id);
       entry.lastSeen = now();
 

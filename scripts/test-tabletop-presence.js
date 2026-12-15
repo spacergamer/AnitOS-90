@@ -77,10 +77,16 @@ async function runBehavioralTests() {
   presence.heartbeat(tabTwo,"alpha",false);
   assert.equal(status(roomA,"user-1"),"inactive","an open but inactive tab is not shown as online");
   presence.heartbeat(tabTwo,"alpha",true);
-  clock.advance(45_001);
+  clock.advance(30_000);
+  presence.heartbeat(tabTwo,"alpha",true);
+  clock.advance(20_000);
+  assert.equal(status(roomA,"user-1"),"online","a fresh heartbeat resets the inactivity deadline");
+  const eventsBeforeExpiry=events.length;
+  clock.advance(25_001);
+  assert.ok(events.length>eventsBeforeExpiry,"heartbeat expiry broadcasts without another participant event");
+  assert.equal(status(roomA,"user-1"),"inactive","an old heartbeat expires automatically while the socket remains connected");
   const observer=makeSocket("observer","user-2");
   presence.register(observer,"alpha","Observer");
-  assert.equal(status(roomA,"user-1"),"inactive","an old heartbeat expires even while the socket remains connected");
 
   const otherCampaign=makeSocket("other-campaign","user-1");
   presence.register(otherCampaign,"beta","Spacer");
