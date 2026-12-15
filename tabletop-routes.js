@@ -928,6 +928,16 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         return res.json({camera:saved.rows[0]});
       }
       const current=await db.query("SELECT camera_mode FROM anitos_tabletop_cameras WHERE map_id=$1 AND user_id=$2 LIMIT 1",[found.map.id,req.user.id]);
+      if(!owner&&current.rows[0]?.camera_mode==="follow"){
+        const zoom=boundedNumber(req.body?.zoom,0.08,4,null);
+        if(zoom===null)return sendError(res,400,"Zoom da câmera inválido.");
+        const saved=await db.query(
+          "UPDATE anitos_tabletop_cameras SET zoom=$3,updated_at=now() WHERE map_id=$1 AND user_id=$2 AND camera_mode='follow' RETURNING *",
+          [found.map.id,req.user.id,zoom]
+        );
+        if(!saved.rows[0])return sendError(res,403,"O Mestre controla a câmera deste jogador.");
+        return res.json({camera:saved.rows[0]});
+      }
       if(!owner&&current.rows[0]?.camera_mode&&current.rows[0].camera_mode!=="free")return sendError(res,403,"O Mestre controla a câmera deste jogador.");
       const x=Number(req.body?.x),y=Number(req.body?.y),zoom=boundedNumber(req.body?.zoom,0.08,4,null);
       if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>100000||Math.abs(y)>100000||zoom===null)return sendError(res,400,"Posição ou zoom da câmera inválido.");
