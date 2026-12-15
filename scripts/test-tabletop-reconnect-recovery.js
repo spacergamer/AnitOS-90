@@ -3,6 +3,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const client=fs.readFileSync("public/tabletop.js","utf8");
 const server=fs.readFileSync("server.js","utf8");
+const presenceSocket=fs.readFileSync("tabletop-presence-socket.js","utf8");
 
 const mapJoinStart=client.indexOf("async function joinMapRoom(mapId)");
 const mapJoinEnd=client.indexOf("async function loadMapCharacters",mapJoinStart);
@@ -37,7 +38,9 @@ assert.match(handlers,/socket\.on\("connect",\(\)=>\{[\s\S]*?recoverRealtimeSess
 assert.match(handlers,/socket\.on\("disconnect",\(\)=>\{[\s\S]*?state\.realtimeRecoveryRevision\+\+;[\s\S]*?state\.tokenLoadRevision\+\+/,"disconnect invalidates active recovery and in-flight snapshots");
 assert.match(handlers,/socket\.on\("connect_error"/,"connection failures are surfaced without claiming synchronization");
 
-assert.match(server,/s\.on\("tabletop:campaign:join"/,"server accepts authorized campaign room joins");
+assert.match(server,/attachTabletopPresenceHandlers\(s/,"server attaches the campaign presence protocol");
+assert.match(presenceSocket,/socket\.on\("tabletop:campaign:join"/,"presence protocol accepts campaign room joins");
+assert.match(presenceSocket,/canAccessCampaign\(socket\.data\.userId,\s*campaignId\)/,"campaign room joins revalidate membership");
 assert.match(server,/s\.on\("tabletop:join"/,"server accepts authorized map room joins");
 assert.match(server,/canAccessCampaign\(s\.data\.userId,map\.campaign_id\)/,"map room recovery revalidates campaign membership");
 console.log("Tabletop reconnect recovery tests passed.");
