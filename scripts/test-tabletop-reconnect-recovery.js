@@ -40,7 +40,7 @@ assert.match(handlers,/socket\.on\("connect_error"/,"connection failures are sur
 
 assert.match(server,/attachTabletopPresenceHandlers\(s/,"server attaches the campaign presence protocol");
 assert.match(presenceSocket,/socket\.on\("tabletop:campaign:join"/,"presence protocol accepts campaign room joins");
-assert.match(presenceSocket,/canAccessCampaign\\(socket\\.data\\.userId,\\s*campaignId\\)/,"campaign room joins revalidate membership");
+assert.match(presenceSocket,/canAccessCampaign\(socket\.data\.userId,\s*campaignId\)/,"campaign room joins revalidate membership");
 assert.match(server,/s\.on\("tabletop:join"/,"server accepts authorized map room joins");
 assert.match(server,/canAccessCampaign\(s\.data\.userId,map\.campaign_id\)/,"map room recovery revalidates campaign membership");
 console.log("Tabletop reconnect recovery tests passed.");
