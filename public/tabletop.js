@@ -4,7 +4,7 @@
   const campaignId = params.get("campaign") || "";
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null};
   const canvas = $("mapCanvas"), ctx = canvas.getContext("2d");
   const lightingCanvas = document.createElement("canvas");
   const lightingCtx = lightingCanvas.getContext("2d");
@@ -391,6 +391,41 @@
     state.zoom=Math.max(.08,Math.min(4,Number(zoom)||1));
     state.panX=-state.zoom*(c*dx-s*dy);state.panY=-state.zoom*(s*dx+c*dy);
     if(redraw){updateControls();draw();}
+  }
+  function startInertialFollowCamera(token) {
+    if(!token||state.canEdit||state.cameraMode!=="follow"||state.camera?.target_token_id!==token.id)return;
+    if(state.cameraFollowFrame&&state.cameraFollowTokenId===token.id)return;
+    if(state.cameraFollowFrame)cancelAnimationFrame(state.cameraFollowFrame);
+    const rect=viewport.getBoundingClientRect();
+    const center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
+    const motion={x:center.x,y:center.y,vx:0,vy:0,lastTime:0};
+    state.cameraFollowMotion=motion;
+    state.cameraFollowTokenId=token.id;
+    const stiffness=24;
+    const damping=8.5;
+    const frame=now=>{
+      if(!state.map||state.canEdit||state.cameraMode!=="follow"||state.camera?.target_token_id!==token.id){
+        state.cameraFollowFrame=null;state.cameraFollowTokenId=null;state.cameraFollowMotion=null;return;
+      }
+      const current=state.tokens.find(item=>item.id===token.id);
+      if(!current){state.cameraFollowFrame=null;state.cameraFollowTokenId=null;state.cameraFollowMotion=null;return;}
+      const dt=motion.lastTime?Math.min(.04,Math.max(.001,(now-motion.lastTime)/1000)):1/60;
+      motion.lastTime=now;
+      const errorX=Number(current.x)-motion.x,errorY=Number(current.y)-motion.y;
+      motion.vx+=(stiffness*errorX-damping*motion.vx)*dt;
+      motion.vy+=(stiffness*errorY-damping*motion.vy)*dt;
+      motion.x+=motion.vx*dt;motion.y+=motion.vy*dt;
+      setCameraCenter(motion.x,motion.y,state.zoom,false);
+      draw();
+      const settled=Math.hypot(errorX,errorY)<.35&&Math.hypot(motion.vx,motion.vy)<.8&&!state.animatingTokenIds.has(token.id);
+      if(settled){
+        motion.x=Number(current.x);motion.y=Number(current.y);motion.vx=0;motion.vy=0;
+        setCameraCenter(motion.x,motion.y,state.zoom,false);draw();
+        state.cameraFollowFrame=null;state.cameraFollowTokenId=null;state.cameraFollowMotion=null;return;
+      }
+      state.cameraFollowFrame=requestAnimationFrame(frame);
+    };
+    state.cameraFollowFrame=requestAnimationFrame(frame);
   }
   function scheduleCameraSave() {
     if(!state.map||(!state.canEdit&&state.cameraMode!=="free"))return;
@@ -1429,14 +1464,11 @@
     return new Promise(resolve=>{
       const startX=Number(token.x),startY=Number(token.y),started=performance.now();
       state.animatingTokenIds.add(token.id);
+      if(!state.canEdit&&state.cameraMode==="follow"&&state.camera?.target_token_id===token.id)startInertialFollowCamera(token);
       const frame=now=>{
         const progress=Math.min(1,(now-started)/duration),eased=progress<.5?2*progress*progress:1-Math.pow(-2*progress+2,2)/2;
         token.x=startX+(targetX-startX)*eased;token.y=startY+(targetY-startY)*eased;
-        // In follow mode, move the viewport on every animation frame instead of
-        // jumping to the token's final coordinates after its movement completes.
-        if(!state.canEdit&&state.cameraMode==="follow"&&state.camera?.target_token_id===token.id){
-          setCameraCenter(token.x,token.y,state.zoom,false);
-        }
+        // The inertial camera follows independently, with spring acceleration and damping.
         draw();
         if(progress<1)requestAnimationFrame(frame);else resolve();
       };
