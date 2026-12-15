@@ -895,6 +895,15 @@ input,select,textarea{width:100%}
         <div class="title-bar"><span>ADICIONAR EMPREGADO</span></div>
         <div class="window-content" style="background: var(--win-bg);">
             <div class="flex-row">Nome: <input type="text" id="new-char-name" style="width:100%;"></div>
+            <div class="flex-row" style="align-items:center; gap:8px; margin-top:8px;">
+                <label for="new-char-sprite" style="min-width:90px;">Sprite:</label>
+                <select id="new-char-sprite" style="width:100%;">
+                    <option value="">Sem sprite (adicionar depois)</option>
+                </select>
+            </div>
+            <div id="new-char-sprite-preview" style="display:flex; align-items:center; gap:8px; min-height:54px; margin:6px 0; padding:5px; border:1px inset var(--win-border-dark); background:#fff;">
+                <span>Escolha um sprite da biblioteca do Tabletop.</span>
+            </div>
             <div class="flex-row">Cor: <input type="color" id="new-char-color" value="#000000"></div>
             <div class="flex-row">Fonte:
                 <select id="new-char-font">
