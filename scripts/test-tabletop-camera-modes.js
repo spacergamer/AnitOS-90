@@ -16,6 +16,8 @@ assert.match(html,/value="fixed">Câmera fixa/,"the UI offers a fixed camera");
 assert.match(js,/cameraPolicies/,"the client tracks the camera policies for campaign players");
 assert.match(js,/tabletop:camera:policy/,"camera policy changes synchronize through the room");
 assert.match(js,/cameraMode!=="free"/,"non-free player cameras cannot be moved freely");
+assert.match(js,/setCameraCenter\(token\.x,token\.y,state\.zoom,false\)/,"follow camera moves on every animation frame with the character");
+assert.match(js,/state\.cameraMode==="follow"/,"the smooth tracking is limited to follow mode");
 assert.match(routes,/Somente o Mestre pode definir a visão dos jogadores/,"only the Master can assign player camera modes");
 assert.match(routes,/tokenVisibleToUser\(token,targetUserId/,"follow targets must be visible to the selected player");
 assert.match(routes,/camera_mode=EXCLUDED\.camera_mode/,"camera mode persists per player");
