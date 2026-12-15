@@ -1687,7 +1687,10 @@
   $("removeTokenButton").addEventListener("click",removeToken);
   $("tokenVisibility").addEventListener("change",()=>{$("tokenVisibleUsers").disabled=!state.selectedToken||!state.canEdit||$("tokenVisibility").value!=="selected";});
   $("cameraPlayerSelect").addEventListener("change",renderCharacterTools);
-  $("cameraModeSelect").addEventListener("change",renderCharacterTools);
+  $("cameraModeSelect").addEventListener("change",()=>{
+    $("cameraFollowSelect").disabled=$("cameraModeSelect").value!=="follow";
+    $("saveCameraButton").disabled=!state.canEdit||!$("cameraPlayerSelect").value||($("cameraModeSelect").value==="follow"&&!$("cameraFollowSelect").value);
+  });
   $("cameraFollowSelect").addEventListener("change",()=>{$("saveCameraButton").disabled=!state.canEdit||!$("cameraPlayerSelect").value||($("cameraModeSelect").value==="follow"&&!$("cameraFollowSelect").value);});
   $("saveCameraButton").addEventListener("click",saveCameraMode);
   $("gameModeButton").addEventListener("click",()=>setGameMode(!gameMode));
