@@ -16,7 +16,7 @@
   }
   let refreshRevision=0;
   async function refresh(){
-    const s=state(),map=s.map,mapId=map?.id||null;
+    const s=state(),mapId=s.map?.id||null;
     const revision=++refreshRevision;
     if(!mapId)return;
     try{
@@ -24,7 +24,7 @@
       const current=state();
       if(!current.map||current.map.id!==mapId||revision!==refreshRevision)return;
       Object.assign(data,payload);
-      for(const object of map.objects||[]){
+      for(const object of current.map.objects||[]){
         const event=data.events.find(item=>item.object_id===object.id);
         object.event_type=event?.event_type||null;
         object.event_config=event?.config||null;
