@@ -109,7 +109,7 @@ async function main() {
   assert.match(campaignRefresh,/const mapSelectionRevision=state/,"campaign refresh captures the map selection revision");
   assert.match(campaignRefresh,/mapSelectionRevision!==state/,"a stale campaign response cannot revert a newer map selection");
   assert.match(campaignRefresh,/campaignRefreshQueued=true/,"refreshes requested during an in-flight request are queued");
-  assert.match(campaignRefresh,/shouldRefresh.*refreshCampaignData/,"a refresh invalidated by a map switch is retried for the current map");
+  assert.match(campaignRefresh,/shouldRefresh[\s\S]*refreshCampaignData/,"a refresh invalidated by a map switch is retried for the current map");
 
   assert.match(server,/attachTabletopMapHandlers\(s/,"the server attaches the tested map-room protocol");
   assert.doesNotMatch(server,/s\.on\("tabletop:join"/,"map room protocol is not duplicated inline in server.js");
