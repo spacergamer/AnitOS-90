@@ -32,6 +32,10 @@ assert.match(routes,/tokenVisibleToUser\(token,targetUserId/,"follow targets mus
 assert.match(routes,/camera_mode=EXCLUDED\.camera_mode/,"camera mode persists per player");
 assert.match(html,/id="deleteSpriteButton"[^>]*>EXCLUIR SPRITE DA BIBLIOTECA/,"the sprite library exposes an explicit delete action");
 assert.match(js,/async function deleteSelectedSprite\(\)/,"the selected sprite can be deleted from the library");
+assert.match(js,/if\(state\.addingToken\)return/,"repeated clicks cannot start overlapping character additions");
+assert.match(js,/state\.addingToken=true;\s*\$\("addTokenButton"\)\.disabled=true/,"the add button locks immediately while a character is being created");
+assert.match(js,/finally\{\s*state\.addingToken=false;\s*renderCharacterTools\(\);\s*\}/,"the add button is restored after character creation completes");
+assert.match(js,/disabled=state\.addingToken\|\|!owner/,"rendering character tools preserves the in-progress lock");
 assert.match(js,/body:JSON\.stringify\(\{asset_id:payload\.asset\.id,name:payload\.asset\.name,width,height\}\)/,"character imports preserve the original image dimensions");
 assert.match(js,/body:JSON\.stringify\(\{asset_id:asset\.id,name:asset\.name,width:asset\.width,height:asset\.height\}\)/,"registering an imported image preserves its original dimensions");
 assert.match(js,/width:pickedAsset\.width,height:pickedAsset\.height/,"tokens created from imported images retain native dimensions");
