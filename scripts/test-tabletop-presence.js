@@ -10,7 +10,7 @@ const presenceSocketSource=fs.readFileSync("tabletop-presence-socket.js","utf8")
 const {createTabletopPresenceRegistry}=require("../tabletop-presence");
 
 assert.match(server,/createTabletopPresenceRegistry/,"server uses the isolated presence registry");
-assert.match(server,/canAccessCampaign\(s\.data\.userId,campaignId\)/,"campaign membership is checked before presence registration");
+assert.match(presenceSocketSource,/canAccessCampaign\(socket\.data\.userId,campaignId\)/,"campaign membership is checked before presence registration");
 assert.match(server,/s\.on\("tabletop:presence:heartbeat"/,"clients can send presence heartbeats");
 assert.match(server,/tabletopPresence\.heartbeat\(s,campaignId/,"heartbeats are delegated to the registry");
 assert.match(server,/tabletopPresence\.removeSocket\(socket\)/,"disconnect removes only the socket session");
