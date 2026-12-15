@@ -311,7 +311,12 @@
   $("eventType").addEventListener("change",updateEventFields);
   $("inventoryCharacter").addEventListener("change",renderInventory);
   window.addEventListener("anitope:tabletop:selection",()=>{render();});
-  window.addEventListener("anitope:tabletop:map",()=>{data.currentContainer=null;refresh();});
+  window.addEventListener("anitope:tabletop:map",()=>{
+    data.containers=[];data.groundItems=[];data.events=[];data.items=[];data.characters=[];data.inventory=[];
+    data.currentContainer=null;data.teleportPoint=null;data.teleportObjectId=null;data.teleportPointDirty=false;data.pendingTeleportPick=null;
+    render();
+    refresh();
+  });
   window.addEventListener("anitope:tabletop:sync",()=>{if(state().map)refresh();});
   const socket=bridge.socket;
   if(socket){
