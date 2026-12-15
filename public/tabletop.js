@@ -272,7 +272,7 @@
       list.replaceChildren();
       if(!librarySprites.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Nenhum personagem cadastrado na biblioteca.";list.append(empty);continue;}
       for(const sprite of librarySprites){
-        const card=document.createElement("button");card.type="button";card.className="theater-character-card";card.draggable=Boolean(state.canEdit);
+        const card=document.createElement("button");card.type="button";card.className="theater-character-card";card.draggable=Boolean(state.canEdit&&gameMode);
         const img=document.createElement("img");img.src=sprite.file_url;img.alt="";img.loading="lazy";
         const details=document.createElement("span");details.className="theater-character-details";
         const name=document.createElement("strong");name.textContent=sprite.name;
@@ -414,8 +414,11 @@
       if(match&&confirm("Existe a ficha \""+match.name+"\" com o mesmo nome. Vincular este personagem a ela?"))characterId=match.id;
     }
     try{
-      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/tokens",{method:"POST",body:JSON.stringify({sprite_id:state.selectedSprite.id,character_id:characterId,x:Math.round(center.x),y:Math.round(center.y),width:state.selectedSprite.default_width,height:state.selectedSprite.default_height,editor_mode:true})});
-      state.tokens.push(payload.token);state.selectedToken=payload.token;ensureImage({id:payload.token.asset_id,file_url:payload.token.file_url,name:payload.token.sprite_name}).catch(()=>{});renderCharacterTools();draw();toast("Personagem adicionado ao mapa.");
+      const displayName=($("characterName").value.trim()||state.selectedSprite.name).slice(0,80);
+      const savedSprite=await api("/api/tabletop/sprites/"+encodeURIComponent(state.selectedSprite.id),{method:"PATCH",body:JSON.stringify({name:displayName,character_id:characterId})});
+      Object.assign(state.selectedSprite,savedSprite.sprite);
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/tokens",{method:"POST",body:JSON.stringify({sprite_id:state.selectedSprite.id,character_id:characterId,x:Math.round(center.x),y:Math.round(center.y),width:state.selectedSprite.default_width,height:state.selectedSprite.default_height,display_name:displayName,editor_mode:true})});
+      await loadMapCharacters(state.map.id);state.selectedToken=state.tokens.find(token=>token.id===payload.token.id)||payload.token;renderCharacterTools();draw();toast("Personagem adicionado ao mapa e à biblioteca.");
     }catch(error){toast(error.message);}
   }
   async function saveCharacterToLibrary() {
