@@ -11,15 +11,16 @@ assert.match(apiHelper,/if\(tokenMutation\)state\.tokenMutationRevision\+\+/,"st
 assert.match(apiHelper,/if\(state\.map\)void loadMapCharacters\(state\.map\.id\)/,"successful token mutations trigger a persisted-state reconciliation even without Socket.IO");
 assert.match(apiHelper,/state\.tokenMutationRevision\+\+;\s*if\(state\.map\)/,"successful mutations invalidate snapshots started while the request was pending");
 
-const loadStart=source.indexOf("async function loadMapCharacters(mapId)");
+const loadStart=source.indexOf("async function loadMapCharacters(mapId,options={})");
 const loadEnd=source.indexOf("\n  function joinCampaignRoom",loadStart);
 assert(loadStart>=0&&loadEnd>loadStart,"the map character loader must exist");
 const loader=source.slice(loadStart,loadEnd);
 assert.match(loader,/await joinMapRoom\(mapId\)/,"the client joins the authorized map room before fetching its snapshot");
+assert.match(loader,/options\.requireRoom&&!roomJoined\)return false/,"recovery requires a confirmed map-room subscription");
 assert.ok(loader.indexOf("await joinMapRoom(mapId)")<loader.indexOf('api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/characters")'),"the realtime subscription must be active before the initial snapshot request");
 assert.match(loader,/loadRevision=\+\+state\.tokenLoadRevision/,"each snapshot request has a monotonically increasing request revision");
 assert.match(loader,/loadRevision!==state\.tokenLoadRevision/,"responses from older maps or requests are discarded");
-assert.match(loader,/state\.tokenMutationRevision!==mutationRevision\)return loadMapCharacters\(mapId\)/,"a snapshot racing a realtime mutation is fetched again");
+assert.match(loader,/state\.tokenMutationRevision!==mutationRevision\)return loadMapCharacters\(mapId,options\)/,"a snapshot racing a realtime mutation is fetched again without losing the room requirement");
 assert.match(source,/state\.tokenLoadRevision\+\+;\s*const previousMapId/,"switching maps invalidates pending character snapshots");
 
 assert.match(source,/tokenAnimationRuns:new Map\(\),tokenAnimationSequence:0/,"character animations have unique run identities");
