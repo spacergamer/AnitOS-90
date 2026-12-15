@@ -40,6 +40,9 @@ assert.match(schema,/default_width integer NOT NULL DEFAULT 64 CHECK \(default_w
 assert.match(schema,/default_height integer NOT NULL DEFAULT 64 CHECK \(default_height BETWEEN 16 AND 4096\)/,"the schema permits native sprite heights");
 assert.match(routes,/boundedNumber\(req\.body\?\.width,16,4096,Number\(sprite\.default_width\)\|\|64\)/,"tokens retain native image widths");
 assert.match(routes,/boundedNumber\(req\.body\?\.height,16,4096,Number\(sprite\.default_height\)\|\|64\)/,"tokens retain native image heights");
+assert.match(routes,/width:value=>boundedNumber\(value,16,4096,null\)/,"token resizing accepts the native width range");
+assert.match(routes,/height:value=>boundedNumber\(value,16,4096,null\)/,"token resizing accepts the native height range");
+assert.match(js,/width>4096\|\|height>4096/,"the token editor accepts native dimensions");
 assert.match(schema,/width integer NOT NULL DEFAULT 64 CHECK \(width BETWEEN 16 AND 4096\)/,"the schema permits native token widths");
 assert.match(schema,/height integer NOT NULL DEFAULT 64 CHECK \(height BETWEEN 16 AND 4096\)/,"the schema permits native token heights");
 assert.match(js,/method:"DELETE"/,"sprite deletion uses the DELETE API method");
