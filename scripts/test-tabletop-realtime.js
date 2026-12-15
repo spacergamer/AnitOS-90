@@ -81,7 +81,7 @@ async function main(){
     assert.match(socket,/canAccessCampaign\(s\.data\.userId,campaignId\)/);
     assert.match(client,/socket\.on\("tabletop:campaign:changed"/);
     assert.match(client,/socket\.on\("tabletop:map:changed"/);
-    assert.match(client,/refreshCampaignData\(true\)/,"reconnection reloads persisted map and character state");
+    assert.match(client,/socket\.on\("connect",[\s\S]*?recoverRealtimeSession\(\)/,"every new Socket.IO connection starts an explicit recovery cycle");
     assert.match(interactions,/anitope:tabletop:sync/,"interactions refresh after reconnect");
     assert.match(audio,/anitope:tabletop:sync/,"audio playback state refreshes after reconnect");
     assert.match(room,/classList\.contains\("active"\)\)refreshCampaignSheet\(\)\},5000/,"campaign sheet polling is throttled and only runs while its tab is open");
