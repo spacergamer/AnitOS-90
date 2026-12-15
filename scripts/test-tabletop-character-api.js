@@ -48,7 +48,7 @@ async function main() {
     return fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
   }
   try {
-    const ownerCreate=await request("/api/tabletop/maps/map-1/tokens","owner-1","POST",{sprite_id:"sprite-1",character_id:"character-1",x:1000,y:700});
+    const ownerCreate=await request("/api/tabletop/maps/map-1/tokens","owner-1","POST",{operation_id:"00000000-0000-4000-8000-000000000001",sprite_id:"sprite-1",character_id:"character-1",x:1000,y:700});
     assert.equal(ownerCreate.status,201,"campaign owner can place a sprite linked to a campaign sheet");
     assert.equal((await ownerCreate.json()).token.id,"token-1");
 
