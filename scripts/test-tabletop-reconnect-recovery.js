@@ -31,6 +31,7 @@ assert.ok(recovery.indexOf("await refreshCampaignData(false)")<recovery.indexOf(
 assert.match(recovery,/const socketId=socket\.id/,"each recovery run is tied to the exact Socket.IO connection");
 assert.match(recovery,/socket\.id===socketId&&state\.realtimeRecoveryRevision===recoveryRevision/,"stale recovery runs cannot mark a newer connection as synchronized");
 assert.match(recovery,/state\.realtimeConnected=true/,"connection is marked recovered only after room joins and snapshot loading");
+assert.match(recovery,/while\(isCurrent\(\)\)[\s\S]*mapSelectionRevision!==state\.mapRoomRevision[\s\S]*continue/,"recovery retries the latest map when the user switches maps mid-reconnect");
 assert.match(recovery,/anitope:tabletop:sync/,"other Tabletop modules are notified after recovery");
 
 const handlers=client.slice(client.indexOf("if(socket){",client.indexOf("cameraFollowSelect").valueOf()),client.indexOf('socket.on("tabletop:campaign:changed"'));
@@ -41,6 +42,8 @@ assert.match(handlers,/socket\.on\("connect_error"/,"connection failures are sur
 assert.match(server,/attachTabletopPresenceHandlers\(s/,"server attaches the campaign presence protocol");
 assert.match(presenceSocket,/socket\.on\("tabletop:campaign:join"/,"presence protocol accepts campaign room joins");
 assert.match(presenceSocket,/canAccessCampaign\(socket\.data\.userId,\s*campaignId\)/,"campaign room joins revalidate membership");
-assert.match(server,/s\.on\("tabletop:join"/,"server accepts authorized map room joins");
-assert.match(server,/canAccessCampaign\(s\.data\.userId,map\.campaign_id\)/,"map room recovery revalidates campaign membership");
+const mapSocket=fs.readFileSync("tabletop-map-socket.js","utf8");
+assert.match(server,/attachTabletopMapHandlers\(s/,"server attaches the map room protocol");
+assert.match(mapSocket,/socket\.on\("tabletop:join"/,"map room protocol accepts authorized joins");
+assert.match(mapSocket,/canAccessCampaign\(socket\.data\.userId,\s*map\.campaign_id\)/,"map room recovery revalidates campaign membership");
 console.log("Tabletop reconnect recovery tests passed.");
