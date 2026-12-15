@@ -435,14 +435,16 @@
   }
   function scheduleCameraSave() {
     if(!state.map||(!state.canEdit&&state.cameraMode!=="free"))return;
+    const mapId=state.map.id;
     clearTimeout(state.cameraTimer);
     state.cameraTimer=setTimeout(async()=>{
+      if(!state.map||state.map.id!==mapId)return;
       const rect=viewport.getBoundingClientRect(),center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
-      const placement=findTokenPlacement(center.x,center.y,state.selectedSprite.default_width,state.selectedSprite.default_height);
+      const zoom=state.zoom,targetTokenId=$("cameraFollowSelect").value||null;
       try{
-        const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/camera",{method:"PATCH",body:JSON.stringify({x:center.x,y:center.y,zoom:state.zoom,target_token_id:$("cameraFollowSelect").value||null})});
-        state.camera=payload.camera;
-      }catch(error){setStatus(error.message);}
+        const payload=await api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/camera",{method:"PATCH",body:JSON.stringify({x:center.x,y:center.y,zoom,target_token_id:targetTokenId})});
+        if(state.map?.id===mapId)state.camera=payload.camera;
+      }catch(error){if(state.map?.id===mapId)setStatus(error.message);}
     },450);
   }
   async function uploadCharacterFile(file) {
