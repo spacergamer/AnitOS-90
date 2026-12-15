@@ -267,10 +267,11 @@
     finally{campaignRefreshPromise=null;}
   }
   function renderCharacterTheater() {
-    const librarySprites=state.sprites.filter(sprite=>sprite.is_character);\n    for(const list of [$("tileCharacterLibrary"),$("characterTheaterList")].filter(Boolean)){
+    const librarySprites=state.sprites.filter(sprite=>sprite.is_character);
+    for(const list of [$("tileCharacterLibrary"),$("characterTheaterList")].filter(Boolean)){
       list.replaceChildren();
       if(!librarySprites.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Nenhum personagem cadastrado na biblioteca.";list.append(empty);continue;}
-      for(const sprite of state.sprites){
+      for(const sprite of librarySprites){
         const card=document.createElement("button");card.type="button";card.className="theater-character-card";card.draggable=Boolean(state.canEdit);
         const img=document.createElement("img");img.src=sprite.file_url;img.alt="";img.loading="lazy";
         const details=document.createElement("span");details.className="theater-character-details";
