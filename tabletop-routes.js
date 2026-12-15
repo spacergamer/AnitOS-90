@@ -688,7 +688,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       if (!found) return sendError(res,404,"Mapa não encontrado ou sem permissão.");
       const owner = ownerOnly(found.access,req.user.id);
       const [spritesResult,tokensResult,charactersResult,playersResult,cameraResult] = await Promise.all([
-        db.query("SELECT s.*,a.mime_type,a.width AS asset_width,a.height AS asset_height,a.shape,a.file_size FROM anitos_tabletop_sprites s JOIN anitos_tabletop_assets a ON a.id=s.asset_id WHERE s.campaign_id=$1 ORDER BY s.created_at DESC",[found.map.campaign_id]),
+        db.query("SELECT s.*,a.mime_type,a.width AS asset_width,a.height AS asset_height,a.shape,a.file_size,ch.name AS character_sheet_name,ch.assigned_player_id,COALESCE(NULLIF(trim(u.display_name),''),u.username) AS assigned_player_name FROM anitos_tabletop_sprites s JOIN anitos_tabletop_assets a ON a.id=s.asset_id LEFT JOIN anitos_characters ch ON ch.id=s.character_id LEFT JOIN anitos_users u ON u.id=ch.assigned_player_id WHERE s.campaign_id=$1 ORDER BY s.created_at DESC",[found.map.campaign_id]),
         db.query(
           "SELECT t.*,s.name AS sprite_name,s.asset_id,a.shape AS sprite_shape,a.width AS asset_width,a.height AS asset_height,ch.name AS sheet_name,ch.assigned_player_id FROM anitos_tabletop_tokens t JOIN anitos_tabletop_sprites s ON s.id=t.sprite_id JOIN anitos_tabletop_assets a ON a.id=s.asset_id LEFT JOIN anitos_characters ch ON ch.id=t.character_id WHERE t.map_id=$1 AND ($2::boolean OR t.visibility_mode='everyone' OR (t.visibility_mode='controller' AND ch.assigned_player_id=$3) OR (t.visibility_mode='selected' AND t.visible_to_user_ids ? $3)) ORDER BY t.z_index,t.created_at",
           [found.map.id,owner,req.user.id]
@@ -730,6 +730,30 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       if (error.code==="23505") return sendError(res,409,"Esta imagem já está cadastrada como sprite.");
       console.error("[tabletop] Falha ao cadastrar sprite:",error.message);
       return sendError(res,500,"Não foi possível cadastrar o sprite.");
+    }
+  });
+
+  app.patch("/api/tabletop/sprites/:spriteId", ...authenticated, async (req,res) => {
+    try {
+      const found=await db.query("SELECT s.id,s.campaign_id,c.owner_id FROM anitos_tabletop_sprites s JOIN anitos_campaigns c ON c.id=s.campaign_id WHERE s.id=$1",[String(req.params.spriteId||"")]);
+      const sprite=found.rows[0];
+      if(!sprite)return sendError(res,404,"Sprite não encontrado.");
+      const access=await campaignAccess(sprite.campaign_id,req.user.id);
+      if(!access)return sendError(res,404,"Sprite não encontrado ou sem permissão.");
+      if(!ownerOnly(access,req.user.id))return sendError(res,403,"Somente o Mestre pode organizar a biblioteca de personagens.");
+      const name=normalizeName(req.body?.name,"Personagem");
+      const characterId=String(req.body?.character_id||"")||null;
+      if(characterId){
+        const character=await db.query("SELECT id FROM anitos_characters WHERE id=$1 AND campaign_id=$2",[characterId,sprite.campaign_id]);
+        if(!character.rows[0])return sendError(res,400,"A ficha selecionada não pertence a esta campanha.");
+      }
+      const saved=await db.query("UPDATE anitos_tabletop_sprites SET name=$1,character_id=$2 WHERE id=$3 RETURNING *",[name,characterId,sprite.id]);
+      const io=app.get("io");
+      if(io)io.to("tabletop:campaign:"+sprite.campaign_id).emit("tabletop:campaign:changed",{campaign_id:sprite.campaign_id,action:"character-library-updated"});
+      return res.json({sprite:saved.rows[0]});
+    }catch(error){
+      console.error("[tabletop] Falha ao atualizar biblioteca de personagens:",error.message);
+      return sendError(res,500,"Não foi possível atualizar a biblioteca de personagens.");
     }
   });
 
