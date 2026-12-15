@@ -18,7 +18,7 @@ assert.match(js,/tabletop:camera:policy/,"camera policy changes synchronize thro
 assert.match(js,/cameraMode!=="free"/,"non-free player cameras cannot be moved freely");
 assert.match(js,/function startInertialFollowCamera\(token\)/,"follow mode uses an independent inertial camera");
 assert.match(js,/const stiffness=8/,"the camera uses slower acceleration for stronger inertia");
-assert.match(js,/const damping=2\\.8/,"the camera retains momentum and brakes more gradually");
+assert.match(js,/const damping=2\.8/,"the camera retains momentum and brakes more gradually");
 assert.match(js,/motion\.vx\+=\(stiffness\*errorX-damping\*motion\.vx\)\*dt/,"camera velocity integrates acceleration and momentum");
 assert.match(js,/startInertialFollowCamera\(token\)/,"token movement starts inertial camera tracking");
 assert.doesNotMatch(js,/setCameraCenter\(token\.x,token\.y,state\.zoom,false\)/,"the camera is not rigidly locked to the token on each frame");
