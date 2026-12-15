@@ -1323,8 +1323,16 @@
       });
       for(const item of updates){item.object.x=item.x;item.object.y=item.y;}
       draw();
-      try{await Promise.all(updates.map(item=>api("/api/tabletop/objects/"+encodeURIComponent(item.object.id),{method:"PATCH",body:JSON.stringify({expected_revision:item.object.revision,x:Math.round(item.x),y:Math.round(item.y)})})));setStatus(selected.length+" objeto(s) movido(s).");}
-      catch(error){await restoreObjects(snapshot);toast("Não foi possível mover a seleção: "+error.message);}
+      try{
+        await Promise.all(updates.map(async item=>{
+          const saved=await api("/api/tabletop/objects/"+encodeURIComponent(item.object.id),{method:"PATCH",body:JSON.stringify({expected_revision:item.object.revision,x:Math.round(item.x),y:Math.round(item.y)})});
+          Object.assign(item.object,saved.object);
+        }));
+        setStatus(selected.length+" objeto(s) movido(s).");
+      }catch(error){
+        await loadMapAgain();
+        toast("Não foi possível mover a seleção: "+error.message);
+      }
       return;
     }
     if(token&&token.can_control){
@@ -1698,7 +1706,8 @@
         const saved=await api("/api/tabletop/objects/"+encodeURIComponent(drag.object.id),{method:"PATCH",body:JSON.stringify({expected_revision:drag.object.revision,x:Math.round(drag.object.x),y:Math.round(drag.object.y)})});
         Object.assign(drag.object,saved.object);setStatus("ITEM MOVIMENTADO.");
       }catch(error){
-        drag.object.x=drag.originX;drag.object.y=drag.originY;toast(error.message);
+        if(error.status!==409){drag.object.x=drag.originX;drag.object.y=drag.originY;}
+        toast(error.message);
       }
       draw();return;
     }
@@ -1711,7 +1720,7 @@
         const saved=await api("/api/tabletop/objects/"+encodeURIComponent(drag.object.id),{method:"PATCH",body:JSON.stringify({expected_revision:drag.object.revision,x:Math.round(drag.object.x),y:Math.round(drag.object.y)})});
         Object.assign(drag.object,saved.object);state.selectedObject=drag.object;setStatus("Fonte de luz movimentada.");
       }catch(error){
-        drag.object.x=drag.originX;drag.object.y=drag.originY;
+        if(error.status!==409){drag.object.x=drag.originX;drag.object.y=drag.originY;}
         state.undoStack.pop();updateControls();toast(error.message);
       }
       draw();return;
