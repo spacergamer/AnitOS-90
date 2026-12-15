@@ -350,7 +350,76 @@ async function canAccessCampaign(userId,campaignId){
  return Boolean(result.rows[0]);
 }
 
+const tabletopPresence = new Map();
+function tabletopPresenceStatus(entry, now = Date.now()) {
+ if(entry.sessions.size) return [...entry.sessions.values()].some(session=>session.active) ? "online" : "inactive";
+ return entry.disconnectedAt && now-entry.disconnectedAt<30_000 ? "reconnecting" : "disconnected";
+}
+function broadcastTabletopPresence(campaignId) {
+ const members=tabletopPresence.get(campaignId);
+ if(!members)return;
+ const now=Date.now();
+ const participants=[];
+ for(const [userId,entry] of members){
+  const status=tabletopPresenceStatus(entry,now);
+  if(status==="disconnected"&&now-entry.disconnectedAt>5*60_000){members.delete(userId);continue;}
+  participants.push({user_id:userId,display_name:entry.displayName,status,last_seen:entry.lastSeen});
+ }
+ if(!members.size)tabletopPresence.delete(campaignId);
+ else io.to("tabletop:campaign:"+campaignId).emit("tabletop:presence:update",{campaign_id:campaignId,participants});
+}
+async function registerTabletopPresence(socket,campaignId) {
+ const userId=socket.data.userId;
+ if(!userId)return false;
+ const user=await db.query("SELECT coalesce(nullif(trim(display_name),''),employee_name,username) AS display_name FROM anitos_users WHERE id=$1 AND account_status='active' LIMIT 1",[userId]);
+ if(!user.rows[0])return false;
+ let members=tabletopPresence.get(campaignId);
+ if(!members){members=new Map();tabletopPresence.set(campaignId,members);}
+ let entry=members.get(userId);
+ if(!entry){entry={userId,displayName:user.rows[0].display_name,sessions:new Map(),lastSeen:Date.now(),disconnectedAt:null,cleanupTimer:null};members.set(userId,entry);}
+ if(entry.cleanupTimer){clearTimeout(entry.cleanupTimer);entry.cleanupTimer=null;}
+ entry.displayName=user.rows[0].display_name;
+ entry.sessions.set(socket.id,{active:true,lastActivity:Date.now()});
+ entry.lastSeen=Date.now();entry.disconnectedAt=null;
+ if(!socket.data.tabletopCampaigns)socket.data.tabletopCampaigns=new Set();
+ socket.data.tabletopCampaigns.add(campaignId);
+ broadcastTabletopPresence(campaignId);
+ return true;
+}
+function removeTabletopPresenceSocket(socket) {
+ for(const campaignId of socket.data.tabletopCampaigns||[]){
+  const members=tabletopPresence.get(campaignId),entry=members?.get(socket.data.userId);
+  if(!entry)continue;
+  entry.sessions.delete(socket.id);
+  entry.lastSeen=Date.now();
+  if(!entry.sessions.size){
+   entry.disconnectedAt=Date.now();
+   if(entry.cleanupTimer)clearTimeout(entry.cleanupTimer);
+   entry.cleanupTimer=setTimeout(()=>{
+    const current=tabletopPresence.get(campaignId)?.get(socket.data.userId);
+    if(current===entry&&!current.sessions.size)broadcastTabletopPresence(campaignId);
+   },30_000);
+   if(entry.cleanupTimer.unref)entry.cleanupTimer.unref();
+  }
+  broadcastTabletopPresence(campaignId);
+ }
+ socket.data.tabletopCampaigns?.clear();
+}
+
 io.on("connection",s=>{
+ s.on("tabletop:presence:heartbeat",payload=>{
+  if(!allowEvent(s,"tabletop:presence:heartbeat",10,60_000))return;
+  const campaignId=String(payload?.campaignId||"");
+  if(!s.data.userId||!s.data.tabletopCampaigns?.has(campaignId))return;
+  const entry=tabletopPresence.get(campaignId)?.get(s.data.userId);
+  const session=entry?.sessions.get(s.id);
+  if(!session)return;
+  session.active=payload?.active!==false;
+  session.lastActivity=Date.now();
+  entry.lastSeen=Date.now();
+  broadcastTabletopPresence(campaignId);
+ });
+
  s.on("tabletop:campaign:join",async(payload,ack)=>{
   if(!allowEvent(s,"tabletop:campaign:join",20,60_000))return;
   if(!s.data.userId||!db){if(typeof ack==="function")ack({success:false,error:"Entre na sua conta para acessar a campanha."});return}
@@ -359,6 +428,7 @@ io.on("connection",s=>{
   try{
    if(!await canAccessCampaign(s.data.userId,campaignId)){if(typeof ack==="function")ack({success:false,error:"Campanha não encontrada ou sem permissão."});return}
    s.join("tabletop:campaign:"+campaignId);
+   await registerTabletopPresence(s,campaignId);
    if(typeof ack==="function")ack({success:true,campaignId});
   }catch(error){
    console.error("[tabletop] Falha ao entrar no canal da campanha:",error.message);
@@ -666,6 +736,7 @@ io.on("connection",s=>{
   leave(s);
  });
  s.on("disconnect",()=>{
+  removeTabletopPresenceSocket(s);
   const c=s.data.roomCode,playerId=s.data.playerId;
   const r=rooms.get(c),p=r?.players.get(playerId);
   if(!r||!p||p.socketId!==s.id)return;
