@@ -109,6 +109,10 @@
         </div>
         <div class="map-status"><span id="mapStatus" role="status" aria-live="polite">Aguardando campanha.</span><span id="cursorPosition">X: — · Y: —</span></div>
       </section>
+      <section id="characterTheaterPanel" class="character-theater-panel" hidden aria-label="Biblioteca de personagens no Modo Jogo">
+        <div class="character-theater-heading"><strong>TEATRINHO · PERSONAGENS</strong><span>Arraste para o mapa ou guarde aqui</span><button id="closeCharacterTheater" type="button">FECHAR</button></div>
+        <div id="characterTheaterList" class="character-theater-list"><p class="empty-state">Nenhum personagem na biblioteca.</p></div>
+      </section>
 
       <aside class="audio-panel panel" id="audioPanel">
         <div class="panel-heading"><strong>BIBLIOTECA DE TRILHAS</strong><span id="audioTrackCount">0</span></div>
@@ -140,6 +144,11 @@
           <button id="saveMapSettings" type="button" disabled>APLICAR CONFIGURAÇÕES</button>
         </section>
         <section class="inspector-section inspector-tab-panel" id="inspectorPanelTiles" role="tabpanel" aria-labelledby="inspectorTabTiles" data-inspector-panel="tiles" hidden>
+          <div class="tile-subtabs" role="tablist" aria-label="Bibliotecas">
+            <button type="button" id="tileSubTabTiles" aria-selected="true">TILES</button>
+            <button type="button" id="tileSubTabCharacters" aria-selected="false">BIBLIOTECA DE PERSONAGENS</button>
+          </div>
+          <div id="tileSubpanelTiles" class="tile-subpanel">
           <strong>OBJETO SELECIONADO</strong>
           <div id="selectedTileInfo" class="selected-info">Nenhum objeto selecionado. Clique em Selecionar e depois no objeto.</div>
           <p class="hint">Use LUZ ao lado de Selecionar e arraste para posicionar a esfera. Fora do alcance, os tiles escurecem suavemente; cada Wall recebe sombra oposta à fonte mais próxima em até 64 quadrantes da grade. Até 16 fontes por mapa. A esfera aparece somente no editor.</p>
@@ -176,6 +185,12 @@
             <label class="inline-check"><input id="brushSnapToGrid" type="checkbox" disabled> Alinhar ao centro da grade</label>
             <p class="hint">Dimensões ajustadas a múltiplos da grade. Posicionamento e pincel usam a mesma malha; limite de 250 peças por traço.</p>
           </div>
+                  </div>
+          <div id="tileSubpanelCharacters" class="tile-subpanel" hidden>
+            <strong>BIBLIOTECA DE PERSONAGENS</strong>
+            <p class="hint">Personagens cadastrados na campanha. Arraste um deles para o mapa no Modo Jogo.</p>
+            <div id="tileCharacterLibrary" class="tile-character-library"><p class="empty-state">Nenhum personagem cadastrado.</p></div>
+          </div>
         </section>
         <section class="inspector-section inspector-tab-panel tabletop-character-tools" id="inspectorPanelCharacters" role="tabpanel" aria-labelledby="inspectorTabCharacters" data-inspector-panel="characters" hidden>
           <strong>SPRITES E PERSONAGENS</strong>
@@ -184,6 +199,7 @@
           <label for="spriteAssetSelect">Imagem de personagem importada</label>
           <select id="spriteAssetSelect"><option value="">Selecione uma imagem</option></select>
           <button id="registerSpriteButton" type="button" disabled>SALVAR SÓ COMO SPRITE</button>
+          <button id="saveCharacterLibraryButton" type="button" disabled>ADICIONAR À BIBLIOTECA DE PERSONAGENS</button>
           <div id="spriteLibrary" class="sprite-library"><p class="empty-state">Nenhum sprite cadastrado.</p></div>
           <label for="characterName">Nome do personagem</label>
           <input id="characterName" maxlength="80" placeholder="Igual ao nome da ficha, se houver">
