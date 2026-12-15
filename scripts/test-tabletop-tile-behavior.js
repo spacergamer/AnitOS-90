@@ -29,7 +29,7 @@ assert.match(tabletop,/renderLibrary\(\);renderInspector\(\);activateInspectorTa
 assert.match(tabletop,/function hitTest\(point\)[\s\S]*?const localX=/,"hit testing accounts for rotated objects and visible layers");
 assert.match(tabletop,/if\(state\.activeTool==="move"\)[\s\S]*?event\.button===0[\s\S]*?mode:"pan"[\s\S]*?event\.button===2[\s\S]*?mode:"moveToken"/,"Move tool uses left drag for camera and right drag for characters");
 assert.match(tabletop,/if\(map\.grid_enabled&&!gameMode\)/,"game mode hides the map grid");
-assert.match(tabletop,/mode:"game-token-drag"[\s\S]*?token\.x=point\.x\+drag\.offsetX/,"game mode allows direct right-button character dragging");
+assert.match(tabletop,/mode:"game-token-drag"[\s\S]*?const nextX=point\.x\+drag\.offsetX[\s\S]*?tokenPathIsClear\(token,nextX,nextY\)/,"game mode allows right-button character dragging while checking wall collisions");
 assert.match(tabletop,/mode:"game-object-drag"/,"game mode allows the owner to drag map objects with the right button");
 assert.match(tabletop,/if\(!\(state\.canEdit\|\|token\?\.can_control\)\|\|!token\)return/,"assigned players may move characters they control");
 assert.match(tabletop,/function tokenPathIsClear\(token,targetX,targetY\)[\s\S]*?asset_category==="wall"\|\|object\.asset_category==="window"[\s\S]*?bounds\.left<wall\.right&&bounds\.right>wall\.left/,"character dragging stops at walls while allowing edge contact");
