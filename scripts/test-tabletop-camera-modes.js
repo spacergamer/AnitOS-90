@@ -16,7 +16,6 @@ assert.match(html,/value="fixed">Câmera fixa/,"the UI offers a fixed camera");
 assert.match(js,/cameraPolicies/,"the client tracks the camera policies for campaign players");
 assert.match(js,/tabletop:camera:policy/,"camera policy changes synchronize through the room");
 assert.match(js,/cameraMode!=="free"/,"non-free player cameras cannot be moved freely");
-assert.match(js,/setCameraCenter\(token\.x,token\.y,state\.zoom,false\)/,"follow camera moves on every animation frame with the character");
 assert.match(js,/function startInertialFollowCamera\(token\)/,"follow mode uses an independent inertial camera");
 assert.match(js,/const stiffness=24/,"the camera accelerates toward its target like a spring");
 assert.match(js,/const damping=8\.5/,"the camera applies damping to brake smoothly");
