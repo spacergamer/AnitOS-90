@@ -9,8 +9,8 @@ for(const term of ["groundItems","placeGroundItem","takeGroundItem"])if(!ui.incl
 for(const term of ["placeGroundItem","groundItemList"])if(!html.includes(term))throw Error("HTML incompleto: "+term);
 for(const term of ["PRIMARY KEY","object_id text NOT NULL UNIQUE","quantity BETWEEN 1 AND 999","ENABLE ROW LEVEL SECURITY"])if(!migration.includes(term))throw Error("Migração incompleta: "+term);
 
-const placeRouteCount=(route.match(/app\\.post\\("\/api\\/tabletop\\/maps\\/:mapId\\/ground-items"/g)||[]).length;
-const takeRouteCount=(route.match(/app\\.post\\("\/api\\/tabletop\\/ground-items\\/:groundItemId\\/take"/g)||[]).length;
+const placeRouteCount=route.split('app.post("/api/tabletop/maps/:mapId/ground-items"').length-1;
+const takeRouteCount=route.split('app.post("/api/tabletop/ground-items/:groundItemId/take"').length-1;
 if(placeRouteCount!==1)throw Error("A rota de posicionamento no chão deve ser registrada uma única vez; encontradas: "+placeRouteCount);
 if(takeRouteCount!==1)throw Error("A rota de coleta no chão deve ser registrada uma única vez; encontradas: "+takeRouteCount);
 if(route.includes("tabletop:ground-item:updated")||ui.includes("tabletop:ground-item:updated"))throw Error("O evento legado de ground item não deve permanecer após a consolidação.");
