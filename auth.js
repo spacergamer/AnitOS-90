@@ -3231,7 +3231,7 @@ function registerAuthRoutes(app, express, db) {
              RETURNING legacy.id`,
             [chapterId, campaign.id, campaign.owner_id, character.sourceKey, sourceKeyIsChapterUnique, JSON.stringify(character.data)]
           );
-          await client.query(
+          const upserted = await client.query(
             `INSERT INTO anitos_characters
               (id,campaign_id,owner_id,name,data,source_key,source_chapter_id)
              VALUES($1,$2,$3,$4,$5::jsonb,$6,$7)
@@ -3241,6 +3241,31 @@ function registerAuthRoutes(app, express, db) {
              RETURNING id`,
             [crypto.randomUUID(), campaign.id, campaign.owner_id, character.name, JSON.stringify(character.data), character.sourceKey, chapterId]
           );
+          const tabletopCharacterId = upserted.rows[0]?.id;
+          if (Object.prototype.hasOwnProperty.call(character.data, "tabletopSpriteId")) {
+            const spriteId = typeof character.data.tabletopSpriteId === "string" ? character.data.tabletopSpriteId.trim() : "";
+            if (spriteId && !/^[a-zA-Z0-9_-]{1,100}$/.test(spriteId)) throw new TypeError("O sprite selecionado para " + character.name + " é inválido.");
+            if (spriteId) {
+              const selectedSprite = await client.query(
+                "SELECT id FROM anitos_tabletop_sprites WHERE id=$1 AND campaign_id=$2 LIMIT 1",
+                [spriteId, campaign.id]
+              );
+              if (!selectedSprite.rows[0]) throw new TypeError("O sprite selecionado para " + character.name + " não pertence a esta campanha.");
+              await client.query(
+                "UPDATE anitos_tabletop_sprites SET character_id=NULL,is_character=false WHERE campaign_id=$1 AND character_id=$2 AND id<>$3",
+                [campaign.id, tabletopCharacterId, spriteId]
+              );
+              await client.query(
+                "UPDATE anitos_tabletop_sprites SET character_id=$1,is_character=true WHERE id=$2 AND campaign_id=$3",
+                [tabletopCharacterId, spriteId, campaign.id]
+              );
+            } else {
+              await client.query(
+                "UPDATE anitos_tabletop_sprites SET character_id=NULL,is_character=false WHERE campaign_id=$1 AND character_id=$2",
+                [campaign.id, tabletopCharacterId]
+              );
+            }
+          }
           synced++;
         }
         // Delete only Board-managed rows that disappeared from this exact chapter.
