@@ -859,6 +859,8 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const hasExpectedX=Object.prototype.hasOwnProperty.call(req.body||{},"expected_x");
       const hasExpectedY=Object.prototype.hasOwnProperty.call(req.body||{},"expected_y");
       if(hasExpectedX!==hasExpectedY)return sendError(res,400,"A posição de origem está incompleta.");
+      const changesPosition=Object.prototype.hasOwnProperty.call(req.body||{},"x")||Object.prototype.hasOwnProperty.call(req.body||{},"y");
+      if(changesPosition&&!hasExpectedX)return sendError(res,400,"Envie a posição de origem para validar este movimento.");
       if(hasExpectedX){
         const expectedX=Number(req.body.expected_x),expectedY=Number(req.body.expected_y);
         if(!Number.isFinite(expectedX)||!Number.isFinite(expectedY))return sendError(res,400,"A posição de origem é inválida.");
