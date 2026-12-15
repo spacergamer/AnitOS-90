@@ -21,7 +21,7 @@ assert.ok(loader.indexOf("await joinMapRoom(mapId)")<loader.indexOf('api("/api/t
 assert.match(loader,/loadRevision=\+\+state\.tokenLoadRevision/,"each snapshot request has a monotonically increasing request revision");
 assert.match(loader,/loadRevision!==state\.tokenLoadRevision/,"responses from older maps or requests are discarded");
 assert.match(loader,/state\.tokenMutationRevision!==mutationRevision\)return loadMapCharacters\(mapId,options\)/,"a snapshot racing a realtime mutation is fetched again without losing the room requirement");
-assert.match(source,/state\\.tokenLoadRevision\\+\\+;\\s*const mapRoomRevision=\\+\\+state\\.mapRoomRevision;\\s*const previousMapId/,"switching maps invalidates pending character snapshots and advances the room revision");
+assert.match(source,/state\.tokenLoadRevision\+\+;\s*const mapRoomRevision=\+\+state\.mapRoomRevision;\s*const previousMapId/,"switching maps invalidates pending character snapshots and advances the room revision");
 
 assert.match(source,/tokenAnimationRuns:new Map\(\),tokenAnimationSequence:0/,"character animations have unique run identities");
 assert.match(source,/if\(state\.tokenAnimationRuns\.get\(token\.id\)!==animationId\)\{resolve\(\);return;\}/,"superseded animation frames cannot overwrite the newest position");
