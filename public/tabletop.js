@@ -306,7 +306,7 @@
       const card=document.createElement("button");card.type="button";card.className="sprite-card"+(state.selectedSprite?.id===sprite.id?" selected":"");
       const img=document.createElement("img");img.src=sprite.file_url;img.alt="";img.loading="lazy";
       const label=document.createElement("span");label.textContent=sprite.name;
-      card.append(img,label);card.addEventListener("click",()=>{state.selectedSprite=sprite;renderCharacterTools();});
+      card.append(img,label);card.addEventListener("click",()=>{state.selectedSprite=sprite;$("spriteAssetSelect").value="";renderCharacterTools();});
       list.append(card);
     }
     const selected=state.selectedToken,owner=state.canEdit;
