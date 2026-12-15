@@ -196,7 +196,7 @@
     state.map=state.maps.find(map=>map.id===id)||null;
     state.pointer=null;state.previewPlacements=null;state.pendingLightPlacement=false;
     state.undoStack=[];
-    state.tokens=[];state.sprites=[];state.characters=[];state.players=[];state.camera=null;state.cameraMode="individual";
+    state.tokens=[];state.sprites=[];state.characters=[];state.players=[];state.camera=null;state.cameraPolicies=[];state.cameraMode="free";
     state.selectedObject=null;state.selectedObjectIds.clear();state.selectedAsset=null;state.selectedToken=null;state.zoom=1;state.panX=0;state.panY=0;
     $("canvasEmpty").hidden=Boolean(state.map);
     $("emptyCreateMap").hidden=!state.canEdit;
@@ -223,7 +223,8 @@
       renderCharacterTools();
       if(gameMode&&!state.canEdit){
         const assigned=state.tokens.find(token=>token.character_id&&token.assigned_player_id===state.userId);
-        if(assigned){state.gameSelectedTokenId=assigned.id;setCameraCenter(assigned.x,assigned.y,state.zoom);}
+        if(assigned)state.gameSelectedTokenId=assigned.id;
+        if(state.cameraMode==="free"&&assigned)setCameraCenter(assigned.x,assigned.y,state.zoom);
         else applyCamera(payload.map||{},payload.camera||null);
       }else applyCamera(payload.map||{},payload.camera||null);
       if(socket&&socket.connected)socket.emit("tabletop:join",{mapId},response=>{if(!response?.success)toast(response?.error||"Não foi possível sincronizar a mesa.");});
@@ -1737,6 +1738,7 @@
     socket.on("tabletop:character:removed",payload=>{if(!state.map||payload.map_id!==state.map.id)return;state.tokens=state.tokens.filter(token=>token.id!==payload.id);if(state.selectedToken?.id===payload.id)state.selectedToken=null;renderCharacterTools();draw();});
     socket.on("tabletop:character:visibility-check",payload=>{if(state.map&&payload.map_id===state.map.id)loadMapCharacters(state.map.id);});
     socket.on("tabletop:camera:mode",settings=>{if(!state.map)return;state.cameraMode=settings.camera_mode;state.map.camera_mode=settings.camera_mode;state.map.fixed_camera_x=settings.fixed_camera_x;state.map.fixed_camera_y=settings.fixed_camera_y;state.map.fixed_camera_zoom=settings.fixed_camera_zoom;if(state.cameraMode==="fixed")applyCamera(settings,null);renderCharacterTools();});
+    socket.on("tabletop:camera:policy",payload=>{if(!state.map||!payload?.camera)return;const camera=payload.camera;state.cameraPolicies=state.cameraPolicies.filter(item=>item.user_id!==camera.user_id).concat(camera);if(camera.user_id===state.userId){state.camera=camera;state.cameraMode=camera.camera_mode||"free";applyCamera(state.map,camera);updateControls();}renderCharacterTools();});
   }
 
   viewport.addEventListener("dragover",event=>{if(gameMode&&state.canEdit&&event.dataTransfer?.types.includes("text/anitope-character")){event.preventDefault();event.dataTransfer.dropEffect="copy";}});
@@ -1765,7 +1767,7 @@
   viewport.addEventListener("pointerleave",()=>{if(state.hoveredObjectId){state.hoveredObjectId=null;draw();}});
   viewport.addEventListener("pointerup",pointerUp);
   viewport.addEventListener("pointercancel",event=>{if(state.pointer?.id===event.pointerId)state.pointer=null;});
-  viewport.addEventListener("wheel",event=>{if(!state.map||(state.cameraMode==="fixed"&&!state.canEdit))return;event.preventDefault();zoomAt(event.deltaY<0?1.12:1/1.12,event.clientX,event.clientY);},{passive:false});
+  viewport.addEventListener("wheel",event=>{if(!state.map||(!state.canEdit&&state.cameraMode!=="free"))return;event.preventDefault();zoomAt(event.deltaY<0?1.12:1/1.12,event.clientX,event.clientY);},{passive:false});
   window.addEventListener("resize",resizeCanvas);
   document.addEventListener("fullscreenchange",()=>setTimeout(resizeCanvas,40));
   window.ANITOPE_TABLETOP = {
