@@ -176,6 +176,7 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
       const found=await db.query("SELECT t.*,c.owner_id FROM anitos_tabletop_audio_tracks t JOIN anitos_campaigns c ON c.id=t.campaign_id WHERE t.id=$1 LIMIT 1",[String(req.params.trackId||"")]);
       const track=found.rows[0];
       if(!track||!await campaignAccess(track.campaign_id,req.user.id))return fail(res,404,"Trilha não encontrada ou sem permissão.");
+      if(req.query.download==="1"&&track.owner_id!==req.user.id)return fail(res,403,"Somente o Mestre proprietário da campanha pode baixar os arquivos.");
       const config=storageConfig();
       if(!config)return fail(res,503,"O armazenamento de áudio não está configurado.");
       const headers={apikey:config.key,authorization:"Bearer "+config.key};
