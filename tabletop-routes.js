@@ -725,7 +725,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const asset=await db.query("SELECT id,campaign_id FROM anitos_tabletop_assets WHERE id=$1 AND campaign_id=$2",[assetId,campaignId]);
       if (!asset.rows[0]) return sendError(res,400,"Imagem inválida para esta campanha.");
       const name=normalizeName(req.body?.name,"Sprite");
-      const width=boundedNumber(req.body?.width,16,1024,64),height=boundedNumber(req.body?.height,16,1024,64);
+      const width=boundedNumber(req.body?.width,16,4096,64),height=boundedNumber(req.body?.height,16,4096,64);
       const created=await db.query("INSERT INTO anitos_tabletop_sprites(id,campaign_id,asset_id,name,default_width,default_height,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *",
         [crypto.randomUUID(),campaignId,assetId,name,width,height,req.user.id]);
       return res.status(201).json({sprite:created.rows[0]});
@@ -795,8 +795,8 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         if(!character)return sendError(res,400,"A ficha selecionada não pertence a esta campanha.");
       }
       const x=Number(req.body?.x),y=Number(req.body?.y);
-      const width=boundedNumber(req.body?.width,16,1024,Number(sprite.default_width)||64);
-      const height=boundedNumber(req.body?.height,16,1024,Number(sprite.default_height)||64);
+      const width=boundedNumber(req.body?.width,16,4096,Number(sprite.default_width)||64);
+      const height=boundedNumber(req.body?.height,16,4096,Number(sprite.default_height)||64);
       if(!Number.isFinite(x)||!Number.isFinite(y)||x<width/2||y<height/2||x>Number(found.map.width)-width/2||y>Number(found.map.height)-height/2)return sendError(res,400,"A posição inicial precisa ficar dentro do mapa.");
       const displayName=normalizeName(req.body?.display_name,character?.name||sprite.name,100);
       const visibilityMode=String(req.body?.visibility_mode||"everyone");
@@ -835,8 +835,8 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const fields={
         x:value=>Number.isFinite(Number(value))&&Math.abs(Number(value))<=100000?Number(value):null,
         y:value=>Number.isFinite(Number(value))&&Math.abs(Number(value))<=100000?Number(value):null,
-        width:value=>boundedNumber(value,16,1024,null),
-        height:value=>boundedNumber(value,16,1024,null),
+        width:value=>boundedNumber(value,16,4096,null),
+        height:value=>boundedNumber(value,16,4096,null),
         rotation:value=>boundedNumber(value,0,359,null),
         display_name:value=>normalizeName(value,token.display_name,100),
         sprite_id:value=>String(value||""),

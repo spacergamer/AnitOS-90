@@ -456,8 +456,7 @@
       setStatus("Importando personagem para a biblioteca própria…");
       const payload=await api(campaignUrl("/assets"),{method:"POST",body:JSON.stringify({name:file.name.replace(/\.[^.]+$/,""),original_name:file.name,mime_type:file.type,category:"character",shape:"square",base64})});
       state.assets.unshift(payload.asset);
-      const cell=Math.max(16,Math.min(1024,Number(state.map?.grid_size)||64));
-      const created=await api(campaignUrl("/sprites"),{method:"POST",body:JSON.stringify({asset_id:payload.asset.id,name:payload.asset.name,width:Math.min(1024,width,cell),height:Math.min(1024,height,cell)})});
+      const created=await api(campaignUrl("/sprites"),{method:"POST",body:JSON.stringify({asset_id:payload.asset.id,name:payload.asset.name,width,height})});
       const sprite=Object.assign({},created.sprite,{asset_id:payload.asset.id,file_url:payload.asset.file_url});
       state.sprites.unshift(sprite);state.selectedSprite=sprite;
       renderCharacterTools();ensureImage(payload.asset).then(draw).catch(()=>{});
@@ -468,7 +467,7 @@
     const asset=state.assets.find(item=>item.id===$("spriteAssetSelect").value);
     if(!asset)return toast("Selecione uma imagem da biblioteca.");
     try{
-      const payload=await api(campaignUrl("/sprites"),{method:"POST",body:JSON.stringify({asset_id:asset.id,name:asset.name,width:Math.min(1024,asset.width),height:Math.min(1024,asset.height)})});
+      const payload=await api(campaignUrl("/sprites"),{method:"POST",body:JSON.stringify({asset_id:asset.id,name:asset.name,width:asset.width,height:asset.height})});
       state.sprites.unshift(Object.assign({},payload.sprite,{asset_id:asset.id,file_url:asset.file_url}));
       state.selectedSprite=state.sprites[0];renderCharacterTools();toast("Sprite cadastrado.");
     }catch(error){toast(error.message);}
@@ -479,9 +478,8 @@
     if(pickedAsset){
       let sprite=state.sprites.find(item=>item.asset_id===pickedAsset.id);
       if(!sprite){
-        const cell=Math.max(16,Math.min(1024,Number(state.map.grid_size)||64));
         try{
-          const created=await api(campaignUrl("/sprites"),{method:"POST",body:JSON.stringify({asset_id:pickedAsset.id,name:($("characterName").value.trim()||pickedAsset.name).slice(0,80),width:cell,height:cell})});
+          const created=await api(campaignUrl("/sprites"),{method:"POST",body:JSON.stringify({asset_id:pickedAsset.id,name:($("characterName").value.trim()||pickedAsset.name).slice(0,80),width:pickedAsset.width,height:pickedAsset.height})});
           sprite=Object.assign({},created.sprite,{asset_id:pickedAsset.id,file_url:pickedAsset.file_url});state.sprites.unshift(sprite);
         }catch(error){return toast(error.message);}
       }
@@ -538,7 +536,7 @@
   async function saveTokenSettings() {
     const token=state.selectedToken;if(!token||!state.canEdit)return;
     const width=Number($("tokenWidth").value),height=Number($("tokenHeight").value),rotation=Number($("tokenRotation").value);
-    if(![width,height,rotation].every(Number.isFinite)||width<16||height<16||width>1024||height>1024||rotation<0||rotation>359)return toast("Confira as dimensões e a rotação do personagem.");
+    if(![width,height,rotation].every(Number.isFinite)||width<16||height<16||width>4096||height>4096||rotation<0||rotation>359)return toast("Confira as dimensões e a rotação do personagem.");
     const visible=[...$("tokenVisibleUsers").selectedOptions].map(option=>option.value);
     try{
       const payload=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({width,height,rotation,visibility_mode:$("tokenVisibility").value,visible_to_user_ids:visible,collision_enabled:$("tokenCollision").checked,blocks_movement:$("tokenBlocksMovement").checked,editor_mode:true})});
