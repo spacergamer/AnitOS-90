@@ -384,13 +384,13 @@
     const zoom=Number(camera?.zoom??(mode==="fixed"?mapSettings.fixed_camera_zoom:state.zoom));
     setCameraCenter(x,y,zoom);
   }
-  function setCameraCenter(x,y,zoom) {
+  function setCameraCenter(x,y,zoom,redraw=true) {
     if(!state.map)return;
     const angle=(Number(state.map.rotation)||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
     const dx=x-state.map.width/2,dy=y-state.map.height/2;
     state.zoom=Math.max(.08,Math.min(4,Number(zoom)||1));
     state.panX=-state.zoom*(c*dx-s*dy);state.panY=-state.zoom*(s*dx+c*dy);
-    updateControls();draw();
+    if(redraw){updateControls();draw();}
   }
   function scheduleCameraSave() {
     if(!state.map||(!state.canEdit&&state.cameraMode!=="free"))return;
@@ -1431,7 +1431,13 @@
       state.animatingTokenIds.add(token.id);
       const frame=now=>{
         const progress=Math.min(1,(now-started)/duration),eased=progress<.5?2*progress*progress:1-Math.pow(-2*progress+2,2)/2;
-        token.x=startX+(targetX-startX)*eased;token.y=startY+(targetY-startY)*eased;draw();
+        token.x=startX+(targetX-startX)*eased;token.y=startY+(targetY-startY)*eased;
+        // In follow mode, move the viewport on every animation frame instead of
+        // jumping to the token's final coordinates after its movement completes.
+        if(!state.canEdit&&state.cameraMode==="follow"&&state.camera?.target_token_id===token.id){
+          setCameraCenter(token.x,token.y,state.zoom,false);
+        }
+        draw();
         if(progress<1)requestAnimationFrame(frame);else resolve();
       };
       requestAnimationFrame(frame);
@@ -1727,7 +1733,6 @@
           remoteAnimation=true;
           animateTokenPosition(existing,target.x,target.y).then(()=>{
             state.animatingTokenIds.delete(token.id);
-            if(state.camera?.target_token_id===token.id)setCameraCenter(target.x,target.y,state.zoom);
             draw();
           });
         }
