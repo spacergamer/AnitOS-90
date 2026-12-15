@@ -835,8 +835,8 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const fields={
         x:value=>Number.isFinite(Number(value))&&Math.abs(Number(value))<=100000?Number(value):null,
         y:value=>Number.isFinite(Number(value))&&Math.abs(Number(value))<=100000?Number(value):null,
-        width:value=>boundedNumber(value,16,1024,null),
-        height:value=>boundedNumber(value,16,1024,null),
+        width:value=>boundedNumber(value,16,4096,null),
+        height:value=>boundedNumber(value,16,4096,null),
         rotation:value=>boundedNumber(value,0,359,null),
         display_name:value=>normalizeName(value,token.display_name,100),
         sprite_id:value=>String(value||""),
