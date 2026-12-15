@@ -1665,13 +1665,16 @@
       return;
     }
     setStatus("MOVENDO "+(token.display_name||token.sheet_name||"PERSONAGEM")+"...");
+    const movementMapId=state.map.id;
     try{
       await animateTokenPosition(token,destination.x,destination.y);
+      if(!state.map||state.map.id!==movementMapId||!state.tokens.some(item=>item.id===token.id))return;
       const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({x:Math.round(destination.x),y:Math.round(destination.y)})});
+      if(!state.map||state.map.id!==movementMapId||!state.tokens.some(item=>item.id===token.id))return;
       Object.assign(token,saved.token);
       state.selectedToken=token;state.gameSelectedTokenId=token.id;renderCharacterTools();draw();setStatus("MOVIMENTO CONCLUÍDO.");
     }catch(error){
-      await animateTokenPosition(token,original.x,original.y);
+      if(state.map?.id===movementMapId&&state.tokens.some(item=>item.id===token.id))await animateTokenPosition(token,original.x,original.y);
       toast(error.message);setStatus("MOVIMENTO NÃO REALIZADO.");
     }
   }
