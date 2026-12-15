@@ -456,7 +456,6 @@
       setStatus("Importando personagem para a biblioteca própria…");
       const payload=await api(campaignUrl("/assets"),{method:"POST",body:JSON.stringify({name:file.name.replace(/\.[^.]+$/,""),original_name:file.name,mime_type:file.type,category:"character",shape:"square",base64})});
       state.assets.unshift(payload.asset);
-      const cell=Math.max(16,Math.min(1024,Number(state.map?.grid_size)||64));
       const created=await api(campaignUrl("/sprites"),{method:"POST",body:JSON.stringify({asset_id:payload.asset.id,name:payload.asset.name,width,height})});
       const sprite=Object.assign({},created.sprite,{asset_id:payload.asset.id,file_url:payload.asset.file_url});
       state.sprites.unshift(sprite);state.selectedSprite=sprite;
