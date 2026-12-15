@@ -350,7 +350,7 @@
     const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(new Error("Falha ao ler a imagem."));reader.readAsDataURL(file);});
     try{
       setStatus("Importando personagem para a biblioteca própria…");
-      const payload=await api(campaignUrl("/assets"),{method:"POST",body:JSON.stringify({name:file.name.replace(/\\.[^.]+$/,""),original_name:file.name,mime_type:file.type,category:"character",shape:"square",base64})});
+      const payload=await api(campaignUrl("/assets"),{method:"POST",body:JSON.stringify({name:file.name.replace(/\.[^.]+$/,""),original_name:file.name,mime_type:file.type,category:"character",shape:"square",base64})});
       state.assets.unshift(payload.asset);
       const cell=Math.max(16,Math.min(1024,Number(state.map?.grid_size)||64));
       const created=await api(campaignUrl("/sprites"),{method:"POST",body:JSON.stringify({asset_id:payload.asset.id,name:payload.asset.name,width:Math.min(1024,width,cell),height:Math.min(1024,height,cell)})});
@@ -705,8 +705,8 @@
         const image=state.images.get(object.asset_id);
         if(image&&typeof image.then!=="function"){
           ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
-          ctx.beginPath();polygonPath(ctx,object.asset_shape||"square",Number(object.width),Number(object.height));ctx.clip();
           if(object.asset_category==="wall")drawWallCastShadow(object,image,lights);
+          ctx.beginPath();polygonPath(ctx,object.asset_shape||"square",Number(object.width),Number(object.height));ctx.clip();
           ctx.drawImage(image,-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));
           drawTileLighting(object,lights);
           ctx.restore();
