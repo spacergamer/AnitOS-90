@@ -21,6 +21,7 @@ assert.match(tabletop,/function drawTileLighting\(object,lights=\[\]\)[\s\S]*?rg
 assert.match(tabletop,/function drawWallCastShadow\(object,image,lights=\[\]\)[\s\S]*?shadowOffsetX[\s\S]*?shadowOffsetY[\s\S]*?ctx\.drawImage\(image/,"walls cast soft directional shadows onto the floor using their image silhouette");
 assert.match(tabletop,/function uploadCharacterFile\(file\)[\s\S]*?category:"character"[\s\S]*?campaignUrl\("\/sprites"\)/,"characters have an independent image import and sprite registration flow");
 assert.match(html,/id="importCharacterButton"/,"character panel has a dedicated import button");
+assert.match(tabletop,/editableControls = \[[^\]]*importCharacterButton/,"character import is disabled for read-only participants");
 assert.match(tabletop,/editor_mode:true/,"editor token movement and settings persist without collision checks");
 assert.match(tabletop,/state\.assets\.filter\(asset=>asset\.category!=="character"/,"character images are excluded from tile library");
 assert.match(routes,/new Set\(\["background".*"character"\]\)/,"server accepts the dedicated character asset category");
