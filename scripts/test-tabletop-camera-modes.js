@@ -1,0 +1,22 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const migration = fs.readFileSync("migrations/20261215000100_tabletop_player_camera_modes.sql","utf8");
+const schema = fs.readFileSync("supabase/schema.sql","utf8");
+const html = fs.readFileSync("public/tabletop.html","utf8");
+const js = fs.readFileSync("public/tabletop.js","utf8");
+const routes = fs.readFileSync("tabletop-routes.js","utf8");
+
+assert.match(migration,/camera_mode text NOT NULL DEFAULT 'free'/,"camera policies default to free movement");
+assert.match(migration,/IN \('free','follow','fixed'\)/,"database restricts camera modes to the supported options");
+assert.match(schema,/camera_mode text NOT NULL DEFAULT 'free'/,"schema documents per-player camera modes");
+assert.match(html,/id="cameraPlayerSelect"/,"the Master can select the player whose view is configured");
+assert.match(html,/value="free">Movimento livre/,"the UI offers free movement");
+assert.match(html,/value="follow">Seguir personagem/,"the UI offers character following");
+assert.match(html,/value="fixed">Câmera fixa/,"the UI offers a fixed camera");
+assert.match(js,/cameraPolicies/,"the client tracks the camera policies for campaign players");
+assert.match(js,/tabletop:camera:policy/,"camera policy changes synchronize through the room");
+assert.match(js,/cameraMode!=="free"/,"non-free player cameras cannot be moved freely");
+assert.match(routes,/Somente o Mestre pode definir a visão dos jogadores/,"only the Master can assign player camera modes");
+assert.match(routes,/tokenVisibleToUser\(token,targetUserId/,"follow targets must be visible to the selected player");
+assert.match(routes,/camera_mode=EXCLUDED\.camera_mode/,"camera mode persists per player");
+console.log("Tabletop per-player camera mode tests passed.");
