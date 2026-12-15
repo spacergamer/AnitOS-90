@@ -73,12 +73,14 @@ async function main(){
     assert.equal(events.filter(x=>x.room==="tabletop:campaign:campaign-1"&&x.event==="tabletop:campaign:changed"&&x.payload.kind==="maps").length,2,"map creation and deletion update the campaign map list");
 
     const socket=fs.readFileSync("server.js","utf8");
+    const presenceSocket=fs.readFileSync("tabletop-presence-socket.js","utf8");
     const client=fs.readFileSync("public/tabletop.js","utf8");
     const interactions=fs.readFileSync("public/tabletop-interactions.js","utf8");
     const audio=fs.readFileSync("public/tabletop-audio.js","utf8");
     const room=fs.readFileSync("public/room.html","utf8");
-    assert.match(socket,/s\.on\("tabletop:campaign:join"/);
-    assert.match(socket,/canAccessCampaign\(s\.data\.userId,campaignId\)/);
+    assert.match(socket,/attachTabletopPresenceHandlers\(s/);
+    assert.match(presenceSocket,/socket\.on\("tabletop:campaign:join"/);
+    assert.match(presenceSocket,/canAccessCampaign\(socket\.data\.userId,\s*campaignId\)/);
     assert.match(client,/socket\.on\("tabletop:campaign:changed"/);
     assert.match(client,/socket\.on\("tabletop:map:changed"/);
     assert.match(client,/socket\.on\("connect",[\s\S]*?recoverRealtimeSession\(\)/,"every new Socket.IO connection starts an explicit recovery cycle");
