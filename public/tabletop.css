@@ -349,3 +349,10 @@ html.tabletop-embedded:not(.tabletop-game-mode) .canvas-viewport{min-height:calc
 .inspector-tab-panel{grid-auto-rows:min-content}
 .inspector-tab-panel button{white-space:normal;line-height:1.05;height:auto}
 .inspector-tab-panel .interaction-list,.inspector-tab-panel .sprite-library,.inspector-tab-panel .tile-character-library{min-height:56px}
+
+.tabletop-presence{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 7px;border:1px inset #888;background:#e6e6e6;color:#333;font:14px "VT323",monospace;letter-spacing:.2px}
+.tabletop-presence[data-status="online"]{color:#075b20}
+.tabletop-presence[data-status="inactive"]{color:#795400}
+.tabletop-presence[data-status="reconnecting"]{color:#805000}
+.tabletop-presence[data-status="empty"]{color:#555}
+@media(max-width:700px){.tabletop-presence{max-width:145px;font-size:12px}.title-actions{gap:5px}}
