@@ -437,6 +437,7 @@
     clearTimeout(state.cameraTimer);
     state.cameraTimer=setTimeout(async()=>{
       const rect=viewport.getBoundingClientRect(),center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
+      const placement=findTokenPlacement(center.x,center.y,state.selectedSprite.default_width,state.selectedSprite.default_height);
       try{
         const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/camera",{method:"PATCH",body:JSON.stringify({x:center.x,y:center.y,zoom:state.zoom,target_token_id:$("cameraFollowSelect").value||null})});
         state.camera=payload.camera;
@@ -472,8 +473,33 @@
       state.selectedSprite=state.sprites[0];renderCharacterTools();toast("Sprite cadastrado.");
     }catch(error){toast(error.message);}
   }
+  function findTokenPlacement(centerX,centerY,width,height) {
+    const mapWidth=Number(state.map?.width)||0,mapHeight=Number(state.map?.height)||0;
+    const tokenWidth=Math.max(16,Number(width)||64),tokenHeight=Math.max(16,Number(height)||64);
+    const step=Math.max(32,Math.min(tokenWidth,tokenHeight)*0.8);
+    const overlapsExisting=(x,y)=>state.tokens.some(token=>
+      Math.abs(x-Number(token.x))<(tokenWidth+Number(token.width||64))/2+8&&
+      Math.abs(y-Number(token.y))<(tokenHeight+Number(token.height||64))/2+8
+    );
+    for(let ring=0;ring<=16;ring++){
+      const candidates=[];
+      if(ring===0)candidates.push([0,0]);
+      else{
+        for(let dx=-ring;dx<=ring;dx++){candidates.push([dx,-ring],[dx,ring]);}
+        for(let dy=-ring+1;dy<ring;dy++){candidates.push([-ring,dy],[ring,dy]);}
+      }
+      candidates.sort((a,b)=>(a[0]*a[0]+a[1]*a[1])-(b[0]*b[0]+b[1]*b[1]));
+      for(const [offsetX,offsetY] of candidates){
+        const x=Math.round(centerX+offsetX*step),y=Math.round(centerY+offsetY*step);
+        if(x<tokenWidth/2||y<tokenHeight/2||x>mapWidth-tokenWidth/2||y>mapHeight-tokenHeight/2)continue;
+        if(!overlapsExisting(x,y))return {x,y};
+      }
+    }
+    return {x:Math.max(tokenWidth/2,Math.min(mapWidth-tokenWidth/2,Math.round(centerX))),y:Math.max(tokenHeight/2,Math.min(mapHeight-tokenHeight/2,Math.round(centerY)))};
+  }
   async function addToken() {
-    if(state.addingToken)return;
+    if(state.addingToken||window.__anitosTabletopAddTokenInFlight)return;
+    window.__anitosTabletopAddTokenInFlight=true;
     state.addingToken=true;
     $("addTokenButton").disabled=true;
     try{
@@ -498,11 +524,12 @@
       const displayName=($("characterName").value.trim()||state.selectedSprite.name).slice(0,80);
       const savedSprite=await api("/api/tabletop/sprites/"+encodeURIComponent(state.selectedSprite.id),{method:"PATCH",body:JSON.stringify({name:displayName,character_id:characterId})});
       Object.assign(state.selectedSprite,savedSprite.sprite);
-      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/tokens",{method:"POST",body:JSON.stringify({sprite_id:state.selectedSprite.id,character_id:characterId,x:Math.round(center.x),y:Math.round(center.y),width:state.selectedSprite.default_width,height:state.selectedSprite.default_height,display_name:displayName,editor_mode:true})});
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/tokens",{method:"POST",body:JSON.stringify({sprite_id:state.selectedSprite.id,character_id:characterId,x:placement.x,y:placement.y,width:state.selectedSprite.default_width,height:state.selectedSprite.default_height,display_name:displayName,editor_mode:true})});
       await loadMapCharacters(state.map.id);state.selectedToken=state.tokens.find(token=>token.id===payload.token.id)||payload.token;renderCharacterTools();draw();toast("Personagem adicionado ao mapa e à biblioteca.");
     }catch(error){toast(error.message);}
     finally{
       state.addingToken=false;
+      window.__anitosTabletopAddTokenInFlight=false;
       renderCharacterTools();
     }
   }
