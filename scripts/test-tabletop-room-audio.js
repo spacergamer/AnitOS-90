@@ -23,7 +23,7 @@ assert.match(roomAudio,/document.addEventListener\("pointerdown"/,"browser autop
 assert.match(roomAudio,/room:audio:control/,"Room sends playback controls through its authenticated socket");
 assert.doesNotMatch(roomAudio,/download=1|BAIXAR/,"Room playlist does not expose music downloads");
 assert.match(roomAudio,/room:audio:state/,"Room synchronizes playback state to all connected participants");
-assert.match(roomAudio,/roomAudioTrackFolder/,"Room audio library renders folder groupings");
+assert.match(roomAudio,/room-audio-track-folder/,"Room audio library renders folder groupings");
 assert.match(roomAudio,/duration_seconds/,"Room audio list displays track durations");
 assert.match(roomAudio,/room:audio:folder:create/,"Mestre can create folders");
 assert.match(roomAudio,/room:audio:folder:rename/,"Mestre can rename folders");
@@ -37,5 +37,8 @@ assert.match(routes,/tabletop:campaign:/,"audio library changes notify the campa
 assert.match(migration,/room_code text PRIMARY KEY/,"playback is persisted per campaign Room, not per map");
 assert.match(foldersMigration,/CREATE TABLE IF NOT EXISTS anitos_tabletop_audio_folders/,"audio folders are persisted per campaign");
 assert.match(foldersMigration,/folder_id text REFERENCES anitos_tabletop_audio_folders\(id\) ON DELETE SET NULL/,"deleting a folder preserves its tracks");
-assert.match(server,/pl\.admin[\s\S]*?room:audio:folder:create/,"folder management is restricted to the Room Mestre");
+assert.match(server,/s\.on\("room:audio:folder:create"[\s\S]*?!pl\.admin/,"folder creation is restricted to the Room Mestre");
+assert.match(server,/s\.on\("room:audio:folder:rename"[\s\S]*?!pl\.admin/,"folder renaming is restricted to the Room Mestre");
+assert.match(server,/s\.on\("room:audio:folder:delete"[\s\S]*?!pl\.admin/,"folder deletion is restricted to the Room Mestre");
+assert.match(server,/s\.on\("room:audio:track:move"[\s\S]*?!pl\.admin/,"moving tracks is restricted to the Room Mestre");
 console.log("Tabletop-to-Room audio streaming regression tests passed.");
