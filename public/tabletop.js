@@ -12,7 +12,7 @@
   const socket = typeof window.io === "function" ? window.io() : null;
   const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
   const shapeNames = {square:"Quadrado",rectangle:"Retângulo",circle:"Círculo",triangle:"Triângulo",pentagon:"Pentágono",hexagon:"Hexágono",heptagon:"Heptágono",octagon:"Octógono"};
-  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","undoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","importCharacterButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","saveCameraButton"];
+  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","undoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","importCharacterButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","cameraZoomRange","saveCameraButton"];
   const setStatus = message => { $("mapStatus").textContent = message; };
   function toast(message) {
     const el=$("toast"); el.textContent=message; el.classList.add("visible");
@@ -366,6 +366,10 @@
     state.players.filter(player=>player.id!==state.userId).forEach(player=>{const option=document.createElement("option");option.value=player.id;option.textContent=player.display_name||player.username;playerSelect.append(option);});
     if(state.players.some(player=>player.id===oldPlayer))playerSelect.value=oldPlayer;
     const selectedPolicy=state.cameraPolicies.find(item=>item.user_id===playerSelect.value)||null;
+    const zoomRange=$("cameraZoomRange");
+    zoomRange.value=String(Math.round(Math.max(.25,Math.min(4,Number(selectedPolicy?.zoom)||1))*100));
+    $("cameraZoomValue").textContent=zoomRange.value+"%";
+    zoomRange.disabled=!owner||!state.map||!playerSelect.value;
     const follow=$("cameraFollowSelect"),oldFollow=follow.value;follow.replaceChildren();
     const noFollow=document.createElement("option");noFollow.value="";noFollow.textContent="Selecione um personagem";follow.append(noFollow);
     state.tokens.filter(token=>{const visibility=token.visibility_mode||"everyone";return visibility==="everyone"||(visibility==="controller"&&token.assigned_player_id===playerSelect.value)||(visibility==="selected"&&(token.visible_to_user_ids||[]).includes(playerSelect.value));}).forEach(token=>{const option=document.createElement("option");option.value=token.id;option.textContent=token.display_name;follow.append(option);});
@@ -541,7 +545,7 @@
     if(mode==="follow"&&!targetTokenId)return toast("Selecione o personagem que o jogador deverá acompanhar.");
     const rect=viewport.getBoundingClientRect(),center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
     try{
-      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/camera",{method:"PATCH",body:JSON.stringify({player_id:playerId,mode,target_token_id:mode==="follow"?targetTokenId:null,x:center.x,y:center.y,zoom:state.zoom})});
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/camera",{method:"PATCH",body:JSON.stringify({player_id:playerId,mode,target_token_id:mode==="follow"?targetTokenId:null,x:center.x,y:center.y,zoom:Number($("cameraZoomRange").value)/100})});
       state.cameraPolicies=state.cameraPolicies.filter(item=>item.user_id!==playerId).concat(payload.camera);
       renderCharacterTools();
       toast("Visão aplicada ao jogador.");
@@ -1725,6 +1729,7 @@
   $("removeTokenButton").addEventListener("click",removeToken);
   $("tokenVisibility").addEventListener("change",()=>{$("tokenVisibleUsers").disabled=!state.selectedToken||!state.canEdit||$("tokenVisibility").value!=="selected";});
   $("cameraPlayerSelect").addEventListener("change",renderCharacterTools);
+  $("cameraZoomRange").addEventListener("input",()=>{$("cameraZoomValue").textContent=$("cameraZoomRange").value+"%";});
   $("cameraModeSelect").addEventListener("change",()=>{
     $("cameraFollowSelect").disabled=$("cameraModeSelect").value!=="follow";
     $("saveCameraButton").disabled=!state.canEdit||!$("cameraPlayerSelect").value||($("cameraModeSelect").value==="follow"&&!$("cameraFollowSelect").value);
