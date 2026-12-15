@@ -484,14 +484,70 @@ io.on("connection",s=>{
   if(!r||!pl||!pl.connected||pl.socketId!==s.id){if(typeof ack==="function")ack({success:false,error:"Entre em uma Room antes de carregar o áudio."});return;}
   if(!r.campaignId||!s.data.userId||!await canAccessCampaign(s.data.userId,r.campaignId)){if(typeof ack==="function")ack({success:false,error:"Esta Room não está vinculada a uma campanha acessível."});return;}
   try{
-   const [tracks,playback]=await Promise.all([
-    db.query("SELECT id,title,mime_type,file_size,duration_seconds FROM anitos_tabletop_audio_tracks WHERE campaign_id=$1 ORDER BY created_at DESC",[r.campaignId]),
+   const [tracks,folders,playback]=await Promise.all([
+    db.query("SELECT id,title,mime_type,file_size,duration_seconds,folder_id FROM anitos_tabletop_audio_tracks WHERE campaign_id=$1 ORDER BY created_at DESC",[r.campaignId]),
+    db.query("SELECT id,name,created_at FROM anitos_tabletop_audio_folders WHERE campaign_id=$1 ORDER BY name COLLATE \"C\" ASC",[r.campaignId]),
     db.query("SELECT p.*,t.title AS track_title,t.duration_seconds,now() AS server_now FROM anitos_tabletop_room_audio_playback p LEFT JOIN anitos_tabletop_audio_tracks t ON t.id=p.track_id WHERE p.room_code=$1 LIMIT 1",[r.code])
    ]);
    s.join("tabletop:campaign:"+r.campaignId);
    const state=playback.rows[0]||{room_code:r.code,campaign_id:r.campaignId,track_id:null,track_title:null,is_playing:false,position_seconds:0,playback_started_at:null,volume:0.7,repeat_enabled:false,server_now:new Date().toISOString()};
-   if(typeof ack==="function")ack({success:true,tracks:tracks.rows,playback:state,isAdmin:Boolean(pl.admin)});
+   if(typeof ack==="function")ack({success:true,tracks:tracks.rows,folders:folders.rows,playback:state,isAdmin:Boolean(pl.admin)});
   }catch(error){console.error("[room-audio] Falha ao carregar trilhas:",error.message);if(typeof ack==="function")ack({success:false,error:"Não foi possível carregar o áudio da Room."});}
+ });
+ s.on("room:audio:folder:create",async(payload,ack)=>{
+  if(!allowEvent(s,"room:audio:folder:create",8,10_000))return;
+  const r=rooms.get(s.data.roomCode),pl=r?.players.get(s.data.playerId);
+  if(!r||!pl||!pl.connected||pl.socketId!==s.id||!pl.admin){if(typeof ack==="function")ack({success:false,error:"Somente o Mestre pode criar pastas."});return;}
+  if(!r.campaignId||!s.data.userId||!await canAccessCampaign(s.data.userId,r.campaignId)){if(typeof ack==="function")ack({success:false,error:"Campanha sem acesso."});return;}
+  const folderName=String(payload?.name||"").trim().replace(/\s+/g," ").slice(0,60);
+  if(!folderName){if(typeof ack==="function")ack({success:false,error:"Informe um nome para a pasta."});return;}
+  try{
+   const id=randomBytes(12).toString("hex");
+   const saved=await db.query("INSERT INTO anitos_tabletop_audio_folders(id,campaign_id,name,created_by) VALUES($1,$2,$3,$4) RETURNING id,name,created_at",[id,r.campaignId,folderName,s.data.userId]);
+   io.to("tabletop:campaign:"+r.campaignId).emit("tabletop:audio:library",{campaign_id:r.campaignId,action:"folder-created"});
+   if(typeof ack==="function")ack({success:true,folder:saved.rows[0]});
+  }catch(error){console.error("[room-audio] Falha ao criar pasta:",error.message);if(typeof ack==="function")ack({success:false,error:"Não foi possível criar a pasta."});}
+ });
+ s.on("room:audio:folder:rename",async(payload,ack)=>{
+  if(!allowEvent(s,"room:audio:folder:rename",8,10_000))return;
+  const r=rooms.get(s.data.roomCode),pl=r?.players.get(s.data.playerId),id=String(payload?.folder_id||"");
+  if(!r||!pl||!pl.connected||pl.socketId!==s.id||!pl.admin){if(typeof ack==="function")ack({success:false,error:"Somente o Mestre pode renomear pastas."});return;}
+  if(!r.campaignId||!s.data.userId||!await canAccessCampaign(s.data.userId,r.campaignId)){if(typeof ack==="function")ack({success:false,error:"Campanha sem acesso."});return;}
+  const folderName=String(payload?.name||"").trim().replace(/\s+/g," ").slice(0,60);
+  if(!/^[a-zA-Z0-9_-]{1,100}$/.test(id)||!folderName){if(typeof ack==="function")ack({success:false,error:"Nome ou pasta inválidos."});return;}
+  try{
+   const saved=await db.query("UPDATE anitos_tabletop_audio_folders SET name=$1 WHERE id=$2 AND campaign_id=$3 RETURNING id,name,created_at",[folderName,id,r.campaignId]);
+   if(!saved.rows[0]){if(typeof ack==="function")ack({success:false,error:"Pasta não encontrada."});return;}
+   io.to("tabletop:campaign:"+r.campaignId).emit("tabletop:audio:library",{campaign_id:r.campaignId,action:"folder-renamed"});
+   if(typeof ack==="function")ack({success:true,folder:saved.rows[0]});
+  }catch(error){console.error("[room-audio] Falha ao renomear pasta:",error.message);if(typeof ack==="function")ack({success:false,error:"Não foi possível renomear a pasta."});}
+ });
+ s.on("room:audio:folder:delete",async(payload,ack)=>{
+  if(!allowEvent(s,"room:audio:folder:delete",8,10_000))return;
+  const r=rooms.get(s.data.roomCode),pl=r?.players.get(s.data.playerId),id=String(payload?.folder_id||"");
+  if(!r||!pl||!pl.connected||pl.socketId!==s.id||!pl.admin){if(typeof ack==="function")ack({success:false,error:"Somente o Mestre pode excluir pastas."});return;}
+  if(!r.campaignId||!s.data.userId||!await canAccessCampaign(s.data.userId,r.campaignId)){if(typeof ack==="function")ack({success:false,error:"Campanha sem acesso."});return;}
+  if(!/^[a-zA-Z0-9_-]{1,100}$/.test(id)){if(typeof ack==="function")ack({success:false,error:"Pasta inválida."});return;}
+  try{
+   const deleted=await db.query("DELETE FROM anitos_tabletop_audio_folders WHERE id=$1 AND campaign_id=$2 RETURNING id",[id,r.campaignId]);
+   if(!deleted.rows[0]){if(typeof ack==="function")ack({success:false,error:"Pasta não encontrada."});return;}
+   io.to("tabletop:campaign:"+r.campaignId).emit("tabletop:audio:library",{campaign_id:r.campaignId,action:"folder-deleted"});
+   if(typeof ack==="function")ack({success:true});
+  }catch(error){console.error("[room-audio] Falha ao excluir pasta:",error.message);if(typeof ack==="function")ack({success:false,error:"Não foi possível excluir a pasta."});}
+ });
+ s.on("room:audio:track:move",async(payload,ack)=>{
+  if(!allowEvent(s,"room:audio:track:move",16,10_000))return;
+  const r=rooms.get(s.data.roomCode),pl=r?.players.get(s.data.playerId);
+  if(!r||!pl||!pl.connected||pl.socketId!==s.id||!pl.admin){if(typeof ack==="function")ack({success:false,error:"Somente o Mestre pode organizar as trilhas."});return;}
+  if(!r.campaignId||!s.data.userId||!await canAccessCampaign(s.data.userId,r.campaignId)){if(typeof ack==="function")ack({success:false,error:"Campanha sem acesso."});return;}
+  const trackId=String(payload?.track_id||""),folderId=payload?.folder_id===null||payload?.folder_id===""?null:String(payload.folder_id);
+  if(!/^[a-zA-Z0-9_-]{1,100}$/.test(trackId)||(folderId!==null&&!/^[a-zA-Z0-9_-]{1,100}$/.test(folderId))){if(typeof ack==="function")ack({success:false,error:"Trilha ou pasta inválida."});return;}
+  try{
+   const moved=await db.query("UPDATE anitos_tabletop_audio_tracks SET folder_id=$1 WHERE id=$2 AND campaign_id=$3 AND ($1::text IS NULL OR EXISTS(SELECT 1 FROM anitos_tabletop_audio_folders f WHERE f.id=$1 AND f.campaign_id=$3)) RETURNING id,folder_id",[folderId,trackId,r.campaignId]);
+   if(!moved.rows[0]){if(typeof ack==="function")ack({success:false,error:"Trilha ou pasta não encontrada nesta campanha."});return;}
+   io.to("tabletop:campaign:"+r.campaignId).emit("tabletop:audio:library",{campaign_id:r.campaignId,track_id:trackId,action:"track-moved"});
+   if(typeof ack==="function")ack({success:true,track:moved.rows[0]});
+  }catch(error){console.error("[room-audio] Falha ao mover trilha:",error.message);if(typeof ack==="function")ack({success:false,error:"Não foi possível mover a trilha."});}
  });
  s.on("room:audio:control",async(payload,ack)=>{
   if(!allowEvent(s,"room:audio:control",20,10_000))return;
