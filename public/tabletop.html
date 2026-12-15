@@ -225,15 +225,18 @@
         </section>
         <section class="inspector-section inspector-tab-panel tabletop-camera-tools" id="inspectorPanelCamera" role="tabpanel" aria-labelledby="inspectorTabCamera" data-inspector-panel="camera" hidden>
           <strong>CÂMERA</strong>
-          <label for="cameraModeSelect">Modo da mesa</label>
+          <label for="cameraPlayerSelect">Jogador</label>
+          <select id="cameraPlayerSelect" disabled><option value="">Selecione um jogador</option></select>
+          <label for="cameraModeSelect">Modo de visão</label>
           <select id="cameraModeSelect" disabled>
-            <option value="individual">Câmera individual</option>
-            <option value="fixed">Câmera fixa para todos</option>
+            <option value="free">Movimento livre</option>
+            <option value="follow">Seguir personagem</option>
+            <option value="fixed">Câmera fixa</option>
           </select>
-          <label for="cameraFollowSelect">Seguir personagem</label>
-          <select id="cameraFollowSelect" disabled><option value="">Não seguir</option></select>
-          <button id="saveCameraButton" type="button" disabled>SALVAR CÂMERA</button>
-          <p class="hint">No modo individual, cada participante controla sua própria visão. No modo fixo, todos acompanham a posição definida pelo Mestre.</p>
+          <label for="cameraFollowSelect">Personagem acompanhado</label>
+          <select id="cameraFollowSelect" disabled><option value="">Selecione um personagem</option></select>
+          <button id="saveCameraButton" type="button" disabled>APLICAR VISÃO AO JOGADOR</button>
+          <p class="hint">O Mestre define o modo e, quando necessário, o personagem acompanhado ou a posição fixa. A câmera do Mestre permanece livre.</p>
         </section>
         <section class="inspector-section inspector-tab-panel tabletop-interaction-tools" id="inspectorPanelInteractions" role="tabpanel" aria-labelledby="inspectorTabInteractions" data-inspector-panel="interactions" hidden>
           <strong>LOOTS E EVENTOS</strong>
