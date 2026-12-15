@@ -203,9 +203,10 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       if (!validId(campaignId)) return sendError(res, 400, "Campanha inválida.");
       const access = await campaignAccess(campaignId, req.user.id);
       if (!access) return sendError(res, 404, "Campanha não encontrada ou sem permissão.");
-      const [mapsResult, assetsResult] = await Promise.all([
+      const [mapsResult, assetsResult, spritesResult] = await Promise.all([
         db.query("SELECT * FROM anitos_tabletop_maps WHERE campaign_id=$1 ORDER BY sort_order,created_at", [campaignId]),
-        db.query("SELECT id,campaign_id,name,category,mime_type,file_size,width,height,shape,metadata,created_by,created_at FROM anitos_tabletop_assets WHERE campaign_id=$1 ORDER BY created_at DESC", [campaignId])
+        db.query("SELECT id,campaign_id,name,category,mime_type,file_size,width,height,shape,metadata,created_by,created_at FROM anitos_tabletop_assets WHERE campaign_id=$1 ORDER BY created_at DESC", [campaignId]),
+        db.query("SELECT s.*,a.name AS asset_name,a.category AS asset_category,a.width AS asset_width,a.height AS asset_height,a.shape,a.mime_type FROM anitos_tabletop_sprites s JOIN anitos_tabletop_assets a ON a.id=s.asset_id WHERE s.campaign_id=$1 ORDER BY s.created_at DESC", [campaignId])
       ]);
       const maps = mapsResult.rows;
       if (maps.length) {
@@ -221,7 +222,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
           map.objects = objects.filter(object => object.map_id === map.id).map(object => Object.assign({}, object, {file_url:"/api/tabletop/assets/" + object.asset_id + "/file"}));
         }
       }
-      return res.json({campaignId,campaignTitle:access.title,canEdit:access.owner_id === req.user.id,maps,assets:assetsResult.rows.map(asset => Object.assign({}, asset, {file_url:"/api/tabletop/assets/" + asset.id + "/file"}))});
+      return res.json({campaignId,campaignTitle:access.title,canEdit:access.owner_id === req.user.id,maps,assets:assetsResult.rows.map(asset => Object.assign({}, asset, {file_url:"/api/tabletop/assets/" + asset.id + "/file"})),sprites:spritesResult.rows.map(sprite=>Object.assign({},sprite,{file_url:"/api/tabletop/assets/"+sprite.asset_id+"/file"}))});
     } catch (error) {
       console.error("[tabletop] Falha ao carregar mapas:", error.message);
       return sendError(res, 500, "Não foi possível carregar os mapas desta campanha.");
@@ -693,7 +694,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
           "SELECT t.*,s.name AS sprite_name,s.asset_id,a.shape AS sprite_shape,a.width AS asset_width,a.height AS asset_height,ch.name AS sheet_name,ch.assigned_player_id FROM anitos_tabletop_tokens t JOIN anitos_tabletop_sprites s ON s.id=t.sprite_id JOIN anitos_tabletop_assets a ON a.id=s.asset_id LEFT JOIN anitos_characters ch ON ch.id=t.character_id WHERE t.map_id=$1 AND ($2::boolean OR t.visibility_mode='everyone' OR (t.visibility_mode='controller' AND ch.assigned_player_id=$3) OR (t.visibility_mode='selected' AND t.visible_to_user_ids ? $3)) ORDER BY t.z_index,t.created_at",
           [found.map.id,owner,req.user.id]
         ),
-        db.query("SELECT id,name,assigned_player_id FROM anitos_characters WHERE campaign_id=$1 AND ($2::boolean OR assigned_player_id=$3) ORDER BY created_at",[found.map.campaign_id,owner,req.user.id]),
+        db.query("SELECT id,name,assigned_player_id,data,source_key,source_chapter_id FROM anitos_characters WHERE campaign_id=$1 AND ($2::boolean OR assigned_player_id=$3) ORDER BY created_at",[found.map.campaign_id,owner,req.user.id]),
         owner ? db.query("SELECT u.id,u.username,COALESCE(NULLIF(trim(u.display_name),''),u.username) AS display_name FROM anitos_users u WHERE u.id=(SELECT owner_id FROM anitos_campaigns WHERE id=$1) OR EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=$1 AND m.user_id=u.id) ORDER BY display_name",[found.map.campaign_id]) : Promise.resolve({rows:[]}),
         db.query("SELECT * FROM anitos_tabletop_cameras WHERE map_id=$1 AND user_id=$2 LIMIT 1",[found.map.id,req.user.id])
       ]);
