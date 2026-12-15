@@ -807,20 +807,20 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const candidate={x,y,width,height,collision_enabled:sprite.collision_enabled!==false};
       const placementCollision=await checkTokenPath(found.map,candidate,x,y,{ignoreCollisions:true});
       if(placementCollision)return sendError(res,409,placementCollision);
-      // Idempotência: um clique duplo ou reenvio de rede não pode criar duas cópias
-      // idênticas (mesmo sprite, mesma posição) do mesmo autor em poucos segundos.
-      const recent=await db.query(
-        "SELECT id FROM anitos_tabletop_tokens WHERE map_id=$1 AND sprite_id=$2 AND created_by=$3 AND x=$4 AND y=$5 AND character_id IS NOT DISTINCT FROM $6 AND created_at>now()-interval '10 seconds' ORDER BY created_at DESC LIMIT 1",
-        [found.map.id,spriteId,req.user.id,x,y,characterId]
+      // Cada ação de posicionamento recebe uma chave própria. Reenvios da mesma
+      // ação reutilizam operation_id; ações intencionais recebem IDs diferentes.
+      const operationId=String(req.body?.operation_id||"");
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operationId))return sendError(res,400,"Identificador da operação inválido.");
+      const inserted=await db.query(
+        "INSERT INTO anitos_tabletop_tokens(id,campaign_id,map_id,sprite_id,character_id,display_name,x,y,width,height,collision_enabled,blocks_movement,visibility_mode,visible_to_user_ids,created_by,creation_operation_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16) ON CONFLICT (creation_operation_id) DO NOTHING RETURNING *",
+        [crypto.randomUUID(),found.map.campaign_id,found.map.id,spriteId,characterId,displayName,x,y,width,height,sprite.collision_enabled!==false,req.body?.blocks_movement!==false,visibilityMode,JSON.stringify(visibleUsers),req.user.id,operationId]
       );
-      if(recent.rows[0]){
-        const existing=await readToken(recent.rows[0].id);
+      if(!inserted.rows[0]){
+        const previous=await db.query("SELECT id FROM anitos_tabletop_tokens WHERE creation_operation_id=$1 AND map_id=$2 AND created_by=$3",[operationId,found.map.id,req.user.id]);
+        if(!previous.rows[0])return sendError(res,409,"Este identificador de operação já foi utilizado.");
+        const existing=await readToken(previous.rows[0].id);
         return res.status(200).json({token:Object.assign({},existing,{can_control:true,file_url:"/api/tabletop/assets/"+existing.asset_id+"/file"}),duplicate:true});
       }
-      const inserted=await db.query(
-        "INSERT INTO anitos_tabletop_tokens(id,campaign_id,map_id,sprite_id,character_id,display_name,x,y,width,height,collision_enabled,blocks_movement,visibility_mode,visible_to_user_ids,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15) RETURNING *",
-        [crypto.randomUUID(),found.map.campaign_id,found.map.id,spriteId,characterId,displayName,x,y,width,height,sprite.collision_enabled!==false,req.body?.blocks_movement!==false,visibilityMode,JSON.stringify(visibleUsers),req.user.id]
-      );
       const token=await readToken(inserted.rows[0].id);
       emitToken("tabletop:character:created",token,found.access.owner_id);
       return res.status(201).json({token:Object.assign({},token,{can_control:true,file_url:"/api/tabletop/assets/"+token.asset_id+"/file"})});
