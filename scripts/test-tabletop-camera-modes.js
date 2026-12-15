@@ -30,4 +30,9 @@ assert.doesNotMatch(js,/setCameraCenter\(token\.x,token\.y,state\.zoom,false\)/,
 assert.match(routes,/Somente o Mestre pode definir a visão dos jogadores/,"only the Master can assign player camera modes");
 assert.match(routes,/tokenVisibleToUser\(token,targetUserId/,"follow targets must be visible to the selected player");
 assert.match(routes,/camera_mode=EXCLUDED\.camera_mode/,"camera mode persists per player");
+assert.match(html,/id="deleteSpriteButton"[^>]*>EXCLUIR SPRITE DA BIBLIOTECA/,"the sprite library exposes an explicit delete action");
+assert.match(js,/async function deleteSelectedSprite\(\)/,"the selected sprite can be deleted from the library");
+assert.match(js,/method:"DELETE"/,"sprite deletion uses the DELETE API method");
+assert.match(routes,/Somente o Mestre pode excluir sprites/,"only the Master can delete campaign sprites");
+assert.match(routes,/Este sprite está sendo utilizado por personagens/,"sprites used by map characters are protected from deletion");
 console.log("Tabletop per-player camera mode tests passed.");
