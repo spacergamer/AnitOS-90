@@ -363,12 +363,12 @@
     visibleSelect.disabled=!selected||!owner||$("tokenVisibility").value!=="selected";
     const playerSelect=$("cameraPlayerSelect"),oldPlayer=playerSelect.value;playerSelect.replaceChildren();
     const noPlayer=document.createElement("option");noPlayer.value="";noPlayer.textContent="Selecione um jogador";playerSelect.append(noPlayer);
-    state.players.forEach(player=>{const option=document.createElement("option");option.value=player.id;option.textContent=player.display_name||player.username;playerSelect.append(option);});
+    state.players.filter(player=>player.id!==state.userId).forEach(player=>{const option=document.createElement("option");option.value=player.id;option.textContent=player.display_name||player.username;playerSelect.append(option);});
     if(state.players.some(player=>player.id===oldPlayer))playerSelect.value=oldPlayer;
     const selectedPolicy=state.cameraPolicies.find(item=>item.user_id===playerSelect.value)||null;
     const follow=$("cameraFollowSelect"),oldFollow=follow.value;follow.replaceChildren();
     const noFollow=document.createElement("option");noFollow.value="";noFollow.textContent="Selecione um personagem";follow.append(noFollow);
-    state.tokens.forEach(token=>{const option=document.createElement("option");option.value=token.id;option.textContent=token.display_name;follow.append(option);});
+    state.tokens.filter(token=>{const visibility=token.visibility_mode||"everyone";return visibility==="everyone"||(visibility==="controller"&&token.assigned_player_id===playerSelect.value)||(visibility==="selected"&&(token.visible_to_user_ids||[]).includes(playerSelect.value));}).forEach(token=>{const option=document.createElement("option");option.value=token.id;option.textContent=token.display_name;follow.append(option);});
     follow.value=selectedPolicy?.target_token_id||"";
     $("cameraModeSelect").value=selectedPolicy?.camera_mode||"free";
     $("cameraPlayerSelect").disabled=!owner||!state.map;
@@ -380,7 +380,7 @@
     const mode=state.canEdit?"free":(camera?.camera_mode||(mapSettings.camera_mode==="fixed"?"fixed":"free"));
     const followed=mode==="follow"?state.tokens.find(token=>token.id===camera?.target_token_id):null;
     const x=mode==="fixed"?Number(camera?.x??mapSettings.fixed_camera_x??state.map.width/2):Number(followed?.x??camera?.x??state.map.width/2);
-    const y=mode==="fixed"?Number(camera?.x!==undefined?camera.y:mapSettings.fixed_camera_y):Number(followed?.y??camera?.y??state.map.height/2);
+    const y=mode==="fixed"?Number(camera?.y??mapSettings.fixed_camera_y??state.map.height/2):Number(followed?.y??camera?.y??state.map.height/2);
     const zoom=Number(camera?.zoom??(mode==="fixed"?mapSettings.fixed_camera_zoom:state.zoom));
     setCameraCenter(x,y,zoom);
   }
@@ -1737,7 +1737,7 @@
     });
     socket.on("tabletop:character:removed",payload=>{if(!state.map||payload.map_id!==state.map.id)return;state.tokens=state.tokens.filter(token=>token.id!==payload.id);if(state.selectedToken?.id===payload.id)state.selectedToken=null;renderCharacterTools();draw();});
     socket.on("tabletop:character:visibility-check",payload=>{if(state.map&&payload.map_id===state.map.id)loadMapCharacters(state.map.id);});
-    socket.on("tabletop:camera:mode",settings=>{if(!state.map)return;state.cameraMode=settings.camera_mode;state.map.camera_mode=settings.camera_mode;state.map.fixed_camera_x=settings.fixed_camera_x;state.map.fixed_camera_y=settings.fixed_camera_y;state.map.fixed_camera_zoom=settings.fixed_camera_zoom;if(state.cameraMode==="fixed")applyCamera(settings,null);renderCharacterTools();});
+    socket.on("tabletop:camera:mode",settings=>{if(!state.map)return;state.cameraMode=state.canEdit?"free":(state.camera?.camera_mode||(settings.camera_mode==="fixed"?"fixed":"free"));state.map.camera_mode=settings.camera_mode;state.map.fixed_camera_x=settings.fixed_camera_x;state.map.fixed_camera_y=settings.fixed_camera_y;state.map.fixed_camera_zoom=settings.fixed_camera_zoom;if(state.cameraMode==="fixed")applyCamera(settings,null);renderCharacterTools();});
     socket.on("tabletop:camera:policy",payload=>{if(!state.map||!payload?.camera)return;const camera=payload.camera;state.cameraPolicies=state.cameraPolicies.filter(item=>item.user_id!==camera.user_id).concat(camera);if(camera.user_id===state.userId){state.camera=camera;state.cameraMode=camera.camera_mode||"free";applyCamera(state.map,camera);updateControls();}renderCharacterTools();});
   }
 
