@@ -66,12 +66,14 @@ async function main() {
     assert.equal(playerCreate.status,403,"players cannot create or reassign map tokens");
 
     obstacles=[{x:1300,y:800,width:40,height:180,rotation:0,category:"wall"}];
-    const blocked=await request("/api/tabletop/tokens/token-1","player-1","PATCH",{x:1400,y:800});
+    const blocked=await request("/api/tabletop/tokens/token-1","player-1","PATCH",{x:1400,y:800,expected_x:1200,expected_y:800});
     assert.equal(blocked.status,409,"server rejects movement through wall collision geometry");
     assert.match((await blocked.json()).error,/parede/);
 
     obstacles=[];
-    const moved=await request("/api/tabletop/tokens/token-1","player-1","PATCH",{x:1100,y:800});
+    const missingOrigin=await request("/api/tabletop/tokens/token-1","player-1","PATCH",{x:1100,y:800});
+    assert.equal(missingOrigin.status,400,"movement without an expected origin is rejected");
+    const moved=await request("/api/tabletop/tokens/token-1","player-1","PATCH",{x:1100,y:800,expected_x:1200,expected_y:800});
     assert.equal(moved.status,200,"the assigned player can move their own character");
     assert.equal((await moved.json()).token.x,1100);
 
