@@ -4,7 +4,7 @@
   const campaignId = params.get("campaign") || "";
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null};
   const canvas = $("mapCanvas"), ctx = canvas.getContext("2d");
   const lightingCanvas = document.createElement("canvas");
   const lightingCtx = lightingCanvas.getContext("2d");
@@ -348,7 +348,7 @@
     $("saveCharacterLibraryButton").disabled=!owner||(!state.selectedSprite&&!spriteSelect.value);
     $("deleteSpriteButton").disabled=!owner||!state.selectedSprite;
     renderCharacterTheater();
-    $("addTokenButton").disabled=!owner||!state.map||!(state.selectedSprite||spriteSelect.value);
+    $("addTokenButton").disabled=state.addingToken||!owner||!state.map||!(state.selectedSprite||spriteSelect.value);
     $("selectedTokenInfo").textContent=selected?(selected.display_name+" · "+(selected.sheet_name||"Sem ficha vinculada")):"Nenhum personagem selecionado.";
     for(const id of ["tokenWidth","tokenHeight","tokenRotation","tokenVisibility","tokenVisibleUsers","tokenCollision","tokenBlocksMovement","saveTokenButton","removeTokenButton"])$(id).disabled=!selected||!owner;
     if(selected){
@@ -473,33 +473,38 @@
     }catch(error){toast(error.message);}
   }
   async function addToken() {
-    if(!state.map)return;
-    const pickedAsset=state.assets.find(item=>item.id===$("spriteAssetSelect").value);
-    if(pickedAsset){
-      let sprite=state.sprites.find(item=>item.asset_id===pickedAsset.id);
-      if(!sprite){
-        try{
+    if(state.addingToken)return;
+    state.addingToken=true;
+    $("addTokenButton").disabled=true;
+    try{
+      if(!state.map)return;
+      const pickedAsset=state.assets.find(item=>item.id===$("spriteAssetSelect").value);
+      if(pickedAsset){
+        let sprite=state.sprites.find(item=>item.asset_id===pickedAsset.id);
+        if(!sprite){
           const created=await api(campaignUrl("/sprites"),{method:"POST",body:JSON.stringify({asset_id:pickedAsset.id,name:($("characterName").value.trim()||pickedAsset.name).slice(0,80),width:pickedAsset.width,height:pickedAsset.height})});
           sprite=Object.assign({},created.sprite,{asset_id:pickedAsset.id,file_url:pickedAsset.file_url});state.sprites.unshift(sprite);
-        }catch(error){return toast(error.message);}
+        }
+        state.selectedSprite=sprite;
       }
-      state.selectedSprite=sprite;
-    }
-    if(!state.selectedSprite)return;
-    const rect=viewport.getBoundingClientRect(),center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
-    let characterId=$("characterSheetSelect").value||null;
-    if(!characterId){
-      const norm=value=>String(value||"").trim().toLocaleLowerCase("pt-BR"),tokenName=norm(state.selectedSprite.name);
-      const match=state.characters.find(character=>norm(character.name)===tokenName);
-      if(match&&confirm("Existe a ficha \""+match.name+"\" com o mesmo nome. Vincular este personagem a ela?"))characterId=match.id;
-    }
-    try{
+      if(!state.selectedSprite)return;
+      const rect=viewport.getBoundingClientRect(),center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
+      let characterId=$("characterSheetSelect").value||null;
+      if(!characterId){
+        const norm=value=>String(value||"").trim().toLocaleLowerCase("pt-BR"),tokenName=norm(state.selectedSprite.name);
+        const match=state.characters.find(character=>norm(character.name)===tokenName);
+        if(match&&confirm("Existe a ficha \""+match.name+"\" com o mesmo nome. Vincular este personagem a ela?"))characterId=match.id;
+      }
       const displayName=($("characterName").value.trim()||state.selectedSprite.name).slice(0,80);
       const savedSprite=await api("/api/tabletop/sprites/"+encodeURIComponent(state.selectedSprite.id),{method:"PATCH",body:JSON.stringify({name:displayName,character_id:characterId})});
       Object.assign(state.selectedSprite,savedSprite.sprite);
       const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/tokens",{method:"POST",body:JSON.stringify({sprite_id:state.selectedSprite.id,character_id:characterId,x:Math.round(center.x),y:Math.round(center.y),width:state.selectedSprite.default_width,height:state.selectedSprite.default_height,display_name:displayName,editor_mode:true})});
       await loadMapCharacters(state.map.id);state.selectedToken=state.tokens.find(token=>token.id===payload.token.id)||payload.token;renderCharacterTools();draw();toast("Personagem adicionado ao mapa e à biblioteca.");
     }catch(error){toast(error.message);}
+    finally{
+      state.addingToken=false;
+      renderCharacterTools();
+    }
   }
   async function deleteSelectedSprite() {
     const sprite=state.selectedSprite;
