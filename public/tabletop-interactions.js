@@ -310,7 +310,6 @@
   const socket=bridge.socket;
   if(socket){
     socket.on("tabletop:loot:updated",()=>refresh());
-    socket.on("tabletop:ground-item:updated",()=>refresh());
     socket.on("tabletop:interaction:updated",()=>refresh());
     socket.on("tabletop:trigger:message",payload=>{if(payload?.text)bridge.toast(payload.text);});
   }
