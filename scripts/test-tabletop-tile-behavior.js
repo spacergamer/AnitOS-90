@@ -17,6 +17,12 @@ assert.match(routes,/e\.config AS event_config/,"map objects expose authorized e
 assert.match(tabletop,/function drawWindowPreview\(object\)/,"windows render a map-region preview");
 assert.match(tabletop,/const lightingCanvas = document\.createElement\("canvas"\);[\s\S]*?const lightingCtx = lightingCanvas\.getContext\("2d"\);/,"offscreen lighting canvas and context are initialized before rendering");
 assert.match(tabletop,/function drawTileLighting\(object,lights=\[\]\)[\s\S]*?rgba\(0,0,0,\.72\)[\s\S]*?destination-out[\s\S]*?createRadialGradient/,"tiles are darkened by default and light softly removes darkness within its reach");
+assert.match(tabletop,/function drawWallCastShadow\(object,image,lights=\[\]\)[\s\S]*?shadowOffsetX[\s\S]*?shadowOffsetY[\s\S]*?ctx\.drawImage\(image/,"walls cast soft directional shadows onto the floor using their image silhouette");
+assert.match(tabletop,/function uploadCharacterFile\(file\)[\s\S]*?category:"character"[\s\S]*?campaignUrl\("\/sprites"\)/,"characters have an independent image import and sprite registration flow");
+assert.match(tabletop,/state\.assets\.filter\(asset=>asset\.category!=="character"/,"character images are excluded from tile library");
+assert.match(routes,/new Set\(\["background".*"character"\]\)/,"server accepts the dedicated character asset category");
+assert.match(routes,/checkTokenPath\(found\.map,candidate,x,y,\{ignoreCollisions:true\}\)/,"editor character placement ignores object collisions");
+assert.match(routes,/ignoreCollisions:owner&&req\.body\?\.editor_mode===true/,"only owner editor requests bypass token collision checks");
 assert.match(tabletop,/const shadowRange=Math\.max\(1,Number\(state\.map\?\.grid_size\)\|\|64\)\*64[\s\S]*?distance<=shadowRange[\s\S]*?nearestDistance/,"every Wall uses the nearest light within 64 grid quadrants for its directional shadow");
 assert.doesNotMatch(tabletop,/tint\.addColorStop/,"lights do not brighten tile colors");
 assert.match(tabletop,/function scheduleDraw\(\)[\s\S]*?requestAnimationFrame/,"pointer rendering is coalesced into animation frames");
