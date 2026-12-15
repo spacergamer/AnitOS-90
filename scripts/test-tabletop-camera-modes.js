@@ -32,9 +32,9 @@ assert.match(routes,/tokenVisibleToUser\(token,targetUserId/,"follow targets mus
 assert.match(routes,/camera_mode=EXCLUDED\.camera_mode/,"camera mode persists per player");
 assert.match(html,/id="deleteSpriteButton"[^>]*>EXCLUIR SPRITE DA BIBLIOTECA/,"the sprite library exposes an explicit delete action");
 assert.match(js,/async function deleteSelectedSprite\(\)/,"the selected sprite can be deleted from the library");
-assert.match(js,/if\(state\.addingToken\)return/,"repeated clicks cannot start overlapping character additions");
-assert.match(js,/state\.addingToken=true;\s*\$\("addTokenButton"\)\.disabled=true/,"the add button locks immediately while a character is being created");
-assert.match(js,/finally\{\s*state\.addingToken=false;\s*renderCharacterTools\(\);\s*\}/,"the add button is restored after character creation completes");
+assert.match(js,/if\(state\.addingToken\|\|window\.__anitosTabletopAddTokenInFlight\)return/,"repeated clicks and duplicate script instances cannot start overlapping character additions");
+assert.match(js,/window\.__anitosTabletopAddTokenInFlight=true;\s*state\.addingToken=true;\s*\$\("addTokenButton"\)\.disabled=true/,"the global operation lock and add button activate immediately");
+assert.match(js,/finally\{\s*state\.addingToken=false;\s*window\.__anitosTabletopAddTokenInFlight=false;\s*renderCharacterTools\(\);\s*\}/,"the operation locks are restored after character creation completes");
 assert.match(js,/disabled=state\.addingToken\|\|!owner/,"rendering character tools preserves the in-progress lock");
 assert.match(js,/body:JSON\.stringify\(\{asset_id:payload\.asset\.id,name:payload\.asset\.name,width,height\}\)/,"character imports preserve the original image dimensions");
 assert.match(js,/body:JSON\.stringify\(\{asset_id:asset\.id,name:asset\.name,width:asset\.width,height:asset\.height\}\)/,"registering an imported image preserves its original dimensions");
@@ -52,4 +52,10 @@ assert.match(schema,/height integer NOT NULL DEFAULT 64 CHECK \(height BETWEEN 1
 assert.match(js,/method:"DELETE"/,"sprite deletion uses the DELETE API method");
 assert.match(routes,/Somente o Mestre pode excluir sprites/,"only the Master can delete campaign sprites");
 assert.match(routes,/Este sprite está sendo utilizado por personagens/,"sprites used by map characters are protected from deletion");
+console.log("Tabletop per-player camera mode tests passed.");
+
+assert.ok(js.includes("window.__anitosTabletopAddTokenInFlight"),"the add operation is locked across duplicate script instances");
+assert.ok(js.includes("function findTokenPlacement(centerX,centerY,width,height)"),"new character copies receive a placement calculation");
+assert.ok(js.includes("const placement=findTokenPlacement(center.x,center.y,state.selectedSprite.default_width,state.selectedSprite.default_height)"),"adding another copy searches for a separate free position");
+assert.ok(js.includes("x:placement.x,y:placement.y"),"each newly added copy is saved at its own position");
 console.log("Tabletop per-player camera mode tests passed.");
