@@ -335,3 +335,11 @@ html.tabletop-game-mode #mapCanvas{height:100%;min-height:0}
 .theater-character-placeholder{font-weight:bold;font-size:22px;color:#000080;background:#d6d6d6}
 .character-theater-list .theater-character-card{flex:0 0 190px;max-width:220px}
 .character-theater-list .theater-character-card[draggable="false"]{cursor:default;opacity:.82}
+
+/* Mesa dentro da room: o mapa vem primeiro e o app rola; painéis ficam abaixo. */
+@media(max-width:1100px){
+html.tabletop-embedded:not(.tabletop-game-mode) .tabletop-app{overflow:auto}
+html.tabletop-embedded:not(.tabletop-game-mode) .workspace{display:flex;flex-direction:column;min-height:0}
+html.tabletop-embedded:not(.tabletop-game-mode) .map-panel{order:-1;flex:none;min-height:calc(100vh - 170px)}
+html.tabletop-embedded:not(.tabletop-game-mode) .canvas-viewport{min-height:calc(100vh - 210px)}
+}

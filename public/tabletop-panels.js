@@ -20,4 +20,9 @@
     item.button.textContent=item.label+": OCULTAR";
     item.button.setAttribute("aria-label","Ocultar painel de "+item.label.toLowerCase());
   }
+  // Dentro da room o espaço é pequeno: começa com as listas laterais recolhidas
+  // (o botão MAPAS/MÚSICAS na barra continua abrindo cada uma).
+  if(document.documentElement.classList.contains("tabletop-embedded")&&window.innerWidth<1280){
+    for(const item of controls)if(item.button&&item.panel&&item.button.getAttribute("aria-expanded")!=="false")item.button.click();
+  }
 })();

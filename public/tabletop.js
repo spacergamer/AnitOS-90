@@ -729,7 +729,7 @@
   function scheduleDraw() {
     if(drawFramePending)return;
     drawFramePending=true;
-    requestAnimationFrame(()=>{drawFramePending=false;draw();});
+    requestAnimationFrame(()=>{drawFramePending=false;drawNow();});
   }
   function drawWallCastShadow(object,image,lights=[]) {
     if(object.asset_category!=="wall"||!image||!lights.length)return;
@@ -756,6 +756,14 @@
     const width=Math.max(1,Number(object.width)),height=Math.max(1,Number(object.height));
     const rotation=(Number(object.rotation)||0)*Math.PI/180,cos=Math.cos(rotation),sin=Math.sin(rotation);
     const isWall=object.asset_category==="wall";
+    const litBy=lights.filter(light=>{
+      const dx=Number(light.x)-Number(object.x),dy=Number(light.y)-Number(object.y);
+      return Math.hypot(dx,dy)<Math.max(16,Number(light.metadata?.radius)||320)+Math.hypot(width,height)/2;
+    });
+    if(!litBy.length){
+      // Fora do alcance de qualquer luz o resultado é só o véu escuro: evita o canvas auxiliar por tile.
+      ctx.fillStyle="rgba(0,0,0,.72)";ctx.fillRect(-width/2,-height/2,width,height);
+    }else{
     const overlayWidth=Math.max(1,Math.ceil(width)),overlayHeight=Math.max(1,Math.ceil(height));
     if(lightingCanvas.width!==overlayWidth)lightingCanvas.width=overlayWidth;
     if(lightingCanvas.height!==overlayHeight)lightingCanvas.height=overlayHeight;
@@ -765,7 +773,7 @@
     lightCtx.clearRect(0,0,overlayWidth,overlayHeight);
     lightCtx.fillStyle="rgba(0,0,0,.72)";lightCtx.fillRect(0,0,overlayWidth,overlayHeight);
     lightCtx.globalCompositeOperation="destination-out";
-    for(const light of lights){
+    for(const light of litBy){
       const dx=Number(light.x)-Number(object.x),dy=Number(light.y)-Number(object.y);
       const radius=Math.max(16,Number(light.metadata?.radius)||320),distance=Math.hypot(dx,dy);
       if(distance>=radius+Math.hypot(width,height)/2)continue;
@@ -780,6 +788,7 @@
     }
     lightCtx.globalCompositeOperation="source-over";
     ctx.drawImage(lightingCanvas,-width/2,-height/2,width,height);
+    }
     if(!isWall||!lights.length)return;
     const shadowRange=Math.max(1,Number(state.map?.grid_size)||64)*64;
     let nearest=null,nearestDistance=Infinity;
@@ -812,7 +821,8 @@
     ctx.beginPath();ctx.arc(0,0,sphereRadius,0,Math.PI*2);ctx.fill();ctx.stroke();
     ctx.restore();
   }
-  function draw() {
+  function draw() {scheduleDraw();}
+  function drawNow() {
     const rect=viewport.getBoundingClientRect(),dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
     if(canvas.width!==Math.round(rect.width*dpr)||canvas.height!==Math.round(rect.height*dpr)) {
       canvas.width=Math.max(1,Math.round(rect.width*dpr));canvas.height=Math.max(1,Math.round(rect.height*dpr));
@@ -875,12 +885,16 @@
       }else{
         const image=state.images.get(object.asset_id);
         if(image&&typeof image.then!=="function"){
+          if(!lights.length&&!(Number(object.rotation)||0)&&(object.asset_shape||"square")==="square"&&object.asset_category!=="wall"){
+            ctx.drawImage(image,Number(object.x)-Number(object.width)/2,Number(object.y)-Number(object.height)/2,Number(object.width),Number(object.height));
+          }else{
           ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
           if(object.asset_category==="wall")drawWallCastShadow(object,image,lights);
           ctx.beginPath();polygonPath(ctx,object.asset_shape||"square",Number(object.width),Number(object.height));ctx.clip();
           ctx.drawImage(image,-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));
           drawTileLighting(object,lights);
           ctx.restore();
+          }
         }
       }
       if(object.asset_category==="window")drawWindowPreview(object);
