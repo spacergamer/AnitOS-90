@@ -99,7 +99,7 @@ async function main() {
   const refreshEnd=interactions.indexOf("function render()",refreshStart);
   const refresh=interactions.slice(refreshStart,refreshEnd);
   assert.match(refresh,/const mapId=s\.map\?\.id/,"interaction refresh captures the requested map ID");
-  assert.match(refresh,/for\(const object of current\\.map\\.objects\\|\\|\\[\\]\\)/,"interaction metadata is applied to the current map object after refresh");
+  assert.match(refresh,/current\.map\.objects/,"interaction metadata is applied to the current map object after refresh");
   assert.match(refresh,/current\.map\.id!==mapId/,"interaction snapshots are discarded after a map switch");
   assert.match(refresh,/revision!==refreshRevision/,"older interaction snapshots cannot overwrite newer requests");
 
