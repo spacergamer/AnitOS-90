@@ -315,7 +315,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         const updatedMap=result.rows[0],step=Math.max(1,Math.min(Number(updatedMap.grid_size)||64,Number(updatedMap.width),Number(updatedMap.height)));
         const half=step/2,doorWidth=Math.max(8,Math.round(half));
         await db.query(
-          "UPDATE anitos_tabletop_map_objects AS o SET width=$2,height=$3,x=ROUND((o.x-$2/2.0)/$4)*$4+$2/2.0,y=ROUND((o.y-$3/2.0)/$5)*$5+$3/2.0 FROM anitos_tabletop_assets AS a WHERE o.asset_id=a.id AND o.map_id=$1 AND a.category='door'",
+          "UPDATE anitos_tabletop_map_objects AS o SET width=$2,height=$3,x=ROUND((o.x-$2/2.0)/$4)*$4+$2/2.0,y=ROUND((o.y-$3/2.0)/$5)*$5+$3/2.0,revision=o.revision+1 FROM anitos_tabletop_assets AS a WHERE o.asset_id=a.id AND o.map_id=$1 AND a.category='door'",
           [found.map.id,doorWidth,step,half,step]
         );
       }
@@ -551,15 +551,15 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
 
   app.patch("/api/tabletop/objects/:objectId", ...authenticated, async (req, res) => {
     try {
-      const result = await db.query(
-        "SELECT o.*,m.campaign_id,m.grid_size,m.width AS map_width,m.height AS map_height,c.owner_id,a.category AS asset_category FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_maps m ON m.id=o.map_id JOIN anitos_campaigns c ON c.id=m.campaign_id LEFT JOIN anitos_tabletop_assets a ON a.id=o.asset_id WHERE o.id=$1 LIMIT 1",
-        [String(req.params.objectId || "")]
-      );
+      const objectQuery = "SELECT o.*,m.campaign_id,m.grid_size,m.width AS map_width,m.height AS map_height,c.owner_id,a.category AS asset_category,a.name AS asset_name,a.shape AS asset_shape FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_maps m ON m.id=o.map_id JOIN anitos_campaigns c ON c.id=m.campaign_id LEFT JOIN anitos_tabletop_assets a ON a.id=o.asset_id WHERE o.id=$1 LIMIT 1";
+      const result = await db.query(objectQuery,[String(req.params.objectId || "")]);
       const object = result.rows[0];
       if (!object) return sendError(res,404,"Objeto não encontrado.");
       const access = await campaignAccess(object.campaign_id,req.user.id);
       if (!access) return sendError(res,404,"Objeto não encontrado ou sem permissão.");
       if (!ownerOnly(access,req.user.id)) return sendError(res,403,"Somente o Mestre proprietário pode editar este mapa.");
+      const expectedRevision=Number(req.body?.expected_revision);
+      if(!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return sendError(res,400,"A revisão esperada do objeto é obrigatória.");
       const fields = {
         x: value => Number.isFinite(Number(value)) && Math.abs(Number(value))<=100000 ? Number(value) : null,
         y: value => Number.isFinite(Number(value)) && Math.abs(Number(value))<=100000 ? Number(value) : null,
@@ -596,7 +596,15 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       }
       if (!updates.length) return sendError(res,400,"Nenhuma alteração válida foi enviada.");
       values.push(object.id);
-      const saved = await db.query("UPDATE anitos_tabletop_map_objects SET " + updates.join(",") + ",updated_at=now() WHERE id=$" + values.length + " RETURNING *",values);
+      const idParameter=values.length;
+      values.push(expectedRevision);
+      const saved = await db.query("UPDATE anitos_tabletop_map_objects SET " + updates.join(",") + ",revision=revision+1,updated_at=now() WHERE id=$" + idParameter + " AND revision=$" + values.length + " RETURNING *",values);
+      if(!saved.rows[0]){
+        const currentResult=await db.query(objectQuery,[object.id]);
+        const current=currentResult.rows[0];
+        if(!current)return sendError(res,404,"Este objeto foi removido por outro participante.");
+        return res.status(409).json({error:"Este objeto foi alterado por outro participante. A versão atual foi carregada; revise sua alteração antes de tentar novamente.",current_object:Object.assign({},current,{file_url:current.asset_id?"/api/tabletop/assets/"+current.asset_id+"/file":null})});
+      }
       emitMapChange(object.map_id,"objects");
       return res.json({object:saved.rows[0]});
     } catch (error) {

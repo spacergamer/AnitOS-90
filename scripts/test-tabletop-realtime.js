@@ -59,7 +59,7 @@ async function main(){
     assert.equal(createdObject.status,201);
     assert.ok(events.some(x=>x.room==="tabletop:map:map-1:all"&&x.event==="tabletop:map:changed"&&x.payload.kind==="objects"),"new map objects are broadcast");
 
-    const updatedObject=await request("/api/tabletop/objects/object-1","PATCH",{x:150});
+    const updatedObject=await request("/api/tabletop/objects/object-1","PATCH",{x:150,expected_revision:1});
     assert.equal(updatedObject.status,200);
     assert.equal(events.filter(x=>x.event==="tabletop:map:changed"&&x.payload.kind==="objects").length,2,"object movement broadcasts persisted changes");
 
