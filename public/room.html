@@ -314,6 +314,7 @@ async function initializePremiumPalette(){
 }
 let room=null,playerId=null,resumeToken="",isResuming=false,isRolling=false,rollUnlockTimer=null,pingMs=null,pingTimer=null,pingTimeoutTimer=null,dicePool=[4],rollFocusTimer=null,rollFocusRun=0;
 const campaignId=new URLSearchParams(window.location.search).get("campaign")||"";
+window.ANITOPE_ROOM={socket,getState:()=>({room,playerId,campaignId})};
 let campaignUser=null,campaignInfo=null;
 try{resumeToken=localStorage.getItem("anitos.resumeToken")||""}catch{}
 function msg(id,t){$(id).textContent=t||""}
