@@ -912,10 +912,10 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       emitToken("tabletop:character:updated",updated,found.access.owner_id);
       return res.json({token:Object.assign({},updated,{can_control:owner||controller,file_url:"/api/tabletop/assets/"+updated.asset_id+"/file"})});
     } catch(error) {
-      if(transactionOpen&&client)await client.query("ROLLBACK").catch(()=>{});
       console.error("[tabletop] Falha ao atualizar personagem:",error.message);
       return sendError(res,500,"Não foi possível atualizar o personagem.");
     } finally {
+      if(transactionOpen&&client)await client.query("ROLLBACK").catch(()=>{});
       if(client)client.release();
     }
   });
