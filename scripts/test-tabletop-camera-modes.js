@@ -18,7 +18,8 @@ assert.match(js,/tabletop:camera:policy/,"camera policy changes synchronize thro
 assert.match(js,/cameraMode!=="free"/,"non-free player cameras cannot be moved freely");
 assert.match(js,/!state\.canEdit&&state\.cameraMode!=="free"&&\["zoomOut","zoomIn","centerMap"\]\.includes\(id\)/,"players cannot override zoom controlled by the master");
 assert.match(js,/viewport\.addEventListener\("wheel",event=>\{if\(!state\.map\|\|\(!state\.canEdit&&state\.cameraMode!=="free"\)\)return/,"player wheel zoom remains disabled in master-controlled camera modes");
-assert.match(js,/body:JSON\.stringify\(\{player_id:playerId,mode,target_token_id:mode==="follow"\?targetTokenId:null,x:center\.x,y:center\.y,zoom:state\.zoom\}\)/,"the master applies their chosen zoom to the selected player");
+assert.match(html,/id="cameraZoomRange" type="range" min="25" max="400"/,"the Master has an explicit player camera zoom control");
+assert.match(js,/zoom:Number\(\$\("cameraZoomRange"\)\.value\)\/100/,"the selected player zoom is sent independently of the Master's viewport");
 assert.match(routes,/current\.rows\[0\]\?\.camera_mode&&current\.rows\[0\]\.camera_mode!=="free"/,"players cannot save camera zoom in master-controlled modes");
 assert.match(js,/function startInertialFollowCamera\(token\)/,"follow mode uses an independent inertial camera");
 assert.match(js,/const stiffness=14/,"the camera has balanced acceleration and inertia");
