@@ -23,7 +23,13 @@ assert.match(roomAudio,/document.addEventListener\("pointerdown"/,"browser autop
 assert.match(roomAudio,/room:audio:control/,"Room sends playback controls through its authenticated socket");
 assert.doesNotMatch(roomAudio,/download=1|BAIXAR/,"Room playlist does not expose music downloads");
 assert.match(roomAudio,/room:audio:state/,"Room synchronizes playback state to all connected participants");
-assert.match(roomAudio,/room-audio-track-folder/,"Room audio library renders folder groupings");
+assert.match(roomAudio,/room-audio-folder-grid/,"Room library opens on a folder browser instead of listing tracks");
+assert.match(roomAudio,/Pasta: /,"Folder cards display their folder name as a title");
+assert.match(roomAudio,/activeFolder\.id/,"Clicking a folder filters the list to every track in that folder");
+assert.match(roomAudio,/draggable=true|row\.draggable=true/,"Tracks can be dragged");
+assert.match(roomAudio,/text\/anitope-track/,"Track drag-and-drop uses a dedicated transfer type");
+assert.match(roomAudio,/makeDropTarget\(card,entry\.id\)/,"Folder cards accept dragged tracks");
+assert.match(roomHtml,/id="roomAudioFolderNav"/,"Room shows folder navigation and a back-to-folders control");
 assert.match(roomAudio,/duration_seconds/,"Room audio list displays track durations");
 assert.match(roomAudio,/room:audio:folder:create/,"Mestre can create folders");
 assert.match(roomAudio,/room:audio:folder:rename/,"Mestre can rename folders");
