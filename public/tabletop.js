@@ -515,6 +515,7 @@
       }
       if(!state.selectedSprite)return;
       const rect=viewport.getBoundingClientRect(),center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
+      const placement=findTokenPlacement(center.x,center.y,state.selectedSprite.default_width,state.selectedSprite.default_height);
       let characterId=$("characterSheetSelect").value||null;
       if(!characterId){
         const norm=value=>String(value||"").trim().toLocaleLowerCase("pt-BR"),tokenName=norm(state.selectedSprite.name);
