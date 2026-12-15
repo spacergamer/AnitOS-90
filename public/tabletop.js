@@ -12,7 +12,7 @@
   const socket = typeof window.io === "function" ? window.io() : null;
   const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
   const shapeNames = {square:"Quadrado",rectangle:"Retângulo",circle:"Círculo",triangle:"Triângulo",pentagon:"Pentágono",hexagon:"Hexágono",heptagon:"Heptágono",octagon:"Octógono"};
-  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","undoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","importCharacterButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","cameraZoomRange","saveCameraButton"];
+  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","undoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","importCharacterButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","cameraZoomRange","saveCameraButton","deleteSpriteButton"];
   const setStatus = message => { $("mapStatus").textContent = message; };
   function toast(message) {
     const el=$("toast"); el.textContent=message; el.classList.add("visible");
@@ -346,6 +346,7 @@
     }
     const selected=state.selectedToken,owner=state.canEdit;
     $("saveCharacterLibraryButton").disabled=!owner||(!state.selectedSprite&&!spriteSelect.value);
+    $("deleteSpriteButton").disabled=!owner||!state.selectedSprite;
     renderCharacterTheater();
     $("addTokenButton").disabled=!owner||!state.map||!(state.selectedSprite||spriteSelect.value);
     $("selectedTokenInfo").textContent=selected?(selected.display_name+" · "+(selected.sheet_name||"Sem ficha vinculada")):"Nenhum personagem selecionado.";
@@ -502,6 +503,19 @@
       await loadMapCharacters(state.map.id);state.selectedToken=state.tokens.find(token=>token.id===payload.token.id)||payload.token;renderCharacterTools();draw();toast("Personagem adicionado ao mapa e à biblioteca.");
     }catch(error){toast(error.message);}
   }
+  async function deleteSelectedSprite() {
+    const sprite=state.selectedSprite;
+    if(!state.canEdit||!sprite)return;
+    if(!confirm("Excluir o sprite \\""+sprite.name+"\\" da biblioteca da campanha? A imagem original continuará na biblioteca de imagens. Sprites usados por personagens no mapa não podem ser excluídos."))return;
+    try{
+      await api("/api/tabletop/sprites/"+encodeURIComponent(sprite.id),{method:"DELETE"});
+      state.sprites=state.sprites.filter(item=>item.id!==sprite.id);
+      if(state.selectedSprite?.id===sprite.id)state.selectedSprite=null;
+      renderCharacterTools();
+      toast("Sprite excluído da biblioteca.");
+    }catch(error){toast(error.message);}
+  }
+
   async function saveCharacterToLibrary() {
     if(!state.canEdit||state.readOnly)return;
     const pickedAsset=state.assets.find(item=>item.id===$("spriteAssetSelect").value);
@@ -1721,6 +1735,7 @@
 
   $("registerSpriteButton").addEventListener("click",registerSprite);
   $("saveCharacterLibraryButton").addEventListener("click",saveCharacterToLibrary);
+  $("deleteSpriteButton").addEventListener("click",deleteSelectedSprite);
   $("importCharacterButton").addEventListener("click",()=>$("characterFileInput").click());
   $("characterFileInput").addEventListener("change",event=>{const file=event.target.files?.[0];if(file)uploadCharacterFile(file);event.target.value="";});
   $("spriteAssetSelect").addEventListener("change",()=>{$("registerSpriteButton").disabled=!state.canEdit||!$("spriteAssetSelect").value;$("saveCharacterLibraryButton").disabled=!state.canEdit||!($("spriteAssetSelect").value||state.selectedSprite);$("addTokenButton").disabled=!state.canEdit||!state.map||!($("spriteAssetSelect").value||state.selectedSprite);});
