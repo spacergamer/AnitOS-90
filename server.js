@@ -352,7 +352,7 @@ async function canAccessCampaign(userId,campaignId){
 
 const tabletopPresence = new Map();
 function tabletopPresenceStatus(entry, now = Date.now()) {
- if(entry.sessions.size) return [...entry.sessions.values()].some(session=>session.active) ? "online" : "inactive";
+ if(entry.sessions.size) return [...entry.sessions.values()].some(session=>session.active&&now-session.lastActivity<45_000) ? "online" : "inactive";
  return entry.disconnectedAt && now-entry.disconnectedAt<30_000 ? "reconnecting" : "disconnected";
 }
 function broadcastTabletopPresence(campaignId) {
