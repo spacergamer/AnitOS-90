@@ -32,11 +32,13 @@
     const list=$("roomAudioTrackList");list.replaceChildren();
     if(data.isAdmin){
       for(const track of data.tracks){
+        const row=document.createElement("div");row.className="room-audio-track-row";
         const button=document.createElement("button");button.type="button";
         button.className="room-audio-track"+(data.selectedTrackId===track.id?" selected":"");
         button.textContent=track.title;
         button.addEventListener("click",()=>{data.selectedTrackId=track.id;render();setPreview();$("roomAudioPlayPause").disabled=false;});
-        list.append(button);
+        const download=document.createElement("a");download.className="room-audio-download";download.href="/api/tabletop/audio/"+encodeURIComponent(track.id)+"/stream?download=1";download.textContent="BAIXAR";download.setAttribute("download","");
+        row.append(button,download);list.append(row);
       }
       if(!data.tracks.length){const empty=document.createElement("span");empty.className="tiny";empty.textContent="Importe trilhas na biblioteca do Tabletop para transmiti-las aqui.";list.append(empty);}
     }else{
