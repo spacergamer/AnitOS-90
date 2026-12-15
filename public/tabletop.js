@@ -5,7 +5,8 @@
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
   const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null};
-  const canvas = $("mapCanvas"), ctx = canvas.getContext("2d");
+  const canvas = $("mapCanvas"), mainCtx = canvas.getContext("2d");
+  let ctx = mainCtx;
   const lightingCanvas = document.createElement("canvas");
   const lightingCtx = lightingCanvas.getContext("2d");
   const viewport = $("canvasViewport");
@@ -729,7 +730,7 @@
   function scheduleDraw() {
     if(drawFramePending)return;
     drawFramePending=true;
-    requestAnimationFrame(()=>{drawFramePending=false;draw();});
+    requestAnimationFrame(()=>{drawFramePending=false;drawNow();});
   }
   function drawWallCastShadow(object,image,lights=[]) {
     if(object.asset_category!=="wall"||!image||!lights.length)return;
@@ -756,6 +757,14 @@
     const width=Math.max(1,Number(object.width)),height=Math.max(1,Number(object.height));
     const rotation=(Number(object.rotation)||0)*Math.PI/180,cos=Math.cos(rotation),sin=Math.sin(rotation);
     const isWall=object.asset_category==="wall";
+    const litBy=lights.filter(light=>{
+      const dx=Number(light.x)-Number(object.x),dy=Number(light.y)-Number(object.y);
+      return Math.hypot(dx,dy)<Math.max(16,Number(light.metadata?.radius)||320)+Math.hypot(width,height)/2;
+    });
+    if(!litBy.length){
+      // Fora do alcance de qualquer luz o resultado é só o véu escuro: evita o canvas auxiliar por tile.
+      ctx.fillStyle="rgba(0,0,0,.72)";ctx.fillRect(-width/2,-height/2,width,height);
+    }else{
     const overlayWidth=Math.max(1,Math.ceil(width)),overlayHeight=Math.max(1,Math.ceil(height));
     if(lightingCanvas.width!==overlayWidth)lightingCanvas.width=overlayWidth;
     if(lightingCanvas.height!==overlayHeight)lightingCanvas.height=overlayHeight;
@@ -765,7 +774,7 @@
     lightCtx.clearRect(0,0,overlayWidth,overlayHeight);
     lightCtx.fillStyle="rgba(0,0,0,.72)";lightCtx.fillRect(0,0,overlayWidth,overlayHeight);
     lightCtx.globalCompositeOperation="destination-out";
-    for(const light of lights){
+    for(const light of litBy){
       const dx=Number(light.x)-Number(object.x),dy=Number(light.y)-Number(object.y);
       const radius=Math.max(16,Number(light.metadata?.radius)||320),distance=Math.hypot(dx,dy);
       if(distance>=radius+Math.hypot(width,height)/2)continue;
@@ -780,6 +789,7 @@
     }
     lightCtx.globalCompositeOperation="source-over";
     ctx.drawImage(lightingCanvas,-width/2,-height/2,width,height);
+    }
     if(!isWall||!lights.length)return;
     const shadowRange=Math.max(1,Number(state.map?.grid_size)||64)*64;
     let nearest=null,nearestDistance=Infinity;
@@ -812,7 +822,63 @@
     ctx.beginPath();ctx.arc(0,0,sphereRadius,0,Math.PI*2);ctx.fill();ctx.stroke();
     ctx.restore();
   }
-  function draw() {
+  // Cache da camada de objetos: pintada uma vez e redesenhada com um único drawImage
+  // enquanto nada muda e o zoom é baixo (muitos tiles visíveis).
+  const objectCache={canvas:document.createElement("canvas"),signature:"",scale:1,mapId:null};
+  function objectsSignature(map,layers,lights) {
+    let a=0,b=0,count=0,minX=0,minY=0,maxX=Number(map.width)||0,maxY=Number(map.height)||0;
+    const mix=(value)=>{const n=Math.round((Number(value)||0)*8)|0;a=(Math.imul(a,31)+n)|0;b=(Math.imul(b^n,16777619)+a)|0;};
+    for(const object of map.objects||[]){
+      if(layers.get(object.layer_id)?.visible===false)continue;
+      count++;{const reach=Math.hypot(Number(object.width)||0,Number(object.height)||0)/2;minX=Math.min(minX,Number(object.x)-reach);minY=Math.min(minY,Number(object.y)-reach);maxX=Math.max(maxX,Number(object.x)+reach);maxY=Math.max(maxY,Number(object.y)+reach);}
+      mix(object.x);mix(object.y);mix(object.width);mix(object.height);mix(object.rotation);
+      const id=String(object.asset_id||"");mix(id.length);mix(id.charCodeAt(id.length-1));mix(id.charCodeAt(id.length-2));
+      if(object.metadata){const text=JSON.stringify(object.metadata);for(let i=0;i<text.length;i++)mix(text.charCodeAt(i));}
+    }
+    let loaded=0;for(const image of state.images.values())if(image&&typeof image.then!=="function")loaded++;
+    minX=Math.floor(minX);minY=Math.floor(minY);maxX=Math.ceil(maxX);maxY=Math.ceil(maxY);
+    return {bounds:{x:minX,y:minY,width:maxX-minX,height:maxY-minY},key:[map.id,map.width,map.height,map.grid_size,count,a,b,loaded,lights,minX,minY,maxX,maxY].join("|")};
+  }
+  function renderObjectCache(map,layers,lights,scale,bounds) {
+    const cache=objectCache.canvas,width=Math.max(1,Math.round(bounds.width*scale)),height=Math.max(1,Math.round(bounds.height*scale));
+    if(cache.width!==width||cache.height!==height){cache.width=width;cache.height=height;}
+    const cacheCtx=cache.getContext("2d");
+    cacheCtx.setTransform(1,0,0,1,0,0);cacheCtx.clearRect(0,0,width,height);cacheCtx.setTransform(scale,0,0,scale,-bounds.x*scale,-bounds.y*scale);
+    const previous=ctx;ctx=cacheCtx;
+    try {
+      for(const object of map.objects||[]){
+        if(layers.get(object.layer_id)?.visible===false)continue;
+        if(object.asset_category==="background"||object.metadata?.type==="light")continue;
+        drawObjectBody(object,lights);
+      }
+    } finally {ctx=previous;}
+  }
+  function drawObjectBody(object,lights) {
+    if(object.object_type==="text"||object.metadata?.type==="text"){
+      ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
+      const meta=object.metadata||{},fontSize=Math.max(8,Math.min(256,Number(meta.fontSize)||32));
+      ctx.font=(meta.bold?"bold ":"")+(meta.italic?"italic ":"")+fontSize+"px VT323";
+      ctx.textAlign=meta.align||"left";ctx.textBaseline="top";ctx.fillStyle=meta.color||"#111";
+      const lines=String(meta.text||"Texto").split(String.fromCharCode(10));
+      lines.forEach((line,index)=>ctx.fillText(line,-Number(object.width)/2,-Number(object.height)/2+index*fontSize*1.15));
+      ctx.restore();
+      return;
+    }
+    const image=state.images.get(object.asset_id);
+    if(!image||typeof image.then==="function")return;
+    if(!lights.length&&!(Number(object.rotation)||0)&&(object.asset_shape||"square")==="square"&&object.asset_category!=="wall"){
+      ctx.drawImage(image,Number(object.x)-Number(object.width)/2,Number(object.y)-Number(object.height)/2,Number(object.width),Number(object.height));
+      return;
+    }
+    ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
+    if(object.asset_category==="wall")drawWallCastShadow(object,image,lights);
+    ctx.beginPath();polygonPath(ctx,object.asset_shape||"square",Number(object.width),Number(object.height));ctx.clip();
+    ctx.drawImage(image,-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));
+    drawTileLighting(object,lights);
+    ctx.restore();
+  }
+  function draw() {scheduleDraw();}
+  function drawNow() {
     const rect=viewport.getBoundingClientRect(),dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
     if(canvas.width!==Math.round(rect.width*dpr)||canvas.height!==Math.round(rect.height*dpr)) {
       canvas.width=Math.max(1,Math.round(rect.width*dpr));canvas.height=Math.max(1,Math.round(rect.height*dpr));
@@ -861,9 +927,24 @@
     });
     const lights=objects.filter(object=>object.metadata?.type==="light");
     if(state.pointer?.mode==="light-create"&&state.pointer.previewLight)lights.push(state.pointer.previewLight);
+    const cacheAllowed=!window.__anitosNoObjectCache&&!state.pointer?.previewLight&&state.pointer?.mode!=="move";
+    let useCache=false;
+    if(cacheAllowed){
+      const info=objectsSignature(map,layers,(map.objects||[]).filter(object=>object.metadata?.type==="light"&&layers.get(object.layer_id)?.visible!==false).length);
+      const cacheScale=Math.min(1,3072/Math.max(1,info.bounds.width,info.bounds.height));
+      if(state.zoom<=cacheScale*1.05){
+        useCache=true;
+        if(objectCache.signature!==info.key||objectCache.scale!==cacheScale){
+          const allLights=(map.objects||[]).filter(object=>object.metadata?.type==="light"&&layers.get(object.layer_id)?.visible!==false);
+          renderObjectCache(map,layers,allLights,cacheScale,info.bounds);objectCache.signature=info.key;objectCache.scale=cacheScale;
+        }
+        ctx.drawImage(objectCache.canvas,info.bounds.x,info.bounds.y,info.bounds.width,info.bounds.height);
+      }
+    }
     for(const object of objects) {
       if(object.asset_category==="background")continue;
       if(object.metadata?.type==="light"){if(!gameMode)drawLightMarker(object);}
+      else if(useCache){/* corpo do tile já está no cache */}
       else if(object.object_type==="text"||object.metadata?.type==="text"){
         ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
         const meta=object.metadata||{},fontSize=Math.max(8,Math.min(256,Number(meta.fontSize)||32));
@@ -875,12 +956,16 @@
       }else{
         const image=state.images.get(object.asset_id);
         if(image&&typeof image.then!=="function"){
+          if(!lights.length&&!(Number(object.rotation)||0)&&(object.asset_shape||"square")==="square"&&object.asset_category!=="wall"){
+            ctx.drawImage(image,Number(object.x)-Number(object.width)/2,Number(object.y)-Number(object.height)/2,Number(object.width),Number(object.height));
+          }else{
           ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
           if(object.asset_category==="wall")drawWallCastShadow(object,image,lights);
           ctx.beginPath();polygonPath(ctx,object.asset_shape||"square",Number(object.width),Number(object.height));ctx.clip();
           ctx.drawImage(image,-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));
           drawTileLighting(object,lights);
           ctx.restore();
+          }
         }
       }
       if(object.asset_category==="window")drawWindowPreview(object);
