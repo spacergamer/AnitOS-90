@@ -59,3 +59,9 @@ assert.ok(js.includes("function findTokenPlacement(centerX,centerY,width,height)
 assert.ok(js.includes("const placement=findTokenPlacement(center.x,center.y,state.selectedSprite.default_width,state.selectedSprite.default_height)"),"adding another copy searches for a separate free position");
 assert.ok(js.includes("x:placement.x,y:placement.y"),"each newly added copy is saved at its own position");
 console.log("Tabletop per-player camera mode tests passed.");
+
+assert.doesNotMatch(js,/drawWallDepth\s*\(/,"wall brush previews do not call an undefined drawing helper");
+assert.match(js,/if\(preview\.asset\.category==="wall"&&image&&typeof image\.then!=="function"\)drawWallCastShadow\(previewObject,image,lights\)/,"wall brush previews reuse the existing wall shadow renderer");
+assert.match(js,/drawTileLighting\(previewObject,lights\)/,"wall brush previews render their lighting overlay");
+assert.match(js,/width>4096\|\|height>4096\|\|!\[50,75,100\]\.includes\(spacing\)/,"brush dimensions are validated against supported limits without rejecting dimensions merely larger than the map");
+assert.match(js,/const geometry=tileGridGeometry\(point,width,height,state\.map,state\.selectedAsset\)/,"brush dimensions are normalized to map geometry before placements are created");
