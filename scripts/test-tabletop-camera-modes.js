@@ -53,3 +53,8 @@ assert.match(js,/method:"DELETE"/,"sprite deletion uses the DELETE API method");
 assert.match(routes,/Somente o Mestre pode excluir sprites/,"only the Master can delete campaign sprites");
 assert.match(routes,/Este sprite está sendo utilizado por personagens/,"sprites used by map characters are protected from deletion");
 console.log("Tabletop per-player camera mode tests passed.");
+
+assert.match(js,/window\\.__anitosTabletopAddTokenInFlight/,"the add operation is locked across duplicate script instances");
+assert.match(js,/function findTokenPlacement\\(centerX,centerY,width,height\\)/,"new character copies receive a placement calculation");
+assert.match(js,/const placement=findTokenPlacement\\(center\\.x,center\\.y,state\\.selectedSprite\\.default_width,state\\.selectedSprite\\.default_height\\)/,"adding another copy searches for a separate free position");
+assert.match(js,/x:placement\\.x,y:placement\\.y/,"each newly added copy is saved at its own position");
