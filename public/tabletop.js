@@ -893,10 +893,13 @@
       const image=state.images.get(preview.asset.id);
       for(const placement of preview.placements||[]){
         ctx.save();ctx.globalAlpha=.68;ctx.translate(placement.x,placement.y);
+        const previewObject={asset_category:preview.asset.category,x:placement.x,y:placement.y,width:placement.width,height:placement.height,rotation:0};
+        if(preview.asset.category==="wall"&&image&&typeof image.then!=="function")drawWallCastShadow(previewObject,image,lights);
         ctx.beginPath();polygonPath(ctx,preview.asset.shape||"square",placement.width,placement.height);ctx.clip();
-        if(image&&typeof image.then!=="function")ctx.drawImage(image,-placement.width/2,-placement.height/2,placement.width,placement.height);
-        else {ctx.fillStyle="#aaa";ctx.fillRect(-placement.width/2,-placement.height/2,placement.width,placement.height);}
-        if(preview.asset.category==="wall"&&/xadrez/i.test(preview.asset.name||""))drawWallDepth({x:placement.x,y:placement.y,width:placement.width,height:placement.height},lights);
+        if(image&&typeof image.then!=="function"){
+          ctx.drawImage(image,-placement.width/2,-placement.height/2,placement.width,placement.height);
+          drawTileLighting(previewObject,lights);
+        }else {ctx.fillStyle="#aaa";ctx.fillRect(-placement.width/2,-placement.height/2,placement.width,placement.height);}
         ctx.restore();
       }
     }
@@ -1242,7 +1245,9 @@
   function beginBrush(point) {
     const width=Number($("brushWidth").value),height=Number($("brushHeight").value),spacing=Number($("brushSpacing").value);
     const minimumWidth=state.selectedAsset?.category==="door"?8:16;
-    if(!state.selectedAsset||state.selectedAsset.category==="background"||!Number.isFinite(width)||!Number.isFinite(height)||width<minimumWidth||height<16||width>4096||height>4096||width>state.map.width||height>state.map.height||![50,75,100].includes(spacing))return toast("Confira a imagem, as dimensões e o espaçamento do pincel.");
+    if(!state.selectedAsset||state.selectedAsset.category==="background"||!Number.isFinite(width)||!Number.isFinite(height)||width<minimumWidth||height<16||width>4096||height>4096||![50,75,100].includes(spacing))return toast("Confira a imagem, as dimensões e o espaçamento do pincel.");
+    // Dimensões maiores que o mapa são reduzidas pela geometria do tile;
+    // não devem impedir o uso do pincel antes desse ajuste.
     const geometry=tileGridGeometry(point,width,height,state.map,state.selectedAsset);
     const gridStep=geometry.gridStep;
     const drag={mode:"paint",mapId:state.map.id,map:state.map,asset:state.selectedAsset,layerId:layerFor(state.selectedAsset),width:geometry.width,height:geometry.height,spacing,gridStep,lastRawPoint:{x:point.x,y:point.y},lastKey:null,placements:[]};
