@@ -536,7 +536,7 @@
   async function saveTokenSettings() {
     const token=state.selectedToken;if(!token||!state.canEdit)return;
     const width=Number($("tokenWidth").value),height=Number($("tokenHeight").value),rotation=Number($("tokenRotation").value);
-    if(![width,height,rotation].every(Number.isFinite)||width<16||height<16||width>1024||height>1024||rotation<0||rotation>359)return toast("Confira as dimensões e a rotação do personagem.");
+    if(![width,height,rotation].every(Number.isFinite)||width<16||height<16||width>4096||height>4096||rotation<0||rotation>359)return toast("Confira as dimensões e a rotação do personagem.");
     const visible=[...$("tokenVisibleUsers").selectedOptions].map(option=>option.value);
     try{
       const payload=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({width,height,rotation,visibility_mode:$("tokenVisibility").value,visible_to_user_ids:visible,collision_enabled:$("tokenCollision").checked,blocks_movement:$("tokenBlocksMovement").checked,editor_mode:true})});
