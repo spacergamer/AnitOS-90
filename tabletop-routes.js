@@ -747,7 +747,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         const character=await db.query("SELECT id FROM anitos_characters WHERE id=$1 AND campaign_id=$2",[characterId,sprite.campaign_id]);
         if(!character.rows[0])return sendError(res,400,"A ficha selecionada não pertence a esta campanha.");
       }
-      const saved=await db.query("UPDATE anitos_tabletop_sprites SET name=$1,character_id=$2 WHERE id=$3 RETURNING *",[name,characterId,sprite.id]);
+      const saved=await db.query("UPDATE anitos_tabletop_sprites SET name=$1,character_id=$2,is_character=true WHERE id=$3 RETURNING *",[name,characterId,sprite.id]);
       const io=app.get("io");
       if(io)io.to("tabletop:campaign:"+sprite.campaign_id).emit("tabletop:campaign:changed",{campaign_id:sprite.campaign_id,action:"character-library-updated"});
       return res.json({sprite:saved.rows[0]});
