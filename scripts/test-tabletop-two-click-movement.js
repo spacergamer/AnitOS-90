@@ -6,4 +6,7 @@ assert.match(source,/mode:"game-destination",tokenId:selectedToken\.id,destinati
 assert.match(source,/if\(drag\.mode==="game-destination"\)[\s\S]*?moveGameToken\(token,drag\.destination\)/,"pointer release sends the selected character to the clicked destination");
 assert.match(source,/async function moveGameToken\(token,point\)[\s\S]*?resolveTokenMovementPoint\(token,targetX,targetY\)/,"two-click movement resolves the last free position before a collision");
 assert.match(source,/await animateTokenPosition\(token,destination\.x,destination\.y\)/,"the character visibly slides to the collision-limited destination");
+assert.match(source,/const shouldAnimate=!alreadyAnimating&&\(Math\.hypot\(target\.x-start\.x,target\.y-start\.y\)>1\)/,"remote room updates detect a changed character position");
+assert.match(source,/animateTokenPosition\(existing,target\.x,target\.y\)/,"other room participants animate synchronized character movement");
+assert.match(source,/if\(alreadyAnimating\|\|shouldAnimate\)\{existing\.x=start\.x;existing\.y=start\.y;\}/,"local movement is not snapped to the server position while animating");
 console.log("Tabletop two-click character movement tests passed.");
