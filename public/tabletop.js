@@ -4,7 +4,7 @@
   const campaignId = params.get("campaign") || "";
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,presenceParticipants:[]};
   const canvas = $("mapCanvas"), mainCtx = canvas.getContext("2d");
   let ctx = mainCtx;
   const lightingCanvas = document.createElement("canvas");
@@ -19,6 +19,34 @@
     const el=$("toast"); el.textContent=message; el.classList.add("visible");
     clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.classList.remove("visible"),3200);
   }
+  let presenceHeartbeatTimer=null;
+  let lastPresenceActivityAt=Date.now();
+  function renderTabletopPresence() {
+    const host=$("tabletopPresence");if(!host)return;
+    const participants=state.presenceParticipants||[];
+    const counts={online:0,inactive:0,reconnecting:0,disconnected:0};
+    participants.forEach(person=>{if(Object.prototype.hasOwnProperty.call(counts,person.status))counts[person.status]++;});
+    const visible=participants.filter(person=>person.status!=="disconnected");
+    const summary=[];
+    if(counts.online)summary.push(counts.online+" ONLINE");
+    if(counts.inactive)summary.push(counts.inactive+" INATIVO"+(counts.inactive===1?"":"S"));
+    if(counts.reconnecting)summary.push(counts.reconnecting+" RECONECTANDO");
+    host.textContent=summary.length?summary.join(" · "):"MESA SEM PARTICIPANTES";
+    host.title=participants.map(person=>person.display_name+" — "+({online:"Online",inactive:"Inativo",reconnecting:"Reconectando",disconnected:"Desconectado"}[person.status]||"Desconhecido")).join("\n")||"Presença dos participantes da campanha";
+    host.dataset.status=counts.online?"online":counts.reconnecting?"reconnecting":counts.inactive?"inactive":"empty";
+    host.setAttribute("aria-label","Presença da mesa: "+host.textContent+". "+visible.length+" participante(s) conectado(s).");
+  }
+  function sendTabletopPresenceHeartbeat() {
+    if(!socket?.connected||!state.realtimeConnected||!campaignId)return;
+    socket.emit("tabletop:presence:heartbeat",{campaignId,active:Date.now()-lastPresenceActivityAt<60_000});
+  }
+  function startTabletopPresence() {
+    if(presenceHeartbeatTimer)clearInterval(presenceHeartbeatTimer);
+    sendTabletopPresenceHeartbeat();
+    presenceHeartbeatTimer=setInterval(sendTabletopPresenceHeartbeat,15_000);
+  }
+  ["pointerdown","keydown","touchstart"].forEach(eventName=>window.addEventListener(eventName,()=>{lastPresenceActivityAt=Date.now();},{passive:true}));
+
   async function api(url,options={}) {
     const method=String(options.method||"GET").toUpperCase();
     const tokenMutation=["POST","PATCH","DELETE"].includes(method)&&/\/tokens(?:\/|$)/.test(String(url));
@@ -299,6 +327,7 @@
         }
         if(!isCurrent())return false;
         state.realtimeConnected=true;
+        startTabletopPresence();
         setStatus("CONEXÃO RESTABELECIDA. MESA SINCRONIZADA.");
         window.dispatchEvent(new Event("anitope:tabletop:sync"));
         return true;
@@ -1988,6 +2017,7 @@
     socket.on("disconnect",()=>{
       state.realtimeConnected=false;
       state.realtimeRecovering=false;
+      if($("tabletopPresence")){$("tabletopPresence").textContent="RECONECTANDO…";$("tabletopPresence").dataset.status="reconnecting";}
       state.realtimeRecoveryRevision++;
       state.tokenLoadRevision++;
       setStatus("CONEXÃO PERDIDA. SINCRONIZAÇÃO EM TEMPO REAL PAUSADA; TENTANDO RECONECTAR.");
@@ -1995,6 +2025,11 @@
     socket.on("connect_error",()=>{
       state.realtimeConnected=false;
       setStatus("NÃO FOI POSSÍVEL CONECTAR À MESA. NOVA TENTATIVA EM ANDAMENTO.");
+    });
+    socket.on("tabletop:presence:update",payload=>{
+      if(payload?.campaign_id!==campaignId)return;
+      state.presenceParticipants=Array.isArray(payload.participants)?payload.participants:[];
+      renderTabletopPresence();
     });
     socket.on("tabletop:campaign:changed",payload=>{
       if(payload?.campaign_id===campaignId)refreshCampaignData(false);
