@@ -235,6 +235,9 @@
           </select>
           <label for="cameraFollowSelect">Personagem acompanhado</label>
           <select id="cameraFollowSelect" disabled><option value="">Selecione um personagem</option></select>
+          <label for="cameraZoomRange">Zoom da câmera do jogador</label>
+          <input id="cameraZoomRange" type="range" min="25" max="400" step="5" value="100" disabled>
+          <output id="cameraZoomValue" for="cameraZoomRange">100%</output>
           <button id="saveCameraButton" type="button" disabled>APLICAR VISÃO AO JOGADOR</button>
           <p class="hint">O Mestre define o modo, o personagem acompanhado e o nível de zoom. A câmera do Mestre permanece livre.</p>
         </section>
