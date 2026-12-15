@@ -6,6 +6,7 @@ const client=fs.readFileSync("public/tabletop.js","utf8");
 const html=fs.readFileSync("public/tabletop.html","utf8");
 const css=fs.readFileSync("public/tabletop.css","utf8");
 const registrySource=fs.readFileSync("tabletop-presence.js","utf8");
+const presenceSocketSource=fs.readFileSync("tabletop-presence-socket.js","utf8");
 const {createTabletopPresenceRegistry}=require("../tabletop-presence");
 
 assert.match(server,/createTabletopPresenceRegistry/,"server uses the isolated presence registry");
