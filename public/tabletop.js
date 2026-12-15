@@ -428,7 +428,7 @@
     state.cameraFollowFrame=requestAnimationFrame(frame);
   }
   function scheduleCameraSave() {
-    if(!state.map||(!state.canEdit&&state.cameraMode!=="free"&&state.cameraMode!=="follow"))return;
+    if(!state.map||(!state.canEdit&&state.cameraMode!=="free"))return;
     clearTimeout(state.cameraTimer);
     state.cameraTimer=setTimeout(async()=>{
       const rect=viewport.getBoundingClientRect(),center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
@@ -549,7 +549,7 @@
   }
   function updateControls() {
     const hasMap=Boolean(state.map);
-    ["gridToggle","zoomOut","zoomIn","centerMap","rotateLeft","rotateRight","fullscreenButton","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","backgroundAssetSelect","saveMapSettings"].forEach(id=>$(id).disabled=!hasMap||(state.readOnly&&["gridToggle","rotateLeft","rotateRight","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","backgroundAssetSelect","saveMapSettings"].includes(id))||(!state.canEdit&&state.cameraMode!=="free"&&!(state.cameraMode==="follow"&&["zoomOut","zoomIn"].includes(id))&&["zoomOut","zoomIn","centerMap"].includes(id)));
+    ["gridToggle","zoomOut","zoomIn","centerMap","rotateLeft","rotateRight","fullscreenButton","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","backgroundAssetSelect","saveMapSettings"].forEach(id=>$(id).disabled=!hasMap||(state.readOnly&&["gridToggle","rotateLeft","rotateRight","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","backgroundAssetSelect","saveMapSettings"].includes(id))||(!state.canEdit&&state.cameraMode!=="free"&&["zoomOut","zoomIn","centerMap"].includes(id)));
     $("renameMapButton").disabled=!hasMap||state.readOnly;
     $("deleteMapButton").disabled=!hasMap||state.readOnly;
     $("mapHeading").textContent=hasMap?state.map.name.toUpperCase():"VISUALIZADOR DE MAPAS";
@@ -1807,7 +1807,7 @@
   viewport.addEventListener("pointerleave",()=>{if(state.hoveredObjectId){state.hoveredObjectId=null;draw();}});
   viewport.addEventListener("pointerup",pointerUp);
   viewport.addEventListener("pointercancel",event=>{if(state.pointer?.id===event.pointerId)state.pointer=null;});
-  viewport.addEventListener("wheel",event=>{if(!state.map||(!state.canEdit&&state.cameraMode!=="free"&&state.cameraMode!=="follow"))return;event.preventDefault();zoomAt(event.deltaY<0?1.12:1/1.12,event.clientX,event.clientY);},{passive:false});
+  viewport.addEventListener("wheel",event=>{if(!state.map||(!state.canEdit&&state.cameraMode!=="free"))return;event.preventDefault();zoomAt(event.deltaY<0?1.12:1/1.12,event.clientX,event.clientY);},{passive:false});
   window.addEventListener("resize",resizeCanvas);
   document.addEventListener("fullscreenchange",()=>setTimeout(resizeCanvas,40));
   window.ANITOPE_TABLETOP = {
