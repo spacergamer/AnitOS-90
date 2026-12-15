@@ -1848,7 +1848,7 @@
     const x=Math.max(w/2,Math.min(Number(state.map.width)-w/2,point.x)),y=Math.max(h/2,Math.min(Number(state.map.height)-h/2,point.y));
     try{
       const result=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/tokens",{method:"POST",body:JSON.stringify({sprite_id:sprite.id,character_id:sprite.character_id||null,x:Math.round(x),y:Math.round(y),width:w,height:h,display_name:sprite.name,editor_mode:true})});
-      state.tokens.push(result.token);state.selectedToken=result.token;renderCharacterTools();draw();toast(sprite.name+" colocado no mapa.");
+      const existing=state.tokens.find(item=>item.id===result.token.id);if(!existing)state.tokens.push(result.token);state.selectedToken=existing||result.token;renderCharacterTools();draw();toast(sprite.name+" colocado no mapa.");
     }catch(error){toast(error.message);}
   });
   window.addEventListener("keydown",event=>{

@@ -806,6 +806,16 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const candidate={x,y,width,height,collision_enabled:sprite.collision_enabled!==false};
       const placementCollision=await checkTokenPath(found.map,candidate,x,y,{ignoreCollisions:true});
       if(placementCollision)return sendError(res,409,placementCollision);
+      // Idempotência: um clique duplo ou reenvio de rede não pode criar duas cópias
+      // idênticas (mesmo sprite, mesma posição) do mesmo autor em poucos segundos.
+      const recent=await db.query(
+        "SELECT id FROM anitos_tabletop_tokens WHERE map_id=$1 AND sprite_id=$2 AND created_by=$3 AND x=$4 AND y=$5 AND character_id IS NOT DISTINCT FROM $6 AND created_at>now()-interval '10 seconds' ORDER BY created_at DESC LIMIT 1",
+        [found.map.id,spriteId,req.user.id,x,y,characterId]
+      );
+      if(recent.rows[0]){
+        const existing=await readToken(recent.rows[0].id);
+        return res.status(200).json({token:Object.assign({},existing,{can_control:true,file_url:"/api/tabletop/assets/"+existing.asset_id+"/file"}),duplicate:true});
+      }
       const inserted=await db.query(
         "INSERT INTO anitos_tabletop_tokens(id,campaign_id,map_id,sprite_id,character_id,display_name,x,y,width,height,collision_enabled,blocks_movement,visibility_mode,visible_to_user_ids,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15) RETURNING *",
         [crypto.randomUUID(),found.map.campaign_id,found.map.id,spriteId,characterId,displayName,x,y,width,height,sprite.collision_enabled!==false,req.body?.blocks_movement!==false,visibilityMode,JSON.stringify(visibleUsers),req.user.id]
