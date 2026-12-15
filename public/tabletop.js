@@ -4,7 +4,7 @@
   const campaignId = params.get("campaign") || "";
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,presenceParticipants:[]};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,mapRoomRevision:0,presenceParticipants:[]};
   const canvas = $("mapCanvas"), mainCtx = canvas.getContext("2d");
   let ctx = mainCtx;
   const lightingCanvas = document.createElement("canvas");
@@ -226,8 +226,9 @@
   }
   function selectMap(id) {
     state.tokenLoadRevision++;
+    const mapRoomRevision=++state.mapRoomRevision;
     const previousMapId=state.map?.id;
-    if(previousMapId&&socket)socket.emit("tabletop:leave",{mapId:previousMapId});
+    if(previousMapId&&socket)socket.emit("tabletop:leave",{mapId:previousMapId,revision:mapRoomRevision});
     clearTimeout(state.cameraTimer);
     state.mapPointPicker=null;
     state.map=state.maps.find(map=>map.id===id)||null;
@@ -245,10 +246,12 @@
 
   async function joinMapRoom(mapId) {
     if(!socket||!socket.connected)return false;
+    const revision=state.mapRoomRevision;
     return new Promise(resolve=>{
-      socket.timeout(5000).emit("tabletop:join",{mapId},(error,response)=>{
+      socket.timeout(5000).emit("tabletop:join",{mapId,revision},(error,response)=>{
+        if(revision!==state.mapRoomRevision){resolve(false);return;}
         if(error||!response?.success){
-          toast(response?.error||"Não foi possível sincronizar a mesa.");
+          if(!response?.stale)toast(response?.error||"Não foi possível sincronizar a mesa.");
           resolve(false);
           return;
         }
