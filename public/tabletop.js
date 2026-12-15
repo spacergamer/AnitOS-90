@@ -325,12 +325,21 @@
       try{
         const campaignJoined=await joinCampaignRoom();
         if(!campaignJoined||!isCurrent())return false;
+        let mapSelectionRevision=state.mapRoomRevision;
         const campaignRefreshed=await refreshCampaignData(false);
-        if(campaignRefreshed===false||!isCurrent())return false;
-        const mapId=state.map?.id||null;
-        if(mapId){
+        if(!isCurrent()||(campaignRefreshed===false&&mapSelectionRevision===state.mapRoomRevision))return false;
+        mapSelectionRevision=state.mapRoomRevision;
+        while(isCurrent()){
+          const mapId=state.map?.id||null;
+          if(!mapId)break;
           const synchronized=await loadMapCharacters(mapId,{requireRoom:true});
-          if(!synchronized||!isCurrent())return false;
+          if(!isCurrent())return false;
+          if(mapSelectionRevision!==state.mapRoomRevision){
+            mapSelectionRevision=state.mapRoomRevision;
+            continue;
+          }
+          if(!synchronized)return false;
+          break;
         }
         if(!isCurrent())return false;
         state.realtimeConnected=true;
