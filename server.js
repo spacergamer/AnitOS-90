@@ -580,7 +580,7 @@ io.on("connection",s=>{
   const member=target.socketId&&io.sockets.sockets.get(target.socketId);
   if(member){
    member.emit("room:banned","Você foi removido e banido desta sala pelo administrador.");
-   member.leave(r.code);member.data.roomCode=null;member.data.playerId=null;
+   member.leave(r.code);if(r.campaignId)member.leave("tabletop:campaign:"+r.campaignId);member.data.roomCode=null;member.data.playerId=null;
   }
   removePlayer(r,target);
   persistState();
