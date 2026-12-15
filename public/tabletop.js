@@ -219,7 +219,7 @@
       state.userId=payload.userId||null;
       state.camera=payload.camera||null;
       state.cameraPolicies=payload.cameraPolicies||[];
-      state.cameraMode=payload.camera?.camera_mode||"free";
+      state.cameraMode=state.canEdit?"free":(payload.camera?.camera_mode||(payload.map?.camera_mode==="fixed"?"fixed":"free"));
       renderCharacterTools();
       if(gameMode&&!state.canEdit){
         const assigned=state.tokens.find(token=>token.character_id&&token.assigned_player_id===state.userId);
@@ -377,10 +377,10 @@
     $("saveCameraButton").disabled=!owner||!state.map||!playerSelect.value||($("cameraModeSelect").value==="follow"&&!follow.value);
   }
   function applyCamera(mapSettings,camera) {
-    const mode=camera?.camera_mode||"free";
+    const mode=state.canEdit?"free":(camera?.camera_mode||(mapSettings.camera_mode==="fixed"?"fixed":"free"));
     const followed=mode==="follow"?state.tokens.find(token=>token.id===camera?.target_token_id):null;
-    const x=mode==="fixed"||mode==="free"?Number(camera?.x??mapSettings.fixed_camera_x??state.map.width/2):Number(followed?.x??camera?.x??state.map.width/2);
-    const y=mode==="fixed"||mode==="free"?Number(camera?.y??mapSettings.fixed_camera_y??state.map.height/2):Number(followed?.y??camera?.y??state.map.height/2);
+    const x=mode==="fixed"?Number(camera?.x??mapSettings.fixed_camera_x??state.map.width/2):Number(followed?.x??camera?.x??state.map.width/2);
+    const y=mode==="fixed"?Number(camera?.x!==undefined?camera.y:mapSettings.fixed_camera_y):Number(followed?.y??camera?.y??state.map.height/2);
     const zoom=Number(camera?.zoom??(mode==="fixed"?mapSettings.fixed_camera_zoom:state.zoom));
     setCameraCenter(x,y,zoom);
   }
