@@ -6,6 +6,7 @@ const interactions=fs.readFileSync("public/tabletop-interactions.js","utf8");
 const eventRoutes=fs.readFileSync("tabletop-interaction-routes.js","utf8");
 const html=fs.readFileSync("public/tabletop.html","utf8");
 const migration=fs.readFileSync("migrations/20261214000600_tabletop_tile_category_semantics.sql","utf8");
+const characterMigration=fs.readFileSync("migrations/20261214000700_tabletop_character_asset_category.sql","utf8");
 
 assert.match(routes,/a\.category IN \('wall','window'\)/,"only walls and windows block movement; doors remain traversable");
 assert.match(routes,/background_asset_id/,"map settings persist a selected Background asset");
@@ -17,6 +18,16 @@ assert.match(routes,/e\.config AS event_config/,"map objects expose authorized e
 assert.match(tabletop,/function drawWindowPreview\(object\)/,"windows render a map-region preview");
 assert.match(tabletop,/const lightingCanvas = document\.createElement\("canvas"\);[\s\S]*?const lightingCtx = lightingCanvas\.getContext\("2d"\);/,"offscreen lighting canvas and context are initialized before rendering");
 assert.match(tabletop,/function drawTileLighting\(object,lights=\[\]\)[\s\S]*?rgba\(0,0,0,\.72\)[\s\S]*?destination-out[\s\S]*?createRadialGradient/,"tiles are darkened by default and light softly removes darkness within its reach");
+assert.match(tabletop,/function drawWallCastShadow\(object,image,lights=\[\]\)[\s\S]*?shadowOffsetX[\s\S]*?shadowOffsetY[\s\S]*?ctx\.drawImage\(image/,"walls cast soft directional shadows onto the floor using their image silhouette");
+assert.match(tabletop,/function uploadCharacterFile\(file\)[\s\S]*?category:"character"[\s\S]*?campaignUrl\("\/sprites"\)/,"characters have an independent image import and sprite registration flow");
+assert.match(html,/id="importCharacterButton"/,"character panel has a dedicated import button");
+assert.match(tabletop,/editableControls = \[[^\]]*importCharacterButton/,"character import is disabled for read-only participants");
+assert.match(tabletop,/editor_mode:true/,"editor token movement and settings persist without collision checks");
+assert.match(tabletop,/state\.assets\.filter\(asset=>asset\.category!=="character"/,"character images are excluded from tile library");
+assert.match(routes,/new Set\(\["background".*"character"\]\)/,"server accepts the dedicated character asset category");
+assert.match(routes,/checkTokenPath\(found\.map,candidate,x,y,\{ignoreCollisions:true\}\)/,"editor character placement ignores object collisions");
+assert.match(routes,/ignoreCollisions:owner&&req\.body\?\.editor_mode===true/,"only owner editor requests bypass token collision checks");
+assert.match(characterMigration,/category IN \(\x27background\x27,\x27ground\x27,\x27wall\x27,\x27door\x27,\x27window\x27,\x27decoration\x27,\x27custom\x27,\x27character\x27\)/,"migration gives characters a separate asset category");
 assert.match(tabletop,/const shadowRange=Math\.max\(1,Number\(state\.map\?\.grid_size\)\|\|64\)\*64[\s\S]*?distance<=shadowRange[\s\S]*?nearestDistance/,"every Wall uses the nearest light within 64 grid quadrants for its directional shadow");
 assert.doesNotMatch(tabletop,/tint\.addColorStop/,"lights do not brighten tile colors");
 assert.match(tabletop,/function scheduleDraw\(\)[\s\S]*?requestAnimationFrame/,"pointer rendering is coalesced into animation frames");
@@ -32,7 +43,7 @@ assert.match(tabletop,/if\(map\.grid_enabled&&!gameMode\)/,"game mode hides the 
 assert.match(tabletop,/mode:"game-token-drag"[\s\S]*?const nextX=point\.x\+drag\.offsetX[\s\S]*?tokenPathIsClear\(token,nextX,nextY\)/,"game mode allows right-button character dragging while checking wall collisions");
 assert.match(tabletop,/mode:"game-object-drag"/,"game mode allows the owner to drag map objects with the right button");
 assert.match(tabletop,/if\(!\(state\.canEdit\|\|token\?\.can_control\)\|\|!token\)return/,"assigned players may move characters they control");
-assert.match(tabletop,/function tokenPathIsClear\(token,targetX,targetY\)[\s\S]*?asset_category==="wall"\|\|object\.asset_category==="window"[\s\S]*?bounds\.left<wall\.right&&bounds\.right>wall\.left/,"character dragging stops at walls while allowing edge contact");
+assert.match(tabletop,/function tokenPathIsClear\(token,targetX,targetY(?:,ignoreCollisions=false)?\)[\s\S]*?asset_category==="wall"\|\|object\.asset_category==="window"[\s\S]*?bounds\.left<wall\.right&&bounds\.right>wall\.left/,"character dragging stops at walls in game mode while editor mode can ignore collisions");
 assert.match(tabletop,/\["arrowleft","arrowright","arrowup","arrowdown"\][\s\S]*?nudgeSelection/,"arrow keys move the camera or selected objects");
 assert.match(tabletop,/async function nudgeSelection\(screenDx,screenDy\)/,"keyboard nudging supports multi-selection");
 assert.match(tabletop,/async function createLightAt\(point\)/,"the editor can place a light source");

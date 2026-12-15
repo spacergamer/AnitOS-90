@@ -12,7 +12,7 @@
   const socket = typeof window.io === "function" ? window.io() : null;
   const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
   const shapeNames = {square:"Quadrado",rectangle:"Retângulo",circle:"Círculo",triangle:"Triângulo",pentagon:"Pentágono",hexagon:"Hexágono",heptagon:"Heptágono",octagon:"Octógono"};
-  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","undoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","saveCameraButton"];
+  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","undoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","importCharacterButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","saveCameraButton"];
   const setStatus = message => { $("mapStatus").textContent = message; };
   function toast(message) {
     const el=$("toast"); el.textContent=message; el.classList.add("visible");
@@ -130,13 +130,13 @@
       if(document.activeElement!==$("libraryTileHeight"))$("libraryTileHeight").value=selected.category==="door"?step:(selected.metadata?.tile_height||selected.height);
     }
     const filter=$("categoryFilter").value;
-    const assets=state.assets.filter(asset=>filter==="all"||asset.category===filter);
-    $("assetCount").textContent=String(state.assets.length);
+    const assets=state.assets.filter(asset=>asset.category!=="character"&&(filter==="all"||asset.category===filter));
+    $("assetCount").textContent=String(state.assets.filter(asset=>asset.category!=="character").length);
     const options=[["customTileA","Imagem A"],["customTileB","Imagem B"]];
     for(const [id,label] of options) {
       const select=$(id),old=select.value; select.replaceChildren();
       const first=document.createElement("option"); first.value=""; first.textContent=label; select.append(first);
-      state.assets.forEach(asset=>{const option=document.createElement("option");option.value=asset.id;option.textContent=asset.name;select.append(option)});
+      state.assets.filter(asset=>asset.category!=="character").forEach(asset=>{const option=document.createElement("option");option.value=asset.id;option.textContent=asset.name;select.append(option)});
       if(state.assets.some(asset=>asset.id===old))select.value=old;
     }
     if(!assets.length) {
@@ -269,7 +269,7 @@
     const spriteSelect=$("spriteAssetSelect"),oldAsset=spriteSelect.value;
     spriteSelect.replaceChildren();
     const emptyAsset=document.createElement("option");emptyAsset.value="";emptyAsset.textContent="Selecione uma imagem";spriteSelect.append(emptyAsset);
-    state.assets.forEach(asset=>{const option=document.createElement("option");option.value=asset.id;option.textContent=asset.name;spriteSelect.append(option);});
+    state.assets.filter(asset=>asset.category==="character").forEach(asset=>{const option=document.createElement("option");option.value=asset.id;option.textContent=asset.name;spriteSelect.append(option);});
     if(state.assets.some(asset=>asset.id===oldAsset))spriteSelect.value=oldAsset;
     $("registerSpriteButton").disabled=!state.canEdit||!spriteSelect.value;
     const sheetSelect=$("characterSheetSelect"),oldSheet=sheetSelect.value;
@@ -339,6 +339,27 @@
       }catch(error){setStatus(error.message);}
     },450);
   }
+  async function uploadCharacterFile(file) {
+    if(!file||!state.canEdit||state.readOnly)return;
+    if(file.size>10*1024*1024)return toast("O arquivo excede o limite de 10 MB.");
+    if(!["image/png","image/jpeg","image/webp"].includes(file.type))return toast("Use uma imagem PNG, JPEG ou WebP.");
+    let bitmap;
+    try{bitmap=await createImageBitmap(file);}catch{return toast("Não foi possível abrir esta imagem.");}
+    const width=bitmap.width,height=bitmap.height;bitmap.close();
+    if(width<16||height<16||width>4096||height>4096)return toast("As dimensões devem ficar entre 16×16 e 4096×4096 pixels.");
+    const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(new Error("Falha ao ler a imagem."));reader.readAsDataURL(file);});
+    try{
+      setStatus("Importando personagem para a biblioteca própria…");
+      const payload=await api(campaignUrl("/assets"),{method:"POST",body:JSON.stringify({name:file.name.replace(/\.[^.]+$/,""),original_name:file.name,mime_type:file.type,category:"character",shape:"square",base64})});
+      state.assets.unshift(payload.asset);
+      const cell=Math.max(16,Math.min(1024,Number(state.map?.grid_size)||64));
+      const created=await api(campaignUrl("/sprites"),{method:"POST",body:JSON.stringify({asset_id:payload.asset.id,name:payload.asset.name,width:Math.min(1024,width,cell),height:Math.min(1024,height,cell)})});
+      const sprite=Object.assign({},created.sprite,{asset_id:payload.asset.id,file_url:payload.asset.file_url});
+      state.sprites.unshift(sprite);state.selectedSprite=sprite;
+      renderCharacterTools();ensureImage(payload.asset).then(draw).catch(()=>{});
+      setStatus("Personagem importado e cadastrado como sprite.");toast("Personagem importado.");
+    }catch(error){setStatus(error.message);toast(error.message);}
+  }
   async function registerSprite() {
     const asset=state.assets.find(item=>item.id===$("spriteAssetSelect").value);
     if(!asset)return toast("Selecione uma imagem da biblioteca.");
@@ -371,7 +392,7 @@
       if(match&&confirm("Existe a ficha \""+match.name+"\" com o mesmo nome. Vincular este personagem a ela?"))characterId=match.id;
     }
     try{
-      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/tokens",{method:"POST",body:JSON.stringify({sprite_id:state.selectedSprite.id,character_id:characterId,x:Math.round(center.x),y:Math.round(center.y),width:state.selectedSprite.default_width,height:state.selectedSprite.default_height})});
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/tokens",{method:"POST",body:JSON.stringify({sprite_id:state.selectedSprite.id,character_id:characterId,x:Math.round(center.x),y:Math.round(center.y),width:state.selectedSprite.default_width,height:state.selectedSprite.default_height,editor_mode:true})});
       state.tokens.push(payload.token);state.selectedToken=payload.token;ensureImage({id:payload.token.asset_id,file_url:payload.token.file_url,name:payload.token.sprite_name}).catch(()=>{});renderCharacterTools();draw();toast("Personagem adicionado ao mapa.");
     }catch(error){toast(error.message);}
   }
@@ -381,7 +402,7 @@
     if(![width,height,rotation].every(Number.isFinite)||width<16||height<16||width>1024||height>1024||rotation<0||rotation>359)return toast("Confira as dimensões e a rotação do personagem.");
     const visible=[...$("tokenVisibleUsers").selectedOptions].map(option=>option.value);
     try{
-      const payload=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({width,height,rotation,visibility_mode:$("tokenVisibility").value,visible_to_user_ids:visible,collision_enabled:$("tokenCollision").checked,blocks_movement:$("tokenBlocksMovement").checked})});
+      const payload=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({width,height,rotation,visibility_mode:$("tokenVisibility").value,visible_to_user_ids:visible,collision_enabled:$("tokenCollision").checked,blocks_movement:$("tokenBlocksMovement").checked,editor_mode:true})});
       Object.assign(token,payload.token);renderCharacterTools();draw();toast("Personagem atualizado.");
     }catch(error){toast(error.message);await loadMapCharacters(state.map.id);}
   }
@@ -539,6 +560,27 @@
     drawFramePending=true;
     requestAnimationFrame(()=>{drawFramePending=false;draw();});
   }
+  function drawWallCastShadow(object,image,lights=[]) {
+    if(object.asset_category!=="wall"||!image||!lights.length)return;
+    const rotation=(Number(object.rotation)||0)*Math.PI/180,cos=Math.cos(rotation),sin=Math.sin(rotation);
+    const width=Number(object.width),height=Number(object.height);
+    const range=Math.max(1,Number(state.map?.grid_size)||64)*64;
+    for(const light of lights){
+      const dx=Number(object.x)-Number(light.x),dy=Number(object.y)-Number(light.y),distance=Math.hypot(dx,dy);
+      const radius=Math.max(16,Number(light.metadata?.radius)||320);
+      if(distance>radius+Math.hypot(width,height))continue;
+      const localX=cos*dx+sin*dy,localY=-sin*dx+cos*dy,length=Math.max(1,Math.hypot(localX,localY));
+      const intensity=Math.max(.05,Math.min(1,Number(light.metadata?.intensity)||.85));
+      const reach=Math.min(range,Math.max(Math.max(width,height)*1.35,radius*.42));
+      const fade=Math.max(.12,1-distance/(radius+Math.hypot(width,height)));
+      ctx.save();
+      ctx.globalAlpha=intensity*fade*.58;
+      ctx.shadowColor="rgba(0,0,0,.5)";ctx.shadowBlur=Math.max(5,Math.min(28,reach*.09));
+      ctx.shadowOffsetX=localX/length*reach;ctx.shadowOffsetY=localY/length*reach;
+      ctx.drawImage(image,-width/2,-height/2,width,height);
+      ctx.restore();
+    }
+  }
   function drawTileLighting(object,lights=[]) {
     const width=Math.max(1,Number(object.width)),height=Math.max(1,Number(object.height));
     const rotation=(Number(object.rotation)||0)*Math.PI/180,cos=Math.cos(rotation),sin=Math.sin(rotation);
@@ -663,6 +705,7 @@
         const image=state.images.get(object.asset_id);
         if(image&&typeof image.then!=="function"){
           ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate((Number(object.rotation)||0)*Math.PI/180);
+          if(object.asset_category==="wall")drawWallCastShadow(object,image,lights);
           ctx.beginPath();polygonPath(ctx,object.asset_shape||"square",Number(object.width),Number(object.height));ctx.clip();
           ctx.drawImage(image,-Number(object.width)/2,-Number(object.height)/2,Number(object.width),Number(object.height));
           drawTileLighting(object,lights);
@@ -727,7 +770,7 @@
     if(!state.map)return null;
     return state.tokens.slice().reverse().find(token=>Math.abs(point.x-Number(token.x))<=Number(token.width)/2&&Math.abs(point.y-Number(token.y))<=Number(token.height)/2)||null;
   }
-  function tokenPathIsClear(token,targetX,targetY) {
+  function tokenPathIsClear(token,targetX,targetY,ignoreCollisions=false) {
     if(!state.map)return false;
     const startX=Number(token.x),startY=Number(token.y),distance=Math.hypot(targetX-startX,targetY-startY);
     const steps=Math.max(1,Math.ceil(distance/Math.max(8,Math.min(Number(token.width),Number(token.height))/3)));
@@ -742,7 +785,7 @@
       const candidate=Object.assign({},token,{x:startX+(targetX-startX)*index/steps,y:startY+(targetY-startY)*index/steps});
       const bounds=boundsOf(candidate);
       if(bounds.left<0||bounds.top<0||bounds.right>Number(state.map.width)||bounds.bottom>Number(state.map.height))return false;
-      if(obstacles.some(obstacle=>{
+      if(!ignoreCollisions&&obstacles.some(obstacle=>{
         const wall=boundsOf(obstacle);
         return bounds.left<wall.right&&bounds.right>wall.left&&bounds.top<wall.bottom&&bounds.bottom>wall.top;
       }))return false;
@@ -1179,7 +1222,7 @@
     }
     if(drag.mode==="moveToken"&&state.selectedToken) {
       const nextX=drag.originX+(point.x-drag.startX),nextY=drag.originY+(point.y-drag.startY);
-      if(tokenPathIsClear(state.selectedToken,nextX,nextY)){state.selectedToken.x=nextX;state.selectedToken.y=nextY;drag.moved=true;scheduleDraw();}
+      if(tokenPathIsClear(state.selectedToken,nextX,nextY,true)){state.selectedToken.x=nextX;state.selectedToken.y=nextY;drag.moved=true;scheduleDraw();}
     }
   }
   async function pointerUp(event) {
@@ -1248,7 +1291,7 @@
     }
     if(drag.mode==="moveToken"&&drag.moved&&state.selectedToken) {
       try {
-        const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(state.selectedToken.id),{method:"PATCH",body:JSON.stringify({x:Math.round(state.selectedToken.x),y:Math.round(state.selectedToken.y)})});
+        const saved=await api("/api/tabletop/tokens/"+encodeURIComponent(state.selectedToken.id),{method:"PATCH",body:JSON.stringify({x:Math.round(state.selectedToken.x),y:Math.round(state.selectedToken.y),editor_mode:true})});
         Object.assign(state.selectedToken,saved.token);setStatus("Personagem movimentado.");
       } catch(error) {toast(error.message);await loadMapCharacters(state.map.id);}
     }
@@ -1503,6 +1546,8 @@
   $("createCustomPattern").addEventListener("click",createCustomPattern);
 
   $("registerSpriteButton").addEventListener("click",registerSprite);
+  $("importCharacterButton").addEventListener("click",()=>$("characterFileInput").click());
+  $("characterFileInput").addEventListener("change",event=>{const file=event.target.files?.[0];if(file)uploadCharacterFile(file);event.target.value="";});
   $("spriteAssetSelect").addEventListener("change",()=>{$("registerSpriteButton").disabled=!state.canEdit||!$("spriteAssetSelect").value;$("addTokenButton").disabled=!state.canEdit||!state.map||!($("spriteAssetSelect").value||state.selectedSprite);});
   $("addTokenButton").addEventListener("click",addToken);
   $("saveTokenButton").addEventListener("click",saveTokenSettings);

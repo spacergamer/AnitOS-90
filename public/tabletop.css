@@ -283,3 +283,4 @@ html.tabletop-embedded.tabletop-game-mode .workspace{height:calc(100% - 42px)}
 #mapCanvas.tool-move{cursor:grab}
 #mapCanvas.tool-move:active{cursor:grabbing}
 #mapCanvas.tool-light{cursor:grab}#mapCanvas.tool-light:active{cursor:grabbing}
+
