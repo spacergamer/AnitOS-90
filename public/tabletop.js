@@ -402,7 +402,7 @@
     if(![width,height,rotation].every(Number.isFinite)||width<16||height<16||width>1024||height>1024||rotation<0||rotation>359)return toast("Confira as dimensões e a rotação do personagem.");
     const visible=[...$("tokenVisibleUsers").selectedOptions].map(option=>option.value);
     try{
-      const payload=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({width,height,rotation,visibility_mode:$("tokenVisibility").value,visible_to_user_ids:visible,collision_enabled:$("tokenCollision").checked,blocks_movement:$("tokenBlocksMovement").checked})});
+      const payload=await api("/api/tabletop/tokens/"+encodeURIComponent(token.id),{method:"PATCH",body:JSON.stringify({width,height,rotation,visibility_mode:$("tokenVisibility").value,visible_to_user_ids:visible,collision_enabled:$("tokenCollision").checked,blocks_movement:$("tokenBlocksMovement").checked,editor_mode:true})});
       Object.assign(token,payload.token);renderCharacterTools();draw();toast("Personagem atualizado.");
     }catch(error){toast(error.message);await loadMapCharacters(state.map.id);}
   }
@@ -573,7 +573,7 @@
       const intensity=Math.max(.05,Math.min(1,Number(light.metadata?.intensity)||.85));
       const reach=Math.min(range,Math.max(Math.max(width,height)*1.35,radius*.42));
       const fade=Math.max(.12,1-distance/(radius+Math.hypot(width,height)));
-      ctx.save();ctx.translate(Number(object.x),Number(object.y));ctx.rotate(rotation);
+      ctx.save();
       ctx.globalAlpha=intensity*fade*.58;
       ctx.shadowColor="rgba(0,0,0,.5)";ctx.shadowBlur=Math.max(5,Math.min(28,reach*.09));
       ctx.shadowOffsetX=localX/length*reach;ctx.shadowOffsetY=localY/length*reach;
