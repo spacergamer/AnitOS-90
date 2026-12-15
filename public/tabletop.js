@@ -432,7 +432,7 @@
       }
       if(!sprite)return toast("Selecione ou importe uma imagem de personagem primeiro.");
       const saved=await api("/api/tabletop/sprites/"+encodeURIComponent(sprite.id),{method:"PATCH",body:JSON.stringify({name,character_id:characterId})});
-      Object.assign(sprite,saved.sprite);renderCharacterTools();toast("Personagem adicionado à biblioteca da campanha.");
+      Object.assign(sprite,saved.sprite);if(state.map)await loadMapCharacters(state.map.id);else renderCharacterTools();toast("Personagem adicionado à biblioteca da campanha.");
     }catch(error){toast(error.message);}
   }
 
