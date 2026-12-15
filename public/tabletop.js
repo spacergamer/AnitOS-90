@@ -506,7 +506,7 @@
   async function deleteSelectedSprite() {
     const sprite=state.selectedSprite;
     if(!state.canEdit||!sprite)return;
-    if(!confirm("Excluir o sprite \\""+sprite.name+"\\" da biblioteca da campanha? A imagem original continuará na biblioteca de imagens. Sprites usados por personagens no mapa não podem ser excluídos."))return;
+    if(!confirm("Excluir o sprite "+sprite.name+" da biblioteca da campanha? A imagem original continuará na biblioteca de imagens. Sprites usados por personagens no mapa não podem ser excluídos."))return;
     try{
       await api("/api/tabletop/sprites/"+encodeURIComponent(sprite.id),{method:"DELETE"});
       state.sprites=state.sprites.filter(item=>item.id!==sprite.id);
