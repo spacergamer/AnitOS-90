@@ -1376,7 +1376,7 @@
     if(confirmFirst&&!confirm("Excluir "+objects.length+" objeto(s) selecionado(s)?"))return;
     rememberObjects();
     try{
-      for(const object of objects)await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"DELETE"});
+      for(const object of objects)await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"DELETE",body:JSON.stringify({expected_revision:object.revision,operation_id:crypto.randomUUID()})});
       const ids=new Set(objects.map(object=>object.id));
       state.map.objects=state.map.objects.filter(object=>!ids.has(object.id));state.selectedObject=null;state.selectedObjectIds.clear();renderInspector();draw();setStatus(objects.length+" objeto(s) excluído(s).");
     }catch(error){toast(error.message);await loadMapAgain();}
@@ -1927,7 +1927,7 @@
     state.eraserPending.add(object.id);
     try {
       rememberObjects();
-      await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"DELETE"});
+      await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"DELETE",body:JSON.stringify({expected_revision:object.revision,operation_id:crypto.randomUUID()})});
       if(state.map?.objects)state.map.objects=state.map.objects.filter(item=>item.id!==object.id);
       if(state.selectedObject?.id===object.id)state.selectedObject=null;
       renderInspector();draw();
