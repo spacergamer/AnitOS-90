@@ -7,9 +7,8 @@ const {registerTabletopRoutes}=require("../tabletop-routes");
 async function main(){
   const client=fs.readFileSync("public/tabletop.js","utf8");
   const objectPatchLines=client.split("\n").filter(line=>line.includes("/api/tabletop/objects/")&&line.includes('method:"PATCH"'));
-  const revisionCount=(client.match(/expected_revision:/g)||[]).length;
   assert.ok(objectPatchLines.length>=8,"all object update flows must remain covered by revision checks");
-  assert.equal(revisionCount,objectPatchLines.length,"every object PATCH request must send its known revision");
+  assert.ok(objectPatchLines.every(line=>line.includes("expected_revision:")),"every object PATCH request must send its known revision");
   assert.match(client,/payload\.current_object[\s\S]*?Object\.assign\(existing,current\)/,"the client must apply the authoritative object returned by a conflict");
   assert.match(client,/await loadMapAgain\(\);\s*toast\("Não foi possível mover a seleção/,"partial multi-object moves must reconcile from the server instead of replaying an old snapshot");
   assert.match(client,/if\(error\.status!==409\)\{drag\.object\.x=drag\.originX/,"drag conflict handling must not overwrite the authoritative object with its stale origin");
