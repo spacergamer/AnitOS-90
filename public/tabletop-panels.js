@@ -1,28 +1,46 @@
 (() => {
   "use strict";
   const workspace=document.getElementById("tabletopWorkspace");
+  if(!workspace)return;
+
   const controls=[
     {button:document.getElementById("mapsPanelToggle"),panel:document.getElementById("mapsPanel"),className:"maps-panel-collapsed",label:"MAPAS"},
     {button:document.getElementById("audioPanelToggle"),panel:document.getElementById("audioPanel"),className:"audio-panel-collapsed",label:"MÚSICAS"}
-  ];
-  if(!workspace)return;
+  ].filter(item=>item.button&&item.panel);
+
+  function setExpanded(item,expanded,returnFocus=false){
+    const nextExpanded=Boolean(expanded);
+    if(!nextExpanded&&item.panel.contains(document.activeElement)&&returnFocus)item.button.focus();
+    item.button.setAttribute("aria-expanded",String(nextExpanded));
+    item.panel.hidden=!nextExpanded;
+    workspace.classList.toggle(item.className,!nextExpanded);
+    item.button.textContent=item.label+": "+(nextExpanded?"OCULTAR":"MOSTRAR");
+    item.button.setAttribute("aria-label",(nextExpanded?"Ocultar":"Mostrar")+" painel de "+item.label.toLowerCase());
+  }
+
   for(const item of controls){
-    if(!item.button||!item.panel)continue;
+    item.userChanged=false;
+    const initiallyExpanded=item.button.getAttribute("aria-expanded")!=="false";
+    setExpanded(item,initiallyExpanded);
     item.button.addEventListener("click",()=>{
+      item.userChanged=true;
       const expanded=item.button.getAttribute("aria-expanded")==="true";
-      const nextExpanded=!expanded;
-      item.button.setAttribute("aria-expanded",String(nextExpanded));
-      item.panel.hidden=!nextExpanded;
-      workspace.classList.toggle(item.className,!nextExpanded);
-      item.button.textContent=item.label+": "+(nextExpanded?"OCULTAR":"MOSTRAR");
-      item.button.setAttribute("aria-label",(nextExpanded?"Ocultar":"Mostrar")+" painel de "+item.label.toLowerCase());
+      setExpanded(item,!expanded,true);
     });
-    item.button.textContent=item.label+": OCULTAR";
-    item.button.setAttribute("aria-label","Ocultar painel de "+item.label.toLowerCase());
   }
-  // Dentro da room o espaço é pequeno: começa com as listas laterais recolhidas
-  // (o botão MAPAS/MÚSICAS na barra continua abrindo cada uma).
-  if(document.documentElement.classList.contains("tabletop-embedded")&&window.innerWidth<1280){
-    for(const item of controls)if(item.button&&item.panel&&item.button.getAttribute("aria-expanded")!=="false")item.button.click();
+
+  function shouldCollapseByDefault(){
+    const embedded=document.documentElement.classList.contains("tabletop-embedded");
+    return window.innerWidth<701||(embedded&&window.innerWidth<1280);
   }
+
+  function applyResponsiveDefaults(){
+    const collapse=shouldCollapseByDefault();
+    for(const item of controls){
+      if(!item.userChanged)setExpanded(item,!collapse,true);
+    }
+  }
+
+  applyResponsiveDefaults();
+  window.addEventListener("resize",applyResponsiveDefaults,{passive:true});
 })();
