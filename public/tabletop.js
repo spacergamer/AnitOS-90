@@ -1306,7 +1306,7 @@
       for(let y=firstY;y<=lastY;y+=step){ctx.moveTo(Math.max(0,visible.left),y);ctx.lineTo(Math.min(map.width,visible.right),y);}
       ctx.stroke();
     }
-    drawCoordinatePlane(map,visible);
+
     const layers=new Map((map.layers||[]).map(layer=>[layer.id,layer]));
     const objects=(map.objects||[]).filter(object=>{
       if(layers.get(object.layer_id)?.visible===false)return false;
