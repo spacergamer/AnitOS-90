@@ -327,7 +327,6 @@
     requestAnimationFrame(tick);
   }
   function setTransmission(enabled,notify=true){
-    if(enabled&&state.localDirty){toast("Há alterações locais salvas ou pendentes. Recarregue a mesa e ative TRANSMITIR antes de editar.");return;}
     state.transmitting=Boolean(enabled);
     renderTransmissionView();
     if(!state.transmitting){
