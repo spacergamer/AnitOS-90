@@ -262,7 +262,7 @@
     });
   }
   async function saveLocalSnapshot(){
-    const snapshot={savedAt:new Date().toISOString(),maps:state.maps.map(item=>item.id===state.map?.id?state.map:item),assets:state.assets,sprites:state.sprites,tokens:state.tokens,characters:state.characters,players:state.players,camera:state.camera,cameraPolicies:state.cameraPolicies,map:state.map,localInteractions:state.localInteractions,localAudio:state.localAudio};
+    const snapshot={savedAt:new Date().toISOString(),maps:state.maps.map(item=>item.id===state.map?.id?state.map:item),assets:state.assets,sprites:state.sprites,tokens:state.tokens,characters:state.characters,players:state.players,userId:state.userId,camera:state.camera,cameraPolicies:state.cameraPolicies,map:state.map,localInteractions:state.localInteractions,localAudio:state.localAudio};
     try{
       const db=await openLocalSnapshotDatabase();
       await new Promise((resolve,reject)=>{
@@ -296,7 +296,7 @@
   }
   function applyLocalSnapshot(){
     const saved=restoredLocalSnapshot;if(!saved)return;
-    for(const key of ["maps","assets","sprites","tokens","characters","players","camera","cameraPolicies","localInteractions","localAudio"])if(Object.prototype.hasOwnProperty.call(saved,key))state[key]=saved[key];
+    for(const key of ["maps","assets","sprites","tokens","characters","players","userId","camera","cameraPolicies","localInteractions","localAudio"])if(Object.prototype.hasOwnProperty.call(saved,key))state[key]=saved[key];
     state.map=saved.map||state.maps[0]||null;
     if(state.map)state.maps=state.maps.map(item=>item.id===state.map.id?state.map:item);
   }
