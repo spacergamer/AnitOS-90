@@ -103,8 +103,8 @@ function normalizeEventConfig(type,input){
 
 function registerTabletopInteractionRoutes(app,express,db,requireAuth){
   const auth=[requireAuth];
-  async function campaignAccess(campaignId,userId){
-    const r=await db.query(
+  async function campaignAccess(campaignId,userId,queryable=db){
+    const r=await queryable.query(
       "SELECT c.id,c.owner_id,EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=c.id AND m.user_id=$2) AS is_member,c.tabletop_transmission_enabled FROM anitos_campaigns c WHERE c.id=$1 LIMIT 1",
       [campaignId,userId]
     );
@@ -146,9 +146,9 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
     const r=await client.query("SELECT * FROM anitos_tabletop_inventories WHERE campaign_id=$1 AND user_id=$2 LIMIT 1",[campaignId,userId]);
     return r.rows[0];
   }
-  async function canUseCharacter(campaignId,characterId,userId,owner){
+  async function canUseCharacter(campaignId,characterId,userId,owner,queryable=db){
     if(!characterId)return null;
-    const r=await db.query("SELECT id,name,assigned_player_id FROM anitos_characters WHERE id=$1 AND campaign_id=$2 LIMIT 1",[characterId,campaignId]);
+    const r=await queryable.query("SELECT id,name,assigned_player_id FROM anitos_characters WHERE id=$1 AND campaign_id=$2 LIMIT 1",[characterId,campaignId]);
     const character=r.rows[0];
     return character&&(owner||character.assigned_player_id===userId)?character:null;
   }
@@ -252,7 +252,7 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
       );
       const container=result.rows[0];
       if(!container)return fail(res,404,"Baú não encontrado.");
-      const access=await campaignAccess(container.campaign_id,req.user.id);
+      const access=await campaignAccess(container.campaign_id,req.user.id,client);
       if(!access)return fail(res,404,"Baú não encontrado ou sem permissão.");
       if(access.owner_id!==req.user.id)return fail(res,403,"Somente o Mestre pode configurar este baú.");
       const name=Object.prototype.hasOwnProperty.call(req.body||{},"name")?cleanText(req.body.name,80):container.name;
@@ -324,7 +324,7 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
       if(!access)return abort(404,"Baú não encontrado ou sem permissão.");
       if(container.is_locked)return abort(423,"Este baú está trancado.");
       const characterId=String(req.body?.character_id||"");
-      const character=await canUseCharacter(container.campaign_id,characterId,req.user.id,access.owner_id===req.user.id);
+      const character=await canUseCharacter(container.campaign_id,characterId,req.user.id,access.owner_id===req.user.id,client);
       if(!character)return abort(403,"Escolha uma ficha vinculada à sua conta para receber o item.");
       if(access.owner_id!==req.user.id&&!await characterNearInteraction(client,characterId,container.map_id,{x:container.object_x,y:container.object_y,width:container.object_width,height:container.object_height,rotation:container.object_rotation},container.grid_size))return abort(409,"A ficha precisa estar próxima deste baú e no mesmo mapa.");
       const itemId=String(req.body?.item_id||""),quantity=bounded(req.body?.quantity,1,99,1);
@@ -383,10 +383,10 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
       const result=await client.query("SELECT gi.*,c.owner_id,m.grid_size,o.x AS object_x,o.y AS object_y,o.width AS object_width,o.height AS object_height,o.rotation AS object_rotation FROM anitos_tabletop_ground_items gi JOIN anitos_campaigns c ON c.id=gi.campaign_id JOIN anitos_tabletop_maps m ON m.id=gi.map_id JOIN anitos_tabletop_map_objects o ON o.id=gi.object_id WHERE gi.id=$1 FOR UPDATE OF gi",[String(req.params.groundItemId||"")]);
       const ground=result.rows[0];
       if(!ground){await client.query("ROLLBACK");return fail(res,404,"Item não encontrado no chão.");}
-      const access=await campaignAccess(ground.campaign_id,req.user.id);
+      const access=await campaignAccess(ground.campaign_id,req.user.id,client);
       if(!access){await client.query("ROLLBACK");return fail(res,404,"Item não encontrado ou sem permissão.");}
       const characterId=String(req.body?.character_id||"");
-      const character=await canUseCharacter(ground.campaign_id,characterId,req.user.id,access.owner_id===req.user.id);
+      const character=await canUseCharacter(ground.campaign_id,characterId,req.user.id,access.owner_id===req.user.id,client);
       if(!character){await client.query("ROLLBACK");return fail(res,403,"Escolha uma ficha vinculada à sua conta para receber o item.");}
       if(access.owner_id!==req.user.id&&!await characterNearInteraction(client,characterId,ground.map_id,{x:ground.object_x,y:ground.object_y,width:ground.object_width,height:ground.object_height,rotation:ground.object_rotation},ground.grid_size)){await client.query("ROLLBACK");return fail(res,409,"A ficha precisa estar próxima deste item e no mesmo mapa.");}
       const requested=req.body?.quantity===undefined?1:req.body.quantity;
