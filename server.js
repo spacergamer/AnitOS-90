@@ -354,6 +354,11 @@ async function canAccessCampaign(userId,campaignId){
  const result=await db.query("SELECT c.id FROM anitos_campaigns c LEFT JOIN anitos_campaign_members m ON m.campaign_id=c.id AND m.user_id=$1 WHERE c.id=$2 AND (c.owner_id=$1 OR m.user_id=$1) LIMIT 1",[userId,campaignId]);
  return Boolean(result.rows[0]);
 }
+async function canAccessTabletop(userId,campaignId){
+ if(!db||!userId||!campaignId)return false;
+ const result=await db.query("SELECT c.id FROM anitos_campaigns c LEFT JOIN anitos_campaign_members m ON m.campaign_id=c.id AND m.user_id=$1 WHERE c.id=$2 AND (c.owner_id=$1 OR (m.user_id=$1 AND c.tabletop_transmission_enabled=true)) LIMIT 1",[userId,campaignId]);
+ return Boolean(result.rows[0]);
+}
 
 const tabletopPresence = createTabletopPresenceRegistry({io});
 async function registerTabletopPresence(socket,campaignId) {
@@ -375,7 +380,7 @@ io.on("connection",s=>{
   tabletopPresence,
   hasDatabase:Boolean(db)
  });
- attachTabletopMapHandlers(s,{allowEvent,db,canAccessCampaign});
+ attachTabletopMapHandlers(s,{allowEvent,db,canAccessCampaign,canAccessTabletop});
  if(s.data.userId)s.join("chat:user:"+s.data.userId);
  s.on("system:ping",(_sentAt,ack)=>{if(!allowEvent(s,"system:ping",30,60_000))return;if(typeof ack==="function")ack(Date.now())});
  s.on("room:create",async p=>{
