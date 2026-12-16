@@ -99,7 +99,9 @@ function attachTabletopMapHandlers(socket,{
     if(!MAP_ID_PATTERN.test(mapId))return;
     const revision=readRevision(payload);
     if(revision<socket.data.tabletopMapRoomRevision)return;
-    const leavingCurrent=socket.data.tabletopRequestedMapId===mapId&&revision===socket.data.tabletopMapRoomRevision;
+    // O cliente incrementa a revisão antes de emitir leave. Aceite essa revisão
+    // nova somente se ela ainda se refere ao mapa atualmente inscrito.
+    const leavingCurrent=socket.data.tabletopRequestedMapId===mapId&&revision>=socket.data.tabletopMapRoomRevision;
     if(revision>socket.data.tabletopMapRoomRevision) {
       socket.data.tabletopMapRoomRevision=revision;
       socket.data.tabletopRequestedMapId=null;
