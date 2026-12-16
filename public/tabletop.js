@@ -424,10 +424,10 @@
   function stopRealtimeFallback(){if(realtimeFallbackTimer){clearInterval(realtimeFallbackTimer);realtimeFallbackTimer=null;}}
   async function refreshRealtimeFallback(){
     if(state.realtimeConnected)return;
-    const mapId=state.map?.id||null;
     const refreshed=await refreshCampaignData(false);
     if(!refreshed||state.realtimeConnected)return;
-    if(mapId&&state.map?.id===mapId)await loadMapCharacters(mapId,{requireRoom:false});
+    const mapId=state.map?.id||null;
+    if(mapId)await loadMapCharacters(mapId,{requireRoom:false});
     if(!state.realtimeConnected)window.dispatchEvent(new Event("anitope:tabletop:sync"));
   }
   function startRealtimeFallback(){
