@@ -143,13 +143,14 @@
     validCampaignId(campaignId);
     const db = await openDatabase();
     const tx = db.transaction([SNAPSHOTS, OPERATIONS, BLOBS], "readwrite");
+    const done = transactionDone(tx);
     tx.objectStore(SNAPSHOTS).delete(campaignId);
     for (const storeName of [OPERATIONS, BLOBS]) {
       const store = tx.objectStore(storeName);
       const records = await requestResult(store.index("campaignId").getAllKeys(IDBKeyRange.only(campaignId)));
       for (const key of records) store.delete(key);
     }
-    await transactionDone(tx);
+    await done;
   }
 
   window.ANITOPE_TABLETOP_LOCAL_STORE = Object.freeze({
