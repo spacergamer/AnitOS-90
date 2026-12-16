@@ -19,6 +19,7 @@ async function main(){
   const map={id:"map-1",campaign_id:"campaign-1",owner_id:"owner-1",width:2400,height:1600};
   const object={id:"door-object",map_id:"map-1",asset_id:"asset-1",category:"door",campaign_id:"campaign-1",owner_id:"owner-1"};
   const events=[];
+  let transmissionEnabled=true;
   let transferEvent={id:"teleport-1",campaign_id:"campaign-1",map_id:"map-1",event_type:"teleport",config:{destination_map_id:"map-2",x:300,y:300}};
   let transferToken={id:"token-1",campaign_id:"campaign-1",map_id:"map-1",sprite_id:"sprite-1",asset_id:"asset-1",assigned_player_id:"player-1",width:64,height:64,rotation:0,visibility_mode:"everyone",visible_to_user_ids:[],x:100,y:100};
   let destinationMap={id:"map-2",width:1000,height:800};
@@ -35,10 +36,10 @@ async function main(){
       if(q.startsWith("SELECT x,y,width,height,rotation FROM anitos_tabletop_tokens"))return {rows:destinationBlockers};
       if(q.startsWith("UPDATE anitos_tabletop_tokens SET map_id=$2")){transferToken={...transferToken,map_id:params[1],x:params[2],y:params[3]};return {rows:[transferToken]};}
       if(q.startsWith("SELECT m.*,c.owner_id"))return {rows:params[0]==="map-1"||params[0]==="map-2"?[Object.assign({},map,{id:params[0]})]:[]};
-      if(q.startsWith("SELECT c.id,c.owner_id,EXISTS")) {
+      if(q.startsWith("SELECT c.id,c.owner_id,c.tabletop_transmission_enabled,EXISTS")) {
         const userId=params[1];
-        if(userId==="owner-1")return {rows:[{id:"campaign-1",owner_id:"owner-1",is_member:false}]};
-        if(userId==="player-1"||userId==="player-2")return {rows:[{id:"campaign-1",owner_id:"owner-1",is_member:true}]};
+        if(userId==="owner-1")return {rows:[{id:"campaign-1",owner_id:"owner-1",tabletop_transmission_enabled:transmissionEnabled,is_member:false}]};
+        if(userId==="player-1"||userId==="player-2")return {rows:[{id:"campaign-1",owner_id:"owner-1",tabletop_transmission_enabled:transmissionEnabled,is_member:true}]};
         return {rows:[]};
       }
       if(q.startsWith("SELECT o.id,o.map_id,o.asset_id"))return {rows:[object]};
@@ -64,6 +65,11 @@ async function main(){
     const owner=await request("/api/tabletop/maps/map-1/events","owner-1",{object_id:"door-object",event_type:"door",config:{open:false,locked:true,destination_map_id:"map-2",x:40,y:80}});
     assert.equal(owner.status,201,"campaign owner can configure a door");
     assert.equal((await owner.json()).event.config.locked,true);
+
+    transmissionEnabled=false;
+    const hiddenInteractions=await fetch(base+"/api/tabletop/maps/map-1/interactions",{headers:{"x-user":"player-1"}});
+    assert.equal(hiddenInteractions.status,404,"participants cannot read tabletop interactions while transmission is off");
+    transmissionEnabled=true;
 
     const player=await request("/api/tabletop/maps/map-1/events","player-1",{object_id:"door-object",event_type:"door",config:{open:true,destination_map_id:"map-2",x:40,y:80}});
     assert.equal(player.status,403,"campaign members cannot reconfigure map events");
