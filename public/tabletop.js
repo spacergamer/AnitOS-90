@@ -1351,8 +1351,17 @@
       if(live){
         const changed=["x","y","width","height","rotation"].some(key=>Number(live[key])!==Number(object[key]))||live.layer_id!==object.layer_id||JSON.stringify(live.metadata||{})!==JSON.stringify(object.metadata||{});
         if(!changed)return live;
-        const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({expected_revision:live.revision,x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,layer_id:object.layer_id,metadata:object.metadata||{}})});
-        return Object.assign({},payload.object,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url});
+        let restored=live;
+        if(live.layer_id!==object.layer_id){
+          const layerPayload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({expected_revision:restored.revision,layer_id:object.layer_id})});
+          restored=layerPayload.object;
+        }
+        const geometryChanged=["x","y","width","height","rotation"].some(key=>Number(restored[key])!==Number(object[key]))||JSON.stringify(restored.metadata||{})!==JSON.stringify(object.metadata||{});
+        if(geometryChanged){
+          const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({expected_revision:restored.revision,x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,metadata:object.metadata||{}})});
+          restored=payload.object;
+        }
+        return Object.assign({},restored,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url});
       }
       const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({id:object.id,asset_id:object.asset_id||null,layer_id:object.layer_id,x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,metadata:object.metadata||{}})});
       return Object.assign({},payload.object,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url});
