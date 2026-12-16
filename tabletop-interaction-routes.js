@@ -165,7 +165,7 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
   }
   async function emitEvent(mapId,event){
     const io=app.get("io");
-    if(io)io.to(campaignRoom(mapId)).emit("tabletop:interaction:updated",event);
+    if(io)io.to(campaignRoom(mapId)).emit("tabletop:interaction:updated",{id:event.id,map_id:event.map_id,object_id:event.object_id,event_type:event.event_type});
   }
 
   app.get("/api/tabletop/maps/:mapId/interactions",...auth,async(req,res)=>{
