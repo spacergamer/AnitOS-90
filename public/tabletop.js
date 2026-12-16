@@ -4,7 +4,7 @@
   const campaignId = params.get("campaign") || "";
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,cameraFixedPoint:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,mapRoomRevision:0,mapRoomJoinedId:null,mapRoomJoinedSocketId:null,presenceParticipants:[]};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],redoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,cameraFixedPoint:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,mapRoomRevision:0,mapRoomJoinedId:null,mapRoomJoinedSocketId:null,presenceParticipants:[]};
   const canvas = $("mapCanvas"), mainCtx = canvas.getContext("2d");
   let ctx = mainCtx;
   const lightingCanvas = document.createElement("canvas");
@@ -16,7 +16,7 @@
   let pendingMovementRetryTimer=null;
   const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
   const shapeNames = {square:"Quadrado",rectangle:"Retângulo",circle:"Círculo",triangle:"Triângulo",pentagon:"Pentágono",hexagon:"Hexágono",heptagon:"Heptágono",octagon:"Octógono"};
-  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","undoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","moveObjectLayer","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","importCharacterButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","cameraZoomRange","saveCameraButton","deleteSpriteButton"];
+  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","undoButton","redoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","moveObjectLayer","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","importCharacterButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","cameraZoomRange","saveCameraButton","deleteSpriteButton"];
   const setStatus = message => { $("mapStatus").textContent = message; };
   function toast(message) {
     const el=$("toast"); el.textContent=message; el.classList.add("visible");
@@ -34,7 +34,7 @@
     if(counts.online)summary.push(counts.online+" ONLINE");
     if(counts.inactive)summary.push(counts.inactive+" INATIVO"+(counts.inactive===1?"":"S"));
     if(counts.reconnecting)summary.push(counts.reconnecting+" RECONECTANDO");
-    host.textContent=summary.length?summary.join(" · "):"MESA SEM PARTICIPANTES";
+    host.textContent=summary.length?summary.join("  -  "):"MESA SEM PARTICIPANTES";
     host.title=participants.map(person=>person.display_name+" — "+({online:"Online",inactive:"Inativo",reconnecting:"Reconectando",disconnected:"Desconectado"}[person.status]||"Desconhecido")).join("\n")||"Presença dos participantes da campanha";
     host.dataset.status=counts.online?"online":counts.reconnecting?"reconnecting":counts.inactive?"inactive":"empty";
     host.setAttribute("aria-label","Presença da mesa: "+host.textContent+". "+visible.length+" participante(s) conectado(s).");
@@ -90,7 +90,7 @@
     for(const id of editableControls) if($(id)) $(id).disabled=!enabled;
     $("newMapButton").disabled=!enabled;
     $("importTileButton").disabled=!enabled;
-    if(!enabled) setStatus("MODO DE VISUALIZAÇÃO · somente o Mestre proprietário pode editar.");
+    if(!enabled) setStatus("MODO DE VISUALIZAÇÃO  -  somente o Mestre proprietário pode editar.");
   }
   async function load() {
     if(!campaignId) {
@@ -201,7 +201,7 @@
       const card=document.createElement("button"); card.type="button"; card.className="tile-card"+(state.selectedAsset?.id===asset.id||(asset.category==="background"&&state.map?.background_asset_id===asset.id)?" selected":"");
       const img=document.createElement("img"); img.alt=""; img.loading="lazy"; img.dataset.loadState="loading";
       const title=document.createElement("strong"); title.textContent=asset.name;
-      const meta=document.createElement("small"); meta.textContent=categories[asset.category]+" · "+asset.width+"×"+asset.height;
+      const meta=document.createElement("small"); meta.textContent=categories[asset.category]+"  -  "+asset.width+"×"+asset.height;
       card.append(img,title,meta);
       card.addEventListener("click",()=>{
         if(asset.category==="background"){
@@ -231,7 +231,7 @@
         img.title="Falha ao carregar a imagem";
         card.classList.add("image-error");
         card.setAttribute("aria-label",asset.name+"; falha ao carregar imagem");
-        meta.textContent+=" · ERRO DE IMAGEM";
+        meta.textContent+="  -  ERRO DE IMAGEM";
       });
     }
   }
@@ -273,7 +273,7 @@
     state.mapPointPicker=null;
     state.map=state.maps.find(map=>map.id===id)||null;state.cameraFixedPoint=null;
     state.pointer=null;state.previewPlacements=null;state.pendingLightPlacement=false;
-    state.undoStack=[];
+    state.undoStack=[];state.redoStack=[];
     state.tokens=[];state.sprites=[];state.characters=[];state.players=[];state.camera=null;state.cameraPolicies=[];state.cameraMode="free";
     state.selectedObject=null;state.selectedObjectIds.clear();state.selectedAsset=null;state.selectedToken=null;state.zoom=1;state.panX=0;state.panY=0;
     $("canvasEmpty").hidden=Boolean(state.map);
@@ -602,7 +602,7 @@
     $("deleteSpriteButton").disabled=!owner||!state.selectedSprite;
     renderCharacterTheater();
     $("addTokenButton").disabled=state.addingToken||!owner||!state.map||!(state.selectedSprite||spriteSelect.value);
-    $("selectedTokenInfo").textContent=selected?(selected.display_name+" · "+(selected.sheet_name||"Sem ficha vinculada")):"Nenhum personagem selecionado.";
+    $("selectedTokenInfo").textContent=selected?(selected.display_name+"  -  "+(selected.sheet_name||"Sem ficha vinculada")):"Nenhum personagem selecionado.";
     for(const id of ["tokenWidth","tokenHeight","tokenRotation","tokenVisibility","tokenVisibleUsers","tokenCollision","tokenBlocksMovement","saveTokenButton","removeTokenButton"])$(id).disabled=!selected||!owner;
     if(selected){
       $("tokenWidth").value=selected.width;$("tokenHeight").value=selected.height;$("tokenRotation").value=selected.rotation;
@@ -621,7 +621,7 @@
     if(state.players.some(player=>player.id===oldPlayer))playerSelect.value=oldPlayer;
     const selectedPolicy=state.cameraPolicies.find(item=>item.user_id===playerSelect.value)||null;
     state.cameraFixedPoint=selectedPolicy?.camera_mode==="fixed"&&Number.isFinite(Number(selectedPolicy.x))&&Number.isFinite(Number(selectedPolicy.y))?{x:Number(selectedPolicy.x),y:Number(selectedPolicy.y)}:null;
-    const fixedOutput=$("cameraFixedPoint");if(fixedOutput)fixedOutput.textContent=state.cameraFixedPoint?"Posição fixa: X "+Math.round(state.cameraFixedPoint.x)+" · Y "+Math.round(state.cameraFixedPoint.y):"Posição fixa: não definida.";
+    const fixedOutput=$("cameraFixedPoint");if(fixedOutput)fixedOutput.textContent=state.cameraFixedPoint?"Posição fixa: X "+Math.round(state.cameraFixedPoint.x)+"  -  Y "+Math.round(state.cameraFixedPoint.y):"Posição fixa: não definida.";
     updateCameraPointPreview();
     const zoomRange=$("cameraZoomRange");
     zoomRange.value=String(Math.round(Math.max(.25,Math.min(4,Number(selectedPolicy?.zoom)||1))*100));
@@ -875,6 +875,7 @@
     $("lightToolButton").disabled=!hasMap||state.readOnly||!state.canEdit;
     $("lightToolButton").setAttribute("aria-pressed",String(state.activeTool==="light"));
     $("undoButton").disabled=state.readOnly||!hasMap||!state.undoStack.length;
+    $("redoButton").disabled=state.readOnly||!hasMap||!state.redoStack.length;
     canvas.classList.toggle("tool-move",state.activeTool==="move");canvas.classList.toggle("tool-light",state.activeTool==="light");
   }
   function renderLayerManager(){
@@ -884,7 +885,7 @@
     if(!layers.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent=state.map?"Este mapa não possui camadas.":"Selecione um mapa.";host.append(empty);return;}
     layers.forEach((layer,index)=>{
       const card=document.createElement("div");card.className="tabletop-layer-card";card.dataset.hidden=String(!layer.visible);card.dataset.locked=String(Boolean(layer.locked));
-      const title=document.createElement("strong");title.textContent=layer.name+" · "+String(layer.category||"custom").toUpperCase();
+      const title=document.createElement("strong");title.textContent=layer.name+"  -  "+String(layer.category||"custom").toUpperCase();
       const controls=document.createElement("div");controls.className="layer-controls";
       const visibility=document.createElement("button");visibility.type="button";visibility.disabled=!state.canEdit;visibility.textContent=layer.visible?"VISÍVEL":"OCULTA";visibility.setAttribute("aria-pressed",String(Boolean(layer.visible)));visibility.addEventListener("click",()=>updateLayer(layer,{visible:!layer.visible}));
       const lock=document.createElement("button");lock.type="button";lock.disabled=!state.canEdit;lock.textContent=layer.locked?"BLOQUEADA":"EDITÁVEL";lock.setAttribute("aria-pressed",String(Boolean(layer.locked)));lock.addEventListener("click",()=>updateLayer(layer,{locked:!layer.locked}));
@@ -942,7 +943,7 @@
     compatibleObjectLayers.sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)||String(a.id).localeCompare(String(b.id)));
     for(const layer of compatibleObjectLayers){
       const option=document.createElement("option");option.value=layer.id;
-      option.textContent=layer.name+(layer.locked?" · BLOQUEADA":"");
+      option.textContent=layer.name+(layer.locked?"  -  BLOQUEADA":"");
       option.disabled=Boolean(layer.locked);
       objectLayerSelect.append(option);
     }
@@ -955,13 +956,15 @@
     const fixedDoor=object?.asset_category==="door";
     ["objectWidth","objectHeight","objectRotation","saveObjectSettings","deleteObject"].forEach(id=>$(id).disabled=!enabled);
     $("objectWidth").disabled=!enabled||fixedDoor;$("objectHeight").disabled=!enabled||fixedDoor;
-    $("rotateObjectLeft").disabled=!enabled;$("rotateObjectRight").disabled=!enabled;
+    const rotatable=objectCanRotate(object);
+    $("objectRotation").disabled=!enabled||!rotatable;
+    $("rotateObjectLeft").disabled=!enabled||!rotatable;$("rotateObjectRight").disabled=!enabled||!rotatable;
     $("editTextObject").disabled=!enabled||object?.metadata?.type!=="text";
     $("objectFields").hidden=!object;
     $("lightFields").hidden=!isLight;
     $("lightRadius").disabled=!isLight||!enabled;$("lightIntensity").disabled=!isLight||!enabled;$("lightColor").disabled=!isLight||!enabled;$("saveLightSettings").disabled=!isLight||!enabled;
     if(object) {
-      $("selectedTileInfo").textContent=objectLayerLocked?"Camada bloqueada · desbloqueie a camada para editar este objeto.":isLight?"Fonte de Luz · "+Math.round(Number(object.metadata.radius)||320)+" px":object.metadata?.type==="text"?"Caixa de texto · "+String(object.metadata.text||"").slice(0,80):(object.asset_name||"Tile")+" · "+(object.asset_category?categories[object.asset_category]:"Objeto");
+      $("selectedTileInfo").textContent=objectLayerLocked?"Camada bloqueada  -  desbloqueie a camada para editar este objeto.":isLight?"Fonte de Luz  -  "+Math.round(Number(object.metadata.radius)||320)+" px":object.metadata?.type==="text"?"Caixa de texto  -  "+String(object.metadata.text||"").slice(0,80):(object.asset_name||"Tile")+"  -  "+(object.asset_category?categories[object.asset_category]:"Objeto");
       $("objectWidth").value=object.width;$("objectHeight").value=object.height;$("objectRotation").value=object.rotation;
       $("lightRadius").value=isLight?(Number(object.metadata.radius)||320):320;$("lightIntensity").value=isLight?(Number(object.metadata.intensity)||.85):.85;$("lightColor").value=isLight&&/^#[0-9a-f]{6}$/i.test(object.metadata.color||"")?object.metadata.color:"#fff2c2";
     } else {
@@ -1464,6 +1467,9 @@
     const tab=document.querySelector('[data-inspector-tab="'+key+'"]');
     if(tab)tab.click();
   }
+  function objectCanRotate(object) {
+    return Boolean(object&&["wall","window","decoration","custom"].includes(object.asset_category)&&object.metadata?.type!=="light"&&object.metadata?.type!=="text");
+  }
   function layerIsLocked(layerId){return Boolean(state.map?.layers?.find(layer=>layer.id===layerId)?.locked);}
   function layerFor(asset) {
     const layer=state.map.layers?.find(item=>item.category===asset.category)||state.map.layers?.[0];
@@ -1488,12 +1494,22 @@
     const top=Math.max(0,Math.min(maxTop,Math.round((Number(point.y)-height/2)/stepY)*stepY));
     return {x:left+width/2,y:top+height/2,width,height,gridStep:step};
   }
+  function cloneMapObjects() {
+    return (state.map?.objects||[]).map(object=>Object.assign({},object,{metadata:object.metadata&&typeof object.metadata==="object"?Object.assign({},object.metadata):object.metadata}));
+  }
+  function captureObjectsSnapshot() {
+    return state.map?{mapId:state.map.id,objects:cloneMapObjects()}:null;
+  }
+  function pushUndo(snapshot) {
+    if(!snapshot)return;
+    state.undoStack.push(snapshot);
+    if(state.undoStack.length>40)state.undoStack.shift();
+    state.redoStack=[];
+    updateControls();
+  }
   function rememberObjects() {
     if(!state.map)return;
-    const objects=(state.map.objects||[]).map(object=>Object.assign({},object,{metadata:object.metadata&&typeof object.metadata==="object"?Object.assign({},object.metadata):object.metadata}));
-    state.undoStack.push({mapId:state.map.id,objects});
-    if(state.undoStack.length>40)state.undoStack.shift();
-    updateControls();
+    pushUndo(captureObjectsSnapshot());
   }
   async function restoreObjects(snapshot) {
     if(!state.map||snapshot.mapId!==state.map.id)return;
@@ -1527,7 +1543,8 @@
   }
   async function undoEdit() {
     if(state.readOnly||!state.map||!state.undoStack.length)return;
-    const snapshot=state.undoStack.pop();
+    const snapshot=state.undoStack.pop(),redoSnapshot=captureObjectsSnapshot();
+    if(redoSnapshot)state.redoStack.push(redoSnapshot);
     updateControls();
     try{
       if(snapshot.kind==="delete"){
@@ -1537,7 +1554,18 @@
         state.selectedObject=null;state.selectedObjectIds.clear();renderInspector();draw();
       }else await restoreObjects(snapshot);
       setStatus("Última alteração desfeita.");
-    }catch(error){state.undoStack.push(snapshot);updateControls();toast("Não foi possível desfazer: "+error.message);}
+    }catch(error){if(redoSnapshot)state.redoStack.pop();state.undoStack.push(snapshot);updateControls();toast("Não foi possível desfazer: "+error.message);}
+  }
+  async function redoEdit() {
+    if(state.readOnly||!state.map||!state.redoStack.length)return;
+    const snapshot=state.redoStack.pop(),undoSnapshot=captureObjectsSnapshot();
+    if(undoSnapshot)state.undoStack.push(undoSnapshot);
+    if(state.undoStack.length>40)state.undoStack.shift();
+    updateControls();
+    try{
+      await restoreObjects(snapshot);
+      setStatus("Última alteração refeita.");
+    }catch(error){if(undoSnapshot)state.undoStack.pop();state.redoStack.push(snapshot);updateControls();toast("Não foi possível refazer: "+error.message);}
   }
   function selectedObjects() {
     const ids=state.selectedObjectIds.size?state.selectedObjectIds:new Set(state.selectedObject?[state.selectedObject.id]:[]);
@@ -1550,7 +1578,7 @@
       const step=eventStep();const theta=(Number(state.map.rotation)||0)*Math.PI/180;
       const dx=(Math.cos(theta)*screenDx+Math.sin(theta)*screenDy)*step,dy=(-Math.sin(theta)*screenDx+Math.cos(theta)*screenDy)*step;
       const snapshot={mapId:state.map.id,objects:(state.map.objects||[]).map(object=>Object.assign({},object,{metadata:object.metadata&&typeof object.metadata==="object"?Object.assign({},object.metadata):object.metadata}))};
-      state.undoStack.push(snapshot);if(state.undoStack.length>40)state.undoStack.shift();updateControls();
+      pushUndo(snapshot);
       const updates=selected.map(object=>{
         if(object.metadata?.type==="light")return {object,x:Math.max(0,Math.min(Number(state.map.width),Number(object.x)+dx)),y:Math.max(0,Math.min(Number(state.map.height),Number(object.y)+dy))};
         const geometry=snapObject({x:Number(object.x)+dx,y:Number(object.y)+dy,asset_id:object.asset_id,asset_name:object.asset_name,asset_category:object.asset_category},Number(object.width),Number(object.height));
@@ -1770,7 +1798,7 @@
       });
       state.previewPlacements=null;
       if(state.map?.id===drag.mapId){
-        state.undoStack.push({kind:"delete",mapId:drag.mapId,objectIds:(result.objects||[]).map(row=>row.id)});if(state.undoStack.length>40)state.undoStack.shift();
+        pushUndo({kind:"delete",mapId:drag.mapId,objectIds:(result.objects||[]).map(row=>row.id)});
         for(const row of result.objects||[]){
           const object=Object.assign({},row,{asset_name:drag.asset.name,asset_category:drag.asset.category,asset_shape:drag.asset.shape});
           if(!state.map.objects.some(item=>item.id===object.id))state.map.objects.push(object);
@@ -1902,7 +1930,7 @@
   function pointerMove(event) {
     if(!state.map)return;
     const point=screenToWorld(event.clientX,event.clientY);
-    $("cursorPosition").textContent="X: "+Math.round(point.x-Number(state.map.width)/2)+" · Y: "+Math.round(Number(state.map.height)/2-point.y);
+    $("cursorPosition").textContent="X: "+Math.round(point.x-Number(state.map.width)/2)+"  -  Y: "+Math.round(Number(state.map.height)/2-point.y);
     if(!state.pointer){
       const hovered=hitTest(point),nextHovered=hovered?.asset_category==="window"?hovered.id:null;
       if(state.hoveredObjectId!==nextHovered){state.hoveredObjectId=nextHovered;draw();}
@@ -1978,7 +2006,7 @@
     if(drag.mode==="light-create"){await createLightAt(drag.point||screenToWorld(event.clientX,event.clientY));draw();return;}
     if(drag.mode==="light-move"){
       if(!drag.moved){draw();return;}
-      state.undoStack.push(drag.snapshot);if(state.undoStack.length>40)state.undoStack.shift();updateControls();
+      pushUndo(drag.snapshot);
       try{
         const saved=await persistObjectMovement([{object:drag.object,x:drag.object.x,y:drag.object.y}]);
         Object.assign(drag.object,saved.objects[0]);state.selectedObject=drag.object;setStatus("Fonte de luz movimentada.");
@@ -2007,7 +2035,7 @@
       await placeAsset(state.selectedAsset,drag.point,{width:state.brushWidth||state.selectedAsset.width,height:state.brushHeight||state.selectedAsset.height});return;
     }
     if(drag.mode==="move"&&drag.moved&&drag.object){
-      state.undoStack.push(drag.snapshot);if(state.undoStack.length>40)state.undoStack.shift();updateControls();
+      pushUndo(drag.snapshot);
       try{
         const saved=await persistObjectMovement([{object:drag.object,x:drag.object.x,y:drag.object.y}]);
         Object.assign(drag.object,saved.objects[0]);state.selectedObject=drag.object;setStatus("ITEM MOVIMENTADO.");
@@ -2144,7 +2172,7 @@
   function openImport(file) {
     state.pendingFile=file;
     $("tileName").value=file.name.replace(/\.[^.]+$/,"");
-    $("importFileInfo").textContent=file.name+" · "+Math.round(file.size/1024)+" KB";
+    $("importFileInfo").textContent=file.name+"  -  "+Math.round(file.size/1024)+" KB";
     $("importDialog").hidden=false;
   }
   function closeImport() {$("importDialog").hidden=true;state.pendingFile=null;}
@@ -2207,12 +2235,13 @@
   }
   function rotateSelectedObject(amount) {
     const object=state.selectedObject;if(!object||state.readOnly||layerIsLocked(object.layer_id))return;
+    if(!objectCanRotate(object))return toast("A rotação não está disponível para esta categoria de tile.");
     const input=$("objectRotation");input.value=String(((Number(input.value||object.rotation)+amount)%360+360)%360);
     saveObject();
   }
   async function saveObject() {
     const object=state.selectedObject;if(!object||state.readOnly)return;
-    const width=Number($("objectWidth").value),height=Number($("objectHeight").value),rotation=Number($("objectRotation").value),minimumWidth=object.asset_category==="door"?8:16;
+    const width=Number($("objectWidth").value),height=Number($("objectHeight").value),rotation=objectCanRotate(object)?Number($("objectRotation").value):(Number(object.rotation)||0),minimumWidth=object.asset_category==="door"?8:16;
     if(![width,height,rotation].every(Number.isFinite)||width<minimumWidth||height<16||width>4096||height>4096||rotation<0||rotation>359)return toast("Confira as dimensões e a rotação do tile.");
     try {rememberObjects();const g=snapObject(object,width,height);const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({expected_revision:object.revision,x:Math.round(g.x),y:Math.round(g.y),width:g.width,height:g.height,rotation})});Object.assign(object,payload.object);renderInspector();draw();toast("Tile atualizado.");}
     catch(error){toast(error.message);}
@@ -2287,13 +2316,16 @@
   $("lightToolButton").addEventListener("click",()=>{if(!state.canEdit||!state.map)return;state.activeTool=state.activeTool==="light"?"select":"light";state.brushEnabled=false;state.eraserEnabled=false;state.pendingLightPlacement=false;state.selectedAsset=null;renderLibrary();renderInspector();updateControls();setStatus(state.activeTool==="light"?"Luz: clique e arraste para criar uma esfera; arraste uma esfera existente para reposicioná-la.":"Ferramenta Selecionar ativada.");});
   $("saveLightSettings").addEventListener("click",saveLightSettings);
   $("undoButton").addEventListener("click",undoEdit);
+  $("redoButton").addEventListener("click",redoEdit);
   $("deleteObject").addEventListener("click",deleteSelectedObject);
   $("editTextObject").addEventListener("click",editSelectedText);
   document.addEventListener("keydown",event=>{
     const target=event.target,typing=target&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
     if(typing)return;
     const mod=event.ctrlKey||event.metaKey,key=event.key.toLowerCase();
-    if(mod&&key==="z"){event.preventDefault();undoEdit();}
+    if(mod&&key==="z"&&event.shiftKey){event.preventDefault();redoEdit();}
+    else if(mod&&key==="z"){event.preventDefault();undoEdit();}
+    else if(mod&&key==="y"){event.preventDefault();redoEdit();}
     else if(mod&&key==="c"){event.preventDefault();copySelection(false);}
     else if(mod&&key==="x"){event.preventDefault();copySelection(true);}
     else if(mod&&key==="v"){event.preventDefault();pasteSelection();}
@@ -2350,7 +2382,7 @@
   $("cameraPlayerSelect").addEventListener("change",renderCharacterTools);
   $("cameraPickFixedPoint").addEventListener("click",()=>{
     if(!state.map||!state.canEdit||!$("cameraPlayerSelect").value||$("cameraModeSelect").value!=="fixed")return;
-    state.mapPointPicker=point=>{state.cameraFixedPoint={x:point.x,y:point.y};$("cameraFixedPoint").textContent="Prévia da posição fixa: X "+point.x+" · Y "+point.y;updateCameraPointPreview();setStatus("Posição da câmera definida. Confira a prévia e aplique ao jogador.");};
+    state.mapPointPicker=point=>{state.cameraFixedPoint={x:point.x,y:point.y};$("cameraFixedPoint").textContent="Prévia da posição fixa: X "+point.x+"  -  Y "+point.y;updateCameraPointPreview();setStatus("Posição da câmera definida. Confira a prévia e aplique ao jogador.");};
     setStatus("Clique no mapa para posicionar a câmera fixa.");
   });
   $("cameraModeSelect").addEventListener("change",()=>{$("cameraPickFixedPoint").disabled=!state.canEdit||!state.map||!$("cameraPlayerSelect").value||$("cameraModeSelect").value!=="fixed";});
