@@ -211,7 +211,8 @@ function state(r){
   })),
   campaignId:r.campaignId||null,
   rolls:r.rolls.slice(0,100),
-  chat:Array.isArray(r.chat)?r.chat.slice(-100):[]
+  chat:Array.isArray(r.chat)?r.chat.slice(-100):[],
+  tabletopTransmitting:Boolean(r.tabletopTransmitting)
  };
 }
 function sync(r){io.to(r.code).emit("room:state",state(r))}
