@@ -7,3 +7,5 @@ CREATE TABLE IF NOT EXISTS anitos_tabletop_snapshots (
 
 CREATE INDEX IF NOT EXISTS anitos_tabletop_snapshots_updated_at_idx
   ON anitos_tabletop_snapshots(updated_at DESC);
+
+ALTER TABLE anitos_tabletop_snapshots ENABLE ROW LEVEL SECURITY;
