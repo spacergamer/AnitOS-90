@@ -6,6 +6,7 @@ function attachTabletopMapHandlers(socket,{
   allowEvent,
   db,
   canAccessCampaign,
+  canAccessTabletop=canAccessCampaign,
   logger=console
 }={}) {
   if(!socket||typeof socket.on!=="function")throw new TypeError("A Socket.IO socket is required.");
@@ -70,7 +71,7 @@ function attachTabletopMapHandlers(socket,{
         return;
       }
       const map=result.rows[0];
-      const allowed=map?await canAccessCampaign(socket.data.userId,map.campaign_id):false;
+      const allowed=map?await canAccessTabletop(socket.data.userId,map.campaign_id):false;
       if(!isCurrent()) {
         respond(ack,stale(mapId));
         return;

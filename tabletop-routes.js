@@ -169,11 +169,11 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
   };
   const campaignAccess = async (campaignId, userId) => {
     const result = await db.query(
-      "SELECT c.owner_id,c.title,EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=c.id AND m.user_id=$2) AS is_member FROM anitos_campaigns c WHERE c.id=$1 LIMIT 1",
+      "SELECT c.owner_id,c.title,EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=c.id AND m.user_id=$2) AS is_member,c.tabletop_transmission_enabled FROM anitos_campaigns c WHERE c.id=$1 LIMIT 1",
       [campaignId, userId]
     );
     const campaign = result.rows[0];
-    return campaign && (campaign.owner_id === userId || campaign.is_member) ? campaign : null;
+    return campaign && (campaign.owner_id === userId || (campaign.is_member && campaign.tabletop_transmission_enabled !== false)) ? campaign : null;
   };
   const mapAccess = async (mapId, userId) => {
     const result = await db.query(
@@ -203,6 +203,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       if (!validId(campaignId)) return sendError(res, 400, "Campanha inválida.");
       const access = await campaignAccess(campaignId, req.user.id);
       if (!access) return sendError(res, 404, "Campanha não encontrada ou sem permissão.");
+      if(access.owner_id!==req.user.id&&access.tabletop_transmission_enabled===false)return sendError(res,403,"A transmissão desta mesa está desligada.");
       const [mapsResult, assetsResult, spritesResult] = await Promise.all([
         db.query("SELECT * FROM anitos_tabletop_maps WHERE campaign_id=$1 ORDER BY sort_order,created_at", [campaignId]),
         db.query("SELECT id,campaign_id,name,category,mime_type,file_size,width,height,shape,metadata,created_by,created_at FROM anitos_tabletop_assets WHERE campaign_id=$1 ORDER BY created_at DESC", [campaignId]),
@@ -222,10 +223,30 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
           map.objects = objects.filter(object => object.map_id === map.id).map(object => Object.assign({}, object, {file_url:"/api/tabletop/assets/" + object.asset_id + "/file"}));
         }
       }
-      return res.json({campaignId,campaignTitle:access.title,canEdit:access.owner_id === req.user.id,maps,assets:assetsResult.rows.map(asset => Object.assign({}, asset, {file_url:"/api/tabletop/assets/" + asset.id + "/file"})),sprites:spritesResult.rows.map(sprite=>Object.assign({},sprite,{file_url:"/api/tabletop/assets/"+sprite.asset_id+"/file"}))});
+      return res.json({campaignId,campaignTitle:access.title,canEdit:access.owner_id === req.user.id,transmissionEnabled:access.tabletop_transmission_enabled!==false,maps,assets:assetsResult.rows.map(asset => Object.assign({}, asset, {file_url:"/api/tabletop/assets/" + asset.id + "/file"})),sprites:spritesResult.rows.map(sprite=>Object.assign({},sprite,{file_url:"/api/tabletop/assets/"+sprite.asset_id+"/file"}))});
     } catch (error) {
       console.error("[tabletop] Falha ao carregar mapas:", error.message);
       return sendError(res, 500, "Não foi possível carregar os mapas desta campanha.");
+    }
+  });
+
+  app.patch("/api/campaigns/:campaignId/tabletop/transmission", ...authenticated, async (req,res) => {
+    const campaignId=String(req.params.campaignId||"");
+    if(!validId(campaignId))return sendError(res,400,"Campanha inválida.");
+    if(typeof req.body?.enabled!=="boolean"||Object.keys(req.body||{}).some(key=>key!=="enabled"))return sendError(res,400,"Informe o estado booleano da transmissão.");
+    try{
+      const updated=await db.query(
+        "UPDATE anitos_campaigns SET tabletop_transmission_enabled=$1,updated_at=now() WHERE id=$2 AND owner_id=$3 RETURNING tabletop_transmission_enabled",
+        [req.body.enabled,campaignId,req.user.id]
+      );
+      if(!updated.rows[0])return sendError(res,404,"Campanha não encontrada ou somente o Mestre proprietário pode alterar a transmissão.");
+      const enabled=updated.rows[0].tabletop_transmission_enabled!==false;
+      const io=app.get("io");
+      if(io)io.to(campaignRoom(campaignId)).emit("tabletop:transmission:changed",{campaign_id:campaignId,enabled});
+      return res.json({success:true,enabled});
+    }catch(error){
+      console.error("[tabletop] Falha ao alterar transmissão:",error.message);
+      return sendError(res,500,"Não foi possível alterar a transmissão da mesa.");
     }
   });
 

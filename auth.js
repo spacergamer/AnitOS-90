@@ -3061,7 +3061,7 @@ function registerAuthRoutes(app, express, db) {
       const result = await db.query(
         `SELECT c.id,c.owner_id,c.title,CASE WHEN c.owner_id=$1 THEN c.join_code ELSE NULL END AS join_code,
           CASE WHEN c.owner_id=$1 THEN c.data ELSE NULL END AS data,c.created_at,c.updated_at,
-          (c.owner_id=$1) AS is_owner
+          c.tabletop_transmission_enabled,(c.owner_id=$1) AS is_owner
          FROM anitos_campaigns c
          LEFT JOIN anitos_campaign_members m ON m.campaign_id=c.id AND m.user_id=$1
          WHERE c.id=$2 AND (c.owner_id=$1 OR m.user_id=$1)`,

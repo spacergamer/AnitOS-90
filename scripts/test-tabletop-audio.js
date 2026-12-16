@@ -22,6 +22,7 @@ async function main(){
   const map={id:"map-1",campaign_id:"campaign-1",owner_id:"owner-1"};
   const tracks=[{id:"track-1",title:"Ambientação",duration_seconds:"180"}];
   const playbackEvents=[];
+  let transmissionEnabled=true;
   const savedPlayback={map_id:"map-1",campaign_id:"campaign-1",track_id:"track-1",is_playing:true,position_seconds:"12.5",playback_started_at:new Date().toISOString(),volume:"0.4",repeat_enabled:true,updated_by:"owner-1",server_now:new Date().toISOString()};
   const db={
     async query(sql,params=[]){
@@ -29,8 +30,8 @@ async function main(){
       if(q.startsWith("SELECT m.*,c.owner_id"))return {rows:[map]};
       if(q.startsWith("SELECT c.id,c.owner_id,EXISTS")) {
         const userId=params[1];
-        if(userId==="owner-1")return {rows:[{id:"campaign-1",owner_id:"owner-1",is_member:false}]};
-        if(userId==="player-1")return {rows:[{id:"campaign-1",owner_id:"owner-1",is_member:true}]};
+        if(userId==="owner-1")return {rows:[{id:"campaign-1",owner_id:"owner-1",tabletop_transmission_enabled:transmissionEnabled,is_member:false}]};
+        if(userId==="player-1")return {rows:[{id:"campaign-1",owner_id:"owner-1",tabletop_transmission_enabled:transmissionEnabled,is_member:true}]};
         return {rows:[]};
       }
       if(q.startsWith("SELECT id,title,mime_type,file_size,duration_seconds,created_at FROM anitos_tabletop_audio_tracks"))return {rows:tracks};
@@ -57,6 +58,11 @@ async function main(){
     const libraryJson=await library.json();
     assert.equal(libraryJson.isOwner,true);
     assert.equal(libraryJson.tracks[0].id,"track-1");
+
+    transmissionEnabled=false;
+    const hiddenLibrary=await request("/api/tabletop/maps/map-1/audio","player-1");
+    assert.equal(hiddenLibrary.status,404,"participants cannot read tabletop audio while transmission is off");
+    transmissionEnabled=true;
 
     const denied=await request("/api/tabletop/maps/map-1/audio","player-1",{track_id:"track-1",is_playing:true,position_seconds:0,volume:0.7,repeat_enabled:false});
     assert.equal(denied.status,403,"only the campaign owner controls shared playback");

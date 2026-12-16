@@ -48,5 +48,5 @@ assert.match(presenceSocket,/canAccessCampaign\(socket\.data\.userId,\s*campaign
 const mapSocket=fs.readFileSync("tabletop-map-socket.js","utf8");
 assert.match(server,/attachTabletopMapHandlers\(s/,"server attaches the map room protocol");
 assert.match(mapSocket,/socket\.on\("tabletop:join"/,"map room protocol accepts authorized joins");
-assert.match(mapSocket,/canAccessCampaign\(socket\.data\.userId,\s*map\.campaign_id\)/,"map room recovery revalidates campaign membership");
+assert.match(mapSocket,/canAccessTabletop\(socket\.data\.userId,\s*map\.campaign_id\)/,"map room recovery revalidates campaign membership and transmission access");
 console.log("Tabletop reconnect recovery tests passed.");
