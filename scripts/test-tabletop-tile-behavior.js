@@ -102,9 +102,9 @@ const containedImage=vm.runInNewContext("("+containedMatch[0].trim().replace(/^f
 const drawCalls=[];
 const drawContext={drawImage(...args){drawCalls.push(args);}};
 assert.equal(containedImage(drawContext,{width:200,height:100},0,0,64,64),true);
-assert.deepEqual(drawCalls[0].slice(1),[0,16,64,32],"landscape sources must be letterboxed, not stretched");
+assert.deepEqual(Array.from(drawCalls[0].slice(1)),[0,16,64,32],"landscape sources must be letterboxed, not stretched");
 drawCalls.length=0;
 assert.equal(containedImage(drawContext,{width:100,height:200},0,0,64,64),true);
-assert.deepEqual(drawCalls[0].slice(1),[16,0,32,64],"portrait sources must retain their aspect ratio");
+assert.deepEqual(Array.from(drawCalls[0].slice(1)),[16,0,32,64],"portrait sources must retain their aspect ratio");
 assert.equal(containedImage(drawContext,{width:0,height:200},0,0,64,64),false,"invalid source dimensions must be ignored");
 assert.match(tabletop,/drawContainedTileImage\(cctx,image,x\*cell,y\*cell,cell,cell\)/,"custom patterns must preserve the source image proportions");
