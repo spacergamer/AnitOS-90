@@ -1619,7 +1619,7 @@
       pushUndo(snapshot);
       const updates=selected.map(object=>{
         if(object.metadata?.type==="light")return {object,x:Math.max(0,Math.min(Number(state.map.width),Number(object.x)+dx)),y:Math.max(0,Math.min(Number(state.map.height),Number(object.y)+dy))};
-        const geometry=snapObject({x:Number(object.x)+dx,y:Number(object.y)+dy,asset_id:object.asset_id,asset_name:object.asset_name,asset_category:object.asset_category},Number(object.width),Number(object.height));
+        const geometry=snapObject({x:Number(object.x)+dx,y:Number(object.y)+dy,asset_id:object.asset_id,asset_name:object.asset_name,asset_category:object.asset_category,rotation:Number(object.rotation)||0},Number(object.width),Number(object.height),Number(object.rotation)||0);
         return {object,x:geometry.x,y:geometry.y};
       });
       for(const item of updates){item.object.x=item.x;item.object.y=item.y;}
