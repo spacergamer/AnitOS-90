@@ -7,6 +7,10 @@ async function main(){
   let layer={id:"layer-1",map_id:"map-1",campaign_id:"campaign-1",owner_id:"owner-1",name:"Terreno",category:"ground",visible:true,locked:false,opacity:1,sort_order:0,revision:1};
   let second={id:"layer-2",map_id:"map-1",campaign_id:"campaign-1",owner_id:"owner-1",name:"Paredes",category:"wall",visible:true,locked:false,opacity:1,sort_order:1,revision:1};
   const events=[];
+  const clientSource=require("node:fs").readFileSync("public/tabletop.js","utf8");
+  assert.ok(clientSource.includes("tabletopLayerList"),"the layer controls must be mounted in the Tabletop inspector");
+  assert.ok(clientSource.includes("globalAlpha*=Math.max(0,Math.min(1,Number(layer?.opacity??1)))"),"layer opacity must affect rendered map objects");
+  assert.ok(clientSource.includes("currentMapUrl(\"/layers/order\")"),"layer order changes must use the atomic reorder endpoint");
   const db={
     async query(sql,params=[]){
       const q=String(sql).replace(/\s+/g," ").trim();
