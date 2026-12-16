@@ -1402,10 +1402,11 @@
       for(const item of updates){item.object.x=item.x;item.object.y=item.y;}
       draw();
       try{
-        await Promise.all(updates.map(async item=>{
-          const saved=await api("/api/tabletop/objects/"+encodeURIComponent(item.object.id),{method:"PATCH",body:JSON.stringify({expected_revision:item.object.revision,x:Math.round(item.x),y:Math.round(item.y)})});
-          Object.assign(item.object,saved.object);
-        }));
+        const saved=await persistObjectMovement(updates);
+        for(const object of saved.objects||[]){
+          const local=state.map.objects.find(item=>item.id===object.id);
+          if(local)Object.assign(local,object);
+        }
         setStatus(selected.length+" objeto(s) movido(s).");
       }catch(error){
         await loadMapAgain();
@@ -1423,6 +1424,13 @@
     state.panX+=screenDx*48;state.panY+=screenDy*48;draw();scheduleCameraSave();
   }
   function eventStep(){return Math.max(1,Number(state.map?.grid_size)||64);}
+  async function persistObjectMovement(moves){
+    if(!state.map||!Array.isArray(moves)||!moves.length)throw new Error("Nenhum objeto disponível para movimentação.");
+    return api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects/movement",{
+      method:"PATCH",
+      body:JSON.stringify({moves:moves.map(move=>({id:move.object.id,expected_revision:move.object.revision,x:Math.round(move.x),y:Math.round(move.y)}))})
+    });
+  }
   function selectAllObjects() {
     if(!state.map)return;
     state.selectedObjectIds=new Set((state.map.objects||[]).map(object=>object.id));
@@ -1784,10 +1792,11 @@
     }
     if(drag.mode==="game-object-drag"){
       try{
-        const saved=await api("/api/tabletop/objects/"+encodeURIComponent(drag.object.id),{method:"PATCH",body:JSON.stringify({expected_revision:drag.object.revision,x:Math.round(drag.object.x),y:Math.round(drag.object.y)})});
-        Object.assign(drag.object,saved.object);setStatus("ITEM MOVIMENTADO.");
+        const saved=await persistObjectMovement([{object:drag.object,x:drag.object.x,y:drag.object.y}]);
+        Object.assign(drag.object,saved.objects[0]);setStatus("ITEM MOVIMENTADO.");
       }catch(error){
-        if(error.status!==409){drag.object.x=drag.originX;drag.object.y=drag.originY;}
+        if(error.status===409)await loadMapAgain();
+        else{drag.object.x=drag.originX;drag.object.y=drag.originY;}
         toast(error.message);
       }
       draw();return;
@@ -1798,10 +1807,11 @@
       if(!drag.moved){draw();return;}
       state.undoStack.push(drag.snapshot);if(state.undoStack.length>40)state.undoStack.shift();updateControls();
       try{
-        const saved=await api("/api/tabletop/objects/"+encodeURIComponent(drag.object.id),{method:"PATCH",body:JSON.stringify({expected_revision:drag.object.revision,x:Math.round(drag.object.x),y:Math.round(drag.object.y)})});
-        Object.assign(drag.object,saved.object);state.selectedObject=drag.object;setStatus("Fonte de luz movimentada.");
+        const saved=await persistObjectMovement([{object:drag.object,x:drag.object.x,y:drag.object.y}]);
+        Object.assign(drag.object,saved.objects[0]);state.selectedObject=drag.object;setStatus("Fonte de luz movimentada.");
       }catch(error){
-        if(error.status!==409){drag.object.x=drag.originX;drag.object.y=drag.originY;}
+        if(error.status===409)await loadMapAgain();
+        else{drag.object.x=drag.originX;drag.object.y=drag.originY;}
         state.undoStack.pop();updateControls();toast(error.message);
       }
       draw();return;
@@ -1826,10 +1836,12 @@
     if(drag.mode==="move"&&drag.moved&&drag.object){
       state.undoStack.push(drag.snapshot);if(state.undoStack.length>40)state.undoStack.shift();updateControls();
       try{
-        const saved=await api("/api/tabletop/objects/"+encodeURIComponent(drag.object.id),{method:"PATCH",body:JSON.stringify({expected_revision:drag.object.revision,x:Math.round(drag.object.x),y:Math.round(drag.object.y)})});
-        Object.assign(drag.object,saved.object);state.selectedObject=drag.object;setStatus("ITEM MOVIMENTADO.");
+        const saved=await persistObjectMovement([{object:drag.object,x:drag.object.x,y:drag.object.y}]);
+        Object.assign(drag.object,saved.objects[0]);state.selectedObject=drag.object;setStatus("ITEM MOVIMENTADO.");
       }catch(error){
-        drag.object.x=drag.originX;drag.object.y=drag.originY;state.undoStack.pop();updateControls();toast(error.message);
+        if(error.status===409)await loadMapAgain();
+        else{drag.object.x=drag.originX;drag.object.y=drag.originY;}
+        state.undoStack.pop();updateControls();toast(error.message);
       }
     }
     if(drag.mode==="moveToken"&&drag.moved&&state.selectedToken) {
@@ -2259,7 +2271,13 @@
   viewport.addEventListener("pointermove",pointerMove);
   viewport.addEventListener("pointerleave",()=>{if(state.hoveredObjectId){state.hoveredObjectId=null;draw();}});
   viewport.addEventListener("pointerup",pointerUp);
-  viewport.addEventListener("pointercancel",event=>{if(state.pointer?.id===event.pointerId)state.pointer=null;});
+  viewport.addEventListener("pointercancel",event=>{
+    const drag=state.pointer;if(!drag||drag.id!==event.pointerId)return;
+    if(["move","light-move","game-object-drag"].includes(drag.mode)&&drag.object){
+      drag.object.x=drag.originX;drag.object.y=drag.originY;
+    }
+    state.pointer=null;draw();
+  });
   viewport.addEventListener("wheel",event=>{if(!state.map||(!state.canEdit&&state.cameraMode!=="free"))return;event.preventDefault();zoomAt(event.deltaY<0?1.12:1/1.12,event.clientX,event.clientY);},{passive:false});
   window.addEventListener("resize",resizeCanvas);
   document.addEventListener("fullscreenchange",()=>setTimeout(resizeCanvas,40));
