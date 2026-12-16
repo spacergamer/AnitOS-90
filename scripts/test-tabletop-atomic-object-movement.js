@@ -6,6 +6,7 @@ const {registerTabletopRoutes}=require("../tabletop-routes");
 
 async function main(){
   const client=fs.readFileSync("public/tabletop.js","utf8");
+  const route=fs.readFileSync("tabletop-routes.js","utf8");
   assert.match(client,/async function persistObjectMovement\(moves\)/,"object movements use one shared persistence path");
   assert.match(client,/objects\/movement/,"the client calls the atomic movement endpoint");
   assert.match(client,/moves:updates\.map\(/,"multi-selection movement is submitted as one batch");
