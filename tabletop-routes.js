@@ -623,18 +623,18 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     try {
       client=await db.connect();
       await client.query("BEGIN");transaction=true;
-      const previous=await client.query("SELECT operation_id,object_id,map_id,result FROM anitos_tabletop_object_operations WHERE actor_id=$1 AND operation_id=$2 FOR UPDATE",[req.user.id,operationId]);
+      const previous=await client.query("SELECT operation_id,object_id,map_id,expected_revision,result FROM anitos_tabletop_object_operations WHERE actor_id=$1 AND operation_id=$2 FOR UPDATE",[req.user.id,operationId]);
       if(previous.rows[0]){
         const saved=previous.rows[0];
-        if(saved.object_id!==objectId){await client.query("ROLLBACK");transaction=false;return sendError(res,409,"Este identificador de operação já foi usado em outra exclusão.");}
+        if(saved.object_id!==objectId||Number(saved.expected_revision)!==expectedRevision){await client.query("ROLLBACK");transaction=false;return sendError(res,409,"Este identificador de operação já foi usado com outros dados.");}
         await client.query("COMMIT");transaction=false;
         return res.json(Object.assign({},saved.result,{replayed:true}));
       }
       const found=await client.query("SELECT o.id,o.map_id,o.revision,m.campaign_id FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_maps m ON m.id=o.map_id WHERE o.id=$1 FOR UPDATE",[objectId]);
       const object=found.rows[0];
       if(!object){
-        const replay=await client.query("SELECT object_id,result FROM anitos_tabletop_object_operations WHERE actor_id=$1 AND operation_id=$2",[req.user.id,operationId]);
-        if(replay.rows[0]&&replay.rows[0].object_id===objectId){
+        const replay=await client.query("SELECT object_id,expected_revision,result FROM anitos_tabletop_object_operations WHERE actor_id=$1 AND operation_id=$2",[req.user.id,operationId]);
+        if(replay.rows[0]&&replay.rows[0].object_id===objectId&&Number(replay.rows[0].expected_revision)===expectedRevision){
           await client.query("COMMIT");transaction=false;
           return res.json(Object.assign({},replay.rows[0].result,{replayed:true}));
         }
