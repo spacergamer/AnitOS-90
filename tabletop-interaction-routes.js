@@ -77,7 +77,7 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
   const auth=[requireAuth];
   async function campaignAccess(campaignId,userId){
     const r=await db.query(
-      "SELECT c.id,c.owner_id,c.tabletop_transmission_enabled,EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=c.id AND m.user_id=$2) AS is_member FROM anitos_campaigns c WHERE c.id=$1 LIMIT 1",
+      "SELECT c.id,c.owner_id,EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=c.id AND m.user_id=$2) AS is_member,c.tabletop_transmission_enabled FROM anitos_campaigns c WHERE c.id=$1 LIMIT 1",
       [campaignId,userId]
     );
     const c=r.rows[0];
