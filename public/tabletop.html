@@ -133,7 +133,7 @@
           <button type="button" class="inspector-tab" id="inspectorTabInteractions" role="tab" aria-selected="false" aria-controls="inspectorPanelInteractions" tabindex="-1" data-inspector-tab="interactions">LOOTS / EVENTOS</button>
           <button type="button" class="inspector-tab" id="inspectorTabAudio" role="tab" aria-selected="false" aria-controls="inspectorPanelAudio" tabindex="-1" data-inspector-tab="audio">ÁUDIO</button>
         </div>
-        <section class="inspector-section inspector-tab-panel" id="inspectorPanelMap" role="tabpanel" aria-labelledby="inspectorTabMap" data-inspector-panel="map">
+        <section class="inspector-section inspector-tab-panel" id="inspectorPanelMap" role="tabpanel" aria-labelledby="inspectorTabMap" tabindex="0" data-inspector-panel="map">
           <strong>MAPA</strong>
           <label for="mapWidth">Largura</label><input id="mapWidth" type="number" min="256" max="16384" step="1" disabled>
           <label for="mapHeight">Altura</label><input id="mapHeight" type="number" min="256" max="16384" step="1" disabled>
@@ -148,12 +148,12 @@
             <div id="tabletopLayerList" class="tabletop-layer-list"><p class="empty-state">Selecione um mapa.</p></div>
           </div>
         </section>
-        <section class="inspector-section inspector-tab-panel" id="inspectorPanelTiles" role="tabpanel" aria-labelledby="inspectorTabTiles" data-inspector-panel="tiles" hidden>
-          <div class="tile-subtabs" role="tablist" aria-label="Bibliotecas">
-            <button type="button" id="tileSubTabTiles" aria-selected="true">TILES</button>
-            <button type="button" id="tileSubTabCharacters" aria-selected="false">BIBLIOTECA DE PERSONAGENS</button>
+        <section class="inspector-section inspector-tab-panel" id="inspectorPanelTiles" role="tabpanel" aria-labelledby="inspectorTabTiles" tabindex="0" data-inspector-panel="tiles" hidden>
+          <div class="tile-subtabs" role="tablist" aria-label="Bibliotecas de tiles e personagens">
+            <button type="button" id="tileSubTabTiles" role="tab" aria-selected="true" aria-controls="tileSubpanelTiles" tabindex="0" data-tile-tab="tiles">TILES</button>
+            <button type="button" id="tileSubTabCharacters" role="tab" aria-selected="false" aria-controls="tileSubpanelCharacters" tabindex="-1" data-tile-tab="characters">BIBLIOTECA DE PERSONAGENS</button>
           </div>
-          <div id="tileSubpanelTiles" class="tile-subpanel">
+          <div id="tileSubpanelTiles" class="tile-subpanel" role="tabpanel" aria-labelledby="tileSubTabTiles" tabindex="0" data-tile-panel="tiles">
           <strong>OBJETO SELECIONADO</strong>
           <div id="selectedTileInfo" class="selected-info">Nenhum objeto selecionado. Clique em Selecionar e depois no objeto.</div>
           <p class="hint">Use LUZ ao lado de Selecionar e arraste para posicionar a esfera. Fora do alcance, os tiles escurecem suavemente; cada Wall recebe sombra oposta à fonte mais próxima em até 64 quadrantes da grade. Até 16 fontes por mapa. A esfera aparece somente no editor.</p>
@@ -193,13 +193,13 @@
             <p class="hint">Dimensões ajustadas a múltiplos da grade. Posicionamento e pincel usam a mesma malha; limite de 250 peças por traço.</p>
           </div>
                   </div>
-          <div id="tileSubpanelCharacters" class="tile-subpanel" hidden>
+          <div id="tileSubpanelCharacters" class="tile-subpanel" role="tabpanel" aria-labelledby="tileSubTabCharacters" tabindex="0" data-tile-panel="characters" hidden>
             <strong>BIBLIOTECA DE PERSONAGENS</strong>
             <p class="hint">Fichas de empregados sincronizadas do ANITOPEBOARD e sprites cadastrados na campanha.</p>
             <div id="tileCharacterLibrary" class="tile-character-library"><p class="empty-state">Nenhum personagem cadastrado.</p></div>
           </div>
         </section>
-        <section class="inspector-section inspector-tab-panel tabletop-character-tools" id="inspectorPanelCharacters" role="tabpanel" aria-labelledby="inspectorTabCharacters" data-inspector-panel="characters" hidden>
+        <section class="inspector-section inspector-tab-panel tabletop-character-tools" id="inspectorPanelCharacters" role="tabpanel" aria-labelledby="inspectorTabCharacters" tabindex="0" data-inspector-panel="characters" hidden>
           <strong>SPRITES E PERSONAGENS</strong>
           <button id="importCharacterButton" type="button">IMPORTAR PERSONAGEM</button>
           <input id="characterFileInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
@@ -231,7 +231,7 @@
           <button id="saveTokenButton" type="button" disabled>APLICAR PERSONAGEM</button>
           <button id="removeTokenButton" type="button" class="danger" disabled>REMOVER DO MAPA</button>
         </section>
-        <section class="inspector-section inspector-tab-panel tabletop-camera-tools" id="inspectorPanelCamera" role="tabpanel" aria-labelledby="inspectorTabCamera" data-inspector-panel="camera" hidden>
+        <section class="inspector-section inspector-tab-panel tabletop-camera-tools" id="inspectorPanelCamera" role="tabpanel" aria-labelledby="inspectorTabCamera" tabindex="0" data-inspector-panel="camera" hidden>
           <strong>CÂMERA</strong>
           <label for="cameraPlayerSelect">Jogador</label>
           <select id="cameraPlayerSelect" disabled><option value="">Selecione um jogador</option></select>
@@ -249,7 +249,7 @@
           <button id="saveCameraButton" type="button" disabled>APLICAR VISÃO AO JOGADOR</button>
           <p class="hint">O Mestre define o modo, o personagem acompanhado e o nível de zoom. A câmera do Mestre permanece livre.</p>
         </section>
-        <section class="inspector-section inspector-tab-panel tabletop-interaction-tools" id="inspectorPanelInteractions" role="tabpanel" aria-labelledby="inspectorTabInteractions" data-inspector-panel="interactions" hidden>
+        <section class="inspector-section inspector-tab-panel tabletop-interaction-tools" id="inspectorPanelInteractions" role="tabpanel" aria-labelledby="inspectorTabInteractions" tabindex="0" data-inspector-panel="interactions" hidden>
           <strong>LOOTS E EVENTOS</strong>
           <div id="interactionObjectInfo" class="selected-info">Selecione um tile no mapa.</div>
           <label for="containerName">Nome do baú</label><input id="containerName" maxlength="80" value="Baú">
@@ -295,7 +295,7 @@
           <div id="characterInventory" class="interaction-list"><p class="empty-state">Selecione uma ficha para ver o inventário.</p></div>
           <p class="hint">Triggers usam ações declarativas permitidas pelo servidor; nenhum código externo é executado.</p>
         </section>
-        <section class="inspector-section inspector-tab-panel tabletop-audio-tools" id="inspectorPanelAudio" role="tabpanel" aria-labelledby="inspectorTabAudio" data-inspector-panel="audio" hidden>
+        <section class="inspector-section inspector-tab-panel tabletop-audio-tools" id="inspectorPanelAudio" role="tabpanel" aria-labelledby="inspectorTabAudio" tabindex="0" data-inspector-panel="audio" hidden>
           <strong>TRANSMISSÃO DE ÁUDIO</strong>
           <p class="hint">A reprodução não acontece no editor. Abra a Room da campanha para selecionar uma trilha, transmitir para os participantes e controlar a reprodução sincronizada.</p>
         </section>
