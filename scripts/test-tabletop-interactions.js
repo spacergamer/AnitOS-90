@@ -37,7 +37,7 @@ async function main(){
   let transmissionEnabled=true;
   const interactionContainer={id:"container-1",map_id:"map-1",is_locked:true,name:"Baú secreto",x:100,y:100,width:64,height:64,rotation:0};
   const interactionEvent={id:"door-secret",campaign_id:"campaign-1",map_id:"map-1",object_id:"door-object",event_type:"door",config:{open:false,locked:true,destination_map_id:"secret-map",x:800,y:900}};
-  let transferEvent={id:"teleport-1",campaign_id:"campaign-1",map_id:"map-1",event_type:"teleport",config:{destination_map_id:"map-2",x:300,y:300}};
+  let transferEvent={id:"teleport-1",campaign_id:"campaign-1",map_id:"map-1",event_type:"teleport",config:{destination_map_id:"map-2",x:300,y:300},object_x:100,object_y:100,object_width:64,object_height:64,object_rotation:0,grid_size:64};
   let transferToken={id:"token-1",campaign_id:"campaign-1",map_id:"map-1",sprite_id:"sprite-1",asset_id:"asset-1",assigned_player_id:"player-1",width:64,height:64,rotation:0,visibility_mode:"everyone",visible_to_user_ids:[],x:100,y:100};
   let destinationMap={id:"map-2",width:1000,height:800};
   let destinationObstacles=[],destinationBlockers=[];
@@ -126,6 +126,10 @@ async function main(){
     assert.equal(unassigned.status,403,"a campaign member cannot transfer a character assigned to another player");
     const outsider=await activate("outsider-1");
     assert.equal(outsider.status,404,"users outside the campaign cannot activate a character transfer");
+    transferToken={...transferToken,x:900,y:700};
+    const distant=await activate("player-1");
+    assert.equal(distant.status,409,"an assigned player cannot activate a remote interaction from far away");
+    transferToken={...transferToken,x:100,y:100};
 
     destinationMap=null;
     const missingDestination=await activate("owner-1");
