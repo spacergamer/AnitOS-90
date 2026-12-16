@@ -203,6 +203,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       if (!validId(campaignId)) return sendError(res, 400, "Campanha inválida.");
       const access = await campaignAccess(campaignId, req.user.id);
       if (!access) return sendError(res, 404, "Campanha não encontrada ou sem permissão.");
+      if(access.owner_id!==req.user.id&&access.tabletop_transmission_enabled===false)return sendError(res,403,"A transmissão desta mesa está desligada.");
       const [mapsResult, assetsResult, spritesResult] = await Promise.all([
         db.query("SELECT * FROM anitos_tabletop_maps WHERE campaign_id=$1 ORDER BY sort_order,created_at", [campaignId]),
         db.query("SELECT id,campaign_id,name,category,mime_type,file_size,width,height,shape,metadata,created_by,created_at FROM anitos_tabletop_assets WHERE campaign_id=$1 ORDER BY created_at DESC", [campaignId]),
