@@ -31,6 +31,7 @@ async function main(){
           if(["BEGIN","COMMIT","ROLLBACK"].includes(q))return {rows:[]};
           if(q.startsWith("SELECT operation_id,object_id,map_id,result FROM anitos_tabletop_object_operations"))return {rows:operations.filter(item=>item.actor_id===params[0]&&item.operation_id===params[1])};
           if(q.startsWith("SELECT o.id,o.map_id,o.revision,m.campaign_id FROM anitos_tabletop_map_objects"))return {rows:[object]};
+          if(q.startsWith("DELETE FROM anitos_tabletop_map_objects WHERE id=$1 AND revision=$2 RETURNING id"))return {rows:[{id:object.id}]};
           if(q.startsWith("DELETE FROM anitos_tabletop_map_objects WHERE id=$1 AND revision=$2"))return {rows:[{id:object.id}]};
           if(q.startsWith("INSERT INTO anitos_tabletop_object_operations")){operations.push({actor_id:params[0],operation_id:params[1],map_id:params[2],object_id:params[3],result:JSON.parse(params[5])});return {rows:[]};}
           if(q.startsWith("INSERT INTO anitos_tabletop_maps"))return {rows:[map]};
