@@ -135,7 +135,7 @@
       const ids=new Set(body.object_ids||[]);if(state.map)state.map.objects=(state.map.objects||[]).filter(item=>!ids.has(item.id));return Promise.resolve({success:true});
     }
     if(path.endsWith("/objects/movement")&&method==="PATCH"){
-      for(const movement of body.movements||body.objects||[]){const object=state.map?.objects?.find(item=>item.id===movement.id);if(object)Object.assign(object,movement);}
+      for(const movement of body.moves||body.movements||body.objects||[]){const object=state.map?.objects?.find(item=>item.id===movement.id);if(object)Object.assign(object,movement);}
       return Promise.resolve({success:true,objects:state.map?.objects||[]});
     }
     if(path.endsWith("/tokens")&&method==="POST"){
