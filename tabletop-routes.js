@@ -796,10 +796,12 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         }
       }
       if (!updates.length) return sendError(res,400,"Nenhuma alteração válida foi enviada.");
+      values.push(object.layer_id,object.map_id);
+      const layerIdParameter=values.length-1,mapIdParameter=values.length;
       values.push(object.id);
       const idParameter=values.length;
       values.push(expectedRevision);
-      const saved = await db.query("UPDATE anitos_tabletop_map_objects SET " + updates.join(",") + ",revision=revision+1,updated_at=now() WHERE id=$" + idParameter + " AND revision=$" + values.length + " RETURNING *",values);
+      const saved = await db.query("UPDATE anitos_tabletop_map_objects SET " + updates.join(",") + ",revision=revision+1,updated_at=now() WHERE id=$" + idParameter + " AND revision=$" + values.length + " AND EXISTS(SELECT 1 FROM anitos_tabletop_layers l WHERE l.id=$" + layerIdParameter + " AND l.map_id=$" + mapIdParameter + " AND l.locked=false) RETURNING *",values);
       if(!saved.rows[0]){
         const currentResult=await db.query(objectQuery,[object.id]);
         const current=currentResult.rows[0];
