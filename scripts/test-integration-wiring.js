@@ -7,6 +7,7 @@ const board = fs.readFileSync("public/board.html", "utf8");
 const boardApp = fs.readFileSync("public/board-app.js", "utf8");
 const originalBoard = fs.readFileSync("AnitOS '89/lightfade.html", "utf8");
 const room = fs.readFileSync("public/room.html", "utf8");
+const roomClient = fs.readFileSync("public/room-client.js", "utf8");
 const server = fs.readFileSync("server.js", "utf8");
 const auth = fs.readFileSync("auth.js", "utf8");
 
@@ -29,13 +30,13 @@ assert.match(campaigns, /"\/room\.html\?campaign="\+encodeURIComponent\(campaign
 assert.match(auth, /u\.username AS assigned_player_handle/);
 assert.doesNotMatch(auth, /u\.display_name AS assigned_player_handle/);
 assert.match(auth, /assignedPlayerHandle = member\.rows\[0\]\.username/);
-assert.match(room, /\.\.\.\(campaignId\?\{campaignId\}:\{\}\)/);
-assert.match(room, /setInterval\(\(\)=>\{if\(room&&\$\("roomTabSheet"\)\.classList\.contains\("active"\)\)refreshCampaignSheet\(\)\},5000\)/);
+assert.match(roomClient, /\.\.\.\(campaignId\?\{campaignId\}:\{\}\)/);
+assert.match(roomClient, /setInterval\(\(\)=>\{if\(room&&\$\("roomTabSheet"\)\.classList\.contains\("active"\)\)refreshCampaignSheet\(\)\},5000\)/);
 assert.match(room, /id="roomTabs"/);
 assert.match(room, /id="roomPaneData"/);
 assert.match(room, /id="roomPaneSheet"/);
 assert.match(room, /id="roomPaneChat"/);
-assert.match(room, /function activateRoomTab\(tabName\)/);
+assert.match(roomClient, /function activateRoomTab\(tabName\)/);
 
 // Username plus a four-digit account number, password hashes and code-based recovery.
 const loginPage = fs.readFileSync("public/login.html", "utf8");
@@ -83,9 +84,9 @@ assert.match(loginPage, /scroll-lines/);
 assert.match(loginPage, /window\.location\.replace\("\/home"\)/);
 assert.doesNotMatch(loginPage, /recoveryEmail|playerEmail|email address/i);
 assert.doesNotMatch(loginPage, /id="roleField"/);
-assert.match(room, /pingTimeoutTimer=setTimeout\(\(\)=>\{/);
-assert.match(room, /socket\.disconnect\(\);\s*socket\.connect\(\);/);
-assert.match(room, /A conexão parou de responder\. Tentando recuperar a sessão/);
+assert.match(roomClient, /pingTimeoutTimer=setTimeout\(\(\)=>\{/);
+assert.match(roomClient, /socket\.disconnect\(\);\s*socket\.connect\(\);/);
+assert.match(roomClient, /A conexão parou de responder\. Tentando recuperar a sessão/);
 
 // Saving or opening a chapter in ANITOPEBOARD must synchronize its character sheets.
 const saveDataStart = boardApp.indexOf("function saveData()");
