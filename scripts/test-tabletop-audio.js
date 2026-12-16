@@ -28,7 +28,7 @@ async function main(){
     async query(sql,params=[]){
       const q=String(sql).replace(/\s+/g," ").trim();
       if(q.startsWith("SELECT m.*,c.owner_id"))return {rows:[map]};
-      if(q.startsWith("SELECT c.id,c.owner_id,c.tabletop_transmission_enabled,EXISTS")) {
+      if(q.startsWith("SELECT c.id,c.owner_id,EXISTS")) {
         const userId=params[1];
         if(userId==="owner-1")return {rows:[{id:"campaign-1",owner_id:"owner-1",tabletop_transmission_enabled:transmissionEnabled,is_member:false}]};
         if(userId==="player-1")return {rows:[{id:"campaign-1",owner_id:"owner-1",tabletop_transmission_enabled:transmissionEnabled,is_member:true}]};
