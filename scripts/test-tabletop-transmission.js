@@ -36,8 +36,10 @@ async function main(){
     assert.equal(disabled.status,200);
     assert.deepEqual(await disabled.json(),{success:true,enabled:false});
     assert.equal(transmission,false);
-    const playerSnapshot=await fetch("http://127.0.0.1:"+server.address().port+"/api/campaigns/campaign-1/tabletop",{headers:{"x-user":"player-1"}});
+    userId="player-1";
+    const playerSnapshot=await fetch("http://127.0.0.1:"+server.address().port+"/api/campaigns/campaign-1/tabletop");
     assert.equal(playerSnapshot.status,404,"participants cannot read the campaign Tabletop snapshot while transmission is off");
+    userId="owner-1";
     assert.deepEqual(events.at(-1),{room:"tabletop:campaign:campaign-1",event:"tabletop:transmission:changed",payload:{campaign_id:"campaign-1",enabled:false}});
 
     const enabled=await request({enabled:true});
