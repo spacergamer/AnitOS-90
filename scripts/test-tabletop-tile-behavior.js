@@ -76,8 +76,10 @@ assert.match(html,/id="moveToolButton"/,"editor exposes a Move tool");
 assert.match(html,/id="undoButton"/,"editor exposes a visible Undo button");
 assert.match(html,/id="redoButton"/,"editor exposes a visible Redo button");
 assert.match(tabletop,/async function redoEdit\(\)/,"editor restores the next state with Redo");
-assert.match(tabletop,/function objectCanRotate\(object\)[\s\S]*?object\.asset_category!=="background"/,
-  "every map tile category can rotate except map backgrounds");
+assert.match(tabletop,/function objectCanRotate\(object\)[\s\S]*?\["wall","window","decoration","custom"\]\.includes\(object\.asset_category\)/,
+  "only wall, window, decoration and custom tiles can rotate");
+assert.doesNotMatch(tabletop,/function objectCanRotate\(object\)[\s\S]*?asset_category!=="background"/,
+  "ground, door and background categories are not implicitly rotatable");
 assert.match(tabletop,/objectRotation"\)\.disabled=!enabled\|\|!rotatable/,"rotation input is disabled for non-tile objects");
 assert.match(html,/&lt;- 90°/,"left rotation control uses the requested label");
 assert.match(html,/90° -&gt;/,"right rotation control uses the requested label");
