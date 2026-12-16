@@ -1422,6 +1422,12 @@
       ctx.lineWidth=3/state.zoom;ctx.strokeStyle="#000";ctx.fillStyle="#fff";
       ctx.strokeText(characterLabel,Number(token.x),nameY);ctx.fillText(characterLabel,Number(token.x),nameY);ctx.restore();
     }
+    if(state.pointer?.mode==="select-box"){
+      const box=state.pointer, left=Math.min(box.startX,box.currentX),top=Math.min(box.startY,box.currentY);
+      ctx.save();ctx.fillStyle="rgba(0,128,128,.16)";ctx.strokeStyle="#008080";ctx.lineWidth=2/state.zoom;ctx.setLineDash([6/state.zoom,3/state.zoom]);
+      ctx.fillRect(left,top,Math.abs(box.currentX-box.startX),Math.abs(box.currentY-box.startY));
+      ctx.strokeRect(left,top,Math.abs(box.currentX-box.startX),Math.abs(box.currentY-box.startY));ctx.restore();
+    }
     ctx.strokeStyle="#111";ctx.lineWidth=2/state.zoom;ctx.strokeRect(0,0,map.width,map.height);
     ctx.restore();
     updateControls();
@@ -1971,14 +1977,27 @@
       if(event.ctrlKey||event.metaKey){
         if(state.selectedObjectIds.has(hit.id))state.selectedObjectIds.delete(hit.id);else state.selectedObjectIds.add(hit.id);
         state.selectedObject=state.selectedObjectIds.has(hit.id)?hit:(state.map.objects.find(object=>state.selectedObjectIds.has(object.id))||null);
-      }else{state.selectedObject=hit;state.selectedObjectIds=new Set([hit.id]);}
-      state.selectedAsset=null;state.selectedToken=null;state.pointer={id:event.pointerId,mode:"select",startX:point.x,startY:point.y,moved:false};
+        state.selectedAsset=null;state.selectedToken=null;
+        state.pointer={id:event.pointerId,mode:"select",startX:point.x,startY:point.y,moved:false};
+      }else{
+        if(!state.selectedObjectIds.has(hit.id))state.selectedObjectIds=new Set([hit.id]);
+        state.selectedObject=hit;state.selectedAsset=null;state.selectedToken=null;
+        const movable=selectedObjects().filter(object=>!layerIsLocked(object.layer_id));
+        state.pointer={id:event.pointerId,mode:"move-selection",startX:point.x,startY:point.y,lastX:point.x,lastY:point.y,moved:false,
+          origins:movable.map(object=>({object, x:Number(object.x), y:Number(object.y)})),
+          snapshot:{mapId:state.map.id,objects:(state.map.objects||[]).map(object=>Object.assign({},object,{metadata:object.metadata&&typeof object.metadata==="object"?Object.assign({},object.metadata):object.metadata}))}};
+      }
       renderLibrary();renderInspector();activateInspectorTab("tiles");draw();return;
     }
     if(state.selectedAsset&&!state.readOnly&&event.button===0) {
       state.pointer={id:event.pointerId,mode:"place",point,startClientX:event.clientX,startClientY:event.clientY};return;
     }
-    state.selectedObject=null;state.selectedObjectIds.clear();state.selectedToken=null;renderInspector();renderCharacterTools();draw();
+    state.selectedToken=null;
+    if(!state.readOnly&&event.button===0){
+      state.pointer={id:event.pointerId,mode:"select-box",startX:point.x,startY:point.y,currentX:point.x,currentY:point.y,additive:Boolean(event.ctrlKey||event.metaKey),previousIds:new Set(state.selectedObjectIds)};
+      return;
+    }
+    state.selectedObject=null;state.selectedObjectIds.clear();renderInspector();renderCharacterTools();draw();
   }
   function pointerMove(event) {
     if(!state.map)return;
@@ -2012,6 +2031,19 @@
     }
     if(drag.mode==="light-move"){
       drag.object.x=Math.max(0,Math.min(Number(state.map.width),point.x));drag.object.y=Math.max(0,Math.min(Number(state.map.height),point.y));drag.moved=Math.hypot(drag.object.x-drag.originX,drag.object.y-drag.originY)>1;scheduleDraw();return;
+    }
+    if(drag.mode==="select-box"){
+      drag.currentX=point.x;drag.currentY=point.y;
+      scheduleDraw();return;
+    }
+    if(drag.mode==="move-selection"){
+      const dx=point.x-drag.startX,dy=point.y-drag.startY;
+      if(Math.hypot(dx,dy)>1)drag.moved=true;
+      for(const origin of drag.origins){
+        const proposed=snapObject(Object.assign({},origin.object,{x:origin.x+dx,y:origin.y+dy}),Number(origin.object.width),Number(origin.object.height),Number(origin.object.rotation)||0);
+        origin.object.x=proposed.x;origin.object.y=proposed.y;
+      }
+      scheduleDraw();return;
     }
     if(drag.mode==="place"&&Math.hypot(event.clientX-drag.startClientX,event.clientY-drag.startClientY)>8){drag.mode="pan";drag.startClientX=drag.startClientX;drag.startClientY=drag.startClientY;drag.originPanX=state.panX;drag.originPanY=state.panY;}
     if(drag.mode==="pan"&&(state.cameraMode==="free"||state.canEdit)) {state.panX=drag.originPanX+(event.clientX-drag.startClientX);state.panY=drag.originPanY+(event.clientY-drag.startClientY);scheduleDraw();}
@@ -2089,6 +2121,29 @@
     }
     if(drag.mode==="place"&&state.selectedAsset) {
       await placeAsset(state.selectedAsset,drag.point,{width:state.brushWidth||state.selectedAsset.width,height:state.brushHeight||state.selectedAsset.height});return;
+    }
+    if(drag.mode==="select-box"){
+      const left=Math.min(drag.startX,drag.currentX),right=Math.max(drag.startX,drag.currentX),top=Math.min(drag.startY,drag.currentY),bottom=Math.max(drag.startY,drag.currentY);
+      const ids=drag.additive?new Set(drag.previousIds):new Set();
+      if(Math.abs(right-left)>3||Math.abs(bottom-top)>3){
+        for(const object of state.map.objects||[]){
+          const halfW=Math.hypot(Number(object.width),Number(object.height))/2;
+          if(Number(object.x)+halfW>=left&&Number(object.x)-halfW<=right&&Number(object.y)+halfW>=top&&Number(object.y)-halfW<=bottom)ids.add(object.id);
+        }
+      }
+      state.selectedObjectIds=ids;state.selectedObject=selectedObjects()[0]||null;
+      renderInspector();draw();return;
+    }
+    if(drag.mode==="move-selection"&&drag.moved&&drag.origins?.length){
+      pushUndo(drag.snapshot);
+      try{
+        const saved=await persistObjectMovement(drag.origins.map(origin=>({object:origin.object,x:origin.object.x,y:origin.object.y})));
+        for(const object of saved.objects||[]){const local=state.map.objects.find(item=>item.id===object.id);if(local)Object.assign(local,object);}
+        state.selectedObject=selectedObjects()[0]||null;setStatus(drag.origins.length+" objeto(s) movido(s).");
+      }catch(error){
+        await loadMapAgain();toast("Não foi possível mover a seleção: "+error.message);
+      }
+      renderInspector();draw();return;
     }
     if(drag.mode==="move"&&drag.moved&&drag.object){
       pushUndo(drag.snapshot);
