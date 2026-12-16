@@ -273,6 +273,8 @@
       const payload=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(payload.error||"O servidor recusou o save local.");
       state.localDirty=false;
+      snapshot.dirty=false;
+      try{if(localStore?.saveSnapshot)await localStore.saveSnapshot(campaignId,snapshot);else localStorage.setItem(localSaveKey,JSON.stringify(snapshot));}catch{}
       if(!options.silent){toast("SAVE ENVIADO AO SERVIDOR.");setStatus("SALVAMENTO LOCAL ENVIADO AO SERVIDOR.");}
       return true;
     }catch(error){
