@@ -31,10 +31,11 @@ async function main() {
 
   const pending=new Map();
   const socket=new FakeSocket();
+  socket.rooms.add("tabletop:campaign:campaign-old");
   attachTabletopMapHandlers(socket,{
     allowEvent:()=>true,
     db:{query:(_sql,params)=>pending.get(params[0]).promise},
-    canAccessCampaign:async()=>true,
+    canAccessCampaign:async(_userId,campaignId)=>campaignId!=="campaign-denied",
     logger:{error:message=>{throw new Error(String(message));}}
   });
 
@@ -57,6 +58,7 @@ async function main() {
   assert.equal(socket.rooms.has("tabletop:map:map-b:all"),true);
   assert.equal(socket.rooms.has("tabletop:map:map-b:user:user-1"),true);
   assert.equal(socket.rooms.has("tabletop:campaign:campaign-b"),true);
+  assert.equal(socket.rooms.has("tabletop:campaign:campaign-old"),false,"joining a map removes stale campaign-wide subscriptions");
   assert.equal(socket.rooms.has("tabletop:map:map-a:all"),false);
 
   await socket.trigger("tabletop:leave",{mapId:"map-a",revision:1});
@@ -68,15 +70,30 @@ async function main() {
   await nextJoin;
   assert.equal(acknowledgements[2]?.success,true);
   assert.equal(socket.rooms.has("tabletop:map:map-b:all"),false,"joining a new map cleans up any previous map rooms");
+  assert.equal(socket.rooms.has("tabletop:campaign:campaign-b"),false,"switching campaigns removes the previous campaign room");
   assert.equal(socket.rooms.has("tabletop:map:map-c:all"),true);
+  assert.equal(socket.rooms.has("tabletop:campaign:campaign-c"),true);
+
+  await socket.trigger("tabletop:leave",{mapId:"map-c",revision:4});
+  assert.equal(socket.rooms.has("tabletop:map:map-c:all"),false,"leaving the active map removes its map room");
+  assert.equal(socket.rooms.has("tabletop:campaign:campaign-c"),false,"leaving the active map also removes its campaign-wide room");
 
   pending.set("map-d",deferred());
-  const abandonedJoin=socket.trigger("tabletop:join",{mapId:"map-d",revision:4},value=>acknowledgements.push(value));
-  await socket.trigger("tabletop:leave",{mapId:"map-d",revision:5});
+  const abandonedJoin=socket.trigger("tabletop:join",{mapId:"map-d",revision:5},value=>acknowledgements.push(value));
+  await socket.trigger("tabletop:leave",{mapId:"map-d",revision:6});
   pending.get("map-d").resolve({rows:[{campaign_id:"campaign-d"}]});
   await abandonedJoin;
   assert.equal(acknowledgements[3]?.stale,true,"leaving a map invalidates its pending join even without a replacement join");
   assert.equal(socket.rooms.has("tabletop:map:map-d:all"),false);
+
+  pending.set("map-e",deferred());
+  const deniedJoin=socket.trigger("tabletop:join",{mapId:"map-e",revision:7},value=>acknowledgements.push(value));
+  pending.get("map-e").resolve({rows:[{campaign_id:"campaign-denied"}]});
+  await deniedJoin;
+  assert.equal(acknowledgements[4]?.success,false,"a map outside the user's campaign access is rejected");
+  assert.equal(socket.rooms.has("tabletop:campaign:campaign-c"),false,"a denied map request cannot leave the previous campaign room subscribed");
+  assert.equal(socket.rooms.has("tabletop:map:map-c:all"),false,"a denied map request cannot leave the previous map room subscribed");
+  assert.equal(socket.rooms.has("tabletop:campaign:campaign-denied"),false,"a denied map never joins its campaign room");
 
   const client=fs.readFileSync("public/tabletop.js","utf8");
   const interactions=fs.readFileSync("public/tabletop-interactions.js","utf8");
@@ -101,7 +118,7 @@ async function main() {
   assert.match(refresh,/mapId=s\.map\?\.id/,"interaction refresh captures the requested map ID");
   assert.match(refresh,/current\.map\.objects/,"interaction metadata is applied to the current map object after refresh");
   const mapChangeStart=interactions.indexOf('window.addEventListener("anitope:tabletop:map"');
-  const mapChangeEnd=interactions.indexOf('window.addEventListener("anitope:tabletop:sync"',mapChangeStart);
+  const mapChangeEnd=interactions.indexOf('window.addEventListener("anitope:tabletop:sync"');
   const mapChange=interactions.slice(mapChangeStart,mapChangeEnd);
   assert.match(mapChange,/containers=\[\]/,"map changes clear map-scoped interaction data immediately");
   assert.match(mapChange,/render\(\);\s*refresh\(\)/,"the interaction panel redraws before requesting the new map snapshot");
@@ -118,7 +135,7 @@ async function main() {
 
   assert.match(server,/attachTabletopMapHandlers\(s/,"the server attaches the tested map-room protocol");
   assert.doesNotMatch(server,/s\.on\("tabletop:join"/,"map room protocol is not duplicated inline in server.js");
-  console.log("Tabletop map room and stale interaction synchronization tests passed.");
+  console.log("Tabletop map-room permission and subscription-integrity tests passed.");
 }
 
 main().catch(error=>{console.error(error);process.exitCode=1;});
