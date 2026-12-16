@@ -7,11 +7,12 @@ const {registerTabletopRoutes}=require("../tabletop-routes");
 async function main(){
   const client=fs.readFileSync("public/tabletop.js","utf8");
   const objectPatchLines=client.split("\n").filter(line=>line.includes("/api/tabletop/objects/")&&line.includes('method:"PATCH"'));
-  assert.ok(objectPatchLines.length>=8,"all object update flows must remain covered by revision checks");
+  assert.ok(objectPatchLines.length>=6,"all object update flows must remain covered by revision checks");
   assert.ok(objectPatchLines.every(line=>line.includes("expected_revision:")),"every object PATCH request must send its known revision");
+  assert.match(client,/expected_revision:move\.object\.revision/,"the atomic movement batch sends each object's known revision");
   assert.match(client,/payload\.current_object[\s\S]*?Object\.assign\(existing,current\)/,"the client must apply the authoritative object returned by a conflict");
   assert.match(client,/await loadMapAgain\(\);\s*toast\("Não foi possível mover a seleção/,"partial multi-object moves must reconcile from the server instead of replaying an old snapshot");
-  assert.match(client,/if\(error\.status!==409\)\{drag\.object\.x=drag\.originX/,"drag conflict handling must not overwrite the authoritative object with its stale origin");
+  assert.match(client,/if\(error\.status===409\)await loadMapAgain\(\);[\s\S]*?else\{drag\.object\.x=drag\.originX/,"drag conflicts reload authoritative state instead of overwriting it with stale coordinates");
   const map={id:"map-1",campaign_id:"campaign-1",owner_id:"owner-1",grid_size:64,width:2400,height:1600};
   const live={id:"object-1",map_id:"map-1",campaign_id:"campaign-1",asset_id:"asset-1",layer_id:"layer-1",asset_category:"ground",asset_name:"Ground",asset_shape:"square",x:100,y:100,width:64,height:64,rotation:0,z_index:0,metadata:{},revision:1};
   const events=[];
