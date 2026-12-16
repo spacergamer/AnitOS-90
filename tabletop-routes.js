@@ -708,7 +708,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
           return res.json(Object.assign({},record.result,{replayed:true}));
         }
         const locked=await client.query(
-          "SELECT o.id,o.map_id,o.layer_id,o.x,o.y,o.revision,l.locked FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_layers l ON l.id=o.layer_id AND l.map_id=o.map_id WHERE o.map_id=$1 AND o.id=ANY($2::text[]) ORDER BY o.id FOR UPDATE OF o,l",
+          "SELECT o.id,o.map_id,o.layer_id,o.x,o.y,o.revision,l.locked,o.width,o.height,o.rotation,o.metadata FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_layers l ON l.id=o.layer_id AND l.map_id=o.map_id WHERE o.map_id=$1 AND o.id=ANY($2::text[]) ORDER BY o.id FOR UPDATE OF o,l",
           [mapId,ids]
         );
         if(locked.rows.length!==normalizedMoves.length){
@@ -720,6 +720,18 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         if(conflict){
           await client.query("ROLLBACK");transactionOpen=false;
           return res.status(409).json({error:"Um ou mais objetos foram alterados ou estão em uma camada bloqueada. O estado atual foi preservado.",current_objects:locked.rows});
+        }
+        const mapWidth=Number(found.map.width),mapHeight=Number(found.map.height);
+        if(Number.isFinite(mapWidth)&&Number.isFinite(mapHeight)&&mapWidth>0&&mapHeight>0){
+          const outside=locked.rows.some(object=>{
+            if(object.metadata?.type==="light"||!Number.isFinite(Number(object.width))||!Number.isFinite(Number(object.height)))return false;
+            const move=moveById.get(object.id),bounds=rotatedBounds(Object.assign({},object,{x:move.x,y:move.y}));
+            return bounds.left<-.5||bounds.top<-.5||bounds.right>mapWidth+.5||bounds.bottom>mapHeight+.5;
+          });
+          if(outside){
+            await client.query("ROLLBACK");transactionOpen=false;
+            return sendError(res,400,"O tile precisa permanecer dentro dos limites do mapa.");
+          }
         }
         const updated=[];
         for(const move of normalizedMoves){
