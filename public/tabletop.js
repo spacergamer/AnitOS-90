@@ -2193,7 +2193,10 @@
       renderTabletopPresence();
     });
     socket.on("tabletop:campaign:changed",payload=>{
-      if(payload?.campaign_id===campaignId)refreshCampaignData(false);
+      if(payload?.campaign_id===campaignId){
+        const refreshCharacters=String(payload.kind||"").startsWith("sprite-");
+        refreshCampaignData(refreshCharacters);
+      }
     });
     socket.on("tabletop:map:changed",payload=>{
       if(payload?.map_id===state.map?.id)refreshCampaignData(false);
