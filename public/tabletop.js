@@ -765,6 +765,52 @@
     $("undoButton").disabled=state.readOnly||!hasMap||!state.undoStack.length;
     canvas.classList.toggle("tool-move",state.activeTool==="move");canvas.classList.toggle("tool-light",state.activeTool==="light");
   }
+  function renderLayerManager(){
+    const host=$("tabletopLayerList");if(!host)return;
+    host.replaceChildren();
+    const layers=[...(state.map?.layers||[])].sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)||String(a.id).localeCompare(String(b.id)));
+    if(!layers.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent=state.map?"Este mapa não possui camadas.":"Selecione um mapa.";host.append(empty);return;}
+    layers.forEach((layer,index)=>{
+      const card=document.createElement("div");card.className="tabletop-layer-card";card.dataset.hidden=String(!layer.visible);card.dataset.locked=String(Boolean(layer.locked));
+      const title=document.createElement("strong");title.textContent=layer.name+" · "+String(layer.category||"custom").toUpperCase();
+      const controls=document.createElement("div");controls.className="layer-controls";
+      const visibility=document.createElement("button");visibility.type="button";visibility.disabled=!state.canEdit;visibility.textContent=layer.visible?"VISÍVEL":"OCULTA";visibility.setAttribute("aria-pressed",String(Boolean(layer.visible)));visibility.addEventListener("click",()=>updateLayer(layer,{visible:!layer.visible}));
+      const lock=document.createElement("button");lock.type="button";lock.disabled=!state.canEdit;lock.textContent=layer.locked?"BLOQUEADA":"EDITÁVEL";lock.setAttribute("aria-pressed",String(Boolean(layer.locked)));lock.addEventListener("click",()=>updateLayer(layer,{locked:!layer.locked}));
+      const up=document.createElement("button");up.type="button";up.textContent="↑";up.title="Mover camada para cima";up.disabled=!state.canEdit||index===0;up.addEventListener("click",()=>reorderLayers(index,index-1));
+      const down=document.createElement("button");down.type="button";down.textContent="↓";down.title="Mover camada para baixo";down.disabled=!state.canEdit||index===layers.length-1;down.addEventListener("click",()=>reorderLayers(index,index+1));
+      controls.append(visibility,lock,up,down);
+      const opacityWrap=document.createElement("label");opacityWrap.className="layer-opacity";opacityWrap.textContent="Opacidade";
+      const range=document.createElement("input");range.type="range";range.min="0";range.max="1";range.step="0.05";range.value=String(layer.opacity??1);range.disabled=!state.canEdit;range.setAttribute("aria-label","Opacidade de "+layer.name);
+      const value=document.createElement("output");value.textContent=Math.round(Number(layer.opacity??1)*100)+"%";
+      range.addEventListener("input",()=>{value.textContent=Math.round(Number(range.value)*100)+"%";});
+      range.addEventListener("change",()=>updateLayer(layer,{opacity:Number(range.value)}));
+      opacityWrap.append(range,value);card.append(title,controls,opacityWrap);host.append(card);
+    });
+  }
+  async function updateLayer(layer,changes){
+    if(!state.canEdit||!state.map)return;
+    try{
+      const payload=await api("/api/tabletop/layers/"+encodeURIComponent(layer.id),{method:"PATCH",body:JSON.stringify(Object.assign({expected_revision:layer.revision},changes))});
+      const index=state.map.layers.findIndex(item=>item.id===layer.id);
+      if(index>=0)state.map.layers[index]=payload.layer;
+      renderLayerManager();draw();
+    }catch(error){
+      await refreshCampaignData(false);
+      toast(error.status===409?"A camada mudou em outra sessão. O estado atualizado foi carregado.":error.message);
+    }
+  }
+  async function reorderLayers(fromIndex,toIndex){
+    if(!state.canEdit||!state.map||toIndex<0||toIndex>=state.map.layers.length)return;
+    const layers=[...(state.map.layers||[])].sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)||String(a.id).localeCompare(String(b.id)));
+    const [moved]=layers.splice(fromIndex,1);layers.splice(toIndex,0,moved);
+    try{
+      const payload=await api(currentMapUrl("/layers/order"),{method:"PATCH",body:JSON.stringify({layers:layers.map(layer=>({id:layer.id,expected_revision:layer.revision}))})});
+      state.map.layers=payload.layers||[];renderLayerManager();draw();
+    }catch(error){
+      await refreshCampaignData(false);
+      toast(error.status===409?"A ordem das camadas foi alterada em outra sessão. A lista foi atualizada.":error.message);
+    }
+  }
   function renderInspector() {
     const map=state.map;
     for(const [id,key] of [["mapWidth","width"],["mapHeight","height"],["gridSize","grid_size"],["gridColor","grid_color"],["backgroundColor","background_color"]]) $(id).value=map?map[key]:"";
@@ -811,6 +857,7 @@
     if(document.activeElement!==$("brushHeight"))$("brushHeight").value=state.selectedAsset?(doorBrush?state.brushHeight:(state.brushHeight||state.selectedAsset.metadata?.tile_height||state.selectedAsset.height)):"";
     $("brushSpacing").value=String(state.brushSpacing);
     $("brushSnapToGrid").checked=Boolean(map&&Number(map.grid_size)>0);
+    renderLayerManager();
     window.dispatchEvent(new CustomEvent("anitope:tabletop:selection",{detail:{mapId:state.map?.id||null,objectId:object?.id||null}}));
   }
   function fitMap() {
