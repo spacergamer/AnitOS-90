@@ -1133,16 +1133,27 @@
     shadow.addColorStop(1,"rgba(0,0,0,"+(.48*intensity)+")");
     ctx.fillStyle=shadow;ctx.fillRect(-width/2,-height/2,width,height);
   }
+  const lightBallImage=new Image();
+  lightBallImage.decoding="async";
+  lightBallImage.src="/img/balls.png";
+  lightBallImage.addEventListener("load",()=>draw());
   function drawLightMarker(object) {
     ctx.save();ctx.translate(Number(object.x),Number(object.y));
     const color=object.metadata?.color||"#fff2c2",glowRadius=46/state.zoom,sphereRadius=13/state.zoom;
     const glow=ctx.createRadialGradient(0,0,0,0,0,glowRadius);
     glow.addColorStop(0,"rgba(255,255,235,.95)");glow.addColorStop(.18,color+"cc");glow.addColorStop(.52,color+"55");glow.addColorStop(1,color+"00");
     ctx.fillStyle=glow;ctx.beginPath();ctx.arc(0,0,glowRadius,0,Math.PI*2);ctx.fill();
-    const sphere=ctx.createRadialGradient(-sphereRadius*.34,-sphereRadius*.38,sphereRadius*.05,0,0,sphereRadius);
-    sphere.addColorStop(0,"#ffffff");sphere.addColorStop(.24,color);sphere.addColorStop(.72,"#ffe08a");sphere.addColorStop(1,"#a86b16");
-    ctx.fillStyle=sphere;ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=1.2/state.zoom;
-    ctx.beginPath();ctx.arc(0,0,sphereRadius,0,Math.PI*2);ctx.fill();ctx.stroke();
+    if(lightBallImage.complete&&lightBallImage.naturalWidth>0){
+      ctx.save();ctx.beginPath();ctx.arc(0,0,sphereRadius,0,Math.PI*2);ctx.clip();
+      ctx.drawImage(lightBallImage,-sphereRadius,-sphereRadius,sphereRadius*2,sphereRadius*2);
+      ctx.restore();
+    }else{
+      const sphere=ctx.createRadialGradient(-sphereRadius*.34,-sphereRadius*.38,sphereRadius*.05,0,0,sphereRadius);
+      sphere.addColorStop(0,"#ffffff");sphere.addColorStop(.24,color);sphere.addColorStop(.72,"#ffe08a");sphere.addColorStop(1,"#a86b16");
+      ctx.fillStyle=sphere;ctx.beginPath();ctx.arc(0,0,sphereRadius,0,Math.PI*2);ctx.fill();
+    }
+    ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=1.2/state.zoom;
+    ctx.beginPath();ctx.arc(0,0,sphereRadius,0,Math.PI*2);ctx.stroke();
     ctx.restore();
   }
   // Cache da camada de objetos: pintada uma vez e redesenhada com um único drawImage
@@ -1213,6 +1224,29 @@
     const y=rect.height/2+state.panY+state.zoom*(Math.sin(angle)*dx+Math.cos(angle)*dy);
     marker.hidden=false;marker.style.left=x+"px";marker.style.top=y+"px";
   }
+  function drawCoordinatePlane(map,visible) {
+    const centerX=Number(map.width)/2,centerY=Number(map.height)/2;
+    const left=Math.max(0,visible.left),right=Math.min(Number(map.width),visible.right);
+    const top=Math.max(0,visible.top),bottom=Math.min(Number(map.height),visible.bottom);
+    if(left>right||top>bottom)return;
+    const arrow=(x,y,dx,dy)=>{
+      const size=9/state.zoom;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-dx*size-dy*size*.55,y-dy*size+dx*size*.55);
+      ctx.moveTo(x,y);ctx.lineTo(x-dx*size+dy*size*.55,y-dy*size-dx*size*.55);ctx.stroke();
+    };
+    ctx.save();
+    ctx.strokeStyle="rgba(0,92,92,.78)";ctx.fillStyle="rgba(0,55,55,.95)";
+    ctx.lineWidth=1.5/state.zoom;ctx.setLineDash([8/state.zoom,5/state.zoom]);
+    ctx.beginPath();ctx.moveTo(left,centerY);ctx.lineTo(right,centerY);ctx.moveTo(centerX,top);ctx.lineTo(centerX,bottom);ctx.stroke();
+    ctx.setLineDash([]);
+    if(right>=map.width-1){arrow(map.width,centerY,1,0);ctx.fillText("+X",map.width-22/state.zoom,centerY-8/state.zoom);}
+    if(left<=1){arrow(0,centerY,-1,0);ctx.fillText("−X",5/state.zoom,centerY-8/state.zoom);}
+    if(top<=1){arrow(centerX,0,0,-1);ctx.fillText("+Y",centerX+8/state.zoom,14/state.zoom);}
+    if(bottom>=map.height-1){arrow(centerX,map.height,0,1);ctx.fillText("−Y",centerX+8/state.zoom,map.height-7/state.zoom);}
+    ctx.beginPath();ctx.arc(centerX,centerY,3.5/state.zoom,0,Math.PI*2);ctx.fill();
+    ctx.font=(15/state.zoom)+"px VT323";ctx.fillText("X: 0, Y: 0",centerX+8/state.zoom,centerY-8/state.zoom);
+    ctx.restore();
+  }
   function draw() {scheduleDraw();}
   function drawNow() {
     const rect=viewport.getBoundingClientRect(),dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
@@ -1247,14 +1281,15 @@
     ctx.save();ctx.translate(w/2+state.panX,h/2+state.panY);ctx.scale(state.zoom,state.zoom);ctx.rotate(rotation);ctx.translate(-map.width/2,-map.height/2);
     ctx.fillStyle=map.background_color||"#fff";ctx.fillRect(0,0,map.width,map.height);
     if(map.grid_enabled&&!gameMode) {
-      const step=Number(map.grid_size)||64;
+      const step=Number(map.grid_size)||64,originX=map.width/2,originY=map.height/2;
       ctx.beginPath();ctx.strokeStyle=map.grid_color||"#9aa0a6";ctx.lineWidth=1/state.zoom;
-      const firstX=Math.max(0,Math.floor(visible.left/step)*step),lastX=Math.min(map.width,visible.right);
-      const firstY=Math.max(0,Math.floor(visible.top/step)*step),lastY=Math.min(map.height,visible.bottom);
+      const firstX=originX+Math.ceil((Math.max(0,visible.left)-originX)/step)*step,lastX=Math.min(map.width,visible.right);
+      const firstY=originY+Math.ceil((Math.max(0,visible.top)-originY)/step)*step,lastY=Math.min(map.height,visible.bottom);
       for(let x=firstX;x<=lastX;x+=step){ctx.moveTo(x,Math.max(0,visible.top));ctx.lineTo(x,Math.min(map.height,visible.bottom));}
       for(let y=firstY;y<=lastY;y+=step){ctx.moveTo(Math.max(0,visible.left),y);ctx.lineTo(Math.min(map.width,visible.right),y);}
       ctx.stroke();
     }
+    drawCoordinatePlane(map,visible);
     const layers=new Map((map.layers||[]).map(layer=>[layer.id,layer]));
     const objects=(map.objects||[]).filter(object=>{
       if(layers.get(object.layer_id)?.visible===false)return false;
@@ -1867,7 +1902,7 @@
   function pointerMove(event) {
     if(!state.map)return;
     const point=screenToWorld(event.clientX,event.clientY);
-    $("cursorPosition").textContent="X: "+Math.round(point.x)+" · Y: "+Math.round(point.y);
+    $("cursorPosition").textContent="X: "+Math.round(point.x-Number(state.map.width)/2)+" · Y: "+Math.round(Number(state.map.height)/2-point.y);
     if(!state.pointer){
       const hovered=hitTest(point),nextHovered=hovered?.asset_category==="window"?hovered.id:null;
       if(state.hoveredObjectId!==nextHovered){state.hoveredObjectId=nextHovered;draw();}
