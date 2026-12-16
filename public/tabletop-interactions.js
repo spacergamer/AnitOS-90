@@ -64,12 +64,12 @@
     if(data.characters.some(x=>x.id===oldCharacter))inventorySelect.value=oldCharacter;
     $("addLootToContainer").disabled=!owner||!data.currentContainer||!itemSelect.value;
     const object=s.selectedObject;
-    $("interactionObjectInfo").textContent=object?(object.asset_name||"Tile")+" · "+(object.asset_category||"objeto")+" · #"+object.id.slice(0,8):"Selecione um tile no mapa.";
+    $("interactionObjectInfo").textContent=object?(object.asset_name||"Tile")+"  -  "+(object.asset_category||"objeto")+"  -  #"+object.id.slice(0,8):"Selecione um tile no mapa.";
     const selectedEvent=data.events.find(x=>x.object_id===object?.id);
     $("activateInteraction").disabled=!object||selectedEvent?.event_type==="window"||!selectedEvent&&!data.containers.some(x=>x.object_id===object.id)&&!data.groundItems.some(x=>x.object_id===object.id);
     const groundList=$("groundItemList");groundList.replaceChildren();
     if(!data.groundItems?.length)setEmpty(groundList,"Nenhum item no chão.");
-    for(const item of data.groundItems||[])addRow(groundList,item.name,"Quantidade: "+item.quantity+" · X "+Math.round(item.x)+" / Y "+Math.round(item.y),"Recolher 1",()=>takeGroundItem(item,1));
+    for(const item of data.groundItems||[])addRow(groundList,item.name,"Quantidade: "+item.quantity+"  -  X "+Math.round(item.x)+" / Y "+Math.round(item.y),"Recolher 1",()=>takeGroundItem(item,1));
     const list=$("lootContainerList");list.replaceChildren();
     if(!data.containers.length)setEmpty(list,"Nenhum baú neste mapa.");
     for(const container of data.containers){
@@ -117,7 +117,7 @@
   function renderTeleportPoint(){
     const point=data.teleportPoint;
     const map=point?state().maps.find(item=>item.id===point.mapId):null;
-    $("eventDestinationPoint").textContent=point&&map?map.name+" · X: "+point.x+" · Y: "+point.y:"Nenhum ponto selecionado.";
+    $("eventDestinationPoint").textContent=point&&map?map.name+"  -  X: "+point.x+"  -  Y: "+point.y:"Nenhum ponto selecionado.";
     $("eventPickDestination").disabled=!data.isOwner||!state().map||!state().selectedObject||!$("eventDestination").value;
   }
   function renderInventory(){
@@ -125,7 +125,7 @@
     if(!characterId){setEmpty(list,"Selecione uma ficha para ver o inventário.");return;}
     const rows=data.inventory.filter(x=>x.character_id===characterId);
     if(!rows.length){setEmpty(list,"Este inventário ainda está vazio.");return;}
-    for(const item of rows)addRow(list,item.name,"Quantidade: "+item.quantity+" · "+item.item_type,null,null);
+    for(const item of rows)addRow(list,item.name,"Quantidade: "+item.quantity+"  -  "+item.item_type,null,null);
   }
   async function placeGroundItem(){
     const s=state(),object=s.selectedObject,itemId=$("groundItemSelect").value,quantity=Number($("groundItemQuantity").value);
@@ -218,7 +218,7 @@
       bridge.selectObject(pending.objectId);
       $("eventDestination").value=point.mapId;
       renderTeleportPoint();
-      bridge.toast("Destino selecionado: "+destination.name+" · X "+point.x+" · Y "+point.y+".");
+      bridge.toast("Destino selecionado: "+destination.name+"  -  X "+point.x+"  -  Y "+point.y+".");
     });
     if(!started){data.pendingTeleportPick=null;return bridge.toast("Não foi possível ativar a seleção no mapa.");}
     bridge.toast("Clique no mapa de destino para marcar o ponto de chegada.");
