@@ -1,5 +1,5 @@
 const fs=require("node:fs"),assert=require("node:assert/strict");
-const app=fs.readFileSync("public/tabletop.js","utf8"),css=fs.readFileSync("public/tabletop.css","utf8"),panels=fs.readFileSync("public/tabletop-panels.js","utf8"),html=fs.readFileSync("public/tabletop.html","utf8");
+const app=fs.readFileSync("public/tabletop.js","utf8"),css=fs.readFileSync("public/tabletop.css","utf8"),panels=fs.readFileSync("public/tabletop-panels.js","utf8"),html=fs.readFileSync("public/tabletop.html","utf8"),routes=fs.readFileSync("tabletop-routes.js","utf8"),board=fs.readFileSync("public/board.html","utf8"),boardApp=fs.readFileSync("public/board-app.js","utf8");
 assert.match(app,/function draw\(\) \{scheduleDraw\(\);\}/,"draw() deve juntar chamadas em um quadro");
 assert.match(app,/drawFramePending=false;drawNow\(\)/);
 assert.match(app,/if\(!litBy\.length\)/,"tiles fora do alcance das luzes não devem montar canvas auxiliar");
@@ -11,6 +11,18 @@ assert.match(app,/function objectsSignature\(/);
 assert.match(app,/state\.zoom<=cacheScale\*1\.05/,"cache só vale com zoom baixo");
 assert.match(app,/state\.pointer\?\.mode!=="move"/,"não usa cache ao arrastar tile");
 assert.match(css,/\.inspector-tab-panel\{grid-auto-rows:min-content\}/,"linhas das abas não podem ser espremidas");
+
+assert.match(app,/mode:"select-box"/,"Selecionar deve iniciar a caixa de seleção ao arrastar no mapa");
+assert.match(app,/mode==="select-box"/,"a caixa de seleção deve finalizar e selecionar os objetos contidos");
+assert.match(app,/mode:"move-selection"/,"objetos selecionados devem iniciar movimento em grupo");
+assert.match(app,/persistObjectMovement\(drag\.origins\.map/,"o movimento em grupo deve ser persistido como uma operação única");
+assert.match(routes,/object\.asset_category==="door"&&\["x","y","width","height"\]\.includes\(key\)\)continue/,"a atualização de portas deve evitar atribuições SQL duplicadas");
+assert.match(routes,/const quarterTurn=Math\.abs\(rotation%180\)===90/,"o alinhamento de portas deve considerar a rotação de 90 graus");
+assert.doesNotMatch(board,/id="boardMesaTab"/,"ANITOPEBOARD.EXE não deve manter abas próprias");
+assert.match(board,/switchTab\('mesa'\)/,"DATA_VIEWER deve oferecer a aba Mesa");
+assert.match(board,/switchTab\('dados'\)/,"DATA_VIEWER deve manter a aba Dados");
+assert.match(boardApp,/querySelectorAll\('#main-window \.tabs \.tab'\)/,"a sincronização deve limitar as abas ao DATA_VIEWER");
+assert.match(boardApp,/if \(tab === 'mesa'\)/,"a aba Mesa deve abrir o Tabletop");
 console.log("Tabletop performance and embed layout tests passed.");
 
 assert.match(app,/lightBallImage\.src="\/img\/balls\.png"/,"a esfera de Luz deve usar balls.png");

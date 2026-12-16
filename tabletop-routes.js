@@ -849,20 +849,27 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       }
       for (const key of Object.keys(fields)) {
         if (!Object.prototype.hasOwnProperty.call(req.body || {},key)) continue;
+        // Door geometry is normalized below as one coherent rotation-aware update.
+        if(object.asset_category==="door"&&["x","y","width","height"].includes(key))continue;
         const value = fields[key](req.body[key]);
         if (value === null) return sendError(res,400,"Valor inválido para " + key + ".");
         values.push(value); updates.push(key + "=$" + values.length);
       }
       if (object.asset_category === "door") {
-        const step=Math.max(1,Math.min(Number(object.grid_size)||64,Number(object.map_width),Number(object.map_height))),half=step/2,doorWidth=Math.max(8,Math.round(half));
+        const step=Math.max(1,Math.min(Number(object.grid_size)||64,Number(object.map_width),Number(object.map_height)));
+        const half=step/2,doorWidth=Math.max(8,Math.round(half));
+        const rotation=Object.prototype.hasOwnProperty.call(req.body||{},"rotation")?Number(req.body.rotation):Number(object.rotation)||0;
+        const quarterTurn=Math.abs(rotation%180)===90;
+        const boundsWidth=quarterTurn?step:doorWidth,boundsHeight=quarterTurn?doorWidth:step;
+        const snapX=quarterTurn?step:half,snapY=quarterTurn?half:step;
         values.push(doorWidth);updates.push("width=$"+values.length);
         values.push(step);updates.push("height=$"+values.length);
         if (Object.prototype.hasOwnProperty.call(req.body||{},"x")) {
-          const x=Number(req.body.x),snapped=Math.round((x-doorWidth/2)/half)*half+doorWidth/2;
+          const x=Number(req.body.x),snapped=Math.round((x-boundsWidth/2)/snapX)*snapX+boundsWidth/2;
           values.push(snapped);updates.push("x=$"+values.length);
         }
         if (Object.prototype.hasOwnProperty.call(req.body||{},"y")) {
-          const y=Number(req.body.y),snapped=Math.round((y-step/2)/step)*step+step/2;
+          const y=Number(req.body.y),snapped=Math.round((y-boundsHeight/2)/snapY)*snapY+boundsHeight/2;
           values.push(snapped);updates.push("y=$"+values.length);
         }
       }
