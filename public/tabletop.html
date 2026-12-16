@@ -130,6 +130,7 @@
           <button type="button" class="inspector-tab" id="inspectorTabCharacters" role="tab" aria-selected="false" aria-controls="inspectorPanelCharacters" tabindex="-1" data-inspector-tab="characters">PERSONAGENS</button>
           <button type="button" class="inspector-tab" id="inspectorTabCamera" role="tab" aria-selected="false" aria-controls="inspectorPanelCamera" tabindex="-1" data-inspector-tab="camera">CÂMERA</button>
           <button type="button" class="inspector-tab" id="inspectorTabInteractions" role="tab" aria-selected="false" aria-controls="inspectorPanelInteractions" tabindex="-1" data-inspector-tab="interactions">LOOTS / EVENTOS</button>
+          <button type="button" class="inspector-tab" id="inspectorTabAudio" role="tab" aria-selected="false" aria-controls="inspectorPanelAudio" tabindex="-1" data-inspector-tab="audio">ÁUDIO</button>
         </div>
         <section class="inspector-section inspector-tab-panel" id="inspectorPanelMap" role="tabpanel" aria-labelledby="inspectorTabMap" tabindex="0" data-inspector-panel="map">
           <strong>MAPA</strong>
@@ -296,6 +297,10 @@
           <label for="inventoryCharacter">Ficha</label><select id="inventoryCharacter"><option value="">Selecione uma ficha</option></select>
           <div id="characterInventory" class="interaction-list"><p class="empty-state">Selecione uma ficha para ver o inventário.</p></div>
           
+        </section>
+        <section class="inspector-section inspector-tab-panel tabletop-audio-tools" id="inspectorPanelAudio" role="tabpanel" aria-labelledby="inspectorTabAudio" tabindex="0" data-inspector-panel="audio" hidden>
+          <strong>ÁUDIO</strong>
+          <p class="hint">As trilhas da campanha ficam na Biblioteca de Trilhas.</p>
         </section>
       </aside>
     </section>
