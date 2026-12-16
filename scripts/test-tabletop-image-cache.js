@@ -70,7 +70,7 @@ async function main(){
   assert.equal(state.images.has("asset-missing-url"),false,"invalid assets must not poison the cache");
 
   assert.match(source,/img\.src=image\.src/,"tile previews must use the shared image cache");
-  assert.match(source,/data-load-state="loading"/,"tile previews expose a loading state");
+  assert.match(source,/img\.dataset\.loadState="loading"/,"tile previews expose a loading state");
   assert.match(source,/ERRO DE IMAGEM/,"failed previews must show a visible error state");
 
   console.log("Tabletop image cache regression tests passed.");
