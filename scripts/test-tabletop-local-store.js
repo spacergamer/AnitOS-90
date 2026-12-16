@@ -20,4 +20,8 @@ assert.match(store, /sort\(\(a, b\) => a\.sequence - b\.sequence\)/, "Pending op
 assert.match(store, /blob, metadata/, "Binary assets must be stored separately from JSON snapshots");
 assert.match(store, /await done;/, "Multi-store cleanup must await its transaction");
 assert.match(html, /src="\/tabletop-local-store\.js" defer/, "IndexedDB storage must load before the Tabletop editor");
+assert.match(editor, /const localStore=window\.ANITOPE_TABLETOP_LOCAL_STORE/, "the editor must use the shared local store");
+assert.match(editor, /await localStore\.saveSnapshot\(campaignId,snapshot\)/, "manual local save must use the shared IndexedDB store");
+assert.match(editor, /localStore\.getSnapshot\(campaignId\)/, "local startup must restore the shared IndexedDB snapshot");
+assert.doesNotMatch(editor, /function openLocalSnapshotDatabase/, "the editor must not open a competing IndexedDB schema");
 console.log("Tabletop IndexedDB local storage contract tests passed.");
