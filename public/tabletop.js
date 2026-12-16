@@ -23,6 +23,8 @@
     clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.classList.remove("visible"),3200);
   }
   let presenceHeartbeatTimer=null;
+  let connectionPingTimer=null;
+  let lastPingMs=null;
   let lastPresenceActivityAt=Date.now();
   function renderTabletopPresence() {
     const host=$("tabletopPresence");if(!host)return;
@@ -39,6 +41,22 @@
     host.dataset.status=counts.online?"online":counts.reconnecting?"reconnecting":counts.inactive?"inactive":"empty";
     host.setAttribute("aria-label","Presença da mesa: "+host.textContent+". "+visible.length+" participante(s) conectado(s).");
   }
+  function renderTabletopNetwork() {
+    const host=$("tabletopNetwork"),ping=$("tabletopPing");if(!host||!ping)return;
+    const connected=Boolean(socket?.connected&&state.realtimeConnected);
+    const level=!connected?0:lastPingMs===null?1:lastPingMs<=80?4:lastPingMs<=150?3:lastPingMs<=250?2:1;
+    host.dataset.level=String(level);host.dataset.status=connected?"online":"offline";
+    host.setAttribute("aria-label",connected?(lastPingMs===null?"Conectado; medindo latência.":"Conectado; ping "+lastPingMs+" milissegundos."):"Conexão indisponível.");
+    ping.textContent=connected&&lastPingMs!==null?lastPingMs+" ms":"-- ms";
+  }
+  function measureTabletopPing() {
+    if(!socket?.connected||!state.realtimeConnected||!campaignId){lastPingMs=null;renderTabletopNetwork();return;}
+    const started=performance.now();
+    socket.timeout(5000).emit("tabletop:ping",{campaignId},(error,result)=>{
+      if(error||!result?.success){lastPingMs=null;renderTabletopNetwork();return;}
+      lastPingMs=Math.max(0,Math.round(performance.now()-started));renderTabletopNetwork();
+    });
+  }
   function sendTabletopPresenceHeartbeat() {
     if(!socket?.connected||!state.realtimeConnected||!campaignId)return;
     socket.emit("tabletop:presence:heartbeat",{campaignId,active:Date.now()-lastPresenceActivityAt<60_000});
@@ -47,6 +65,9 @@
     if(presenceHeartbeatTimer)clearInterval(presenceHeartbeatTimer);
     sendTabletopPresenceHeartbeat();
     presenceHeartbeatTimer=setInterval(sendTabletopPresenceHeartbeat,15_000);
+    if(connectionPingTimer)clearInterval(connectionPingTimer);
+    measureTabletopPing();connectionPingTimer=setInterval(measureTabletopPing,10_000);
+    renderTabletopNetwork();
   }
   ["pointerdown","keydown","touchstart"].forEach(eventName=>window.addEventListener(eventName,()=>{lastPresenceActivityAt=Date.now();},{passive:true}));
 
@@ -482,6 +503,7 @@
         }
         if(!isCurrent())return false;
         state.realtimeConnected=true;
+        renderTabletopNetwork();measureTabletopPing();
         if(realtimeRecoveryRetryTimer){clearTimeout(realtimeRecoveryRetryTimer);realtimeRecoveryRetryTimer=null;}
         stopRealtimeFallback();
         startTabletopPresence();
@@ -1980,6 +2002,7 @@
     if(!state.map)return;
     const point=screenToWorld(event.clientX,event.clientY);
     state.cursorMapPoint={x:point.x-Number(state.map.width)/2,y:Number(state.map.height)/2-point.y};
+    const cursorPosition=$("cursorPosition");if(cursorPosition)cursorPosition.textContent="X: "+Math.round(state.cursorMapPoint.x)+"  -  Y: "+Math.round(state.cursorMapPoint.y);
     if(!state.pointer){
       const hovered=hitTest(point),nextHovered=hovered?.asset_category==="window"?hovered.id:null;
       if(state.hoveredObjectId!==nextHovered){state.hoveredObjectId=nextHovered;draw();}
@@ -2459,7 +2482,7 @@
     });
     socket.on("disconnect",()=>{
       if(pendingMovementRetryTimer){clearTimeout(pendingMovementRetryTimer);pendingMovementRetryTimer=null;}
-      state.realtimeConnected=false;
+      state.realtimeConnected=false;lastPingMs=null;renderTabletopNetwork();
       state.realtimeRecovering=false;
       state.mapRoomJoinedId=null;state.mapRoomJoinedSocketId=null;
       if($("tabletopPresence")){$("tabletopPresence").textContent="RECONECTANDO…";$("tabletopPresence").dataset.status="reconnecting";}
@@ -2469,7 +2492,7 @@
       setStatus("CONEXÃO PERDIDA. SINCRONIZAÇÃO EM TEMPO REAL PAUSADA; TENTANDO RECONECTAR.");
     });
     socket.on("connect_error",()=>{
-      state.realtimeConnected=false;
+      state.realtimeConnected=false;lastPingMs=null;renderTabletopNetwork();
       startRealtimeFallback();
       setStatus("NÃO FOI POSSÍVEL CONECTAR À MESA. NOVA TENTATIVA EM ANDAMENTO.");
     });
