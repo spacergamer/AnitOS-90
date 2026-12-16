@@ -1286,24 +1286,6 @@
     const y=rect.height/2+state.panY+state.zoom*(Math.sin(angle)*dx+Math.cos(angle)*dy);
     marker.hidden=false;marker.style.left=x+"px";marker.style.top=y+"px";
   }
-  function drawCoordinatePlane(map,visible) {
-    const centerX=Number(map.width)/2,centerY=Number(map.height)/2;
-    const left=Math.max(0,visible.left),right=Math.min(Number(map.width),visible.right);
-    const top=Math.max(0,visible.top),bottom=Math.min(Number(map.height),visible.bottom);
-    if(left>right||top>bottom)return;
-    ctx.save();
-    ctx.strokeStyle="rgba(0,92,92,.78)";ctx.fillStyle="rgba(0,55,55,.95)";
-    ctx.font=(15/state.zoom)+"px VT323";ctx.lineWidth=1.5/state.zoom;ctx.setLineDash([8/state.zoom,5/state.zoom]);
-    ctx.beginPath();ctx.moveTo(left,centerY);ctx.lineTo(right,centerY);ctx.moveTo(centerX,top);ctx.lineTo(centerX,bottom);ctx.stroke();
-    ctx.setLineDash([]);
-    if(right>=map.width-1){ctx.fillText("+X",map.width-22/state.zoom,centerY-8/state.zoom);}
-    if(left<=1){ctx.fillText("−X",5/state.zoom,centerY-8/state.zoom);}
-    if(top<=1){ctx.fillText("+Y",centerX+8/state.zoom,14/state.zoom);}
-    if(bottom>=map.height-1){ctx.fillText("−Y",centerX+8/state.zoom,map.height-7/state.zoom);}
-    ctx.beginPath();ctx.arc(centerX,centerY,3.5/state.zoom,0,Math.PI*2);ctx.fill();
-    ctx.fillText("X: 0, Y: 0",centerX+8/state.zoom,centerY-8/state.zoom);
-    ctx.restore();
-  }
   function draw() {scheduleDraw();}
   function drawNow() {
     const rect=viewport.getBoundingClientRect(),dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
@@ -1346,7 +1328,6 @@
       for(let y=firstY;y<=lastY;y+=step){ctx.moveTo(Math.max(0,visible.left),y);ctx.lineTo(Math.min(map.width,visible.right),y);}
       ctx.stroke();
     }
-    drawCoordinatePlane(map,visible);
     const layers=new Map((map.layers||[]).map(layer=>[layer.id,layer]));
     const objects=(map.objects||[]).filter(object=>{
       if(layers.get(object.layer_id)?.visible===false)return false;
