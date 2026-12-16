@@ -614,21 +614,61 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
   });
 
   app.delete("/api/tabletop/objects/:objectId", ...authenticated, async (req, res) => {
+    const objectId=String(req.params.objectId||"");
+    const operationId=String(req.body?.operation_id||"");
+    const expectedRevision=Number(req.body?.expected_revision);
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operationId))return sendError(res,400,"O identificador único da exclusão é obrigatório.");
+    if(!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return sendError(res,400,"A revisão esperada do objeto é obrigatória.");
+    let client=null,transaction=false,changed=false,mapId=null;
     try {
-      const result = await db.query(
-        "SELECT o.id,o.map_id,m.campaign_id FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_maps m ON m.id=o.map_id WHERE o.id=$1 LIMIT 1",
-        [String(req.params.objectId || "")]
-      );
-      const object = result.rows[0];
-      if (!object) return sendError(res,404,"Objeto não encontrado.");
-      const access = await campaignAccess(object.campaign_id,req.user.id);
-      if (!access) return sendError(res,404,"Objeto não encontrado ou sem permissão.");
-      if (!ownerOnly(access,req.user.id)) return sendError(res,403,"Somente o Mestre proprietário pode editar este mapa.");
-      await db.query("DELETE FROM anitos_tabletop_map_objects WHERE id=$1",[object.id]);
-      emitMapChange(object.map_id,"objects");
-      return res.json({success:true});
+      client=await db.connect();
+      await client.query("BEGIN");transaction=true;
+      const previous=await client.query("SELECT operation_id,object_id,map_id,result FROM anitos_tabletop_object_operations WHERE actor_id=$1 AND operation_id=$2 FOR UPDATE",[req.user.id,operationId]);
+      if(previous.rows[0]){
+        const saved=previous.rows[0];
+        if(saved.object_id!==objectId)return sendError(res,409,"Este identificador de operação já foi usado em outra exclusão.");
+        await client.query("COMMIT");transaction=false;
+        return res.json(Object.assign({},saved.result,{replayed:true}));
+      }
+      const found=await client.query("SELECT o.id,o.map_id,o.revision,m.campaign_id FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_maps m ON m.id=o.map_id WHERE o.id=$1 FOR UPDATE",[objectId]);
+      const object=found.rows[0];
+      if(!object){
+        const replay=await client.query("SELECT object_id,result FROM anitos_tabletop_object_operations WHERE actor_id=$1 AND operation_id=$2",[req.user.id,operationId]);
+        if(replay.rows[0]&&replay.rows[0].object_id===objectId){
+          await client.query("COMMIT");transaction=false;
+          return res.json(Object.assign({},replay.rows[0].result,{replayed:true}));
+        }
+        await client.query("ROLLBACK");transaction=false;
+        return sendError(res,404,"Objeto não encontrado.");
+      }
+      const access=await campaignAccess(object.campaign_id,req.user.id);
+      if(!access){await client.query("ROLLBACK");transaction=false;return sendError(res,404,"Objeto não encontrado ou sem permissão.");}
+      if(!ownerOnly(access,req.user.id)){await client.query("ROLLBACK");transaction=false;return sendError(res,403,"Somente o Mestre proprietário pode editar este mapa.");}
+      if(Number(object.revision)!==expectedRevision){
+        const current=await db.query("SELECT o.*,a.name AS asset_name,a.category AS asset_category,a.shape AS asset_shape FROM anitos_tabletop_map_objects o LEFT JOIN anitos_tabletop_assets a ON a.id=o.asset_id WHERE o.id=$1",[objectId]);
+        await client.query("ROLLBACK");transaction=false;
+        const snapshot=current.rows[0];
+        return res.status(409).json({error:"Este objeto foi alterado por outro participante. A exclusão foi cancelada; a versão atual foi carregada.",current_object:snapshot?Object.assign({},snapshot,{file_url:snapshot.asset_id?"/api/tabletop/assets/"+snapshot.asset_id+"/file":null}):null});
+      }
+      const removed=await client.query("DELETE FROM anitos_tabletop_map_objects WHERE id=$1 AND revision=$2 RETURNING id",[objectId,expectedRevision]);
+      if(!removed.rows[0]){
+        const current=await db.query("SELECT o.*,a.name AS asset_name,a.category AS asset_category,a.shape AS asset_shape FROM anitos_tabletop_map_objects o LEFT JOIN anitos_tabletop_assets a ON a.id=o.asset_id WHERE o.id=$1",[objectId]);
+        await client.query("ROLLBACK");transaction=false;
+        const snapshot=current.rows[0];
+        return res.status(409).json({error:"O objeto mudou durante a exclusão. A versão atual foi carregada.",current_object:snapshot?Object.assign({},snapshot,{file_url:snapshot.asset_id?"/api/tabletop/assets/"+snapshot.asset_id+"/file":null}):null});
+      }
+      mapId=object.map_id;
+      const result={success:true,deleted:true,object_id:objectId,revision:expectedRevision};
+      await client.query("INSERT INTO anitos_tabletop_object_operations(actor_id,operation_id,map_id,object_id,expected_revision,result) VALUES($1,$2,$3,$4,$5,$6::jsonb)",[req.user.id,operationId,mapId,objectId,expectedRevision,JSON.stringify(result)]);
+      await client.query("COMMIT");transaction=false;changed=true;
+      emitMapChange(mapId,"objects");
+      return res.json(result);
     } catch (error) {
+      if(transaction&&client)await client.query("ROLLBACK").catch(()=>{});
+      console.error("[tabletop] Falha ao remover tile:",error.message);
       return sendError(res,500,"Não foi possível remover o tile do mapa.");
+    } finally {
+      if(client)client.release();
     }
   });
 
