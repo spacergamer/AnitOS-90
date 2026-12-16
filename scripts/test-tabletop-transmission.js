@@ -7,7 +7,7 @@ async function main(){
   const events=[];
   const db={
     async query(sql,params=[]){
-      const query=String(sql).replace(/\\s+/g," ").trim();
+      const query=String(sql).replace(/\s+/g," ").trim();
       if(query.startsWith("UPDATE anitos_campaigns SET tabletop_transmission_enabled=")){
         const [enabled,campaignId,userId]=params;
         if(campaignId!=="campaign-1"||userId!=="owner-1")return {rows:[]};
