@@ -272,6 +272,54 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     }
   });
 
+  app.patch("/api/tabletop/layers/:layerId", ...authenticated, async (req,res) => {
+    const layerId=String(req.params.layerId||"");
+    const expectedRevision=Number(req.body?.expected_revision);
+    if(!validId(layerId))return sendError(res,400,"Camada inválida.");
+    if(!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return sendError(res,400,"A revisão atual da camada é obrigatória.");
+    try{
+      const found=await db.query(
+        "SELECT l.*,m.campaign_id,c.owner_id FROM anitos_tabletop_layers l JOIN anitos_tabletop_maps m ON m.id=l.map_id JOIN anitos_campaigns c ON c.id=m.campaign_id WHERE l.id=$1 LIMIT 1",
+        [layerId]
+      );
+      const layer=found.rows[0];
+      if(!layer)return sendError(res,404,"Camada não encontrada.");
+      const access=await campaignAccess(layer.campaign_id,req.user.id);
+      if(!access)return sendError(res,404,"Camada não encontrada ou sem permissão.");
+      if(!ownerOnly(access,req.user.id))return sendError(res,403,"Somente o Mestre proprietário pode editar as camadas.");
+      const body=req.body||{},updates=[],values=[];
+      const fields={
+        name:value=>typeof value==="string"&&value.trim().length>0&&value.trim().length<=80?value.trim().replace(/\\s+/g," "):null,
+        visible:value=>typeof value==="boolean"?value:null,
+        locked:value=>typeof value==="boolean"?value:null,
+        opacity:value=>Number.isFinite(Number(value))&&Number(value)>=0&&Number(value)<=1?Number(value):null,
+        sort_order:value=>Number.isSafeInteger(Number(value))&&Number(value)>=0&&Number(value)<=100000?Number(value):null
+      };
+      for(const key of Object.keys(fields)){
+        if(!Object.prototype.hasOwnProperty.call(body,key))continue;
+        const value=fields[key](body[key]);
+        if(value===null||value===undefined)return sendError(res,400,"Valor inválido para "+key+".");
+        values.push(value);updates.push(key+"=$"+values.length);
+      }
+      if(!updates.length)return sendError(res,400,"Nenhuma alteração válida foi enviada.");
+      values.push(layerId);const idIndex=values.length;
+      values.push(expectedRevision);const revisionIndex=values.length;
+      const updated=await db.query(
+        "UPDATE anitos_tabletop_layers SET "+updates.join(",")+",revision=revision+1 WHERE id=$"+idIndex+" AND revision=$"+revisionIndex+" RETURNING *",
+        values
+      );
+      if(!updated.rows[0]){
+        const current=await db.query("SELECT * FROM anitos_tabletop_layers WHERE id=$1 LIMIT 1",[layerId]);
+        return res.status(409).json({error:"Esta camada foi alterada por outro participante. Os dados atuais foram carregados.",current_layer:current.rows[0]||null});
+      }
+      emitMapChange(layer.map_id,"layers");
+      return res.json({layer:updated.rows[0]});
+    }catch(error){
+      console.error("[tabletop] Falha ao atualizar camada:",error.message);
+      return sendError(res,500,"Não foi possível atualizar a camada.");
+    }
+  });
+
   app.patch("/api/tabletop/maps/:mapId", ...authenticated, async (req, res) => {
     try {
       const found = await mapAccess(String(req.params.mapId || ""), req.user.id);
