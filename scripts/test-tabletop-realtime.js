@@ -29,7 +29,7 @@ async function main(){
         async query(sql,params=[]){
           const q=String(sql).replace(/\s+/g," ").trim();
           if(["BEGIN","COMMIT","ROLLBACK"].includes(q))return {rows:[]};
-          if(q.startsWith("SELECT operation_id,object_id,map_id,result FROM anitos_tabletop_object_operations"))return {rows:operations.filter(item=>item.actor_id===params[0]&&item.operation_id===params[1])};
+          if(q.startsWith("SELECT operation_id,object_id,map_id,expected_revision,result FROM anitos_tabletop_object_operations"))return {rows:operations.filter(item=>item.actor_id===params[0]&&item.operation_id===params[1])};
           if(q.startsWith("SELECT o.id,o.map_id,o.revision,m.campaign_id FROM anitos_tabletop_map_objects"))return {rows:[object]};
           if(q.startsWith("DELETE FROM anitos_tabletop_map_objects WHERE id=$1 AND revision=$2 RETURNING id"))return {rows:[{id:object.id}]};
           if(q.startsWith("DELETE FROM anitos_tabletop_map_objects WHERE id=$1 AND revision=$2"))return {rows:[{id:object.id}]};
