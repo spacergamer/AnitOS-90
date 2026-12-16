@@ -14,7 +14,7 @@ assert.match(css,/\.inspector-tab-panel\{grid-auto-rows:min-content\}/,"linhas d
 console.log("Tabletop performance and embed layout tests passed.");
 
 assert.match(app,/lightBallImage\.src="\/img\/balls\.png"/,"a esfera de Luz deve usar balls.png");
-assert.match(app,/function drawCoordinatePlane\(map,visible\)/,"o plano cartesiano deve ser desenhado no mapa");
+assert.doesNotMatch(app,/drawCoordinatePlane/,"os eixos tracejados e a marcação X: 0, Y: 0 não devem ser renderizados");
 assert.doesNotMatch(app,/const arrow=\(x,y,dx,dy\)/,"o plano cartesiano não deve desenhar pontas de seta");
 assert.doesNotMatch(app,/arrow\(map\.(?:width|height)|arrow\(0,centerY/,"o plano cartesiano não deve exibir setas nas extremidades");
 assert.match(app,/originX=map\.width\/2,originY=map\.height\/2/,"a grade deve ser centrada na origem");
