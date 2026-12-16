@@ -272,6 +272,45 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     }
   });
 
+  app.patch("/api/tabletop/maps/:mapId/layers/order", ...authenticated, async (req,res) => {
+    const mapId=String(req.params.mapId||""),items=req.body?.layers;
+    if(!validId(mapId)||!Array.isArray(items)||items.length<1||items.length>100)return sendError(res,400,"Lista de camadas inválida.");
+    const ids=items.map(item=>String(item?.id||""));
+    if(ids.some(id=>!validId(id))||new Set(ids).size!==ids.length||items.some(item=>!Number.isSafeInteger(item?.expected_revision)||item.expected_revision<1))return sendError(res,400,"Cada camada precisa de ID único e revisão válida.");
+    try{
+      const found=await mapAccess(mapId,req.user.id);
+      if(!found)return sendError(res,404,"Mapa não encontrado ou sem permissão.");
+      if(!ownerOnly(found.access,req.user.id))return sendError(res,403,"Somente o Mestre proprietário pode reorganizar as camadas.");
+      const client=await db.connect();let layers=[];
+      try{
+        await client.query("BEGIN");
+        const current=await client.query("SELECT * FROM anitos_tabletop_layers WHERE map_id=$1 ORDER BY sort_order,id FOR UPDATE",[mapId]);
+        const byId=new Map(current.rows.map(layer=>[layer.id,layer]));
+        if(current.rows.length!==items.length||items.some(item=>!byId.has(item.id))){
+          await client.query("ROLLBACK");
+          return sendError(res,409,"A lista de camadas mudou. Atualize a mesa antes de reorganizar.");
+        }
+        const stale=items.find(item=>byId.get(item.id).revision!==item.expected_revision);
+        if(stale){
+          await client.query("ROLLBACK");
+          return res.status(409).json({error:"Uma camada foi alterada por outro participante.",current_layers:current.rows});
+        }
+        for(let index=0;index<items.length;index++){
+          const result=await client.query("UPDATE anitos_tabletop_layers SET sort_order=$1,revision=revision+1 WHERE id=$2 AND map_id=$3 AND revision=$4 RETURNING *",[index,items[index].id,mapId,items[index].expected_revision]);
+          if(!result.rows[0])throw new Error("A revisão da camada mudou durante a reorganização.");
+          layers.push(result.rows[0]);
+        }
+        await client.query("COMMIT");
+      }catch(error){await client.query("ROLLBACK");throw error;}
+      finally{client.release();}
+      emitMapChange(mapId,"layers");
+      return res.json({layers});
+    }catch(error){
+      console.error("[tabletop] Falha ao reorganizar camadas:",error.message);
+      return sendError(res,500,"Não foi possível reorganizar as camadas.");
+    }
+  });
+
   app.patch("/api/tabletop/layers/:layerId", ...authenticated, async (req,res) => {
     const layerId=String(req.params.layerId||"");
     const expectedRevision=Number(req.body?.expected_revision);
