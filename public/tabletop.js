@@ -620,7 +620,7 @@
     state.players.filter(player=>player.id!==state.userId).forEach(player=>{const option=document.createElement("option");option.value=player.id;option.textContent=player.display_name||player.username;playerSelect.append(option);});
     if(state.players.some(player=>player.id===oldPlayer))playerSelect.value=oldPlayer;
     const selectedPolicy=state.cameraPolicies.find(item=>item.user_id===playerSelect.value)||null;
-    if(selectedPolicy&&Number.isFinite(Number(selectedPolicy.x))&&Number.isFinite(Number(selectedPolicy.y)))state.cameraFixedPoint={x:Number(selectedPolicy.x),y:Number(selectedPolicy.y)};
+    state.cameraFixedPoint=selectedPolicy?.camera_mode==="fixed"&&Number.isFinite(Number(selectedPolicy.x))&&Number.isFinite(Number(selectedPolicy.y))?{x:Number(selectedPolicy.x),y:Number(selectedPolicy.y)}:null;
     const fixedOutput=$("cameraFixedPoint");if(fixedOutput)fixedOutput.textContent=state.cameraFixedPoint?"Posição fixa: X "+Math.round(state.cameraFixedPoint.x)+" · Y "+Math.round(state.cameraFixedPoint.y):"Posição fixa: não definida.";
     updateCameraPointPreview();
     const zoomRange=$("cameraZoomRange");
