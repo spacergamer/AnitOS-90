@@ -5,7 +5,7 @@
   const embeddedMode = params.get("embed") === "1";
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],redoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,cameraFixedPoint:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,mapRoomRevision:0,mapRoomJoinedId:null,mapRoomJoinedSocketId:null,presenceParticipants:[],transmitting:false,roomActive:false,localModeReady:false,localSnapshotRestored:false,localAudio:[],localInteractions:{containers:[],groundItems:[],events:[],items:[],characters:[],inventory:[],currentContainer:null,isOwner:false}};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],redoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,cameraFixedPoint:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,mapRoomRevision:0,mapRoomJoinedId:null,mapRoomJoinedSocketId:null,presenceParticipants:[],transmitting:false,roomActive:false,localModeReady:false,localSnapshotRestored:false,localDirty:false,localAudio:[],localInteractions:{containers:[],groundItems:[],events:[],items:[],characters:[],inventory:[],currentContainer:null,isOwner:false}};
   let restoredLocalSnapshot=null;
   const canvas = $("mapCanvas"), mainCtx = canvas.getContext("2d");
   let ctx = mainCtx;
@@ -75,7 +75,7 @@
 
   async function api(url,options={}) {
     const method=String(options.method||"GET").toUpperCase();
-    if(state.localModeReady&&!state.transmitting)return localApi(url,method,options);
+    if(state.localModeReady&&!state.transmitting){if(method!=="GET")state.localDirty=true;return localApi(url,method,options);}
     const tokenMutation=["POST","PATCH","DELETE"].includes(method)&&/\/tokens(?:\/|$)/.test(String(url));
     if(tokenMutation)state.tokenMutationRevision++;
     const response=await fetch(url,Object.assign({credentials:"same-origin",headers:{"Content-Type":"application/json"}},options));
@@ -262,7 +262,7 @@
     });
   }
   async function saveLocalSnapshot(){
-    const snapshot={savedAt:new Date().toISOString(),maps:state.maps.map(item=>item.id===state.map?.id?state.map:item),assets:state.assets,sprites:state.sprites,tokens:state.tokens,characters:state.characters,players:state.players,userId:state.userId,camera:state.camera,cameraPolicies:state.cameraPolicies,map:state.map,localInteractions:state.localInteractions,localAudio:state.localAudio};
+    const snapshot={savedAt:new Date().toISOString(),maps:state.maps.map(item=>item.id===state.map?.id?state.map:item),assets:state.assets,sprites:state.sprites,tokens:state.tokens,characters:state.characters,players:state.players,userId:state.userId,camera:state.camera,cameraPolicies:state.cameraPolicies,map:state.map,localInteractions:state.localInteractions,localAudio:state.localAudio,dirty:state.localDirty};
     try{
       const db=await openLocalSnapshotDatabase();
       await new Promise((resolve,reject)=>{
@@ -292,7 +292,7 @@
       try{const raw=localStorage.getItem(localSaveKey);if(raw)saved=JSON.parse(raw);}catch{}
     }
     if(!saved||!Array.isArray(saved.maps))return false;
-    restoredLocalSnapshot=saved;state.localSnapshotRestored=true;return true;
+    restoredLocalSnapshot=saved;state.localSnapshotRestored=true;state.localDirty=Boolean(saved.dirty);return true;
   }
   function applyLocalSnapshot(){
     const saved=restoredLocalSnapshot;if(!saved)return;
@@ -301,7 +301,7 @@
     if(state.map)state.maps=state.maps.map(item=>item.id===state.map.id?state.map:item);
   }
   function renderTransmissionView(){
-    const waiting=embeddedMode&&(!state.roomActive||!state.transmitting);
+    const waiting=embeddedMode&&(!state.roomActive||(!state.transmitting&&!state.canEdit));
     const workspace=$("tabletopWorkspace"),screen=$("tabletopCrtScreen");
     if(workspace)workspace.hidden=waiting;
     if(screen)screen.hidden=!waiting;
