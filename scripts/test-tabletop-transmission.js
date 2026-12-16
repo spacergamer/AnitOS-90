@@ -9,7 +9,7 @@ async function main(){
   const db={
     async query(sql,params=[]){
       const query=String(sql).replace(/\s+/g," ").trim();
-      if(query.startsWith("SELECT c.owner_id,c.title,c.tabletop_transmission_enabled")){
+      if(query.startsWith("SELECT c.owner_id,c.title,EXISTS")){
         return {rows:[{owner_id:"owner-1",title:"Campaign",tabletop_transmission_enabled:transmission,is_member:userId!=="owner-1"}]};
       }
       if(query.startsWith("UPDATE anitos_campaigns SET tabletop_transmission_enabled=")){
