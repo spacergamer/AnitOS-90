@@ -968,18 +968,11 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     const steps = Math.max(1,Math.ceil(distance/Math.max(8,Math.min(Number(token.width),Number(token.height))/3)));
     if (steps > 600) return "Movimento muito longo. Divida o deslocamento em etapas menores.";
     const query=options.query||db;
-    const [obstaclesResult,tokensResult] = await Promise.all([
-      query.query(
-        "SELECT o.x,o.y,o.width,o.height,o.rotation,a.category FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_assets a ON a.id=o.asset_id WHERE o.map_id=$1 AND a.category IN ('wall','window')",
-        [map.id]
-      ),
-      query.query(
-        "SELECT t.id,t.x,t.y,t.width,t.height,t.collision_enabled,t.blocks_movement FROM anitos_tabletop_tokens t WHERE t.map_id=$1 AND t.id<>$2",
-        [map.id,token.id || ""]
-      )
-    ]);
+    const obstaclesResult=await query.query(
+      "SELECT o.x,o.y,o.width,o.height,o.rotation,a.category FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_assets a ON a.id=o.asset_id WHERE o.map_id=$1 AND a.category IN ('wall','window')",
+      [map.id]
+    );
     const obstacles = obstaclesResult.rows;
-    const blockers = tokensResult.rows.filter(other=>other.collision_enabled && other.blocks_movement);
     for (let index=1;index<=steps;index++) {
       const candidate = {
         x:startX+(targetX-startX)*index/steps,
@@ -989,7 +982,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const bounds=rotatedBounds(candidate);
       if (bounds.left<0 || bounds.top<0 || bounds.right>Number(map.width) || bounds.bottom>Number(map.height)) return "O personagem não pode sair dos limites do mapa.";
       if (!options.ignoreCollisions && obstacles.some(obstacle=>boxesOverlap(candidate,obstacle))) return "Movimento bloqueado por uma parede ou janela.";
-      if (!options.ignoreCollisions && token.collision_enabled && blockers.some(other=>boxesOverlap(candidate,other))) return "Movimento bloqueado por outro personagem.";
+
     }
     return null;
   };

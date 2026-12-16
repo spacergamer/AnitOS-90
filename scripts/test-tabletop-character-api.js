@@ -76,6 +76,7 @@ async function main() {
     const moved=await request("/api/tabletop/tokens/token-1","player-1","PATCH",{x:1100,y:800,expected_x:1200,expected_y:800});
     assert.equal(moved.status,200,"the assigned player can move their own character");
     assert.equal((await moved.json()).token.x,1100);
+    assert.ok(!queries.some(entry=>entry.q.startsWith("SELECT t.id,t.x,t.y")), "character movement does not query or block against other character tokens");
 
     const staleMove=await request("/api/tabletop/tokens/token-1","player-1","PATCH",{x:1000,y:800,expected_x:1200,expected_y:800});
     assert.equal(staleMove.status,409,"server rejects a movement based on a position another player already changed");
