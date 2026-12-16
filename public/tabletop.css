@@ -414,3 +414,15 @@ html.tabletop-embedded:not(.tabletop-game-mode) .canvas-viewport{min-height:calc
 .map-status{justify-content:flex-end}
 #cursorPosition{font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(max-width:640px){.tabletop-network{gap:4px;padding:2px 5px}.network-bars{height:15px}.network-bars i{width:3px}}
+
+
+/* Patch 3.3 - transmissão e espera CRT */
+.tabletop-crt-screen{position:relative;flex:1;min-height:320px;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center;isolation:isolate}
+.tabletop-crt-screen[hidden]{display:none}
+.tabletop-crt-screen:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 48%,rgba(0,0,0,.72) 100%),linear-gradient(rgba(255,255,255,.025),transparent 18%,rgba(255,255,255,.018) 50%,transparent 82%);box-shadow:inset 0 0 70px 24px #000;z-index:2}
+.tabletop-crt-screen:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(255,255,255,.035) 0 1px,transparent 1px 4px);opacity:.22;z-index:3}
+#crtDvdLogo{position:absolute;width:clamp(110px,18vw,220px);height:auto;max-height:100px;object-fit:contain;left:0;top:0;filter:hue-rotate(0deg) saturate(1.5);will-change:transform,filter;z-index:1}
+.crt-offline-label{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#555;font-size:18px;letter-spacing:.18em;z-index:4;text-shadow:0 0 8px #222}
+#transmitButton[aria-pressed="true"]{background:#b9f2c8;border-color:#fff #315c3a #315c3a #fff}
+#saveLocalButton{font-weight:bold}
+@media(max-width:700px){.tabletop-crt-screen{min-height:260px}#crtDvdLogo{width:clamp(90px,30vw,160px)}}
