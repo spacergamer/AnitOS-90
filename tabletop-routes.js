@@ -294,7 +294,6 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         "INSERT INTO anitos_tabletop_snapshots(campaign_id,payload,updated_by,updated_at) VALUES($1,$2::jsonb,$3,now()) ON CONFLICT(campaign_id) DO UPDATE SET payload=EXCLUDED.payload,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING updated_at",
         [campaignId,serialized,req.user.id]
       );
-      emitCampaignChange(campaignId,"snapshot");
       return res.json({success:true,savedAt:saved.rows[0].updated_at});
     }catch(error){
       console.error("[tabletop] Falha ao enviar save local:",error.message);
