@@ -14,12 +14,12 @@ input,select{min-width:0;min-height:32px;padding:3px 6px;background:#fff;border:
 input[type=color]{padding:2px;width:100%;height:34px}
 label{display:block;margin:6px 0 2px}
 .tabletop-app{width:100%;max-width:none;height:100vh;margin:0;background:var(--win);border:0;box-shadow:none;min-height:100vh;display:flex;flex-direction:column;position:relative;z-index:1}
-.app-titlebar{background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;min-height:48px;padding:6px 10px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.app-titlebar{background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;min-height:80px;padding:6px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .title-copy{display:flex;align-items:center;gap:9px;min-width:0}
 .title-copy>div{display:grid;line-height:1}
 .title-copy strong{font-size:25px;letter-spacing:.04em}
 .title-copy small{font-size:16px;color:#d7efff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
-.app-mark-image{width:38px;height:38px;display:block;flex:0 0 38px;object-fit:contain;image-rendering:auto;background:transparent}
+.app-mark-image{width:68px;height:68px;display:block;flex:0 0 68px;object-fit:contain;image-rendering:auto;background:transparent}
 .exit-link{color:#fff;font-size:17px;white-space:nowrap}
 .toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;background:#b5b5b5;border-bottom:2px solid var(--dark);flex-wrap:wrap}
 .toolbar-group{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
@@ -75,6 +75,8 @@ label{display:block;margin:6px 0 2px}
  .app-titlebar{align-items:flex-start;flex-wrap:wrap}
  .title-copy strong{font-size:22px}
  .title-copy small{max-width:75vw}
+ .app-titlebar{min-height:68px}
+ .app-mark-image{width:56px;height:56px;flex-basis:56px}
  .exit-link{margin-left:auto}
  .toolbar{align-items:stretch}
  .toolbar-group{width:100%;gap:4px}
@@ -253,7 +255,7 @@ html.tabletop-game-mode .map-status,
 html.tabletop-game-mode .audio-panel{display:none!important}
 html.tabletop-game-mode .tabletop-app{height:100vh;min-height:0}
 html.tabletop-game-mode .app-titlebar{flex:0 0 auto}
-html.tabletop-game-mode .workspace{display:block;min-height:0;height:calc(100vh - 52px);padding:0;gap:0}
+html.tabletop-game-mode .workspace{display:block;min-height:0;height:calc(100vh - 84px);padding:0;gap:0}
 html.tabletop-game-mode .map-panel{height:100%;min-height:0;border:0}
 html.tabletop-game-mode .map-panel>.panel-heading{display:none}
 html.tabletop-game-mode .canvas-viewport{height:100%;min-height:0;border:0}
