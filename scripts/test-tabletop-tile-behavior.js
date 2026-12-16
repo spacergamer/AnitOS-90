@@ -107,4 +107,4 @@ drawCalls.length=0;
 assert.equal(containedImage(drawContext,{width:100,height:200},0,0,64,64),true);
 assert.deepEqual(drawCalls[0].slice(1),[16,0,32,64],"portrait sources must retain their aspect ratio");
 assert.equal(containedImage(drawContext,{width:0,height:200},0,0,64,64),false,"invalid source dimensions must be ignored");
-assert.match(tabletop,/drawContainedTileImage\\(cctx,image,x\\*cell,y\\*cell,cell,cell\\)/,"custom patterns must preserve the source image proportions");
+assert.match(tabletop,/drawContainedTileImage\(cctx,image,x\*cell,y\*cell,cell,cell\)/,"custom patterns must preserve the source image proportions");
