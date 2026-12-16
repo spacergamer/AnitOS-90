@@ -22,7 +22,7 @@ async function initializePremiumPalette(){
 }
 let room=null,playerId=null,resumeToken="",isResuming=false,isRolling=false,rollUnlockTimer=null,pingMs=null,pingTimer=null,pingTimeoutTimer=null,dicePool=[4],rollFocusTimer=null,rollFocusRun=0;
 const campaignId=new URLSearchParams(window.location.search).get("campaign")||"";
-function syncTabletopFrame(){const frame=$("tabletopFrame");if(frame?.contentWindow)frame.contentWindow.postMessage({type:"anitope:room-state",active:Boolean(room),transmitting:Boolean(room?.tabletopTransmitting)},"*");}
+function syncTabletopFrame(){const frame=$("tabletopFrame");if(frame?.contentWindow)frame.contentWindow.postMessage({type:"anitope:room-state",active:Boolean(room),transmitting:campaignInfo?.tabletop_transmission_enabled===true},"*");}
 window.addEventListener("message",event=>{
  const frame=$("tabletopFrame");if(!frame||event.source!==frame.contentWindow||event.data?.type!=="anitope:tabletop-transmission")return;
  if(!room||String(event.data.campaignId||"")!==(room.campaignId||""))return;
