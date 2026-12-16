@@ -26,6 +26,26 @@ function boxesOverlap(a,b){
   const bb=b.left===undefined?rotatedBounds(b):b;
   return aa.left<bb.right&&aa.right>bb.left&&aa.top<bb.bottom&&aa.bottom>bb.top;
 }
+function withinInteractionRange(token,target,gridSize=64){
+  if(!token||!target)return false;
+  const a=rotatedBounds(token),b=rotatedBounds(target);
+  const dx=Math.max(0,a.left-b.right,b.left-a.right);
+  const dy=Math.max(0,a.top-b.bottom,b.top-a.bottom);
+  const reach=bounded(gridSize,1,1024,64);
+  return Math.hypot(dx,dy)<=reach;
+}
+function publicEvent(event){
+  const config=event.config&&typeof event.config==="object"?event.config:{};
+  if(event.event_type==="door")return {...event,config:{open:Boolean(config.open),has_destination:Boolean(config.destination_map_id)}};
+  return {...event,config:{}};
+}
+async function characterNearInteraction(client,characterId,mapId,target,gridSize){
+  const result=await client.query(
+    "SELECT x,y,width,height,rotation FROM anitos_tabletop_tokens WHERE character_id=$1 AND map_id=$2",
+    [characterId,mapId]
+  );
+  return result.rows.some(token=>withinInteractionRange(token,target,gridSize));
+}
 
 function normalizeEventConfig(type,input){
   const config=input&&typeof input==="object"&&!Array.isArray(input)?input:{};
@@ -153,20 +173,20 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
         db.query("SELECT c.*,o.x,o.y,o.width,o.height,o.rotation FROM anitos_tabletop_loot_containers c JOIN anitos_tabletop_map_objects o ON o.id=c.object_id WHERE c.map_id=$1 ORDER BY c.created_at",[found.map.id]),
         db.query("SELECT gi.*,o.x,o.y,o.width,o.height,o.rotation,i.name,i.description,i.item_type,i.stackable,i.max_stack FROM anitos_tabletop_ground_items gi JOIN anitos_tabletop_map_objects o ON o.id=gi.object_id JOIN anitos_tabletop_items i ON i.id=gi.item_id WHERE gi.map_id=$1 ORDER BY gi.created_at",[found.map.id]),
         db.query("SELECT * FROM anitos_tabletop_events WHERE map_id=$1 ORDER BY created_at",[found.map.id]),
-        db.query("SELECT id,name,description,item_type,stackable,max_stack FROM anitos_tabletop_items WHERE campaign_id=$1 ORDER BY name",[found.map.campaign_id]),
+        owner?db.query("SELECT id,name,description,item_type,stackable,max_stack FROM anitos_tabletop_items WHERE campaign_id=$1 ORDER BY name",[found.map.campaign_id]):Promise.resolve({rows:[]}),
         db.query("SELECT id,name,assigned_player_id FROM anitos_characters WHERE campaign_id=$1 AND ($2::boolean OR assigned_player_id=$3) ORDER BY name",[found.map.campaign_id,owner,req.user.id])
       ]);
       const containerIds=containers.rows.map(x=>x.id);
       const stock=containerIds.length?await db.query(
-        "SELECT ci.container_id,ci.item_id,ci.quantity,i.name,i.description,i.item_type FROM anitos_tabletop_container_items ci JOIN anitos_tabletop_items i ON i.id=ci.item_id WHERE ci.container_id=ANY($1::text[]) ORDER BY i.name",
-        [containerIds]
+        "SELECT ci.container_id,ci.item_id,ci.quantity,i.name,i.description,i.item_type FROM anitos_tabletop_container_items ci JOIN anitos_tabletop_items i ON i.id=ci.item_id JOIN anitos_tabletop_loot_containers c ON c.id=ci.container_id WHERE ci.container_id=ANY($1::text[]) AND ($2::boolean OR c.is_locked=false) ORDER BY i.name",
+        [containerIds,owner]
       ): {rows:[]};
       const charIds=characters.rows.map(x=>x.id);
       const inventory=charIds.length?await db.query(
         "SELECT inv.character_id,ii.item_id,ii.quantity,i.name,i.description,i.item_type FROM anitos_tabletop_inventories inv JOIN anitos_tabletop_inventory_items ii ON ii.inventory_id=inv.id JOIN anitos_tabletop_items i ON i.id=ii.item_id WHERE inv.campaign_id=$1 AND (inv.user_id=$2 OR inv.character_id=ANY($3::text[])) ORDER BY i.name",
         [found.map.campaign_id,req.user.id,charIds]
       ): {rows:[]};
-      return res.json({containers:containers.rows.map(c=>({...c,items:stock.rows.filter(x=>x.container_id===c.id)})),groundItems:groundItems.rows,events:events.rows,items:items.rows,characters:characters.rows,inventory:inventory.rows,groundItems:groundItems.rows,isOwner:owner,userId:req.user.id});
+      return res.json({containers:containers.rows.map(c=>({...c,items:stock.rows.filter(x=>x.container_id===c.id)})),groundItems:groundItems.rows,events:owner?events.rows:events.rows.map(publicEvent),items:items.rows,characters:characters.rows,inventory:inventory.rows,isOwner:owner,userId:req.user.id});
     }catch(error){
       console.error("[tabletop] Falha ao carregar loots e eventos:",error.message);
       return fail(res,500,"Não foi possível carregar os loots e eventos deste mapa.");
@@ -284,21 +304,23 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
   app.post("/api/tabletop/containers/:containerId/take",...auth,async(req,res)=>{
     const client=await db.connect();
     try{
+      await client.query("BEGIN");
+      const abort=async(status,message)=>{await client.query("ROLLBACK");return fail(res,status,message);};
       const result=await client.query(
-        "SELECT c.*,m.campaign_id,camp.owner_id FROM anitos_tabletop_loot_containers c JOIN anitos_tabletop_maps m ON m.id=c.map_id JOIN anitos_campaigns camp ON camp.id=m.campaign_id WHERE c.id=$1 FOR UPDATE",
+        "SELECT c.*,m.campaign_id,m.grid_size,camp.owner_id,o.x AS object_x,o.y AS object_y,o.width AS object_width,o.height AS object_height,o.rotation AS object_rotation FROM anitos_tabletop_loot_containers c JOIN anitos_tabletop_maps m ON m.id=c.map_id JOIN anitos_campaigns camp ON camp.id=m.campaign_id JOIN anitos_tabletop_map_objects o ON o.id=c.object_id WHERE c.id=$1 FOR UPDATE OF c",
         [String(req.params.containerId||"")]
       );
       const container=result.rows[0];
-      if(!container)return fail(res,404,"Baú não encontrado.");
+      if(!container)return abort(404,"Baú não encontrado.");
       const access=await campaignAccess(container.campaign_id,req.user.id);
-      if(!access)return fail(res,404,"Baú não encontrado ou sem permissão.");
-      if(container.is_locked)return fail(res,423,"Este baú está trancado.");
+      if(!access)return abort(404,"Baú não encontrado ou sem permissão.");
+      if(container.is_locked)return abort(423,"Este baú está trancado.");
       const characterId=String(req.body?.character_id||"");
       const character=await canUseCharacter(container.campaign_id,characterId,req.user.id,access.owner_id===req.user.id);
-      if(!character)return fail(res,403,"Escolha uma ficha vinculada à sua conta para receber o item.");
+      if(!character)return abort(403,"Escolha uma ficha vinculada à sua conta para receber o item.");
+      if(access.owner_id!==req.user.id&&!await characterNearInteraction(client,characterId,container.map_id,{x:container.object_x,y:container.object_y,width:container.object_width,height:container.object_height,rotation:container.object_rotation},container.grid_size))return abort(409,"A ficha precisa estar próxima deste baú e no mesmo mapa.");
       const itemId=String(req.body?.item_id||""),quantity=bounded(req.body?.quantity,1,99,1);
-      if(!id(itemId))return fail(res,400,"Item inválido.");
-      await client.query("BEGIN");
+      if(!id(itemId))return abort(400,"Item inválido.");
       const stockResult=await client.query(
         "SELECT ci.quantity,i.name FROM anitos_tabletop_container_items ci JOIN anitos_tabletop_items i ON i.id=ci.item_id WHERE ci.container_id=$1 AND ci.item_id=$2 FOR UPDATE",
         [container.id,itemId]
@@ -350,7 +372,7 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
     const client=await db.connect();
     try{
       await client.query("BEGIN");
-      const result=await client.query("SELECT gi.*,c.owner_id FROM anitos_tabletop_ground_items gi JOIN anitos_campaigns c ON c.id=gi.campaign_id WHERE gi.id=$1 FOR UPDATE OF gi",[String(req.params.groundItemId||"")]);
+      const result=await client.query("SELECT gi.*,c.owner_id,m.grid_size,o.x AS object_x,o.y AS object_y,o.width AS object_width,o.height AS object_height,o.rotation AS object_rotation FROM anitos_tabletop_ground_items gi JOIN anitos_campaigns c ON c.id=gi.campaign_id JOIN anitos_tabletop_maps m ON m.id=gi.map_id JOIN anitos_tabletop_map_objects o ON o.id=gi.object_id WHERE gi.id=$1 FOR UPDATE OF gi",[String(req.params.groundItemId||"")]);
       const ground=result.rows[0];
       if(!ground){await client.query("ROLLBACK");return fail(res,404,"Item não encontrado no chão.");}
       const access=await campaignAccess(ground.campaign_id,req.user.id);
@@ -358,6 +380,7 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
       const characterId=String(req.body?.character_id||"");
       const character=await canUseCharacter(ground.campaign_id,characterId,req.user.id,access.owner_id===req.user.id);
       if(!character){await client.query("ROLLBACK");return fail(res,403,"Escolha uma ficha vinculada à sua conta para receber o item.");}
+      if(access.owner_id!==req.user.id&&!await characterNearInteraction(client,characterId,ground.map_id,{x:ground.object_x,y:ground.object_y,width:ground.object_width,height:ground.object_height,rotation:ground.object_rotation},ground.grid_size)){await client.query("ROLLBACK");return fail(res,409,"A ficha precisa estar próxima deste item e no mesmo mapa.");}
       const requested=req.body?.quantity===undefined?1:req.body.quantity;
       const quantity=bounded(requested,1,Number(ground.quantity),null);
       if(quantity===null){await client.query("ROLLBACK");return fail(res,400,"Quantidade inválida.");}
@@ -426,7 +449,7 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
   app.post("/api/tabletop/events/:eventId/activate",...auth,async(req,res)=>{
     try{
       const found=await db.query(
-        "SELECT e.*,m.width AS map_width,m.height AS map_height,c.owner_id FROM anitos_tabletop_events e JOIN anitos_tabletop_maps m ON m.id=e.map_id JOIN anitos_campaigns c ON c.id=e.campaign_id WHERE e.id=$1 LIMIT 1",
+        "SELECT e.*,m.width AS map_width,m.height AS map_height,m.grid_size,c.owner_id,o.x AS object_x,o.y AS object_y,o.width AS object_width,o.height AS object_height,o.rotation AS object_rotation FROM anitos_tabletop_events e JOIN anitos_tabletop_maps m ON m.id=e.map_id JOIN anitos_campaigns c ON c.id=e.campaign_id JOIN anitos_tabletop_map_objects o ON o.id=e.object_id WHERE e.id=$1 LIMIT 1",
         [String(req.params.eventId||"")]
       );
       const event=found.rows[0];
@@ -450,6 +473,7 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
         const token=tokenResult.rows[0];
         if(!token)return fail(res,404,"Personagem não encontrado neste mapa.");
         if(!owner&&token.assigned_player_id!==req.user.id)return fail(res,403,"Você só pode teletransportar o personagem atribuído à sua conta.");
+        if(!owner&&!withinInteractionRange(token,{x:event.object_x,y:event.object_y,width:event.object_width,height:event.object_height,rotation:event.object_rotation},event.grid_size))return fail(res,409,"A ficha precisa estar próxima desta porta e no mesmo mapa.");
         const dest=await db.query("SELECT id,width,height FROM anitos_tabletop_maps WHERE id=$1 AND campaign_id=$2 LIMIT 1",[config.destination_map_id,event.campaign_id]);
         const target=dest.rows[0];
         if(!target)return fail(res,400,"O mapa de destino não está disponível.");
@@ -513,4 +537,4 @@ function registerTabletopInteractionRoutes(app,express,db,requireAuth){
   });
 }
 
-module.exports={registerTabletopInteractionRoutes,normalizeEventConfig,EVENT_TYPES,ITEM_TYPES};
+module.exports={registerTabletopInteractionRoutes,normalizeEventConfig,withinInteractionRange,publicEvent,EVENT_TYPES,ITEM_TYPES};
