@@ -29,6 +29,18 @@ async function main() {
   await offlineSocket.trigger("tabletop:join",{mapId:"map-offline",revision:1},value=>{offlineAck=value;});
   assert.equal(offlineAck?.success,false,"map joins fail cleanly when the database is unavailable");
 
+  const blockedSocket=new FakeSocket();
+  attachTabletopMapHandlers(blockedSocket,{
+    allowEvent:()=>true,
+    db:{query:async()=>({rows:[{campaign_id:"campaign-off"}]})},
+    canAccessCampaign:async()=>true,
+    canAccessTabletop:async()=>false
+  });
+  let blockedAck=null;
+  await blockedSocket.trigger("tabletop:join",{mapId:"map-blocked",revision:1},value=>{blockedAck=value;});
+  assert.equal(blockedAck?.success,false,"participants cannot subscribe to a map while campaign transmission is disabled");
+  assert.equal(blockedSocket.rooms.has("tabletop:map:map-blocked:all"),false,"disabled transmission never joins map broadcast rooms");
+
   const pending=new Map();
   const socket=new FakeSocket();
   socket.rooms.add("tabletop:campaign:campaign-old");
