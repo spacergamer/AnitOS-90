@@ -11,6 +11,9 @@
   const lightingCtx = lightingCanvas.getContext("2d");
   const viewport = $("canvasViewport");
   const socket = typeof window.io === "function" ? window.io() : null;
+  const pendingMovementStorageKey="anitos.tabletop.pending-movements.v1:"+campaignId;
+  let pendingMovementRecoveryRun=null;
+  let pendingMovementRetryTimer=null;
   const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
   const shapeNames = {square:"Quadrado",rectangle:"Retângulo",circle:"Círculo",triangle:"Triângulo",pentagon:"Pentágono",hexagon:"Hexágono",heptagon:"Heptágono",octagon:"Octógono"};
   const editableControls = ["newMapButton","renameMapButton","deleteMapButton","undoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","moveObjectLayer","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","importCharacterButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","cameraZoomRange","saveCameraButton","deleteSpriteButton"];
@@ -110,7 +113,8 @@
       renderMapSelect();
       renderLibrary();
       if(state.maps.length) selectMap(state.maps[0].id);
-      else {
+      if(socket?.connected)void recoverRealtimeSession();
+      if(!state.maps.length) {
         state.map=null;
         $("canvasEmpty").hidden=false;
         $("emptyCreateMap").hidden=!state.canEdit;
@@ -302,6 +306,7 @@
         else applyCamera(payload.map||{},payload.camera||null);
       }else applyCamera(payload.map||{},payload.camera||null);
       draw();
+      if(state.realtimeConnected)void recoverPendingMapMovements(mapId);
       return true;
     } catch(error) {toast(error.message);return false;}
   }
@@ -318,6 +323,73 @@
         resolve(true);
       });
     });
+  }
+
+  function readPendingMovementOperations(){
+    try{
+      const parsed=JSON.parse(window.localStorage.getItem(pendingMovementStorageKey)||"[]");
+      return Array.isArray(parsed)?parsed.filter(item=>item&&typeof item.operation_id==="string"&&typeof item.map_id==="string"&&Array.isArray(item.moves)):[];
+    }catch{return [];}
+  }
+  function writePendingMovementOperations(operations){
+    if(operations.length>50)throw new Error("Há operações pendentes demais. Reconecte à mesa antes de continuar editando.");
+    window.localStorage.setItem(pendingMovementStorageKey,JSON.stringify(operations));
+  }
+  function storePendingMovementOperation(operation){
+    const operations=readPendingMovementOperations();
+    if(operations.some(item=>item.operation_id===operation.operation_id))return;
+    if(operations.length>=50)throw new Error("A fila local de movimentações está cheia. Reconecte à mesa antes de continuar editando.");
+    operations.push(operation);
+    writePendingMovementOperations(operations);
+  }
+  function removePendingMovementOperation(operationId){
+    writePendingMovementOperations(readPendingMovementOperations().filter(item=>item.operation_id!==operationId));
+  }
+  function schedulePendingMovementRetry(mapId){
+    if(pendingMovementRetryTimer||!socket?.connected)return;
+    pendingMovementRetryTimer=setTimeout(()=>{
+      pendingMovementRetryTimer=null;
+      if(socket?.connected&&state.map?.id===mapId){
+        if(state.realtimeConnected)void recoverPendingMapMovements(mapId);
+        else void recoverRealtimeSession();
+      }
+    },5000);
+  }
+  async function recoverPendingMapMovements(mapId){
+    if(!mapId||!state.userId)return {success:true,changed:false};
+    if(pendingMovementRecoveryRun)return pendingMovementRecoveryRun;
+    const run=(async()=>{
+      let changed=false,conflicts=0;
+      for(const operation of readPendingMovementOperations()){
+        if(operation.actor_id!==state.userId||operation.map_id!==mapId)continue;
+        try{
+          await api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/objects/movement",{
+            method:"PATCH",
+            body:JSON.stringify({operation_id:operation.operation_id,moves:operation.moves})
+          });
+          removePendingMovementOperation(operation.operation_id);
+          changed=true;
+        }catch(error){
+          if(error.status&&error.status<500){
+            removePendingMovementOperation(operation.operation_id);
+            changed=true;
+            conflicts++;
+            continue;
+          }
+          schedulePendingMovementRetry(mapId);
+          return {success:false,changed};
+        }
+      }
+      if(changed){
+        const refreshed=await refreshCampaignData(false);
+        if(!refreshed)return {success:false,changed};
+      }
+      if(conflicts)toast(conflicts+" movimentação(ões) pendente(s) não pôde(ram) ser aplicada(s) por conflito. O estado atual do servidor foi carregado.");
+      return {success:true,changed};
+    })();
+    pendingMovementRecoveryRun=run;
+    try{return await run;}
+    finally{if(pendingMovementRecoveryRun===run)pendingMovementRecoveryRun=null;}
   }
 
   let realtimeRecoveryRun=null;
@@ -348,6 +420,14 @@
             continue;
           }
           if(!synchronized)return false;
+          const pending=await recoverPendingMapMovements(mapId);
+          if(!pending.success){
+            if(isCurrent()&&!pendingMovementRetryTimer)pendingMovementRetryTimer=setTimeout(()=>{
+              pendingMovementRetryTimer=null;
+              if(socket?.connected)void recoverRealtimeSession();
+            },5000);
+            return false;
+          }
           break;
         }
         if(!isCurrent())return false;
@@ -1426,10 +1506,26 @@
   function eventStep(){return Math.max(1,Number(state.map?.grid_size)||64);}
   async function persistObjectMovement(moves){
     if(!state.map||!Array.isArray(moves)||!moves.length)throw new Error("Nenhum objeto disponível para movimentação.");
-    return api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects/movement",{
-      method:"PATCH",
-      body:JSON.stringify({moves:moves.map(move=>({id:move.object.id,expected_revision:move.object.revision,x:Math.round(move.x),y:Math.round(move.y)}))})
-    });
+    if(!state.userId)throw new Error("A mesa ainda está sincronizando sua conta. Tente novamente em instantes.");
+    const operation={
+      operation_id:crypto.randomUUID(),
+      actor_id:state.userId,
+      map_id:state.map.id,
+      moves:moves.map(move=>({id:move.object.id,expected_revision:Number(move.object.revision),x:Math.round(move.x),y:Math.round(move.y)}))
+    };
+    storePendingMovementOperation(operation);
+    try{
+      const result=await api("/api/tabletop/maps/"+encodeURIComponent(operation.map_id)+"/objects/movement",{
+        method:"PATCH",
+        body:JSON.stringify({operation_id:operation.operation_id,moves:operation.moves})
+      });
+      removePendingMovementOperation(operation.operation_id);
+      return result;
+    }catch(error){
+      if(error.status&&error.status<500)removePendingMovementOperation(operation.operation_id);
+      else schedulePendingMovementRetry(operation.map_id);
+      throw error;
+    }
   }
   function selectAllObjects() {
     if(!state.map)return;
@@ -2176,6 +2272,7 @@
       void recoverRealtimeSession();
     });
     socket.on("disconnect",()=>{
+      if(pendingMovementRetryTimer){clearTimeout(pendingMovementRetryTimer);pendingMovementRetryTimer=null;}
       state.realtimeConnected=false;
       state.realtimeRecovering=false;
       state.mapRoomJoinedId=null;state.mapRoomJoinedSocketId=null;

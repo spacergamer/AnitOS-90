@@ -21,6 +21,7 @@ async function main(){
   ];
   const layers=[{id:"layer-1",map_id:"map-1",locked:false}];
   const events=[];
+  const operations=new Map();
   const clone=value=>JSON.parse(JSON.stringify(value));
   const db={
     async query(sql){
@@ -37,6 +38,9 @@ async function main(){
           if(q==="BEGIN"){inTransaction=true;return {rows:[]};}
           if(q==="COMMIT"){inTransaction=false;return {rows:[]};}
           if(q==="ROLLBACK"){inTransaction=false;return {rows:[]};}
+          if(q.startsWith("SELECT pg_advisory_xact_lock"))return {rows:[{}]};
+          if(q.startsWith("SELECT map_id,operation_type,request_hash,result FROM anitos_tabletop_map_operations")){const record=operations.get(params[0]+":"+params[1]);return {rows:record?[clone(record)]:[]};}
+          if(q.startsWith("INSERT INTO anitos_tabletop_map_operations")){operations.set(params[0]+":"+params[1],{map_id:params[2],operation_type:params[3],request_hash:params[4],result:JSON.parse(params[5])});return {rows:[]};}
           if(q.startsWith("SELECT o.id,o.map_id,o.layer_id,o.x,o.y,o.revision,l.locked")){
             assert.equal(inTransaction,true,"movement reads happen inside a transaction");
             return {rows:objects.filter(object=>params[1].includes(object.id)).map(object=>Object.assign(clone(object),{locked:layers.find(layer=>layer.id===object.layer_id)?.locked??true}))};
@@ -61,9 +65,10 @@ async function main(){
   registerTabletopRoutes(app,express,db,requireAuth);
   const server=await new Promise(resolve=>{const listener=app.listen(0,"127.0.0.1",()=>resolve(listener));});
   const base="http://127.0.0.1:"+server.address().port;
-  async function move(moves){
+  const operationIds=["11111111-1111-4111-8111-111111111111","22222222-2222-4222-8222-222222222222","33333333-3333-4333-8333-333333333333","44444444-4444-4444-8444-444444444444"];
+  async function move(moves,operationId=operationIds.shift()){
     const response=await fetch(base+"/api/tabletop/maps/map-1/objects/movement",{
-      method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({moves})
+      method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({operation_id:operationId,moves})
     });
     return {status:response.status,body:await response.json()};
   }
