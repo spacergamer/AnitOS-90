@@ -5,7 +5,7 @@
   const embeddedMode = params.get("embed") === "1";
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],redoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,cameraFixedPoint:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,mapRoomRevision:0,mapRoomJoinedId:null,mapRoomJoinedSocketId:null,presenceParticipants:[],transmitting:false,roomActive:false,localModeReady:false,localSnapshotRestored:false,localInteractions:{containers:[],groundItems:[],events:[],items:[],characters:[],inventory:[],currentContainer:null}};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],redoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,cameraFixedPoint:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,mapRoomRevision:0,mapRoomJoinedId:null,mapRoomJoinedSocketId:null,presenceParticipants:[],transmitting:false,roomActive:false,localModeReady:false,localSnapshotRestored:false,localInteractions:{containers:[],groundItems:[],events:[],items:[],characters:[],inventory:[],currentContainer:null,isOwner:false}};
   let restoredLocalSnapshot=null;
   const canvas = $("mapCanvas"), mainCtx = canvas.getContext("2d");
   let ctx = mainCtx;
@@ -107,7 +107,7 @@
     if(method==="GET"){
       if(path===campaignUrl())return Promise.resolve({maps:state.maps,assets:state.assets,sprites:state.sprites,campaignTitle:state.campaignTitle,canEdit:state.canEdit});
       if(path.endsWith("/characters"))return Promise.resolve({tokens:state.tokens,characters:state.characters,players:state.players,camera:state.camera,cameraPolicies:state.cameraPolicies,sprites:state.sprites,userId:state.userId,map:state.map});
-      if(path.endsWith("/interactions"))return Promise.resolve(state.localInteractions);
+      if(path.endsWith("/interactions"))return Promise.resolve(Object.assign({isOwner:state.canEdit},state.localInteractions));
       if(mapId&&state.map?.id===decodeURIComponent(mapId))return Promise.resolve({map:state.map});
       return Promise.resolve({});
     }
@@ -162,6 +162,54 @@
       const sprite=state.sprites.find(item=>item.id===decodeURIComponent(spriteId));
       if(method==="PATCH"&&sprite){Object.assign(sprite,body);return Promise.resolve({sprite});}
       if(method==="DELETE"){state.sprites=state.sprites.filter(item=>item.id!==decodeURIComponent(spriteId));return Promise.resolve({success:true});}
+    }
+    const containerId=path.match(new RegExp("/api/tabletop/containers/([^/]+)"))?.[1];
+    const groundId=path.match(new RegExp("/api/tabletop/ground-items/([^/]+)"))?.[1];
+    const eventId=path.match(new RegExp("/api/tabletop/events/([^/]+)"))?.[1];
+    if(path.endsWith("/tabletop/items")&&method==="POST"){
+      const item=Object.assign({id:crypto.randomUUID()},body);state.localInteractions.items.push(item);return Promise.resolve({item});
+    }
+    if(path.endsWith("/ground-items")&&method==="POST"){
+      const item=state.localInteractions.items.find(entry=>entry.id===body.item_id)||{};
+      const ground=Object.assign({id:crypto.randomUUID(),map_id:state.map?.id,name:item.name||"Item local",item_type:item.item_type||"misc"},body);
+      state.localInteractions.groundItems.push(ground);return Promise.resolve({ground_item:ground});
+    }
+    if(path.endsWith("/containers")&&method==="POST"){
+      const container=Object.assign({id:crypto.randomUUID(),map_id:state.map?.id,items:[]},body);
+      state.localInteractions.containers.push(container);return Promise.resolve({container});
+    }
+    if(containerId&&method==="PATCH"){
+      const container=state.localInteractions.containers.find(item=>item.id===decodeURIComponent(containerId));
+      if(container)Object.assign(container,body);return Promise.resolve({container:container||null});
+    }
+    if(containerId&&path.endsWith("/items")&&method==="PUT"){
+      const container=state.localInteractions.containers.find(item=>item.id===decodeURIComponent(containerId));
+      if(container)container.items=body.items||[];return Promise.resolve({success:true,container:container||null});
+    }
+    if(path.endsWith("/events")&&method==="POST"){
+      const event=Object.assign({id:crypto.randomUUID(),map_id:state.map?.id},body);
+      state.localInteractions.events=state.localInteractions.events.filter(item=>item.object_id!==event.object_id);
+      state.localInteractions.events.push(event);return Promise.resolve({event});
+    }
+    if(eventId&&path.endsWith("/activate")&&method==="POST"){
+      const event=state.localInteractions.events.find(item=>item.id===decodeURIComponent(eventId));
+      if(event?.event_type==="door")event.config=Object.assign({},event.config,{open:!event.config?.open});
+      return Promise.resolve({event:event||null});
+    }
+    if((containerId&&path.endsWith("/take")||groundId&&path.endsWith("/take"))&&method==="POST"){
+      const characterId=body.character_id,quantity=Math.max(1,Number(body.quantity)||1);
+      let itemId=null,item=null;
+      if(containerId){
+        const container=state.localInteractions.containers.find(entry=>entry.id===decodeURIComponent(containerId));
+        const held=container?.items?.find(entry=>entry.item_id===body.item_id);
+        if(held){itemId=held.item_id;held.quantity-=quantity;if(held.quantity<=0)container.items=container.items.filter(entry=>entry!==held);}
+      }else{
+        const ground=state.localInteractions.groundItems.find(entry=>entry.id===decodeURIComponent(groundId));
+        if(ground){itemId=ground.item_id;ground.quantity-=quantity;if(ground.quantity<=0)state.localInteractions.groundItems=state.localInteractions.groundItems.filter(entry=>entry!==ground);}
+      }
+      item=state.localInteractions.items.find(entry=>entry.id===itemId);
+      if(item&&characterId){const existing=state.localInteractions.inventory.find(entry=>entry.character_id===characterId&&entry.item_id===itemId);if(existing)existing.quantity+=quantity;else state.localInteractions.inventory.push({id:crypto.randomUUID(),character_id:characterId,item_id:itemId,name:item.name,item_type:item.item_type,quantity});}
+      return Promise.resolve({success:Boolean(item)});
     }
     if(path.includes("/layers"))return Promise.resolve({layers:state.map?.layers||[],layer:body});
     return Promise.resolve({success:true});
