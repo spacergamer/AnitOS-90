@@ -536,8 +536,9 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const isText = metadata.type==="text",isLight=metadata.type==="light";
       const validLight=Number.isFinite(Number(metadata.radius))&&Number(metadata.radius)>=16&&Number(metadata.radius)<=8192&&Number.isFinite(Number(metadata.intensity))&&Number(metadata.intensity)>=.05&&Number(metadata.intensity)<=1&&/^#[0-9a-f]{6}$/i.test(String(metadata.color||""));
       const asset = assetId ? await db.query("SELECT id,category FROM anitos_tabletop_assets WHERE id=$1 AND campaign_id=$2",[assetId,found.map.campaign_id]) : {rows:[]};
-      const layer = await db.query("SELECT id,category FROM anitos_tabletop_layers WHERE id=$1 AND map_id=$2",[layerId,found.map.id]);
+      const layer = await db.query("SELECT id,category,locked FROM anitos_tabletop_layers WHERE id=$1 AND map_id=$2",[layerId,found.map.id]);
       if ((!asset.rows[0]&&!isText&&!isLight) || !layer.rows[0]) return sendError(res,400,"Tile, texto, luz ou camada inválida para este mapa.");
+      if(layer.rows[0].locked)return sendError(res,409,"Esta camada está bloqueada e não aceita novos objetos.");
       if(isLight&&(!validLight||layer.rows[0].category!=="ground"))return sendError(res,400,"Fonte de luz inválida: use uma camada Ground, alcance de 16–8192 px, intensidade de 0,05–1 e cor hexadecimal.");
       if(isLight){
         const count=await db.query("SELECT COUNT(*)::int AS count FROM anitos_tabletop_map_objects WHERE map_id=$1 AND metadata->>'type'='light'",[found.map.id]);
@@ -582,9 +583,10 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       if(!Array.isArray(placements)||placements.length<1||placements.length>250)return sendError(res,400,"O pincel precisa enviar entre 1 e 250 posições por operação.");
       const [asset,layer]=await Promise.all([
         db.query("SELECT id,category FROM anitos_tabletop_assets WHERE id=$1 AND campaign_id=$2",[assetId,found.map.campaign_id]),
-        db.query("SELECT id,category FROM anitos_tabletop_layers WHERE id=$1 AND map_id=$2",[layerId,found.map.id])
+        db.query("SELECT id,category,locked FROM anitos_tabletop_layers WHERE id=$1 AND map_id=$2",[layerId,found.map.id])
       ]);
       if(!asset.rows[0]||!layer.rows[0])return sendError(res,400,"Tile ou camada inválida para este mapa.");
+      if(layer.rows[0].locked)return sendError(res,409,"Esta camada está bloqueada e não aceita novos objetos.");
       if(asset.rows[0].category==="background")return sendError(res,400,"Backgrounds são configurações do mapa, não tiles posicionáveis.");
       if(layer.rows[0].category!==asset.rows[0].category)return sendError(res,400,"A camada precisa corresponder à categoria do tile.");
       const rows=[];
@@ -647,6 +649,64 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       if (!ownerOnly(access,req.user.id)) return sendError(res,403,"Somente o Mestre proprietário pode editar este mapa.");
       const expectedRevision=Number(req.body?.expected_revision);
       if(!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return sendError(res,400,"A revisão esperada do objeto é obrigatória.");
+      if(Object.prototype.hasOwnProperty.call(req.body||{},"layer_id")){
+        const targetLayerId=String(req.body.layer_id||"");
+        if(!validId(targetLayerId))return sendError(res,400,"A camada de destino é inválida.");
+        let client=null,transactionOpen=false;
+        try{
+          client=await db.connect();
+          await client.query("BEGIN");transactionOpen=true;
+          const layerResult=await client.query(
+            "SELECT id,category,locked FROM anitos_tabletop_layers WHERE map_id=$1 AND id=ANY($2::text[]) ORDER BY id FOR UPDATE",
+            [object.map_id,[object.layer_id,targetLayerId]]
+          );
+          const sourceLayer=layerResult.rows.find(layer=>layer.id===object.layer_id);
+          const targetLayer=layerResult.rows.find(layer=>layer.id===targetLayerId);
+          if(!sourceLayer||!targetLayer){
+            await client.query("ROLLBACK");transactionOpen=false;
+            return sendError(res,400,"A camada de origem ou destino não pertence a este mapa.");
+          }
+          if(sourceLayer.locked){
+            await client.query("ROLLBACK");transactionOpen=false;
+            return sendError(res,409,"A camada atual está bloqueada. Desbloqueie-a antes de mover o objeto.");
+          }
+          if(targetLayer.locked){
+            await client.query("ROLLBACK");transactionOpen=false;
+            return sendError(res,409,"A camada de destino está bloqueada.");
+          }
+          if(object.asset_category&&targetLayer.category!==object.asset_category){
+            await client.query("ROLLBACK");transactionOpen=false;
+            return sendError(res,400,"A camada de destino precisa corresponder à categoria do tile.");
+          }
+          if(object.metadata?.type==="light"&&targetLayer.category!=="ground"){
+            await client.query("ROLLBACK");transactionOpen=false;
+            return sendError(res,400,"Fontes de luz só podem ficar em camadas Ground.");
+          }
+          if(targetLayerId===object.layer_id){
+            await client.query("COMMIT");transactionOpen=false;
+            return res.json({object});
+          }
+          const saved=await client.query(
+            "UPDATE anitos_tabletop_map_objects SET layer_id=$1,revision=revision+1,updated_at=now() WHERE id=$2 AND revision=$3 RETURNING *",
+            [targetLayerId,object.id,expectedRevision]
+          );
+          if(!saved.rows[0]){
+            const currentResult=await client.query(objectQuery,[object.id]);
+            const current=currentResult.rows[0];
+            await client.query("ROLLBACK");transactionOpen=false;
+            if(!current)return sendError(res,404,"Este objeto foi removido por outro participante.");
+            return res.status(409).json({error:"Este objeto foi alterado por outro participante. A camada atual foi recarregada; tente novamente.",current_object:Object.assign({},current,{file_url:current.asset_id?"/api/tabletop/assets/"+current.asset_id+"/file":null})});
+          }
+          await client.query("COMMIT");transactionOpen=false;
+          emitMapChange(object.map_id,"objects");
+          return res.json({object:saved.rows[0]});
+        }catch(error){
+          if(transactionOpen&&client)await client.query("ROLLBACK").catch(()=>{});
+          throw error;
+        }finally{
+          if(client)client.release();
+        }
+      }
       const fields = {
         x: value => Number.isFinite(Number(value)) && Math.abs(Number(value))<=100000 ? Number(value) : null,
         y: value => Number.isFinite(Number(value)) && Math.abs(Number(value))<=100000 ? Number(value) : null,

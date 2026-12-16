@@ -32,7 +32,7 @@ async function main() {
       }
       if(normalized.startsWith("SELECT m.*,c.owner_id FROM anitos_tabletop_maps")) return {rows:params[0]==="map-1"?[Object.assign({},mapRecord,{owner_id:"owner-1"})]:[]};
       if(normalized.startsWith("SELECT id,category FROM anitos_tabletop_assets")) return {rows:params[0]==="asset-1"&&params[1]==="campaign-1"?[{id:"asset-1",category:"ground"}]:[]};
-      if(normalized.startsWith("SELECT id,category FROM anitos_tabletop_layers")) return {rows:params[0]==="layer-ground"&&params[1]==="map-1"?[{id:"layer-ground",category:"ground"}]:[]};
+      if(normalized.startsWith("SELECT id,category,locked FROM anitos_tabletop_layers")) return {rows:params[0]==="layer-ground"&&params[1]==="map-1"?[{id:"layer-ground",category:"ground",locked:false}]:[]};
       if(normalized.startsWith("INSERT INTO anitos_tabletop_map_objects")) {
         const inserted=[];
         for(let i=0;i<params.length;i+=11){
