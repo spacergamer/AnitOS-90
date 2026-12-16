@@ -6,7 +6,8 @@
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
   const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],redoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,cameraFixedPoint:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,mapRoomRevision:0,mapRoomJoinedId:null,mapRoomJoinedSocketId:null,presenceParticipants:[],transmitting:false,roomActive:false,localModeReady:false,localSnapshotRestored:false,localInteractions:{containers:[],groundItems:[],events:[],items:[],characters:[],inventory:[],currentContainer:null}};
-  let restoredLocalSnapshot=null;\n  const canvas = $("mapCanvas"), mainCtx = canvas.getContext("2d");
+  let restoredLocalSnapshot=null;
+  const canvas = $("mapCanvas"), mainCtx = canvas.getContext("2d");
   let ctx = mainCtx;
   const lightingCanvas = document.createElement("canvas");
   const lightingCtx = lightingCanvas.getContext("2d");
@@ -273,7 +274,8 @@
       renderMapSelect();
       renderLibrary();
       if(state.maps.length) selectMap(state.maps[0].id);
-      if(state.transmitting&&socket?.connected)void recoverRealtimeSession();\n      renderTransmissionView();
+      if(state.transmitting&&socket?.connected)void recoverRealtimeSession();
+      renderTransmissionView();
       if(!state.maps.length) {
         state.map=null;
         $("canvasEmpty").hidden=false;
@@ -2787,7 +2789,8 @@
     setGameMode,
     socket
   };
-  $("transmitButton").addEventListener("click",()=>setTransmission(!state.transmitting));\n  $("saveLocalButton").addEventListener("click",saveLocalSnapshot);
+  $("transmitButton").addEventListener("click",()=>setTransmission(!state.transmitting));
+  $("saveLocalButton").addEventListener("click",saveLocalSnapshot);
   renderTransmissionView();
   animateCrtLogo();
   resizeCanvas();load();
