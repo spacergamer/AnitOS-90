@@ -699,11 +699,11 @@
   async function refreshRealtimeFallback(){
     if(state.realtimeConnected){realtimeFallbackErrorNotified=false;return;}
     const refreshed=await refreshCampaignData(false);
-    if(refreshed)realtimeFallbackErrorNotified=false;
     if(!refreshed||state.realtimeConnected)return;
     const mapId=state.map?.id||null;
     if(mapId)await loadMapCharacters(mapId,{requireRoom:false});
     if(!state.realtimeConnected)window.dispatchEvent(new Event("anitope:tabletop:sync"));
+    realtimeFallbackErrorNotified=false;
   }
   function startRealtimeFallback(){
     if(realtimeFallbackTimer)return;
