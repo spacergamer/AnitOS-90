@@ -268,12 +268,16 @@
       state.assets=payload.assets||[];
       state.sprites=payload.sprites||[];
       state.canEdit=Boolean(payload.canEdit);
+      restoreLocalSnapshot();
       $("campaignTitle").textContent=payload.campaignTitle||("CAMPANHA "+campaignId);
       setEditingEnabled(state.canEdit);
       setGameMode(gameMode);
       renderMapSelect();
       renderLibrary();
-      if(state.maps.length) selectMap(state.maps[0].id);
+      const initialMapId=restoredLocalSnapshot?.map?.id||state.maps[0]?.id;
+      if(initialMapId)selectMap(initialMapId);
+      if(restoredLocalSnapshot){applyLocalSnapshot();renderMapSelect();renderLibrary();renderCharacterTools();draw();}
+      state.localModeReady=true;
       if(state.transmitting&&socket?.connected)void recoverRealtimeSession();
       renderTransmissionView();
       if(!state.maps.length) {
