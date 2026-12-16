@@ -14,7 +14,7 @@ async function main() {
         return {rows:[{owner_id:"owner-1",title:"Mesa teste",is_member:params[1]==="member-1"}]};
       }
       if(query.startsWith("SELECT id,category FROM anitos_tabletop_assets")) return {rows:params[0]==="asset-1"&&params[1]==="campaign-1"?[{id:"asset-1",category:"ground"}]:[]};
-      if(query.startsWith("SELECT id,category FROM anitos_tabletop_layers")) return {rows:params[0]==="layer-1"&&params[1]==="map-1"?[{id:"layer-1",category:"ground"}]:[]};
+      if(query.startsWith("SELECT id,category,locked FROM anitos_tabletop_layers")) return {rows:params[0]==="layer-1"&&params[1]==="map-1"?[{id:"layer-1",category:"ground",locked:false}]:[]};
       if(query.startsWith("DELETE FROM anitos_tabletop_map_objects")) { deletedIds.push(...params[1]); return {rows:params[1].map(id=>({id}))}; }
       if(query.startsWith("INSERT INTO anitos_tabletop_map_objects")) {
         const rows=[];
