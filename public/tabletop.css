@@ -379,3 +379,8 @@ html.tabletop-embedded:not(.tabletop-game-mode) .canvas-viewport{min-height:calc
   .maps-panel,.audio-panel{flex:0 0 auto;min-height:0}
   .map-list,.audio-track-list{min-height:0;max-height:210px}
 }
+
+
+/* A failed tile preview remains identifiable instead of appearing as a blank asset. */
+.tile-card.image-error{border-style:dashed;border-color:#9b3030;background:#f7e8e8}
+.tile-card img[data-load-state="loading"]{opacity:.65}
