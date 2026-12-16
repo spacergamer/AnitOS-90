@@ -20,6 +20,7 @@ assert.doesNotMatch(app,/arrow\(map\.(?:width|height)|arrow\(0,centerY/,"o plano
 assert.match(app,/originX=map\.width\/2,originY=map\.height\/2/,"a grade deve ser centrada na origem");
 assert.match(app,/point\.x-Number\(state\.map\.width\)\/2/,"X deve ser relativo ao centro do mapa");
 assert.match(app,/Number\(state\.map\.height\)\/2-point\.y/,"Y positivo deve apontar para cima");
+assert.match(app,/cursorPosition.*Math\.round\(state\.cursorMapPoint\.x\)/,"X/Y devem ser exibidos na barra de status");
 assert.doesNotMatch(html,/class="app-footer"/,"o rodapé deve ser removido por completo");
 assert.doesNotMatch(html,/class="canvas-hint"/,"a barra de instruções de navegação deve ser removida");
 assert.match(html,/src="\/img\/OTHERWORLD\.png"/,"o cabeçalho deve usar a imagem OTHERWORLD.png");

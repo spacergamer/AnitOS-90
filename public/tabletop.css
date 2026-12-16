@@ -398,3 +398,19 @@ html.tabletop-embedded:not(.tabletop-game-mode) .canvas-viewport{min-height:calc
 .camera-fixed-marker span{position:absolute;inset:7px;border-radius:50%;background:#ffdf45}
 .camera-fixed-marker[hidden]{display:none!important}
 @media(max-width:700px){.tabletop-app{height:auto;min-height:100vh}.workspace{min-height:0}.tabletop-layer-card .layer-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Estado da conexão e latência da sala */
+.tabletop-network{display:flex;align-items:center;gap:6px;padding:3px 7px;border:1px solid #777;background:#d4d0c8;color:#111;font:14px "VT323",monospace;white-space:nowrap}
+.network-bars{height:18px;display:flex;align-items:flex-end;gap:2px}
+.network-bars i{display:block;width:4px;background:#777;border:1px solid #555;height:4px}
+.network-bars i:nth-child(2){height:7px}
+.network-bars i:nth-child(3){height:11px}
+.network-bars i:nth-child(4){height:15px}
+.tabletop-network[data-level="1"] .network-bars i:nth-child(-n+1),
+.tabletop-network[data-level="2"] .network-bars i:nth-child(-n+2),
+.tabletop-network[data-level="3"] .network-bars i:nth-child(-n+3),
+.tabletop-network[data-level="4"] .network-bars i{background:#07852b;border-color:#075b20}
+.tabletop-network[data-status="offline"] .network-bars i{background:#a22;border-color:#700}
+.map-status{justify-content:flex-end}
+#cursorPosition{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:640px){.tabletop-network{gap:4px;padding:2px 5px}.network-bars{height:15px}.network-bars i{width:3px}}

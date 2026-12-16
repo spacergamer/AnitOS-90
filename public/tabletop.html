@@ -23,7 +23,7 @@
   <main class="tabletop-app">
     <header class="app-titlebar">
       <div class="title-copy"><img class="app-mark-image" src="/img/OTHERWORLD.png" alt="Otherworld Engine"><div><strong>OTHERWORLD ENGINE.exe</strong><small id="campaignTitle" hidden>CARREGANDO CAMPANHA…</small></div></div>
-      <div class="title-actions"><div id="tabletopPresence" class="tabletop-presence" role="status" aria-live="polite" title="Presença dos participantes da campanha">AGUARDANDO MESA</div><button id="gameModeButton" type="button" hidden>MODO JOGO</button><a class="home-link" href="/campaigns" aria-label="Voltar às campanhas" title="Voltar às campanhas"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9.5 21v-7h5v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+      <div class="title-actions"><div id="tabletopPresence" class="tabletop-presence" role="status" aria-live="polite" title="Presença dos participantes da campanha">AGUARDANDO MESA</div><div id="tabletopNetwork" class="tabletop-network" data-level="0" role="status" aria-label="Conexão indisponível"><span class="network-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="tabletopPing">-- ms</span></div><button id="gameModeButton" type="button" hidden>MODO JOGO</button><a class="home-link" href="/campaigns" aria-label="Voltar às campanhas" title="Voltar às campanhas"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9.5 21v-7h5v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
     </header>
 
     <section class="toolbar" aria-label="Ferramentas do mapa">
@@ -107,7 +107,7 @@
           <div id="cameraFixedMarker" class="camera-fixed-marker" aria-hidden="true" hidden><span></span></div>
           <div id="canvasEmpty" class="canvas-empty"><strong>NENHUM MAPA ABERTO</strong><span>Crie um mapa para começar.</span><button id="emptyCreateMap" type="button">CRIAR MAPA</button></div>
         </div>
-        <div class="map-status"><span id="mapStatus" role="status" aria-live="polite">Aguardando campanha.</span></div>
+        <div class="map-status"><span id="mapStatus" role="status" aria-live="polite" hidden>Aguardando campanha.</span><span id="cursorPosition" aria-label="Coordenadas do cursor">X: —  -  Y: —</span></div>
       </section>
       <section id="characterTheaterPanel" class="character-theater-panel" hidden aria-label="Biblioteca de personagens no Modo Jogo">
         <div class="character-theater-heading"><strong>TEATRINHO  -  PERSONAGENS</strong><span>Arraste da biblioteca para o mapa; use o botão direito para guardar aqui</span><button id="closeCharacterTheater" type="button">FECHAR</button></div>

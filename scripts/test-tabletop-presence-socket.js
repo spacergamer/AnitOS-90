@@ -47,6 +47,14 @@ function setup(overrides = {}) {
 
 async function run() {
   {
+    const { socket } = setup();
+    socket.data.tabletopCampaigns.add("alpha");
+    let ack;
+    await socket.trigger("tabletop:ping", { campaignId: "alpha" }, value => { ack = value; });
+    assert.deepEqual(ack, { success: true }, "ping responde apenas a sessões registradas na campanha");
+  }
+
+  {
     const { socket, calls } = setup();
     let ack;
     await socket.trigger("tabletop:campaign:join", { campaignId: "alpha" }, value => { ack = value; });

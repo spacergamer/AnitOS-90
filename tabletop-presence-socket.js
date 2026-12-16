@@ -16,6 +16,13 @@ function attachTabletopPresenceHandlers(socket, {
     throw new TypeError("Presence handler dependencies are incomplete.");
   }
 
+  socket.on("tabletop:ping", (payload, ack) => {
+    if (!allowEvent(socket, "tabletop:ping", 12, 60_000)) return;
+    const campaignId = String(payload?.campaignId || "");
+    if (!socket.data?.userId || !socket.data.tabletopCampaigns?.has(campaignId)) return;
+    if (typeof ack === "function") ack({ success: true });
+  });
+
   socket.on("tabletop:presence:heartbeat", payload => {
     if (!allowEvent(socket, "tabletop:presence:heartbeat", 10, 60_000)) return;
     const campaignId = String(payload?.campaignId || "");
