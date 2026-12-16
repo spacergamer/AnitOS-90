@@ -1,36 +1,48 @@
 (() => {
   "use strict";
-  const tabs=[...document.querySelectorAll("[data-inspector-tab]")];
-  const panels=[...document.querySelectorAll("[data-inspector-panel]")];
-  if(!tabs.length||!panels.length)return;
 
-  function activate(key,focus=false){
-    const selected=tabs.find(tab=>tab.dataset.inspectorTab===key);
-    const panel=panels.find(item=>item.dataset.inspectorPanel===key);
-    if(!selected||!panel)return;
-    for(const tab of tabs){
-      const active=tab===selected;
-      tab.setAttribute("aria-selected",String(active));
-      tab.tabIndex=active?0:-1;
+  function bindTabs({tabs,panels,keyAttribute,selectedAttribute,focusAttribute}) {
+    if(!tabs.length||!panels.length)return;
+    const keyFor=element=>element.dataset[keyAttribute];
+    function activate(key,focus=false) {
+      const selected=tabs.find(tab=>keyFor(tab)===key);
+      const panel=panels.find(item=>keyFor(item)===key);
+      if(!selected||!panel)return;
+      for(const tab of tabs) {
+        const active=tab===selected;
+        tab.setAttribute("aria-selected",String(active));
+        tab.tabIndex=active?0:-1;
+      }
+      for(const item of panels)item.hidden=item!==panel;
+      if(focus)selected.focus();
     }
-    for(const item of panels)item.hidden=item!==panel;
-    if(focus)selected.focus();
+
+    tabs.forEach((tab,index)=>{
+      tab.addEventListener("click",()=>activate(keyFor(tab)));
+      tab.addEventListener("keydown",event=>{
+        let next=index;
+        if(event.key==="ArrowRight")next=(index+1)%tabs.length;
+        else if(event.key==="ArrowLeft")next=(index-1+tabs.length)%tabs.length;
+        else if(event.key==="Home")next=0;
+        else if(event.key==="End")next=tabs.length-1;
+        else return;
+        event.preventDefault();
+        activate(keyFor(tabs[next]),true);
+      });
+    });
+
+    const initial=tabs.find(tab=>tab.getAttribute("aria-selected")==="true")||tabs[0];
+    activate(keyFor(initial));
   }
 
-  tabs.forEach((tab,index)=>{
-    tab.addEventListener("click",()=>activate(tab.dataset.inspectorTab));
-    tab.addEventListener("keydown",event=>{
-      let next=index;
-      if(event.key==="ArrowRight")next=(index+1)%tabs.length;
-      else if(event.key==="ArrowLeft")next=(index-1+tabs.length)%tabs.length;
-      else if(event.key==="Home")next=0;
-      else if(event.key==="End")next=tabs.length-1;
-      else return;
-      event.preventDefault();
-      activate(tabs[next].dataset.inspectorTab,true);
-    });
+  bindTabs({
+    tabs:[...document.querySelectorAll("[data-inspector-tab]")],
+    panels:[...document.querySelectorAll("[data-inspector-panel]")],
+    keyAttribute:"inspectorTab"
   });
-
-  const initial=tabs.find(tab=>tab.getAttribute("aria-selected")==="true")||tabs[0];
-  activate(initial.dataset.inspectorTab);
+  bindTabs({
+    tabs:[...document.querySelectorAll("[data-tile-tab]")],
+    panels:[...document.querySelectorAll("[data-tile-panel]")],
+    keyAttribute:"tileTab"
+  });
 })();
