@@ -270,8 +270,8 @@
     const previousMapId=state.map?.id;
     if(previousMapId&&socket)socket.emit("tabletop:leave",{mapId:previousMapId,revision:mapRoomRevision});
     clearTimeout(state.cameraTimer);
-    state.mapPointPicker=null;state.cameraFixedPoint=null;
-    state.map=state.maps.find(map=>map.id===id)||null;
+    state.mapPointPicker=null;
+    state.map=state.maps.find(map=>map.id===id)||null;state.cameraFixedPoint=null;
     state.pointer=null;state.previewPlacements=null;state.pendingLightPlacement=false;
     state.undoStack=[];
     state.tokens=[];state.sprites=[];state.characters=[];state.players=[];state.camera=null;state.cameraPolicies=[];state.cameraMode="free";
