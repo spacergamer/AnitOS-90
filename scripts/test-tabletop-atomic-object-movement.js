@@ -9,7 +9,9 @@ async function main(){
   const route=fs.readFileSync("tabletop-routes.js","utf8");
   assert.match(client,/async function persistObjectMovement\(moves\)/,"object movements use one shared persistence path");
   assert.match(client,/objects\/movement/,"the client calls the atomic movement endpoint");
-  assert.match(client,/moves:updates\.map\(/,"multi-selection movement is submitted as one batch");
+  assert.match(client,/persistObjectMovement\(updates\)/,"multi-selection movement is submitted as one batch");
+  assert.match(client,/moves:moves\.map\(/,"the shared movement helper sends revisions and target coordinates");
+  assert.match(route,/AND EXISTS\(SELECT 1 FROM anitos_tabletop_layers l WHERE l\.id=\$[0-9]+ AND l\.map_id=\$[0-9]+ AND l\.locked=false\)/,"ordinary object edits also reject locked layers");
   assert.match(client,/if\(error\.status===409\)await loadMapAgain\(\)/,"stale movement conflicts reload authoritative map state");
   assert.match(client,/pointercancel[\s\S]*?drag\.object\.x=drag\.originX/,"cancelled drags restore their preview position");
 
