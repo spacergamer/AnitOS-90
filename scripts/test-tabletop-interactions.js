@@ -36,7 +36,7 @@ async function main(){
       if(q.startsWith("SELECT x,y,width,height,rotation FROM anitos_tabletop_tokens"))return {rows:destinationBlockers};
       if(q.startsWith("UPDATE anitos_tabletop_tokens SET map_id=$2")){transferToken={...transferToken,map_id:params[1],x:params[2],y:params[3]};return {rows:[transferToken]};}
       if(q.startsWith("SELECT m.*,c.owner_id"))return {rows:params[0]==="map-1"||params[0]==="map-2"?[Object.assign({},map,{id:params[0]})]:[]};
-      if(q.startsWith("SELECT c.id,c.owner_id,c.tabletop_transmission_enabled,EXISTS")) {
+      if(q.startsWith("SELECT c.id,c.owner_id,EXISTS")) {
         const userId=params[1];
         if(userId==="owner-1")return {rows:[{id:"campaign-1",owner_id:"owner-1",tabletop_transmission_enabled:transmissionEnabled,is_member:false}]};
         if(userId==="player-1"||userId==="player-2")return {rows:[{id:"campaign-1",owner_id:"owner-1",tabletop_transmission_enabled:transmissionEnabled,is_member:true}]};
