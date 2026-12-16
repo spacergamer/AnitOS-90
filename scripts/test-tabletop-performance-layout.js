@@ -12,3 +12,12 @@ assert.match(app,/state\.zoom<=cacheScale\*1\.05/,"cache só vale com zoom baixo
 assert.match(app,/state\.pointer\?\.mode!=="move"/,"não usa cache ao arrastar tile");
 assert.match(css,/\.inspector-tab-panel\{grid-auto-rows:min-content\}/,"linhas das abas não podem ser espremidas");
 console.log("Tabletop performance and embed layout tests passed.");
+
+assert.match(app,/lightBallImage\.src="\/img\/balls\.png"/,"a esfera de Luz deve usar balls.png");
+assert.match(app,/function drawCoordinatePlane\(map,visible\)/,"o plano cartesiano deve ser desenhado no mapa");
+assert.match(app,/originX=map\.width\/2,originY=map\.height\/2/,"a grade deve ser centrada na origem");
+assert.match(app,/point\.x-Number\(state\.map\.width\)\/2/,"X deve ser relativo ao centro do mapa");
+assert.match(app,/Number\(state\.map\.height\)\/2-point\.y/,"Y positivo deve apontar para cima");
+assert.match(css,/\.app-footer\{[^}]*background:#b5b5b5/,"o rodapé não deve manter as faixas azuis");
+assert.match(css,/\.audio-panel-hint\{[^}]*hyphens:none/,"a orientação de áudio não deve quebrar palavras com hífen");
+console.log("Tabletop coordinate plane and light marker tests passed.");
