@@ -168,7 +168,7 @@
     const groundId=path.match(new RegExp("/api/tabletop/ground-items/([^/]+)"))?.[1];
     const eventId=path.match(new RegExp("/api/tabletop/events/([^/]+)"))?.[1];
     if(path.endsWith("/tabletop/audio")&&method==="POST"){
-      const track={id:crypto.randomUUID(),title:String(body.title||"Trilha local"),mime_type:body.mime_type||"audio/mpeg",duration_seconds:Number(body.duration_seconds)||0,file_size:Math.floor(String(body.base64||"").length*0.75)};
+      const track={id:crypto.randomUUID(),title:String(body.title||"Trilha local"),mime_type:body.mime_type||"audio/mpeg",duration_seconds:Number(body.duration_seconds)||0,file_size:Math.floor(String(body.base64||"").length*0.75),base64:String(body.base64||"")};
       state.localAudio.unshift(track);return Promise.resolve({track});
     }
     const audioId=path.match(new RegExp("/api/tabletop/audio/([^/]+)"))?.[1];
@@ -221,20 +221,47 @@
     if(path.includes("/layers"))return Promise.resolve({layers:state.map?.layers||[],layer:body});
     return Promise.resolve({success:true});
   }
-  function saveLocalSnapshot(){
+  function openLocalSnapshotDatabase(){
+    return new Promise((resolve,reject)=>{
+      if(!window.indexedDB)return reject(new Error("IndexedDB indisponível."));
+      const request=window.indexedDB.open("anitope-tabletop-local",1);
+      request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains("snapshots"))db.createObjectStore("snapshots");};
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error||new Error("Não foi possível abrir o armazenamento local."));
+    });
+  }
+  async function saveLocalSnapshot(){
+    const snapshot={savedAt:new Date().toISOString(),maps:state.maps.map(item=>item.id===state.map?.id?state.map:item),assets:state.assets,sprites:state.sprites,tokens:state.tokens,characters:state.characters,players:state.players,camera:state.camera,cameraPolicies:state.cameraPolicies,map:state.map,localInteractions:state.localInteractions,localAudio:state.localAudio};
     try{
-      const snapshot={savedAt:new Date().toISOString(),maps:state.maps.map(item=>item.id===state.map?.id?state.map:item),assets:state.assets,sprites:state.sprites,tokens:state.tokens,characters:state.characters,players:state.players,camera:state.camera,cameraPolicies:state.cameraPolicies,map:state.map,localInteractions:state.localInteractions,localAudio:state.localAudio};
-      localStorage.setItem(localSaveKey,JSON.stringify(snapshot));
+      const db=await openLocalSnapshotDatabase();
+      await new Promise((resolve,reject)=>{
+        const transaction=db.transaction("snapshots","readwrite");
+        transaction.objectStore("snapshots").put(snapshot,campaignId);
+        transaction.oncomplete=resolve;transaction.onerror=()=>reject(transaction.error||new Error("Falha ao gravar o snapshot local."));transaction.onabort=()=>reject(transaction.error||new Error("Gravação local cancelada."));
+      });
+      db.close();
       toast("Estado local salvo neste navegador.");
       setStatus("SALVAMENTO LOCAL CONCLUÍDO.");
-    }catch(error){toast("Não foi possível salvar localmente: "+error.message);}
+    }catch(error){
+      try{localStorage.setItem(localSaveKey,JSON.stringify(snapshot));toast("Estado local salvo neste navegador.");setStatus("SALVAMENTO LOCAL CONCLUÍDO.");}
+      catch{toast("Não foi possível salvar localmente: "+error.message);}
+    }
   }
-  function restoreLocalSnapshot(){
+  async function restoreLocalSnapshot(){
+    let saved=null;
     try{
-      const raw=localStorage.getItem(localSaveKey);if(!raw)return false;
-      const saved=JSON.parse(raw);if(!saved||!Array.isArray(saved.maps))return false;
-      restoredLocalSnapshot=saved;state.localSnapshotRestored=true;return true;
-    }catch{return false;}
+      const db=await openLocalSnapshotDatabase();
+      saved=await new Promise((resolve,reject)=>{
+        const transaction=db.transaction("snapshots","readonly"),request=transaction.objectStore("snapshots").get(campaignId);
+        request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error||new Error("Falha ao ler snapshot local."));
+      });
+      db.close();
+    }catch{}
+    if(!saved){
+      try{const raw=localStorage.getItem(localSaveKey);if(raw)saved=JSON.parse(raw);}catch{}
+    }
+    if(!saved||!Array.isArray(saved.maps))return false;
+    restoredLocalSnapshot=saved;state.localSnapshotRestored=true;return true;
   }
   function applyLocalSnapshot(){
     const saved=restoredLocalSnapshot;if(!saved)return;
@@ -323,7 +350,7 @@
       state.assets=payload.assets||[];
       state.sprites=payload.sprites||[];
       state.canEdit=Boolean(payload.canEdit);
-      restoreLocalSnapshot();
+      await restoreLocalSnapshot();
       $("campaignTitle").textContent=payload.campaignTitle||("CAMPANHA "+campaignId);
       setEditingEnabled(state.canEdit);
       setGameMode(gameMode);
