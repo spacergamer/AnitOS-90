@@ -28,7 +28,7 @@ async function main(){
         async query(sql,params=[]){
           const q=String(sql).replace(/\s+/g," ").trim();
           if(["BEGIN","COMMIT","ROLLBACK"].includes(q))return {rows:[]};
-          if(q.startsWith("SELECT operation_id,object_id,map_id,result FROM anitos_tabletop_object_operations"))return {rows:operations.filter(item=>item.actor_id===params[0]&&item.operation_id===params[1])};
+          if(q.startsWith("SELECT operation_id,object_id,map_id,result FROM anitos_tabletop_object_operations"))return {rows:operations.filter(item=>item.actor_id===params[0]&&item.operation_id===params[1]).map(item=>Object.assign({},item))};
           if(q.startsWith("SELECT object_id,result FROM anitos_tabletop_object_operations"))return {rows:operations.filter(item=>item.actor_id===params[0]&&item.operation_id===params[1])};
           if(q.startsWith("SELECT o.id,o.map_id,o.revision,m.campaign_id FROM anitos_tabletop_map_objects"))return {rows:live?[Object.assign({},live)]:[]};
           if(q.startsWith("DELETE FROM anitos_tabletop_map_objects WHERE id=$1 AND revision=$2 RETURNING id")){
@@ -74,6 +74,8 @@ async function main(){
     const replay=await remove("object-1",2);
     assert.equal(replay.status,200,"retrying the same operation must be accepted");
     assert.equal(replay.body.replayed,true,"the retry must be identified as a replay");
+    const mismatchedReplay=await remove("object-1",1);
+    assert.equal(mismatchedReplay.status,409,"an idempotency key cannot be replayed with a different expected revision");
     assert.equal(operations.length,1,"replay must not create another operation record");
     assert.equal(events.length,1,"replay must not emit a duplicate map-change event");
 
