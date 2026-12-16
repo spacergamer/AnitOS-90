@@ -17,7 +17,7 @@ async function main(){
       if(q.startsWith("SELECT id,category FROM anitos_tabletop_layers"))return {rows:[{id:"layer-1",category:"ground"}]};
       if(q.startsWith("INSERT INTO anitos_tabletop_map_objects"))return {rows:[object]};
       if(q.startsWith("SELECT o.*,m.campaign_id,m.grid_size,m.width AS map_width,m.height AS map_height,c.owner_id,a.category AS asset_category"))return {rows:[Object.assign({},object,{revision:1,asset_name:"Ground",asset_shape:"square"})]};
-      if(q.startsWith("UPDATE anitos_tabletop_map_objects SET"))return {rows:[Object.assign({},object,{x:150})]};
+      if(q.startsWith("UPDATE anitos_tabletop_map_objects SET")){object.x=150;object.revision=2;return {rows:[Object.assign({},object)]};}
       if(q.startsWith("SELECT o.id,o.map_id,m.campaign_id FROM anitos_tabletop_map_objects"))return {rows:[{id:object.id,map_id:object.map_id,campaign_id:object.campaign_id}]};
 
       if(q.startsWith("UPDATE anitos_tabletop_maps SET"))return {rows:[Object.assign({},map,{name:params[0]})]};
@@ -32,8 +32,7 @@ async function main(){
           if(q.startsWith("SELECT operation_id,object_id,map_id,expected_revision,result FROM anitos_tabletop_object_operations"))return {rows:operations.filter(item=>item.actor_id===params[0]&&item.operation_id===params[1])};
           if(q.startsWith("SELECT o.id,o.map_id,o.revision,m.campaign_id FROM anitos_tabletop_map_objects"))return {rows:[object]};
           if(q.startsWith("DELETE FROM anitos_tabletop_map_objects WHERE id=$1 AND revision=$2 RETURNING id"))return {rows:[{id:object.id}]};
-          if(q.startsWith("DELETE FROM anitos_tabletop_map_objects WHERE id=$1 AND revision=$2"))return {rows:[{id:object.id}]};
-          if(q.startsWith("INSERT INTO anitos_tabletop_object_operations")){operations.push({actor_id:params[0],operation_id:params[1],map_id:params[2],object_id:params[3],result:JSON.parse(params[5])});return {rows:[]};}
+          if(q.startsWith("INSERT INTO anitos_tabletop_object_operations")){operations.push({actor_id:params[0],operation_id:params[1],map_id:params[2],object_id:params[3],expected_revision:params[4],result:JSON.parse(params[5])});return {rows:[]};}
           if(q.startsWith("INSERT INTO anitos_tabletop_maps"))return {rows:[map]};
           if(q.startsWith("INSERT INTO anitos_tabletop_layers"))return {rows:[]};
           throw new Error("Unexpected transaction query: "+q);
@@ -69,9 +68,11 @@ async function main(){
     assert.equal(updatedObject.status,200);
     assert.equal(events.filter(x=>x.event==="tabletop:map:changed"&&x.payload.kind==="objects").length,2,"object movement broadcasts persisted changes");
 
-    const deletedObject=await request("/api/tabletop/objects/object-1","DELETE",{expected_revision:1,operation_id:"11111111-1111-4111-8111-111111111111"});
+    const deletedObject=await request("/api/tabletop/objects/object-1","DELETE",{expected_revision:2,operation_id:"11111111-1111-4111-8111-111111111111"});
     assert.equal(deletedObject.status,200);
     assert.equal(events.filter(x=>x.event==="tabletop:map:changed"&&x.payload.kind==="objects").length,3,"object deletion broadcasts persisted changes");
+    assert.equal(operations.length,1,"the deletion operation is persisted exactly once");
+    assert.equal(operations[0].expected_revision,2,"the deletion ledger records the removed revision");
 
     const deletedMap=await request("/api/tabletop/maps/map-1","DELETE");
     assert.equal(deletedMap.status,200);
