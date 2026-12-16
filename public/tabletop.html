@@ -142,6 +142,11 @@
           <label for="backgroundColor">Cor do piso</label><input id="backgroundColor" type="color" value="#ffffff" disabled>
           <label for="backgroundAssetSelect">Textura do Void (Background)</label><select id="backgroundAssetSelect" disabled><option value="">Sem textura de Void</option></select>
           <button id="saveMapSettings" type="button" disabled>APLICAR CONFIGURAÇÕES</button>
+          <div class="tabletop-layer-manager">
+            <strong>CAMADAS DO MAPA</strong>
+            <p class="hint">As alterações são sincronizadas com os participantes conectados.</p>
+            <div id="tabletopLayerList" class="tabletop-layer-list"><p class="empty-state">Selecione um mapa.</p></div>
+          </div>
         </section>
         <section class="inspector-section inspector-tab-panel" id="inspectorPanelTiles" role="tabpanel" aria-labelledby="inspectorTabTiles" data-inspector-panel="tiles" hidden>
           <div class="tile-subtabs" role="tablist" aria-label="Bibliotecas">
