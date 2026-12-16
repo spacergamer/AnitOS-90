@@ -216,16 +216,12 @@
     state.transmitting=Boolean(enabled);
     renderTransmissionView();
     if(!state.transmitting){
-      const disconnect=()=>{if(socket?.connected)socket.disconnect();};
-      if(socket?.connected&&notify)socket.emit("room:tabletop:transmission",{campaignId,enabled:false},disconnect);else disconnect();
+      if(socket?.connected)socket.disconnect();
       state.realtimeConnected=false;state.realtimeRecovering=false;
       if(presenceHeartbeatTimer)clearInterval(presenceHeartbeatTimer);
       if(connectionPingTimer)clearInterval(connectionPingTimer);
       presenceHeartbeatTimer=null;connectionPingTimer=null;lastPingMs=null;renderTabletopNetwork();
-    }else if(socket){
-      if(!socket.connected)socket.connect();
-      else if(notify)socket.emit("room:tabletop:transmission",{campaignId,enabled:true});
-    }
+    }else if(socket&&!socket.connected)socket.connect();
     if(notify&&embeddedMode&&window.parent!==window)window.parent.postMessage({type:"anitope:tabletop-transmission",enabled:state.transmitting,campaignId},"*");
   }
   window.addEventListener("message",event=>{
