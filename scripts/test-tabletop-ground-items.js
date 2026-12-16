@@ -1,5 +1,6 @@
 "use strict";
 const fs=require("node:fs");
+const assert=require("node:assert/strict");
 const route=fs.readFileSync("tabletop-interaction-routes.js","utf8");
 const ui=fs.readFileSync("public/tabletop-interactions.js","utf8");
 const html=fs.readFileSync("public/tabletop.html","utf8");
