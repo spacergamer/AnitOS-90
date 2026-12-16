@@ -8,6 +8,11 @@ assert.match(css,/html\.tabletop-embedded:not\(\.tabletop-game-mode\) \.map-pane
 assert.match(panels,/tabletop-embedded[\s\S]*innerWidth<1280/,"painéis laterais começam recolhidos na room");
 assert.match(app,/const objectCache=\{/,"camada de objetos deve ter cache");
 assert.match(app,/function objectsSignature\(/);
+assert.match(app,/if\(object\.object_type==="text"\|\|object\.metadata\?\.type==="text"\)\{[\s\S]*?JSON\.stringify\(\{text:meta\.text/,"cache metadata hashing is limited to text objects");
+assert.doesNotMatch(app,/if\(object\.metadata\)\{const text=JSON\.stringify\(object\.metadata\)/,"ordinary tiles must not stringify metadata on every frame");
+assert.match(app,/let realtimeFallbackErrorNotified=false/,"offline fallback tracks whether its warning was already shown");
+assert.match(app,/if\(realtimeFallbackErrorNotified\)return/,"offline fallback warning is emitted only once per outage");
+assert.match(app,/catch\(reportRealtimeFallbackError\)/,"fallback retries report through the throttled warning handler");
 assert.match(app,/state\.zoom<=cacheScale\*1\.05/,"cache só vale com zoom baixo");
 assert.match(app,/state\.pointer\?\.mode!=="move"/,"não usa cache ao arrastar tile");
 assert.match(css,/\.inspector-tab-panel\{grid-auto-rows:min-content\}/,"linhas das abas não podem ser espremidas");
