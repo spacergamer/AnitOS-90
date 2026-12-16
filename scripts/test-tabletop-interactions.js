@@ -20,7 +20,7 @@ async function main(){
   const object={id:"door-object",map_id:"map-1",asset_id:"asset-1",category:"door",campaign_id:"campaign-1",owner_id:"owner-1"};
   const events=[];
   let transmissionEnabled=true;
-  let transferEvent={id:"teleport-1",campaign_id:"campaign-1",map_id:"map-1",event_type:"teleport",config:{destination_map_id:"map-2",x:300,y:300}};
+  let transferEvent={id:"teleport-1",campaign_id:"campaign-1",map_id:"map-1",object_id:"door-object",event_type:"teleport",object_x:100,object_y:100,object_width:64,object_height:64,grid_size:64,config:{destination_map_id:"map-2",x:300,y:300}};
   let transferToken={id:"token-1",campaign_id:"campaign-1",map_id:"map-1",sprite_id:"sprite-1",asset_id:"asset-1",assigned_player_id:"player-1",width:64,height:64,rotation:0,visibility_mode:"everyone",visible_to_user_ids:[],x:100,y:100};
   let destinationMap={id:"map-2",width:1000,height:800};
   let destinationObstacles=[],destinationBlockers=[];
