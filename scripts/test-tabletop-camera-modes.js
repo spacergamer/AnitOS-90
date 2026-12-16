@@ -67,3 +67,21 @@ assert.match(js,/if\(preview\.asset\.category==="wall"&&image&&typeof image\.the
 assert.match(js,/drawTileLighting\(previewObject,lights\)/,"wall brush previews render their lighting overlay");
 assert.match(js,/width>4096\|\|height>4096\|\|!\[50,75,100\]\.includes\(spacing\)/,"brush dimensions are validated against supported limits without rejecting dimensions merely larger than the map");
 assert.match(js,/const geometry=tileGridGeometry\(point,width,height,state\.map,state\.selectedAsset\)/,"brush dimensions are normalized to map geometry before placements are created");
+
+assert.match(html,/id="cameraPickFixedPoint"/,"the fixed camera editor exposes a map-position picker");
+assert.match(html,/id="cameraFixedMarker"/,"the selected fixed camera position has a visible preview marker");
+assert.match(js,/state\.mapPointPicker=point=>\{state\.cameraFixedPoint=\{x:point\.x,y:point\.y\}/,"the camera picker stores the selected map coordinates");
+assert.match(js,/mode==="fixed"&&!state\.cameraFixedPoint/,"fixed camera mode requires an explicit map position before saving");
+assert.match(js,/x:mode==="fixed"\?fixedPoint\.x:center\.x,y:mode==="fixed"\?fixedPoint\.y:center\.y/,"the fixed camera coordinates are persisted for the selected player");
+assert.match(js,/function updateCameraPointPreview\(\)/,"the selected camera location is previewed on the map");
+assert.match(html,/id="rotateObjectLeft"/,"selected map objects expose counter-clockwise rotation");
+assert.match(html,/id="rotateObjectRight"/,"selected map objects expose clockwise rotation");
+assert.match(js,/function rotateSelectedObject\(amount\)/,"object rotation controls use the persisted object rotation field");
+assert.match(js,/rotateSelectedObject\(-90\)/,"object rotation supports counter-clockwise quarter turns");
+assert.match(js,/rotateSelectedObject\(90\)/,"object rotation supports clockwise quarter turns");
+assert.match(html,/<strong>OTHERWORLD ENGINE\.exe<\/strong>/,"the editor uses the Otherworld Engine title");
+assert.doesNotMatch(html,/Selecione um tile e clique no mapa para posicioná-lo/,"the repeated tile instruction is removed");
+assert.match(css,/\.tabletop-app\{width:100%;max-width:none;height:100vh;margin:0/,"the tabletop occupies the full viewport instead of a centered window");
+assert.match(css,/\.tabletop-layer-card\{display:grid;grid-template-columns:minmax\(0,1fr\)/,"map layer cards use a single responsive column");
+assert.match(css,/word-break:break-word/,"long map layer labels wrap without escaping their cards");
+console.log("Otherworld Engine editor controls tests passed.");
