@@ -173,7 +173,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       [campaignId, userId]
     );
     const campaign = result.rows[0];
-    return campaign && (campaign.owner_id === userId || campaign.is_member) ? campaign : null;
+    return campaign && (campaign.owner_id === userId || (campaign.is_member && campaign.tabletop_transmission_enabled !== false)) ? campaign : null;
   };
   const mapAccess = async (mapId, userId) => {
     const result = await db.query(
