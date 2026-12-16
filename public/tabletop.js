@@ -98,15 +98,15 @@
   function localApi(url,method,options={}) {
     const body=(()=>{try{return JSON.parse(options.body||"{}")}catch{return {}}})();
     const path=String(url).split("?")[0];
-    const mapId=path.match(/\\/api\\/tabletop\\/maps\\/([^/]+)/)?.[1];
-    const objectId=path.match(/\\/api\\/tabletop\\/objects\\/([^/]+)/)?.[1];
-    const tokenId=path.match(/\\/api\\/tabletop\\/tokens\\/([^/]+)/)?.[1];
-    const assetId=path.match(/\\/api\\/tabletop\\/assets\\/([^/]+)/)?.[1];
-    const spriteId=path.match(/\\/api\\/tabletop\\/sprites\\/([^/]+)/)?.[1];
+    const mapId=path.match(new RegExp("/api/tabletop/maps/([^/]+)"))?.[1];
+    const objectId=path.match(new RegExp("/api/tabletop/objects/([^/]+)"))?.[1];
+    const tokenId=path.match(new RegExp("/api/tabletop/tokens/([^/]+)"))?.[1];
+    const assetId=path.match(new RegExp("/api/tabletop/assets/([^/]+)"))?.[1];
+    const spriteId=path.match(new RegExp("/api/tabletop/sprites/([^/]+)"))?.[1];
     if(method==="GET"){
       if(path===campaignUrl())return Promise.resolve({maps:state.maps,assets:state.assets,sprites:state.sprites,campaignTitle:state.campaignTitle,canEdit:state.canEdit});
-      if(/\\/characters$/.test(path))return Promise.resolve({tokens:state.tokens,characters:state.characters,players:state.players,camera:state.camera,cameraPolicies:state.cameraPolicies});
-      if(/\\/interactions$/.test(path))return Promise.resolve(state.localInteractions);
+      if(path.endsWith("/characters"))return Promise.resolve({tokens:state.tokens,characters:state.characters,players:state.players,camera:state.camera,cameraPolicies:state.cameraPolicies});
+      if(path.endsWith("/interactions"))return Promise.resolve(state.localInteractions);
       if(mapId&&state.map?.id===decodeURIComponent(mapId))return Promise.resolve({map:state.map});
       return Promise.resolve({});
     }
@@ -211,7 +211,8 @@
     state.transmitting=Boolean(enabled);
     renderTransmissionView();
     if(!state.transmitting){
-      if(socket?.connected)socket.disconnect();
+      const disconnect=()=>{if(socket?.connected)socket.disconnect();};
+      if(socket?.connected&&notify)socket.emit("room:tabletop:transmission",{campaignId,enabled:false},disconnect);else disconnect();
       state.realtimeConnected=false;state.realtimeRecovering=false;
       if(presenceHeartbeatTimer)clearInterval(presenceHeartbeatTimer);
       if(connectionPingTimer)clearInterval(connectionPingTimer);
@@ -221,7 +222,6 @@
       else if(notify)socket.emit("room:tabletop:transmission",{campaignId,enabled:true});
     }
     if(notify&&embeddedMode&&window.parent!==window)window.parent.postMessage({type:"anitope:tabletop-transmission",enabled:state.transmitting,campaignId},"*");
-    if(notify&&state.transmitting&&socket?.connected)socket.emit("room:tabletop:transmission",{campaignId,enabled:true});
   }
   window.addEventListener("message",event=>{
     if(event.source!==window.parent||!event.data||event.data.type!=="anitope:room-state")return;
