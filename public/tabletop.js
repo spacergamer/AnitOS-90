@@ -2819,7 +2819,6 @@
       startRealtimeFallback();
       setStatus("NÃO FOI POSSÍVEL CONECTAR À MESA. NOVA TENTATIVA EM ANDAMENTO.");
     });
-    socket.on("room:tabletop:transmission",payload=>{if(String(payload?.campaignId||"")===campaignId){state.transmitting=Boolean(payload.enabled);renderTransmissionView();}});
     socket.on("tabletop:presence:update",payload=>{
       if(payload?.campaign_id!==campaignId)return;
       state.presenceParticipants=Array.isArray(payload.participants)?payload.participants:[];
