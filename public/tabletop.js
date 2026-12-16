@@ -94,6 +94,7 @@
       state.tokenMutationRevision++;
       if(state.map)void loadMapCharacters(state.map.id);
     }
+    if(method!=="GET"&&state.transmitting&&state.canEdit)scheduleServerSnapshotSave();
     return payload;
   }
   const localSaveKey="anitope.tabletop.local.v1:"+campaignId;
@@ -252,33 +253,45 @@
     if(path.includes("/layers"))return Promise.resolve({layers:state.map?.layers||[],layer:body});
     return Promise.resolve({success:true});
   }
-  async function saveLocalSnapshot(){
+  let serverSnapshotSaveTimer=null;
+  function scheduleServerSnapshotSave(){
+    if(serverSnapshotSaveTimer)clearTimeout(serverSnapshotSaveTimer);
+    serverSnapshotSaveTimer=setTimeout(()=>{serverSnapshotSaveTimer=null;void saveLocalSnapshot({silent:true});},650);
+  }
+  async function saveLocalSnapshot(options={}){
     const snapshot={savedAt:new Date().toISOString(),maps:state.maps.map(item=>item.id===state.map?.id?state.map:item),assets:state.assets,sprites:state.sprites,tokens:state.tokens,characters:state.characters,players:state.players,userId:state.userId,camera:state.camera,cameraPolicies:state.cameraPolicies,map:state.map,localInteractions:state.localInteractions,localAudio:state.localAudio,dirty:state.localDirty};
+    const localStore=window.ANITOPE_TABLETOP_LOCAL_STORE;
     try{
-      const localStore=window.ANITOPE_TABLETOP_LOCAL_STORE;
       if(!localStore?.saveSnapshot)throw new Error("Armazenamento local indisponível.");
       await localStore.saveSnapshot(campaignId,snapshot);
-      toast("Estado local salvo neste navegador.");
-      setStatus("SALVAMENTO LOCAL CONCLUÍDO.");
     }catch(error){
-      try{localStorage.setItem(localSaveKey,JSON.stringify(snapshot));toast("Estado local salvo neste navegador.");setStatus("SALVAMENTO LOCAL CONCLUÍDO.");}
-      catch{toast("Não foi possível salvar localmente: "+error.message);}
+      try{localStorage.setItem(localSaveKey,JSON.stringify(snapshot));}
+      catch{if(!options.silent)toast("Não foi possível salvar localmente: "+error.message);return false;}
+    }
+    try{
+      const response=await fetch(campaignUrl("/snapshot"),{method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({snapshot})});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(payload.error||"O servidor recusou o save local.");
+      state.localDirty=false;
+      if(!options.silent){toast("SAVE ENVIADO AO SERVIDOR.");setStatus("SALVAMENTO LOCAL ENVIADO AO SERVIDOR.");}
+      return true;
+    }catch(error){
+      if(!options.silent){toast("Save mantido neste navegador; envio ao servidor falhou: "+error.message);setStatus("SAVE LOCAL PENDENTE DE ENVIO AO SERVIDOR.");}
+      return false;
     }
   }
-  async function restoreLocalSnapshot(){
-    let saved=null;
+  async function restoreLocalSnapshot(serverSnapshot=null){
+    let saved=serverSnapshot&&Array.isArray(serverSnapshot.maps)?serverSnapshot:null;
+    let source=saved?"server":null;
+    let local=null;
     try{
       const localStore=window.ANITOPE_TABLETOP_LOCAL_STORE;
-      if(localStore?.getSnapshot){
-        const record=await localStore.getSnapshot(campaignId);
-        saved=record?.payload||null;
-      }
+      if(localStore?.getSnapshot){const record=await localStore.getSnapshot(campaignId);local=record?.payload||null;}
     }catch{}
-    if(!saved){
-      try{const raw=localStorage.getItem(localSaveKey);if(raw)saved=JSON.parse(raw);}catch{}
-    }
+    if(!local){try{const raw=localStorage.getItem(localSaveKey);if(raw)local=JSON.parse(raw);}catch{}}
+    if(local&&Array.isArray(local.maps)&&(!saved||Date.parse(local.savedAt||0)>=Date.parse(saved.savedAt||0))){saved=local;source="local";}
     if(!saved||!Array.isArray(saved.maps))return false;
-    restoredLocalSnapshot=saved;state.localSnapshotRestored=true;state.localDirty=Boolean(saved.dirty);return true;
+    restoredLocalSnapshot=saved;state.localSnapshotRestored=true;state.serverSnapshot=source==="server";state.localDirty=Boolean(saved.dirty);return true;
   }
   function applyLocalSnapshot(){
     const saved=restoredLocalSnapshot;if(!saved)return;
@@ -287,13 +300,13 @@
     if(state.map)state.maps=state.maps.map(item=>item.id===state.map.id?state.map:item);
   }
   function renderTransmissionView(){
-    const waiting=embeddedMode&&(!state.roomActive||(!state.transmitting&&!state.canEdit));
+    const waiting=embeddedMode&&!state.transmitting;
     const workspace=$("tabletopWorkspace"),screen=$("tabletopCrtScreen");
     if(workspace)workspace.hidden=waiting;
     if(screen)screen.hidden=!waiting;
     document.documentElement.classList.toggle("tabletop-waiting-transmission",waiting);
     const button=$("transmitButton");
-    if(button){button.hidden=!state.canEdit;button.disabled=!state.roomActive;button.textContent=state.transmitting?"TRANSMITINDO":"TRANSMITIR";button.setAttribute("aria-pressed",String(state.transmitting));}
+    if(button){button.hidden=!state.canEdit;button.disabled=false;button.textContent=state.transmitting?"TRANSMITINDO":"TRANSMITIR";button.setAttribute("aria-pressed",String(state.transmitting));}
     const save=$("saveLocalButton");if(save)save.hidden=!state.canEdit||state.transmitting;
   }
   function animateCrtLogo(){
@@ -312,17 +325,30 @@
     };
     requestAnimationFrame(tick);
   }
-  function setTransmission(enabled,notify=true){
-    state.transmitting=Boolean(enabled);
-    renderTransmissionView();
-    if(!state.transmitting){
-      if(socket?.connected)socket.disconnect();
-      state.realtimeConnected=false;state.realtimeRecovering=false;
-      if(presenceHeartbeatTimer)clearInterval(presenceHeartbeatTimer);
-      if(connectionPingTimer)clearInterval(connectionPingTimer);
-      presenceHeartbeatTimer=null;connectionPingTimer=null;lastPingMs=null;renderTabletopNetwork();
-    }else if(socket&&!socket.connected)socket.connect();
-    if(notify&&embeddedMode&&window.parent!==window)window.parent.postMessage({type:"anitope:tabletop-transmission",enabled:state.transmitting,campaignId},"*");
+  async function setTransmission(enabled){
+    const next=Boolean(enabled);
+    if(next===state.transmitting)return;
+    const button=$("transmitButton");if(button)button.disabled=true;
+    try{
+      if(next&&state.localDirty){
+        const saved=await saveLocalSnapshot({silent:true});
+        if(!saved)throw new Error("Salve o estado local no servidor antes de iniciar a transmissão.");
+      }
+      const response=await fetch(campaignUrl("/transmission"),{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({enabled:next})});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(payload.error||"Não foi possível alterar a transmissão.");
+      state.transmitting=payload.enabled===true;
+      renderTransmissionView();
+      if(state.transmitting){if(socket&&!socket.connected)socket.connect();}
+      else{
+        if(socket?.connected)socket.disconnect();
+        state.realtimeConnected=false;state.realtimeRecovering=false;
+        if(presenceHeartbeatTimer)clearInterval(presenceHeartbeatTimer);
+        if(connectionPingTimer)clearInterval(connectionPingTimer);
+        presenceHeartbeatTimer=null;connectionPingTimer=null;lastPingMs=null;renderTabletopNetwork();
+      }
+    }catch(error){toast(error.message);setStatus(error.message);}
+    finally{if(button)button.disabled=false;renderTransmissionView();}
   }
   window.addEventListener("message",event=>{
     if(event.source!==window.parent||!event.data||event.data.type!=="anitope:room-state")return;
@@ -362,15 +388,16 @@
     }
     try {
       const payload=await api(campaignUrl());
-      joinCampaignRoom();
+      state.transmitting=payload.transmissionEnabled===true;
+      if(state.transmitting&&socket&&!socket.connected)socket.connect();
       state.maps=payload.maps||[];
       state.assets=payload.assets||[];
       state.sprites=payload.sprites||[];
       state.canEdit=Boolean(payload.canEdit);
-      await restoreLocalSnapshot();
+      await restoreLocalSnapshot(payload.savedSnapshot||null);
       state.campaignTitle=payload.campaignTitle||("CAMPANHA "+campaignId);
       $("campaignTitle").textContent=state.campaignTitle;
-      setEditingEnabled(state.canEdit);
+      setEditingEnabled(state.canEdit&&!embeddedMode);
       setGameMode(gameMode);
       renderMapSelect();
       renderLibrary();
@@ -379,7 +406,7 @@
       if(restoredLocalSnapshot){applyLocalSnapshot();renderMapSelect();renderLibrary();renderCharacterTools();draw();}
       else if(state.map)await loadMapCharacters(state.map.id);
       state.localModeReady=true;
-      if(state.transmitting&&socket?.connected)void recoverRealtimeSession();
+      if(!state.transmitting&&socket?.connected)socket.disconnect();
       renderTransmissionView();
       if(!state.maps.length) {
         state.map=null;
@@ -547,7 +574,7 @@
     $("emptyCreateMap").hidden=!state.canEdit;
     renderMapSelect();renderLibrary();renderInspector();updateControls();fitMap();draw();
     window.dispatchEvent(new CustomEvent("anitope:tabletop:map",{detail:{mapId:state.map?.id||null}}));
-    if(state.map) { setStatus(state.readOnly?"Mapa carregado em modo de visualização.":"Mapa carregado. Selecione um tile para posicioná-lo."); loadMapCharacters(state.map.id); }
+    if(state.map) { setStatus(state.readOnly?"Mapa carregado em modo de visualização.":"Mapa carregado. Selecione um tile para posicioná-lo."); if(!state.localSnapshotRestored)loadMapCharacters(state.map.id); else {renderCharacterTools();draw();} }
     else { state.tokens=[];state.sprites=[];state.characters=[];state.selectedToken=null;renderCharacterTools();draw(); }
   }
 
@@ -2122,7 +2149,7 @@
     }catch(error){state.previewPlacements=null;draw();toast(error.message);setStatus("Não foi possível aplicar o pincel.");}
   }
   function pointerDown(event) {
-    if(!state.map)return;
+    if(embeddedMode||!state.map)return;
     const point=screenToWorld(event.clientX,event.clientY),tokenHit=hitTestToken(point);
     const objectAtPoint=hitTest(point);
     const isDoor=objectAtPoint?.asset_category==="door";
@@ -2854,9 +2881,9 @@
   }
   if(!socket&&state.transmitting)startRealtimeFallback();
 
-  viewport.addEventListener("dragover",event=>{if(gameMode&&state.canEdit&&event.dataTransfer?.types.includes("text/anitope-character")){event.preventDefault();event.dataTransfer.dropEffect="copy";}});
+  viewport.addEventListener("dragover",event=>{if(!embeddedMode&&gameMode&&state.canEdit&&event.dataTransfer?.types.includes("text/anitope-character")){event.preventDefault();event.dataTransfer.dropEffect="copy";}});
   viewport.addEventListener("drop",async event=>{
-    if(!gameMode||!state.canEdit||!state.map)return;
+    if(embeddedMode||!gameMode||!state.canEdit||!state.map)return;
     const spriteId=event.dataTransfer?.getData("text/anitope-character");if(!spriteId)return;
     event.preventDefault();const sprite=state.sprites.find(item=>item.id===spriteId);if(!sprite)return;
     const point=screenToWorld(event.clientX,event.clientY),w=Number(sprite.default_width)||64,h=Number(sprite.default_height)||64;
@@ -2867,7 +2894,7 @@
     }catch(error){toast(error.message);}
   });
   window.addEventListener("keydown",event=>{
-    if(gameMode&&state.canEdit&&event.ctrlKey&&event.key.toLowerCase()==="q"){
+    if(!embeddedMode&&gameMode&&state.canEdit&&event.ctrlKey&&event.key.toLowerCase()==="q"){
       event.preventDefault();state.characterTheaterOpen=!state.characterTheaterOpen;setGameMode(gameMode);return;
     }
     if(event.key==="Escape"&&gameMode&&state.canEdit){
@@ -2886,7 +2913,7 @@
     }
     state.pointer=null;draw();
   });
-  viewport.addEventListener("wheel",event=>{if(!state.map||(!state.canEdit&&state.cameraMode!=="free"))return;event.preventDefault();zoomAt(event.deltaY<0?1.12:1/1.12,event.clientX,event.clientY);},{passive:false});
+  viewport.addEventListener("wheel",event=>{if(embeddedMode||!state.map||(!state.canEdit&&state.cameraMode!=="free"))return;event.preventDefault();zoomAt(event.deltaY<0?1.12:1/1.12,event.clientX,event.clientY);},{passive:false});
   window.addEventListener("resize",resizeCanvas);
   document.addEventListener("fullscreenchange",()=>setTimeout(resizeCanvas,40));
   window.ANITOPE_TABLETOP = {
