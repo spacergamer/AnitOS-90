@@ -1232,20 +1232,15 @@
     const left=Math.max(0,visible.left),right=Math.min(Number(map.width),visible.right);
     const top=Math.max(0,visible.top),bottom=Math.min(Number(map.height),visible.bottom);
     if(left>right||top>bottom)return;
-    const arrow=(x,y,dx,dy)=>{
-      const size=9/state.zoom;
-      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-dx*size-dy*size*.55,y-dy*size+dx*size*.55);
-      ctx.moveTo(x,y);ctx.lineTo(x-dx*size+dy*size*.55,y-dy*size-dx*size*.55);ctx.stroke();
-    };
     ctx.save();
     ctx.strokeStyle="rgba(0,92,92,.78)";ctx.fillStyle="rgba(0,55,55,.95)";
     ctx.font=(15/state.zoom)+"px VT323";ctx.lineWidth=1.5/state.zoom;ctx.setLineDash([8/state.zoom,5/state.zoom]);
     ctx.beginPath();ctx.moveTo(left,centerY);ctx.lineTo(right,centerY);ctx.moveTo(centerX,top);ctx.lineTo(centerX,bottom);ctx.stroke();
     ctx.setLineDash([]);
-    if(right>=map.width-1){arrow(map.width,centerY,1,0);ctx.fillText("+X",map.width-22/state.zoom,centerY-8/state.zoom);}
-    if(left<=1){arrow(0,centerY,-1,0);ctx.fillText("−X",5/state.zoom,centerY-8/state.zoom);}
-    if(top<=1){arrow(centerX,0,0,-1);ctx.fillText("+Y",centerX+8/state.zoom,14/state.zoom);}
-    if(bottom>=map.height-1){arrow(centerX,map.height,0,1);ctx.fillText("−Y",centerX+8/state.zoom,map.height-7/state.zoom);}
+    if(right>=map.width-1){ctx.fillText("+X",map.width-22/state.zoom,centerY-8/state.zoom);}
+    if(left<=1){ctx.fillText("−X",5/state.zoom,centerY-8/state.zoom);}
+    if(top<=1){ctx.fillText("+Y",centerX+8/state.zoom,14/state.zoom);}
+    if(bottom>=map.height-1){ctx.fillText("−Y",centerX+8/state.zoom,map.height-7/state.zoom);}
     ctx.beginPath();ctx.arc(centerX,centerY,3.5/state.zoom,0,Math.PI*2);ctx.fill();
     ctx.fillText("X: 0, Y: 0",centerX+8/state.zoom,centerY-8/state.zoom);
     ctx.restore();
