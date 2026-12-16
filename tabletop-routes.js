@@ -500,30 +500,62 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
   });
 
   app.delete("/api/tabletop/assets/:assetId", ...authenticated, async (req, res) => {
+    let client=null,transactionOpen=false;
+    let storagePath="",campaignId="";
+    const affectedMapIds=new Set();
     try {
-      const found = await assetAccess(String(req.params.assetId || ""),req.user.id);
-      if (!found) return sendError(res,404,"Tile não encontrado ou sem permissão.");
-      if (!ownerOnly(found.access,req.user.id)) return sendError(res,403,"Somente o Mestre proprietário pode excluir tiles.");
-      const spriteUsage = await db.query("SELECT 1 FROM anitos_tabletop_sprites WHERE asset_id=$1 LIMIT 1",[found.asset.id]);
-      if (spriteUsage.rows.length) return sendError(res,409,"Esta imagem está cadastrada como sprite. Remova o sprite dos personagens antes de excluir o arquivo.");
-      const usage = await db.query("SELECT DISTINCT map_id FROM anitos_tabletop_map_objects WHERE asset_id=$1",[found.asset.id]);
-      if(usage.rows.length&&!req.body?.remove_placements)return sendError(res,409,"Este tile possui objetos posicionados. Confirme a remoção dos usos no mapa para continuar.");
-      await storageDelete(found.asset.storage_path);
-      const client=await db.connect();
-      try{
-        await client.query("BEGIN");
-        if(req.body?.remove_placements)await client.query("DELETE FROM anitos_tabletop_map_objects WHERE asset_id=$1",[found.asset.id]);
-        await client.query("DELETE FROM anitos_tabletop_assets WHERE id=$1",[found.asset.id]);
-        await client.query("COMMIT");
-      }catch(error){await client.query("ROLLBACK");throw error;}
-      finally{client.release();}
-      for(const row of usage.rows)emitMapChange(row.map_id,"objects");
-      emitCampaignChange(found.asset.campaign_id,"assets");
-      return res.json({success:true,removed_placements:usage.rows.length});
-    } catch (error) {
-      return sendError(res,error.status || 500,error.status ? error.message : "Não foi possível excluir o tile.");
+      const found=await assetAccess(String(req.params.assetId||""),req.user.id);
+      if(!found)return sendError(res,404,"Tile não encontrado ou sem permissão.");
+      if(!ownerOnly(found.access,req.user.id))return sendError(res,403,"Somente o Mestre proprietário pode excluir tiles.");
+      storagePath=found.asset.storage_path;
+      campaignId=found.asset.campaign_id;
+      client=await db.connect();
+      await client.query("BEGIN");transactionOpen=true;
+      const locked=await client.query("SELECT id,campaign_id,storage_path FROM anitos_tabletop_assets WHERE id=$1 AND campaign_id=$2 FOR UPDATE",[found.asset.id,campaignId]);
+      if(!locked.rows[0]){
+        await client.query("ROLLBACK");transactionOpen=false;
+        return sendError(res,404,"Tile não encontrado.");
+      }
+      const spriteUsage=await client.query("SELECT 1 FROM anitos_tabletop_sprites WHERE asset_id=$1 LIMIT 1",[found.asset.id]);
+      if(spriteUsage.rows.length){
+        await client.query("ROLLBACK");transactionOpen=false;
+        return sendError(res,409,"Esta imagem está cadastrada como sprite. Remova o sprite dos personagens antes de excluir o arquivo.");
+      }
+      const usage=await client.query("SELECT DISTINCT map_id FROM anitos_tabletop_map_objects WHERE asset_id=$1",[found.asset.id]);
+      if(usage.rows.length&&!req.body?.remove_placements){
+        await client.query("ROLLBACK");transactionOpen=false;
+        return sendError(res,409,"Este tile possui objetos posicionados. Confirme a remoção dos usos no mapa para continuar.");
+      }
+      let removedPlacements=0;
+      if(req.body?.remove_placements){
+        const removed=await client.query("DELETE FROM anitos_tabletop_map_objects WHERE asset_id=$1 RETURNING map_id",[found.asset.id]);
+        removedPlacements=removed.rows.length;
+        for(const row of removed.rows)affectedMapIds.add(row.map_id);
+      }
+      const deleted=await client.query("DELETE FROM anitos_tabletop_assets WHERE id=$1 AND campaign_id=$2 RETURNING id",[found.asset.id,campaignId]);
+      if(!deleted.rows[0]){
+        await client.query("ROLLBACK");transactionOpen=false;
+        return sendError(res,404,"Tile não encontrado.");
+      }
+      await client.query("COMMIT");transactionOpen=false;
+      for(const mapId of affectedMapIds)emitMapChange(mapId,"objects");
+      let storageCleanupPending=false;
+      try{await storageDelete(storagePath);}
+      catch(error){
+        storageCleanupPending=true;
+        console.error("[tabletop] Arquivo removido do banco, mas a limpeza do Storage ficou pendente:",error.message);
+      }
+      emitCampaignChange(campaignId,"assets");
+      return res.json({success:true,removed_placements:removedPlacements,storage_cleanup_pending:storageCleanupPending});
+    } catch(error) {
+      if(transactionOpen&&client)await client.query("ROLLBACK").catch(()=>{});
+      if(error.code==="23503")return sendError(res,409,"Este recurso recebeu uma nova referência durante a exclusão. Atualize a biblioteca e tente novamente.");
+      console.error("[tabletop] Falha ao excluir tile:",error.message);
+      return sendError(res,error.status||500,error.status?error.message:"Não foi possível excluir o tile.");
+    } finally {
+      if(client)client.release();
     }
-  });
+  });;
 
   app.post("/api/tabletop/maps/:mapId/objects", ...authenticated, async (req, res) => {
     try {
@@ -1017,6 +1049,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
   });
 
   app.delete("/api/tabletop/sprites/:spriteId", ...authenticated, async (req,res) => {
+    let client=null,transactionOpen=false,campaignId="";
     try {
       const result=await db.query("SELECT s.id,s.campaign_id,c.owner_id FROM anitos_tabletop_sprites s JOIN anitos_campaigns c ON c.id=s.campaign_id WHERE s.id=$1",[String(req.params.spriteId||"")]);
       const sprite=result.rows[0];
@@ -1024,16 +1057,36 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       const access=await campaignAccess(sprite.campaign_id,req.user.id);
       if(!access)return sendError(res,404,"Sprite não encontrado ou sem permissão.");
       if(!ownerOnly(access,req.user.id))return sendError(res,403,"Somente o Mestre pode excluir sprites.");
-      const used=await db.query("SELECT 1 FROM anitos_tabletop_tokens WHERE sprite_id=$1 LIMIT 1",[sprite.id]);
-      if(used.rows.length)return sendError(res,409,"Este sprite está sendo utilizado por personagens.");
-      await db.query("DELETE FROM anitos_tabletop_sprites WHERE id=$1",[sprite.id]);
-      emitCampaignChange(sprite.campaign_id,"sprite-deleted");
+      campaignId=sprite.campaign_id;
+      client=await db.connect();
+      await client.query("BEGIN");transactionOpen=true;
+      const locked=await client.query("SELECT id,campaign_id FROM anitos_tabletop_sprites WHERE id=$1 AND campaign_id=$2 FOR UPDATE",[sprite.id,campaignId]);
+      if(!locked.rows[0]){
+        await client.query("ROLLBACK");transactionOpen=false;
+        return sendError(res,404,"Sprite não encontrado.");
+      }
+      const used=await client.query("SELECT 1 FROM anitos_tabletop_tokens WHERE sprite_id=$1 LIMIT 1",[sprite.id]);
+      if(used.rows.length){
+        await client.query("ROLLBACK");transactionOpen=false;
+        return sendError(res,409,"Este sprite está sendo utilizado por personagens.");
+      }
+      const deleted=await client.query("DELETE FROM anitos_tabletop_sprites WHERE id=$1 AND campaign_id=$2 RETURNING id",[sprite.id,campaignId]);
+      if(!deleted.rows[0]){
+        await client.query("ROLLBACK");transactionOpen=false;
+        return sendError(res,404,"Sprite não encontrado.");
+      }
+      await client.query("COMMIT");transactionOpen=false;
+      emitCampaignChange(campaignId,"sprite-deleted");
       return res.json({success:true});
-    } catch(error) {
+    }catch(error){
+      if(transactionOpen&&client)await client.query("ROLLBACK").catch(()=>{});
+      if(error.code==="23503")return sendError(res,409,"Este sprite recebeu uma nova referência durante a exclusão. Atualize a biblioteca e tente novamente.");
       console.error("[tabletop] Falha ao excluir sprite:",error.message);
       return sendError(res,500,"Não foi possível excluir o sprite.");
+    }finally{
+      if(client)client.release();
     }
-  });
+  });;
 
   app.post("/api/tabletop/maps/:mapId/tokens", ...authenticated, async (req,res) => {
     try {
