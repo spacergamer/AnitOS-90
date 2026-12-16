@@ -688,10 +688,18 @@
   let realtimeRecoveryRun=null;
   let realtimeRecoveryRetryTimer=null;
   let realtimeFallbackTimer=null;
+  let realtimeFallbackErrorNotified=false;
   function stopRealtimeFallback(){if(realtimeFallbackTimer){clearInterval(realtimeFallbackTimer);realtimeFallbackTimer=null;}}
+  function reportRealtimeFallbackError(error){
+    if(realtimeFallbackErrorNotified)return;
+    realtimeFallbackErrorNotified=true;
+    toast("Sincronização temporariamente indisponível. Tentando novamente em segundo plano.");
+    console.warn("[tabletop] Fallback de sincronização:",error?.message||error);
+  }
   async function refreshRealtimeFallback(){
-    if(state.realtimeConnected)return;
+    if(state.realtimeConnected){realtimeFallbackErrorNotified=false;return;}
     const refreshed=await refreshCampaignData(false);
+    if(refreshed)realtimeFallbackErrorNotified=false;
     if(!refreshed||state.realtimeConnected)return;
     const mapId=state.map?.id||null;
     if(mapId)await loadMapCharacters(mapId,{requireRoom:false});
@@ -699,8 +707,8 @@
   }
   function startRealtimeFallback(){
     if(realtimeFallbackTimer)return;
-    realtimeFallbackTimer=setInterval(()=>{void refreshRealtimeFallback().catch(error=>toast(error.message));},10000);
-    void refreshRealtimeFallback().catch(error=>toast(error.message));
+    realtimeFallbackTimer=setInterval(()=>{void refreshRealtimeFallback().catch(reportRealtimeFallbackError);},10000);
+    void refreshRealtimeFallback().catch(reportRealtimeFallbackError);
   }
   function scheduleRealtimeRecoveryRetry(){
     if(realtimeRecoveryRetryTimer||!socket?.connected||state.realtimeConnected)return;
