@@ -1484,7 +1484,11 @@
       count++;{const reach=Math.hypot(Number(object.width)||0,Number(object.height)||0)/2;minX=Math.min(minX,Number(object.x)-reach);minY=Math.min(minY,Number(object.y)-reach);maxX=Math.max(maxX,Number(object.x)+reach);maxY=Math.max(maxY,Number(object.y)+reach);}
       mix(object.x);mix(object.y);mix(object.width);mix(object.height);mix(object.rotation);
       const id=String(object.asset_id||"");mix(id.length);mix(id.charCodeAt(id.length-1));mix(id.charCodeAt(id.length-2));
-      if(object.metadata){const text=JSON.stringify(object.metadata);for(let i=0;i<text.length;i++)mix(text.charCodeAt(i));}
+      if(object.object_type==="text"||object.metadata?.type==="text"){
+        const meta=object.metadata||{};
+        const text=JSON.stringify({text:meta.text,fontSize:meta.fontSize,color:meta.color,align:meta.align,bold:meta.bold,italic:meta.italic});
+        for(let i=0;i<text.length;i++)mix(text.charCodeAt(i));
+      }
     }
     let loaded=0;for(const image of state.images.values())if(image&&typeof image.then!=="function")loaded++;
     minX=Math.floor(minX);minY=Math.floor(minY);maxX=Math.ceil(maxX);maxY=Math.ceil(maxY);
