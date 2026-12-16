@@ -117,7 +117,7 @@
       const id=crypto.randomUUID();
       const defaults=[["Terreno","ground",0],["Paredes","wall",1],["Portas","door",2],["Janelas","window",3],["Decoração","decoration",4],["Personalizados","custom",5]];
       const layers=defaults.map(([name,category,sort_order])=>({id:crypto.randomUUID(),map_id:id,name,category,sort_order,visible:true,locked:false,opacity:1,revision:1}));
-      const map={id,name:String(body.name||"Novo mapa"),width:Number(body.width)||2400,height:Number(body.height)||1600,grid_enabled:true,grid_size:Number(body.grid_size)||64,grid_color:"#9aa0a6",background_color:"#ffffff",rotation:0,objects:[],layers};
+      const map={id,campaign_id:campaignId,name:String(body.name||"Novo mapa"),width:Number(body.width)||2400,height:Number(body.height)||1600,grid_enabled:true,grid_size:Number(body.grid_size)||64,grid_color:"#9aa0a6",background_color:"#ffffff",rotation:0,objects:[],layers};
       state.maps.push(map);state.map=map;return Promise.resolve({map});
     }
     if(mapId&&path==="/api/tabletop/maps/"+mapId&&method==="PATCH"){
