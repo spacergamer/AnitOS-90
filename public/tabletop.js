@@ -53,7 +53,16 @@
     if(tokenMutation)state.tokenMutationRevision++;
     const response=await fetch(url,Object.assign({credentials:"same-origin",headers:{"Content-Type":"application/json"}},options));
     const payload=await response.json().catch(()=>({}));
-    if(!response.ok){const error=new Error(payload.error||"A operação não foi concluída.");error.status=response.status;throw error;}
+    if(!response.ok){
+      if(payload.current_object&&state.map?.id===payload.current_object.map_id){
+        const current=payload.current_object,existing=state.map.objects.find(item=>item.id===current.id);
+        if(existing)Object.assign(existing,current);
+        else state.map.objects.push(current);
+        if(state.selectedObject?.id===current.id)state.selectedObject=existing||current;
+        renderInspector();draw();
+      }
+      const error=new Error(payload.error||"A operação não foi concluída.");error.status=response.status;error.currentObject=payload.current_object||null;throw error;
+    }
     if(tokenMutation){
       state.tokenMutationRevision++;
       if(state.map)void loadMapCharacters(state.map.id);
@@ -1273,7 +1282,7 @@
       if(live){
         const changed=["x","y","width","height","rotation"].some(key=>Number(live[key])!==Number(object[key]))||JSON.stringify(live.metadata||{})!==JSON.stringify(object.metadata||{});
         if(!changed)return live;
-        const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,metadata:object.metadata||{}})});
+        const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({expected_revision:live.revision,x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,metadata:object.metadata||{}})});
         return Object.assign({},payload.object,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url});
       }
       const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({id:object.id,asset_id:object.asset_id||null,layer_id:object.layer_id,x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,metadata:object.metadata||{}})});
@@ -1314,8 +1323,16 @@
       });
       for(const item of updates){item.object.x=item.x;item.object.y=item.y;}
       draw();
-      try{await Promise.all(updates.map(item=>api("/api/tabletop/objects/"+encodeURIComponent(item.object.id),{method:"PATCH",body:JSON.stringify({x:Math.round(item.x),y:Math.round(item.y)})})));setStatus(selected.length+" objeto(s) movido(s).");}
-      catch(error){await restoreObjects(snapshot);toast("Não foi possível mover a seleção: "+error.message);}
+      try{
+        await Promise.all(updates.map(async item=>{
+          const saved=await api("/api/tabletop/objects/"+encodeURIComponent(item.object.id),{method:"PATCH",body:JSON.stringify({expected_revision:item.object.revision,x:Math.round(item.x),y:Math.round(item.y)})});
+          Object.assign(item.object,saved.object);
+        }));
+        setStatus(selected.length+" objeto(s) movido(s).");
+      }catch(error){
+        await loadMapAgain();
+        toast("Não foi possível mover a seleção: "+error.message);
+      }
       return;
     }
     if(token&&token.can_control){
@@ -1385,7 +1402,7 @@
     const radius=Number($("lightRadius").value),intensity=Number($("lightIntensity").value),color=$("lightColor").value;
     if(!Number.isFinite(radius)||radius<16||radius>8192||!Number.isFinite(intensity)||intensity<.05||intensity>1||!/^#[0-9a-f]{6}$/i.test(color))return toast("Alcance (16–8192) ou intensidade (0,05–1) inválidos.");
     const metadata=Object.assign({},object.metadata,{radius,intensity,color});
-    try{rememberObjects();const saved=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({metadata})});Object.assign(object,saved.object,{metadata});draw();renderInspector();setStatus("Fonte de luz atualizada.");}
+    try{rememberObjects();const saved=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({expected_revision:object.revision,metadata})});Object.assign(object,saved.object,{metadata});draw();renderInspector();setStatus("Fonte de luz atualizada.");}
     catch(error){toast(error.message);}
   }
   async function createTextObject() {
@@ -1407,7 +1424,7 @@
     const object=state.selectedObject;if(!object||object.metadata?.type!=="text"||state.readOnly)return;
     const text=prompt("Editar texto:",object.metadata.text||"");if(text===null)return;
     rememberObjects();
-    try{const metadata=Object.assign({},object.metadata,{text});const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({metadata})});Object.assign(object,payload.object);renderInspector();draw();}
+    try{const metadata=Object.assign({},object.metadata,{text});const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({expected_revision:object.revision,metadata})});Object.assign(object,payload.object);renderInspector();draw();}
     catch(error){toast(error.message);}
   }
   async function placeAsset(asset,point,options={}) {
@@ -1686,10 +1703,11 @@
     }
     if(drag.mode==="game-object-drag"){
       try{
-        const saved=await api("/api/tabletop/objects/"+encodeURIComponent(drag.object.id),{method:"PATCH",body:JSON.stringify({x:Math.round(drag.object.x),y:Math.round(drag.object.y)})});
+        const saved=await api("/api/tabletop/objects/"+encodeURIComponent(drag.object.id),{method:"PATCH",body:JSON.stringify({expected_revision:drag.object.revision,x:Math.round(drag.object.x),y:Math.round(drag.object.y)})});
         Object.assign(drag.object,saved.object);setStatus("ITEM MOVIMENTADO.");
       }catch(error){
-        drag.object.x=drag.originX;drag.object.y=drag.originY;toast(error.message);
+        if(error.status!==409){drag.object.x=drag.originX;drag.object.y=drag.originY;}
+        toast(error.message);
       }
       draw();return;
     }
@@ -1699,10 +1717,10 @@
       if(!drag.moved){draw();return;}
       state.undoStack.push(drag.snapshot);if(state.undoStack.length>40)state.undoStack.shift();updateControls();
       try{
-        const saved=await api("/api/tabletop/objects/"+encodeURIComponent(drag.object.id),{method:"PATCH",body:JSON.stringify({x:Math.round(drag.object.x),y:Math.round(drag.object.y)})});
+        const saved=await api("/api/tabletop/objects/"+encodeURIComponent(drag.object.id),{method:"PATCH",body:JSON.stringify({expected_revision:drag.object.revision,x:Math.round(drag.object.x),y:Math.round(drag.object.y)})});
         Object.assign(drag.object,saved.object);state.selectedObject=drag.object;setStatus("Fonte de luz movimentada.");
       }catch(error){
-        drag.object.x=drag.originX;drag.object.y=drag.originY;
+        if(error.status!==409){drag.object.x=drag.originX;drag.object.y=drag.originY;}
         state.undoStack.pop();updateControls();toast(error.message);
       }
       draw();return;
@@ -1727,7 +1745,7 @@
     if(drag.mode==="move"&&drag.moved&&drag.object){
       state.undoStack.push(drag.snapshot);if(state.undoStack.length>40)state.undoStack.shift();updateControls();
       try{
-        const saved=await api("/api/tabletop/objects/"+encodeURIComponent(drag.object.id),{method:"PATCH",body:JSON.stringify({x:Math.round(drag.object.x),y:Math.round(drag.object.y)})});
+        const saved=await api("/api/tabletop/objects/"+encodeURIComponent(drag.object.id),{method:"PATCH",body:JSON.stringify({expected_revision:drag.object.revision,x:Math.round(drag.object.x),y:Math.round(drag.object.y)})});
         Object.assign(drag.object,saved.object);state.selectedObject=drag.object;setStatus("ITEM MOVIMENTADO.");
       }catch(error){
         drag.object.x=drag.originX;drag.object.y=drag.originY;state.undoStack.pop();updateControls();toast(error.message);
@@ -1899,7 +1917,7 @@
     const object=state.selectedObject;if(!object||state.readOnly)return;
     const width=Number($("objectWidth").value),height=Number($("objectHeight").value),rotation=Number($("objectRotation").value),minimumWidth=object.asset_category==="door"?8:16;
     if(![width,height,rotation].every(Number.isFinite)||width<minimumWidth||height<16||width>4096||height>4096||rotation<0||rotation>359)return toast("Confira as dimensões e a rotação do tile.");
-    try {rememberObjects();const g=snapObject(object,width,height);const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({x:Math.round(g.x),y:Math.round(g.y),width:g.width,height:g.height,rotation})});Object.assign(object,payload.object);renderInspector();draw();toast("Tile atualizado.");}
+    try {rememberObjects();const g=snapObject(object,width,height);const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({expected_revision:object.revision,x:Math.round(g.x),y:Math.round(g.y),width:g.width,height:g.height,rotation})});Object.assign(object,payload.object);renderInspector();draw();toast("Tile atualizado.");}
     catch(error){toast(error.message);}
   }
   async function eraseObjectAt(point) {
