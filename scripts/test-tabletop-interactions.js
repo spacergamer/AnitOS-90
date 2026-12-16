@@ -19,14 +19,26 @@ async function main(){
   const map={id:"map-1",campaign_id:"campaign-1",owner_id:"owner-1",width:2400,height:1600};
   const object={id:"door-object",map_id:"map-1",asset_id:"asset-1",category:"door",campaign_id:"campaign-1",owner_id:"owner-1"};
   const events=[];
+  let transferEvent={id:"teleport-1",campaign_id:"campaign-1",map_id:"map-1",event_type:"teleport",config:{destination_map_id:"map-2",x:300,y:300}};
+  let transferToken={id:"token-1",campaign_id:"campaign-1",map_id:"map-1",sprite_id:"sprite-1",asset_id:"asset-1",assigned_player_id:"player-1",width:64,height:64,rotation:0,visibility_mode:"everyone",visible_to_user_ids:[],x:100,y:100};
+  let destinationMap={id:"map-2",width:1000,height:800};
+  let destinationObstacles=[],destinationBlockers=[];
+  const socketEvents=[];
+  const io={to(room){return {emit(name,payload){socketEvents.push({room,name,payload});}};}};
   const db={
     async query(sql,params=[]){
       const q=String(sql).replace(/\s+/g," ").trim();
+      if(q.startsWith("SELECT e.*,m.width AS map_width"))return {rows:[transferEvent]};
+      if(q.startsWith("SELECT t.*,s.asset_id,s.name AS sprite_name"))return {rows:params[0]===transferToken.id&&params[1]===transferToken.map_id?[transferToken]:[]};
+      if(q.startsWith("SELECT id,width,height FROM anitos_tabletop_maps"))return {rows:destinationMap&&params[0]===destinationMap.id?[destinationMap]:[]};
+      if(q.startsWith("SELECT o.x,o.y,o.width,o.height,o.rotation,a.category"))return {rows:destinationObstacles};
+      if(q.startsWith("SELECT x,y,width,height,rotation FROM anitos_tabletop_tokens"))return {rows:destinationBlockers};
+      if(q.startsWith("UPDATE anitos_tabletop_tokens SET map_id=$2")){transferToken={...transferToken,map_id:params[1],x:params[2],y:params[3]};return {rows:[transferToken]};}
       if(q.startsWith("SELECT m.*,c.owner_id"))return {rows:params[0]==="map-1"||params[0]==="map-2"?[Object.assign({},map,{id:params[0]})]:[]};
       if(q.startsWith("SELECT c.id,c.owner_id,EXISTS")) {
         const userId=params[1];
         if(userId==="owner-1")return {rows:[{id:"campaign-1",owner_id:"owner-1",is_member:false}]};
-        if(userId==="player-1")return {rows:[{id:"campaign-1",owner_id:"owner-1",is_member:true}]};
+        if(userId==="player-1"||userId==="player-2")return {rows:[{id:"campaign-1",owner_id:"owner-1",is_member:true}]};
         return {rows:[]};
       }
       if(q.startsWith("SELECT o.id,o.map_id,o.asset_id"))return {rows:[object]};
@@ -42,6 +54,7 @@ async function main(){
   const app=express();app.use(express.json());
   const requireAuth=(req,_res,next)=>{req.user={id:req.get("x-user")||"owner-1"};next();};
   registerTabletopInteractionRoutes(app,express,db,requireAuth);
+  app.set("io",io);
   const server=await new Promise(resolve=>{const listener=app.listen(0,"127.0.0.1",()=>resolve(listener));});
   const base="http://127.0.0.1:"+server.address().port;
   async function request(path,user,body){
@@ -61,7 +74,53 @@ async function main(){
     const trigger=await request("/api/tabletop/maps/map-1/events","owner-1",{object_id:"door-object",event_type:"trigger",config:{actions:[{type:"message",message:"Você encontrou uma passagem."},{type:"give_item",item_id:"item-1",quantity:1}]}});
     assert.equal(trigger.status,201,"safe declarative trigger actions can be configured");
     assert.equal(events.at(-1).config.actions.length,2);
-    console.log("Tabletop loot and event validation tests passed.");
+
+    async function activate(user="player-1"){
+      return fetch(base+"/api/tabletop/events/teleport-1/activate",{method:"POST",headers:{"x-user":user,"content-type":"application/json"},body:JSON.stringify({token_id:"token-1"})});
+    }
+    transferEvent={...transferEvent,event_type:"teleport",config:{destination_map_id:"map-2",x:300,y:300}};
+    const unassigned=await activate("player-2");
+    assert.equal(unassigned.status,403,"a campaign member cannot transfer a character assigned to another player");
+    const outsider=await activate("outsider-1");
+    assert.equal(outsider.status,404,"users outside the campaign cannot activate a character transfer");
+
+    destinationMap=null;
+    const missingDestination=await activate("owner-1");
+    assert.equal(missingDestination.status,400,"transfer rejects a destination map outside or absent from the campaign");
+    destinationMap={id:"map-2",width:1000,height:800};
+
+    transferEvent={...transferEvent,config:{destination_map_id:"map-2",x:10,y:10}};
+    const outOfBounds=await activate("owner-1");
+    assert.equal(outOfBounds.status,400,"transfer rejects arrival coordinates that cannot contain the character");
+
+    transferEvent={...transferEvent,config:{destination_map_id:"map-2",x:300,y:300}};
+    destinationObstacles=[{x:300,y:300,width:100,height:100,rotation:0,category:"wall"}];
+    const wallBlocked=await activate("owner-1");
+    assert.equal(wallBlocked.status,409,"transfer rejects an arrival point overlapping a wall");
+    destinationObstacles=[];
+
+    destinationBlockers=[{x:300,y:300,width:64,height:64,rotation:0}];
+    const tokenBlocked=await activate("owner-1");
+    assert.equal(tokenBlocked.status,409,"transfer rejects an arrival point occupied by a blocking character");
+    destinationBlockers=[];
+
+    const transfer=await activate("player-1");
+    assert.equal(transfer.status,200,"the assigned player can transfer their own character");
+    const transferred=await transfer.json();
+    assert.equal(transferred.map_id,"map-2");
+    assert.equal(transferred.token.map_id,"map-2");
+    assert.equal(transferred.token.x,300);
+    assert.ok(socketEvents.some(entry=>entry.room==="tabletop:map:map-1:all"&&entry.name==="tabletop:character:removed"),"the source map receives the character removal event");
+    assert.ok(socketEvents.some(entry=>entry.room==="tabletop:map:map-2:all"&&entry.name==="tabletop:character:created"),"the destination map receives the character creation event");
+
+    socketEvents.length=0;
+    transferToken={...transferToken,map_id:"map-1",visibility_mode:"controller"};
+    const privateTransfer=await activate("owner-1");
+    assert.equal(privateTransfer.status,200,"the Master can transfer a character with restricted visibility");
+    assert.ok(socketEvents.every(entry=>entry.room.endsWith(":user:owner-1")||entry.room.endsWith(":user:player-1")),"restricted transfer events are sent only to the Master and assigned player");
+    assert.ok(!socketEvents.some(entry=>entry.room==="tabletop:map:map-1:all"||entry.room==="tabletop:map:map-2:all"),"restricted transfer does not leak into public map rooms");
+
+    console.log("Tabletop loot, event and cross-map character transfer tests passed.");
   }finally{
     await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
   }
