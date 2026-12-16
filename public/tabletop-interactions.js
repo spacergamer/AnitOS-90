@@ -93,7 +93,7 @@
     if(event){
       $("eventType").value=event.event_type;
       $("eventLocked").checked=Boolean(event.config?.locked);
-      if(event.event_type==="teleport"||event.event_type==="door"&&event.config?.destination_map_id){
+      if(event.event_type==="teleport"||event.event_type==="door"&&event.config?.has_destination){
         if(!(data.teleportPointDirty&&data.teleportObjectId===object?.id)){
           data.teleportPoint={mapId:event.config.destination_map_id,x:Number(event.config.x),y:Number(event.config.y)};
           data.teleportObjectId=object?.id||null;
@@ -280,7 +280,7 @@
     if(!event)return bridge.toast("Este tile não possui uma interação configurada.");
     if(event.event_type==="window")return bridge.toast("A prévia da janela aparece ao passar o cursor.");
     const body={};
-    if(event.event_type==="teleport"||event.event_type==="door"&&event.config?.destination_map_id){
+    if(event.event_type==="teleport"||event.event_type==="door"&&event.config?.has_destination){
       const token=s.selectedToken||s.tokens.find(item=>item.id===s.gameSelectedTokenId);
       if(!token)return bridge.toast("Selecione seu personagem no mapa antes de atravessar a porta.");
       body.token_id=token.id;
