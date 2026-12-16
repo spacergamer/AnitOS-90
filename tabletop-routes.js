@@ -169,7 +169,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
   };
   const campaignAccess = async (campaignId, userId) => {
     const result = await db.query(
-      "SELECT c.owner_id,c.title,c.tabletop_transmission_enabled,EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=c.id AND m.user_id=$2) AS is_member FROM anitos_campaigns c WHERE c.id=$1 LIMIT 1",
+      "SELECT c.owner_id,c.title,EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=c.id AND m.user_id=$2) AS is_member,c.tabletop_transmission_enabled FROM anitos_campaigns c WHERE c.id=$1 LIMIT 1",
       [campaignId, userId]
     );
     const campaign = result.rows[0];
