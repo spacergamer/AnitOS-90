@@ -76,8 +76,12 @@ assert.match(html,/id="moveToolButton"/,"editor exposes a Move tool");
 assert.match(html,/id="undoButton"/,"editor exposes a visible Undo button");
 assert.match(html,/id="redoButton"/,"editor exposes a visible Redo button");
 assert.match(tabletop,/async function redoEdit\(\)/,"editor restores the next state with Redo");
-assert.match(tabletop,/function objectCanRotate\(object\)[\s\S]*?\["wall","window","decoration","custom"\]/,"only compatible tile categories can rotate");
-assert.match(tabletop,/objectRotation"\)\.disabled=!enabled\|\|!rotatable/,"rotation input is disabled for incompatible tile categories");
+assert.match(tabletop,/function objectCanRotate\(object\)[\s\S]*?object\.asset_category!=="background"/,
+  "every map tile category can rotate except map backgrounds");
+assert.match(tabletop,/objectRotation"\)\.disabled=!enabled\|\|!rotatable/,"rotation input is disabled for non-tile objects");
+assert.match(html,/&lt;- 90°/,"left rotation control uses the requested label");
+assert.match(html,/90° -&gt;/,"right rotation control uses the requested label");
+assert.match(tabletop,/\$\("brushSnapToGrid"\)\.disabled=!brushAvailable/,"grid snapping can be toggled when the brush is available");
 assert.match(tabletop,/function patternCategory\(\)[\s\S]*?allowed\.includes\(filter\)[\s\S]*?return allowed\.includes\(selected\)\?selected:"ground"/,"pattern creation inherits the selected tile category");
 assert.match(tabletop,/uploadFile\(await blobFile\(blob,"padrao-xadrez-2x2-v2\.png"\),category,/,"chess pattern uses the selected category");
 assert.match(tabletop,/uploadFile\(await blobFile\(blob,"padrao-personalizado\.png"\),patternCategory\(\)/,"custom pattern uses the selected category");
