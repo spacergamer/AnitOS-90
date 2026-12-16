@@ -49,7 +49,7 @@ assert.match(html,/dvdlogo-01\.svg/,"a tela de espera deve usar o DVD logo forne
 assert.match(app,/function localApi\(/,"o modo local deve resolver operações sem chamar a API");
 assert.match(app,/state\.localModeReady&&!state\.transmitting/,"as requisições devem ser desviadas para o modo local quando a transmissão estiver desligada");
 assert.match(app,/localStorage\.setItem\(localSaveKey/,"SALVAR deve ter fallback de persistência local");
-assert.match(app,/await localStore.saveSnapshot\\(campaignId,snapshot\\)/,"snapshots locais devem usar IndexedDB por meio do armazenamento compartilhado");
+assert.ok(app.includes("await localStore.saveSnapshot(campaignId,snapshot)"),"snapshots locais devem usar IndexedDB por meio do armazenamento compartilhado");
 assert.match(app,/function renderTransmissionView\(/,"a visibilidade do mapa deve depender do estado da transmissão");
 assert.match(css,/\.tabletop-crt-screen/,"a tela de espera deve ter acabamento CRT");
 assert.match(roomClient,/anitope:room-state/,"a Room deve informar ao iframe se existe uma sessão ativa");
