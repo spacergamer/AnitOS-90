@@ -22,7 +22,7 @@
 <body>
   <main class="tabletop-app">
     <header class="app-titlebar">
-      <div class="title-copy"><span class="app-mark">A</span><div><strong>OTHERWORLD ENGINE.exe</strong><small id="campaignTitle">CARREGANDO CAMPANHA…</small></div></div>
+      <div class="title-copy"><img class="app-mark-image" src="/img/OTHERWORLD.png" alt="Otherworld Engine"><div><strong>OTHERWORLD ENGINE.exe</strong><small id="campaignTitle">CARREGANDO CAMPANHA…</small></div></div>
       <div class="title-actions"><div id="tabletopPresence" class="tabletop-presence" role="status" aria-live="polite" title="Presença dos participantes da campanha">AGUARDANDO MESA</div><button id="gameModeButton" type="button" hidden>MODO JOGO</button><a class="exit-link" href="/campaigns">VOLTAR ÀS CAMPANHAS</a></div>
     </header>
 
@@ -43,6 +43,7 @@
         <button id="lightToolButton" type="button" aria-pressed="false" disabled>LUZ</button>
         <button id="moveToolButton" type="button" aria-pressed="false" disabled>MOVER</button>
         <button id="undoButton" type="button" disabled>DESFAZER</button>
+        <button id="redoButton" type="button" disabled>REFAZER</button>
         <button id="gridToggle" type="button" aria-pressed="true" disabled>GRADE: ON</button>
         <button id="zoomOut" type="button" disabled aria-label="Diminuir zoom">−</button>
         <output id="zoomValue">100%</output>
@@ -105,12 +106,11 @@
           <canvas id="mapCanvas" aria-label="Área de edição do mapa"></canvas>
           <div id="cameraFixedMarker" class="camera-fixed-marker" aria-hidden="true" hidden><span></span></div>
           <div id="canvasEmpty" class="canvas-empty"><strong>NENHUM MAPA ABERTO</strong><span>Crie um mapa para começar.</span><button id="emptyCreateMap" type="button">CRIAR MAPA</button></div>
-          <div class="canvas-hint">RODA DO MOUSE: ZOOM · MOVER: ARRASTE PARA NAVEGAR · SETAS: CÂMERA OU SELEÇÃO</div>
         </div>
-        <div class="map-status"><span id="mapStatus" role="status" aria-live="polite">Aguardando campanha.</span><span id="cursorPosition">X: — · Y: —</span></div>
+        <div class="map-status"><span id="mapStatus" role="status" aria-live="polite">Aguardando campanha.</span><span id="cursorPosition">X: —  -  Y: —</span></div>
       </section>
       <section id="characterTheaterPanel" class="character-theater-panel" hidden aria-label="Biblioteca de personagens no Modo Jogo">
-        <div class="character-theater-heading"><strong>TEATRINHO · PERSONAGENS</strong><span>Arraste da biblioteca para o mapa; use o botão direito para guardar aqui</span><button id="closeCharacterTheater" type="button">FECHAR</button></div>
+        <div class="character-theater-heading"><strong>TEATRINHO  -  PERSONAGENS</strong><span>Arraste da biblioteca para o mapa; use o botão direito para guardar aqui</span><button id="closeCharacterTheater" type="button">FECHAR</button></div>
         <div id="characterTheaterList" class="character-theater-list"><p class="empty-state">Nenhum personagem na biblioteca.</p></div>
       </section>
 
@@ -174,7 +174,7 @@
           <button id="saveObjectSettings" type="button" disabled>APLICAR TILE</button>
           <button id="deleteObject" type="button" class="danger" disabled>EXCLUIR SELEÇÃO</button>
           <button id="editTextObject" type="button" disabled>EDITAR CAIXA DE TEXTO</button>
-          <p class="hint">Atalhos: Ctrl+Z desfazer · Ctrl+C copiar · Ctrl+X recortar · Ctrl+V colar · Delete excluir · Ctrl+A selecionar tudo · Ctrl+M caixa de texto. Ctrl+clique seleciona vários objetos. Setas movem a seleção; sem seleção, movem a câmera.</p>
+          <p class="hint">Atalhos: Ctrl+Z desfazer  -  Ctrl+C copiar  -  Ctrl+X recortar  -  Ctrl+V colar  -  Delete excluir  -  Ctrl+A selecionar tudo  -  Ctrl+M caixa de texto. Ctrl+clique seleciona vários objetos. Setas movem a seleção; sem seleção, movem a câmera.</p>
           </div>
           <div class="tile-brush-tools">
             <strong>FERRAMENTA DE PINTURA</strong>
@@ -306,7 +306,7 @@
         </section>
       </aside>
     </section>
-    <footer class="app-footer"><span>ANITOPE SCIENCE · ANIT0S '90</span><span>MAPAS · PERSONAGENS · LOOTS · EVENTOS · ÁUDIO</span></footer>
+
   </main>
   <div id="newMapDialog" class="dialog-backdrop" hidden>
     <form id="newMapForm" class="dialog-window">
