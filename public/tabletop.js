@@ -765,6 +765,52 @@
     $("undoButton").disabled=state.readOnly||!hasMap||!state.undoStack.length;
     canvas.classList.toggle("tool-move",state.activeTool==="move");canvas.classList.toggle("tool-light",state.activeTool==="light");
   }
+  function renderLayerManager(){
+    const host=$("tabletopLayerList");if(!host)return;
+    host.replaceChildren();
+    const layers=[...(state.map?.layers||[])].sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)||String(a.id).localeCompare(String(b.id)));
+    if(!layers.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent=state.map?"Este mapa não possui camadas.":"Selecione um mapa.";host.append(empty);return;}
+    layers.forEach((layer,index)=>{
+      const card=document.createElement("div");card.className="tabletop-layer-card";card.dataset.hidden=String(!layer.visible);card.dataset.locked=String(Boolean(layer.locked));
+      const title=document.createElement("strong");title.textContent=layer.name+" · "+String(layer.category||"custom").toUpperCase();
+      const controls=document.createElement("div");controls.className="layer-controls";
+      const visibility=document.createElement("button");visibility.type="button";visibility.disabled=!state.canEdit;visibility.textContent=layer.visible?"VISÍVEL":"OCULTA";visibility.setAttribute("aria-pressed",String(Boolean(layer.visible)));visibility.addEventListener("click",()=>updateLayer(layer,{visible:!layer.visible}));
+      const lock=document.createElement("button");lock.type="button";lock.disabled=!state.canEdit;lock.textContent=layer.locked?"BLOQUEADA":"EDITÁVEL";lock.setAttribute("aria-pressed",String(Boolean(layer.locked)));lock.addEventListener("click",()=>updateLayer(layer,{locked:!layer.locked}));
+      const up=document.createElement("button");up.type="button";up.textContent="↑";up.title="Mover camada para cima";up.disabled=!state.canEdit||index===0;up.addEventListener("click",()=>reorderLayers(index,index-1));
+      const down=document.createElement("button");down.type="button";down.textContent="↓";down.title="Mover camada para baixo";down.disabled=!state.canEdit||index===layers.length-1;down.addEventListener("click",()=>reorderLayers(index,index+1));
+      controls.append(visibility,lock,up,down);
+      const opacityWrap=document.createElement("label");opacityWrap.className="layer-opacity";opacityWrap.textContent="Opacidade";
+      const range=document.createElement("input");range.type="range";range.min="0";range.max="1";range.step="0.05";range.value=String(layer.opacity??1);range.disabled=!state.canEdit;range.setAttribute("aria-label","Opacidade de "+layer.name);
+      const value=document.createElement("output");value.textContent=Math.round(Number(layer.opacity??1)*100)+"%";
+      range.addEventListener("input",()=>{value.textContent=Math.round(Number(range.value)*100)+"%";});
+      range.addEventListener("change",()=>updateLayer(layer,{opacity:Number(range.value)}));
+      opacityWrap.append(range,value);card.append(title,controls,opacityWrap);host.append(card);
+    });
+  }
+  async function updateLayer(layer,changes){
+    if(!state.canEdit||!state.map)return;
+    try{
+      const payload=await api("/api/tabletop/layers/"+encodeURIComponent(layer.id),{method:"PATCH",body:JSON.stringify(Object.assign({expected_revision:layer.revision},changes))});
+      const index=state.map.layers.findIndex(item=>item.id===layer.id);
+      if(index>=0)state.map.layers[index]=payload.layer;
+      renderLayerManager();draw();
+    }catch(error){
+      await refreshCampaignData(false);
+      toast(error.status===409?"A camada mudou em outra sessão. O estado atualizado foi carregado.":error.message);
+    }
+  }
+  async function reorderLayers(fromIndex,toIndex){
+    if(!state.canEdit||!state.map||toIndex<0||toIndex>=state.map.layers.length)return;
+    const layers=[...(state.map.layers||[])].sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)||String(a.id).localeCompare(String(b.id)));
+    const [moved]=layers.splice(fromIndex,1);layers.splice(toIndex,0,moved);
+    try{
+      const payload=await api(currentMapUrl("/layers/order"),{method:"PATCH",body:JSON.stringify({layers:layers.map(layer=>({id:layer.id,expected_revision:layer.revision}))})});
+      state.map.layers=payload.layers||[];renderLayerManager();draw();
+    }catch(error){
+      await refreshCampaignData(false);
+      toast(error.status===409?"A ordem das camadas foi alterada em outra sessão. A lista foi atualizada.":error.message);
+    }
+  }
   function renderInspector() {
     const map=state.map;
     for(const [id,key] of [["mapWidth","width"],["mapHeight","height"],["gridSize","grid_size"],["gridColor","grid_color"],["backgroundColor","background_color"]]) $(id).value=map?map[key]:"";
@@ -778,7 +824,8 @@
     const gridSelect=$("gridSize");if(map&&![...gridSelect.options].some(option=>Number(option.value)===Number(map.grid_size))){const extra=document.createElement("option");extra.value=map.grid_size;extra.textContent=map.grid_size+" px";gridSelect.append(extra);gridSelect.value=map.grid_size;}
     const object=state.selectedObject;
     const isLight=object?.metadata?.type==="light";
-    const enabled=Boolean(object)&&!state.readOnly;
+    const objectLayerLocked=Boolean(object)&&layerIsLocked(object.layer_id);
+    const enabled=Boolean(object)&&!state.readOnly&&!objectLayerLocked;
     const fixedDoor=object?.asset_category==="door";
     ["objectWidth","objectHeight","objectRotation","saveObjectSettings","deleteObject"].forEach(id=>$(id).disabled=!enabled);
     $("objectWidth").disabled=!enabled||fixedDoor;$("objectHeight").disabled=!enabled||fixedDoor;
@@ -787,14 +834,14 @@
     $("lightFields").hidden=!isLight;
     $("lightRadius").disabled=!isLight||!enabled;$("lightIntensity").disabled=!isLight||!enabled;$("lightColor").disabled=!isLight||!enabled;$("saveLightSettings").disabled=!isLight||!enabled;
     if(object) {
-      $("selectedTileInfo").textContent=isLight?"Fonte de Luz · "+Math.round(Number(object.metadata.radius)||320)+" px":object.metadata?.type==="text"?"Caixa de texto · "+String(object.metadata.text||"").slice(0,80):(object.asset_name||"Tile")+" · "+(object.asset_category?categories[object.asset_category]:"Objeto");
+      $("selectedTileInfo").textContent=objectLayerLocked?"Camada bloqueada · desbloqueie a camada para editar este objeto.":isLight?"Fonte de Luz · "+Math.round(Number(object.metadata.radius)||320)+" px":object.metadata?.type==="text"?"Caixa de texto · "+String(object.metadata.text||"").slice(0,80):(object.asset_name||"Tile")+" · "+(object.asset_category?categories[object.asset_category]:"Objeto");
       $("objectWidth").value=object.width;$("objectHeight").value=object.height;$("objectRotation").value=object.rotation;
       $("lightRadius").value=isLight?(Number(object.metadata.radius)||320):320;$("lightIntensity").value=isLight?(Number(object.metadata.intensity)||.85):.85;$("lightColor").value=isLight&&/^#[0-9a-f]{6}$/i.test(object.metadata.color||"")?object.metadata.color:"#fff2c2";
     } else {
       $("selectedTileInfo").textContent=state.selectedAsset?"Biblioteca: "+state.selectedAsset.name+". Clique no mapa ou use o pincel para colocar. Para editar tamanho e rotação, clique num tile já colocado.":"Nenhum tile selecionado. Clique num tile do mapa para editar.";
       $("objectWidth").value="";$("objectHeight").value="";$("objectRotation").value="";$("lightRadius").value=320;$("lightIntensity").value=.85;$("lightColor").value="#fff2c2";
     }
-    const brushAvailable=Boolean(state.selectedAsset)&&state.selectedAsset.category!=="background"&&!state.readOnly&&Boolean(state.map);
+    const brushAvailable=Boolean(state.selectedAsset)&&state.selectedAsset.category!=="background"&&!state.readOnly&&Boolean(state.map)&&Boolean(layerFor(state.selectedAsset));
     const doorBrush=state.selectedAsset?.category==="door";
     if(doorBrush){const step=Math.max(1,Math.min(Number(map?.grid_size)||64,Number(map?.width)||64,Number(map?.height)||64));state.brushWidth=Math.max(8,step/2);state.brushHeight=step;}
     $("tileBrushToggle").disabled=!brushAvailable;
@@ -811,6 +858,7 @@
     if(document.activeElement!==$("brushHeight"))$("brushHeight").value=state.selectedAsset?(doorBrush?state.brushHeight:(state.brushHeight||state.selectedAsset.metadata?.tile_height||state.selectedAsset.height)):"";
     $("brushSpacing").value=String(state.brushSpacing);
     $("brushSnapToGrid").checked=Boolean(map&&Number(map.grid_size)>0);
+    renderLayerManager();
     window.dispatchEvent(new CustomEvent("anitope:tabletop:selection",{detail:{mapId:state.map?.id||null,objectId:object?.id||null}}));
   }
   function fitMap() {
@@ -976,6 +1024,7 @@
   function objectsSignature(map,layers,lights) {
     let a=0,b=0,count=0,minX=0,minY=0,maxX=Number(map.width)||0,maxY=Number(map.height)||0;
     const mix=(value)=>{const n=Math.round((Number(value)||0)*8)|0;a=(Math.imul(a,31)+n)|0;b=(Math.imul(b^n,16777619)+a)|0;};
+    for(const layer of layers.values()){mix(layer.visible?1:0);mix(layer.opacity);mix(layer.revision);}
     for(const object of map.objects||[]){
       if(layers.get(object.layer_id)?.visible===false)continue;
       count++;{const reach=Math.hypot(Number(object.width)||0,Number(object.height)||0)/2;minX=Math.min(minX,Number(object.x)-reach);minY=Math.min(minY,Number(object.y)-reach);maxX=Math.max(maxX,Number(object.x)+reach);maxY=Math.max(maxY,Number(object.y)+reach);}
@@ -995,9 +1044,13 @@
     const previous=ctx;ctx=cacheCtx;
     try {
       for(const object of map.objects||[]){
-        if(layers.get(object.layer_id)?.visible===false)continue;
+        const layer=layers.get(object.layer_id);
+        if(layer?.visible===false)continue;
         if(object.asset_category==="background"||object.metadata?.type==="light")continue;
+        ctx.save();
+        ctx.globalAlpha*=Math.max(0,Math.min(1,Number(layer?.opacity??1)));
         drawObjectBody(object,lights);
+        ctx.restore();
       }
     } finally {ctx=previous;}
   }
@@ -1240,8 +1293,10 @@
     const tab=document.querySelector('[data-inspector-tab="'+key+'"]');
     if(tab)tab.click();
   }
+  function layerIsLocked(layerId){return Boolean(state.map?.layers?.find(layer=>layer.id===layerId)?.locked);}
   function layerFor(asset) {
-    return state.map.layers?.find(layer=>layer.category===asset.category)?.id||state.map.layers?.[0]?.id;
+    const layer=state.map.layers?.find(item=>item.category===asset.category)||state.map.layers?.[0];
+    return layer&&!layer.locked?layer.id:null;
   }
   function snapObject(object,width,height) {
     const asset=state.assets.find(item=>item.id===object.asset_id)||{name:object.asset_name,category:object.asset_category};
@@ -1371,7 +1426,7 @@
     }catch(error){toast(error.message);}
   }
   async function deleteSelection(confirmFirst=true) {
-    const objects=selectedObjects();
+    const objects=selectedObjects().filter(object=>!layerIsLocked(object.layer_id));
     if(!objects.length||state.readOnly)return;
     if(confirmFirst&&!confirm("Excluir "+objects.length+" objeto(s) selecionado(s)?"))return;
     rememberObjects();
@@ -1566,6 +1621,7 @@
         }
         const objectHit=hitTest(point);
         if(objectHit&&state.canEdit){
+          if(layerIsLocked(objectHit.layer_id)){toast("Esta camada está bloqueada.");return;}
           state.pointer={id:event.pointerId,mode:"game-object-drag",object:objectHit,originX:Number(objectHit.x),originY:Number(objectHit.y),offsetX:Number(objectHit.x)-point.x,offsetY:Number(objectHit.y)-point.y};
           return;
         }
@@ -1585,6 +1641,7 @@
         }
         const hit=hitTest(point);
         if(hit){
+          if(layerIsLocked(hit.layer_id)){toast("Esta camada está bloqueada.");return;}
           state.selectedObject=hit;state.selectedObjectIds=new Set([hit.id]);state.selectedToken=null;
           state.pointer={id:event.pointerId,mode:"move",object:hit,originX:Number(hit.x),originY:Number(hit.y),startX:point.x,startY:point.y,moved:false,snapshot:{mapId:state.map.id,objects:(state.map.objects||[]).map(object=>Object.assign({},object,{metadata:object.metadata&&typeof object.metadata==="object"?Object.assign({},object.metadata):object.metadata}))}};
           renderInspector();renderCharacterTools();draw();return;
@@ -1595,6 +1652,7 @@
     if(state.activeTool==="light"&&event.button===0&&!state.readOnly){
       const hit=(state.map.objects||[]).slice().reverse().find(object=>object.metadata?.type==="light"&&Math.hypot(point.x-Number(object.x),point.y-Number(object.y))<=20);
       if(hit){
+        if(layerIsLocked(hit.layer_id)){toast("Esta camada está bloqueada.");return;}
         state.selectedObject=hit;state.selectedObjectIds=new Set([hit.id]);state.pointer={id:event.pointerId,mode:"light-move",object:hit,originX:Number(hit.x),originY:Number(hit.y),moved:false,snapshot:{mapId:state.map.id,objects:(state.map.objects||[]).map(object=>Object.assign({},object,{metadata:object.metadata&&typeof object.metadata==="object"?Object.assign({},object.metadata):object.metadata}))}};
         renderInspector();draw();return;
       }
@@ -1923,7 +1981,7 @@
   async function eraseObjectAt(point) {
     if(!state.map||state.readOnly||!state.eraserEnabled)return;
     const object=hitTest(point);
-    if(!object||state.eraserPending.has(object.id))return;
+    if(!object||layerIsLocked(object.layer_id)||state.eraserPending.has(object.id))return;
     state.eraserPending.add(object.id);
     try {
       rememberObjects();
