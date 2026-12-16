@@ -11,6 +11,8 @@ async function main(){
   assert.deepEqual(privateDoor.config,{open:false,has_destination:true},"players receive only the public door state");
   const privateTrigger=publicEvent({event_type:"trigger",config:{actions:[{type:"give_item",item_id:"secret-item",quantity:1}]}});
   assert.deepEqual(privateTrigger.config,{},"players cannot inspect trigger actions");
+  const publicWindow=publicEvent({event_type:"window",config:{preview_map_id:"preview-map",preview_x:10,preview_y:20,preview_width:100,preview_height:80,preview_zoom:1.5,secret_action:"hidden"}});
+  assert.deepEqual(publicWindow.config,{preview_map_id:"preview-map",preview_x:10,preview_y:20,preview_width:100,preview_height:80,preview_zoom:1.5},"window previews retain only the fields needed for rendering");
   const routeSource=fs.readFileSync("tabletop-interaction-routes.js","utf8");
   const containerTake=routeSource.slice(routeSource.indexOf('app.post("/api/tabletop/containers/:containerId/take"'),routeSource.indexOf('app.post("/api/tabletop/maps/:mapId/ground-items"'));
   assert.ok(containerTake.indexOf('await client.query("BEGIN")')<containerTake.indexOf("FOR UPDATE OF c"),"the chest lock must be acquired inside a transaction");
