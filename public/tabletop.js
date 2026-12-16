@@ -106,7 +106,7 @@
     const spriteId=path.match(new RegExp("/api/tabletop/sprites/([^/]+)"))?.[1];
     if(method==="GET"){
       if(path===campaignUrl())return Promise.resolve({maps:state.maps,assets:state.assets,sprites:state.sprites,campaignTitle:state.campaignTitle,canEdit:state.canEdit});
-      if(path.endsWith("/characters"))return Promise.resolve({tokens:state.tokens,characters:state.characters,players:state.players,camera:state.camera,cameraPolicies:state.cameraPolicies});
+      if(path.endsWith("/characters"))return Promise.resolve({tokens:state.tokens,characters:state.characters,players:state.players,camera:state.camera,cameraPolicies:state.cameraPolicies,sprites:state.sprites,userId:state.userId,map:state.map});
       if(path.endsWith("/interactions"))return Promise.resolve(state.localInteractions);
       if(mapId&&state.map?.id===decodeURIComponent(mapId))return Promise.resolve({map:state.map});
       return Promise.resolve({});
@@ -277,6 +277,7 @@
       const initialMapId=restoredLocalSnapshot?.map?.id||state.maps[0]?.id;
       if(initialMapId)selectMap(initialMapId);
       if(restoredLocalSnapshot){applyLocalSnapshot();renderMapSelect();renderLibrary();renderCharacterTools();draw();}
+      else if(state.map)await loadMapCharacters(state.map.id);
       state.localModeReady=true;
       if(state.transmitting&&socket?.connected)void recoverRealtimeSession();
       renderTransmissionView();
