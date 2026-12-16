@@ -391,7 +391,6 @@
     try {
       const payload=await api(campaignUrl());
       state.transmitting=payload.transmissionEnabled===true;
-      if(state.transmitting&&socket&&!socket.connected)socket.connect();
       state.maps=payload.maps||[];
       state.assets=payload.assets||[];
       state.sprites=payload.sprites||[];
@@ -408,6 +407,7 @@
       if(restoredLocalSnapshot){applyLocalSnapshot();renderMapSelect();renderLibrary();renderCharacterTools();draw();}
       else if(state.map)await loadMapCharacters(state.map.id);
       state.localModeReady=true;
+      if(state.transmitting&&socket&&!socket.connected)socket.connect();
       if(!state.transmitting&&socket?.connected)socket.disconnect();
       renderTransmissionView();
       if(!state.maps.length) {
