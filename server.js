@@ -3,6 +3,7 @@ const http=require("http");
 const {Server}=require("socket.io");
 const {randomInt,randomBytes,createHash}=require("node:crypto");
 const {Pool}=require("pg");
+const {attachDatabasePoolMonitoring}=require("./database-pool-monitor");
 const path=require("node:path");
 const {initializeAuthSchema,registerAuthRoutes}=require("./auth");
 const {applyHttpSecurity,allowSocketOrigin}=require("./http-security");
@@ -21,6 +22,7 @@ const io=new Server(server,{maxHttpBufferSize:1e6,perMessageDeflate:false,connec
 app.set("io",io);
 const PORT=process.env.PORT||3000;
 const db=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_SSL==="disable"?false:{rejectUnauthorized:false}}):null;
+const dbPoolMonitor=db?attachDatabasePoolMonitoring(db):null;
 const rooms=new Map();
 const rateBuckets=new Map();
 const DICE=new Set([4,6,8,10,12,20,100]);
