@@ -96,7 +96,7 @@ async function main(){
     assert.match(interactions,/anitope:tabletop:sync/,"interactions refresh after reconnect");
     assert.match(audio,/anitope:tabletop:sync/,"audio playback state refreshes after reconnect");
     assert.match(room,/classList\.contains\("active"\)\)refreshCampaignSheet\(\)\},5000/,"campaign sheet polling is throttled and only runs while its tab is open");
-    assert.doesNotMatch(room,/refreshCampaignSheet\(\)\},100\)/,"the 100ms polling loop is removed");
+    assert.doesNotMatch(roomClient,/refreshCampaignSheet\(\)\},100\)/,"the 100ms polling loop is removed");
 
     console.log("Tabletop realtime, reconnection and Dice Rooms polling tests passed.");
   }finally{
