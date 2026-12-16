@@ -144,7 +144,7 @@
           <button id="saveMapSettings" type="button" disabled>APLICAR CONFIGURAÇÕES</button>
           <div class="tabletop-layer-manager">
             <strong>CAMADAS DO MAPA</strong>
-            <p class="hint">As alterações são sincronizadas com os participantes conectados.</p>
+            
             <div id="tabletopLayerList" class="tabletop-layer-list"><p class="empty-state">Selecione um mapa.</p></div>
           </div>
         </section>
@@ -156,7 +156,7 @@
           <div id="tileSubpanelTiles" class="tile-subpanel" role="tabpanel" aria-labelledby="tileSubTabTiles" tabindex="0" data-tile-panel="tiles">
           <strong>OBJETO SELECIONADO</strong>
           <div id="selectedTileInfo" class="selected-info">Nenhum objeto selecionado. Clique em Selecionar e depois no objeto.</div>
-          <p class="hint">Use LUZ ao lado de Selecionar e arraste para posicionar a esfera. Fora do alcance, os tiles escurecem suavemente; cada Wall recebe sombra oposta à fonte mais próxima em até 64 quadrantes da grade. Até 16 fontes por mapa. A esfera aparece somente no editor.</p>
+          
           <div id="lightFields" class="light-settings" hidden>
             <strong>FONTE DE LUZ</strong>
             <label for="lightRadius">Alcance (px)</label><input id="lightRadius" type="number" min="16" max="8192" step="16" value="320" disabled>
@@ -178,7 +178,7 @@
           </div>
           <div class="tile-brush-tools">
             <strong>FERRAMENTA DE PINTURA</strong>
-            <p class="hint">Selecione uma imagem e ative o pincel para pintar. Use a borracha para apagar tiles existentes clicando ou arrastando sobre eles. Também é possível selecionar um tile e excluí-lo pelo botão acima.</p>
+            
             <div class="tile-tool-actions"><button id="tileBrushToggle" type="button" aria-pressed="false" disabled>PINCEL: OFF</button><button id="tileEraserToggle" type="button" aria-pressed="false" disabled>BORRACHA: OFF</button></div>
             <div class="brush-size-fields">
               <div><label for="brushWidth">Largura (px)</label><input id="brushWidth" type="number" min="8" max="4096" step="1" disabled></div>
@@ -191,7 +191,7 @@
               <option value="100" selected>100% — padrão</option>
             </select>
             <label class="inline-check"><input id="brushSnapToGrid" type="checkbox" disabled> Alinhar ao centro da grade</label>
-            <p class="hint">Dimensões ajustadas a múltiplos da grade. Posicionamento e pincel usam a mesma malha; limite de 250 peças por traço.</p>
+            
           </div>
                   </div>
           <div id="tileSubpanelCharacters" class="tile-subpanel" role="tabpanel" aria-labelledby="tileSubTabCharacters" tabindex="0" data-tile-panel="characters" hidden>
@@ -298,7 +298,7 @@
           <div class="interaction-subheading">INVENTÁRIO DAS FICHAS</div>
           <label for="inventoryCharacter">Ficha</label><select id="inventoryCharacter"><option value="">Selecione uma ficha</option></select>
           <div id="characterInventory" class="interaction-list"><p class="empty-state">Selecione uma ficha para ver o inventário.</p></div>
-          <p class="hint">Triggers usam ações declarativas permitidas pelo servidor; nenhum código externo é executado.</p>
+          
         </section>
         <section class="inspector-section inspector-tab-panel tabletop-audio-tools" id="inspectorPanelAudio" role="tabpanel" aria-labelledby="inspectorTabAudio" tabindex="0" data-inspector-panel="audio" hidden>
           <strong>TRANSMISSÃO DE ÁUDIO</strong>
