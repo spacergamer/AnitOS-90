@@ -1,12 +1,14 @@
 (() => {
   "use strict";
 
-  function bindTabs({tabs,panels,keyAttribute,selectedAttribute,focusAttribute}) {
+  function bindTabs({tabs,panels,tabKeyAttribute,panelKeyAttribute}) {
     if(!tabs.length||!panels.length)return;
-    const keyFor=element=>element.dataset[keyAttribute];
+    const tabKey=element=>element.dataset[tabKeyAttribute];
+    const panelKey=element=>element.dataset[panelKeyAttribute];
+
     function activate(key,focus=false) {
-      const selected=tabs.find(tab=>keyFor(tab)===key);
-      const panel=panels.find(item=>keyFor(item)===key);
+      const selected=tabs.find(tab=>tabKey(tab)===key);
+      const panel=panels.find(item=>panelKey(item)===key);
       if(!selected||!panel)return;
       for(const tab of tabs) {
         const active=tab===selected;
@@ -18,7 +20,7 @@
     }
 
     tabs.forEach((tab,index)=>{
-      tab.addEventListener("click",()=>activate(keyFor(tab)));
+      tab.addEventListener("click",()=>activate(tabKey(tab)));
       tab.addEventListener("keydown",event=>{
         let next=index;
         if(event.key==="ArrowRight")next=(index+1)%tabs.length;
@@ -27,22 +29,24 @@
         else if(event.key==="End")next=tabs.length-1;
         else return;
         event.preventDefault();
-        activate(keyFor(tabs[next]),true);
+        activate(tabKey(tabs[next]),true);
       });
     });
 
     const initial=tabs.find(tab=>tab.getAttribute("aria-selected")==="true")||tabs[0];
-    activate(keyFor(initial));
+    activate(tabKey(initial));
   }
 
   bindTabs({
     tabs:[...document.querySelectorAll("[data-inspector-tab]")],
     panels:[...document.querySelectorAll("[data-inspector-panel]")],
-    keyAttribute:"inspectorTab"
+    tabKeyAttribute:"inspectorTab",
+    panelKeyAttribute:"inspectorPanel"
   });
   bindTabs({
     tabs:[...document.querySelectorAll("[data-tile-tab]")],
     panels:[...document.querySelectorAll("[data-tile-panel]")],
-    keyAttribute:"tileTab"
+    tabKeyAttribute:"tileTab",
+    panelKeyAttribute:"tilePanel"
   });
 })();
