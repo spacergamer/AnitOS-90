@@ -30,7 +30,7 @@ assert.match(html,/<select id="gridSize"/);
 for(const v of [16,32,64,128,256,512])assert.match(html,new RegExp('<option value="'+v+'">'));
 console.log("Tabletop chess/grid checks passed.");
 const hasSnap=/function snapObject\(/.test(app);assert(hasSnap,"mover/redimensionar devem reencaixar");
-assert.match(app,/const g=snapObject\(object,width,height\)/);
+assert.match(app,/const g=snapObject\(object,width,height,rotation\)/,"tile saving snaps with the selected rotation included");
 assert.match(app,/async function nudgeSelection\(screenDx,screenDy\)[\s\S]*?const geometry=snapObject\(/,"keyboard movement snaps selected tiles back to the grid");
 assert.match(html,/id="objectFields" hidden/,"formulário de tile não deve aparecer desabilitado");
 assert.match(app,/pickedAsset/,"personagem deve ser cadastrado e colocado em um passo");
