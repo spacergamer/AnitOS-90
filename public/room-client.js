@@ -93,8 +93,8 @@ function animateDvd(timestamp){
 function applyTabletopTransmission(enabled){
  tabletopTransmissionEnabled=enabled===true;
  const tab=$("roomTabTabletop"),screen=$("tabletopOffScreen"),frame=$("tabletopFrame");
- tab.hidden=!tabletopTransmissionEnabled;
- $("roomTabs").classList.toggle("has-tabletop",tabletopTransmissionEnabled);
+ tab.hidden=false;
+ $("roomTabs").classList.add("has-tabletop");
  screen.hidden=tabletopTransmissionEnabled;
  if(tabletopTransmissionEnabled){
   stopDvdAnimation();dvdLastFrame=0;
@@ -102,7 +102,7 @@ function applyTabletopTransmission(enabled){
  }else{
   frame.removeAttribute("src");stopDvdAnimation();dvdLastFrame=0;
   if(!screen.hidden)dvdAnimationFrame=requestAnimationFrame(animateDvd);
-  if($("roomTabTabletop").classList.contains("active"))activateRoomTab("data");
+
  }
 }
 async function refreshCampaignSheet(){
