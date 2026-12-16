@@ -22,6 +22,15 @@ async function initializePremiumPalette(){
 }
 let room=null,playerId=null,resumeToken="",isResuming=false,isRolling=false,rollUnlockTimer=null,pingMs=null,pingTimer=null,pingTimeoutTimer=null,dicePool=[4],rollFocusTimer=null,rollFocusRun=0;
 const campaignId=new URLSearchParams(window.location.search).get("campaign")||"";
+function syncTabletopFrame(){const frame=$("tabletopFrame");if(frame?.contentWindow)frame.contentWindow.postMessage({type:"anitope:room-state",active:Boolean(room),transmitting:Boolean(room?.tabletopTransmitting)},"*");}
+window.addEventListener("message",event=>{
+ const frame=$("tabletopFrame");if(!frame||event.source!==frame.contentWindow||event.data?.type!=="anitope:tabletop-transmission")return;
+ if(!room||String(event.data.campaignId||"")!==(room.campaignId||""))return;
+ if(!socket.connected)return;
+ socket.emit("room:tabletop:transmission",{campaignId,enabled:Boolean(event.data.enabled)},result=>{
+  if(!result?.success)msg("roomMsg",result?.error||"Não foi possível alterar a transmissão da mesa.");
+ });
+});
 window.ANITOPE_ROOM={socket,getState:()=>({room,playerId,campaignId})};
 let campaignUser=null,campaignInfo=null;
 try{resumeToken=localStorage.getItem("anitos.resumeToken")||""}catch{}
@@ -111,7 +120,7 @@ activateRoomTab(new URLSearchParams(location.search).get("tab")==="sheet"?"sheet
 socket.on("tabletop:transmission:changed",payload=>{if(payload?.campaign_id!==campaignId||typeof payload.enabled!=="boolean")return;campaignInfo=Object.assign({},campaignInfo,{tabletop_transmission_enabled:payload.enabled});applyTabletopTransmission(payload.enabled)});
  async function initializeCampaignContext(){
  if(!campaignId)return;$("campaignSheetPanel").classList.remove("hidden");$("campaignSheetStatus").textContent="Validando acesso à campanha...";
- try{const [mr,cr]=await Promise.all([fetch("/api/auth/me",{credentials:"same-origin"}),fetch("/api/campaigns/"+encodeURIComponent(campaignId),{credentials:"same-origin"})]);const me=await mr.json().catch(()=>({})),camp=await cr.json().catch(()=>({}));if(!mr.ok||!camp.campaign)throw new Error(camp.error||me.error||"Acesso à campanha negado.");campaignUser=me.user;campaignInfo=camp.campaign;socket.emit("tabletop:campaign:join",{campaignId},result=>{if(!result?.success)console.warn("[room] Não foi possível acompanhar o estado da transmissão:",result?.error||"falha de conexão")});applyTabletopTransmission(campaignInfo.tabletop_transmission_enabled!==false);if(tabletopTransmissionEnabled&&new URLSearchParams(location.search).get("tab")==="tabletop")activateRoomTab("tabletop");document.querySelector(".hero .muted").textContent="CAMPANHA: "+campaignInfo.title+" · crie uma sala ou entre com o código compartilhado.";$("roomName").value=campaignInfo.title+" − Sala";$("adminName").value=campaignUser.displayName||"Mestre";$("playerName").value=campaignUser.displayName||"Jogador";await refreshCampaignSheet();setInterval(()=>{if(room&&$("roomTabSheet").classList.contains("active"))refreshCampaignSheet()},5000)}catch(error){$("lobbyMsg").textContent=error.message+" Retornando ao menu.";setTimeout(()=>window.location.replace("/home?reason=select-campaign"),1000)}
+ try{const [mr,cr]=await Promise.all([fetch("/api/auth/me",{credentials:"same-origin"}),fetch("/api/campaigns/"+encodeURIComponent(campaignId),{credentials:"same-origin"})]);const me=await mr.json().catch(()=>({})),camp=await cr.json().catch(()=>({}));if(!mr.ok||!camp.campaign)throw new Error(camp.error||me.error||"Acesso à campanha negado.");campaignUser=me.user;campaignInfo=camp.campaign;socket.emit("tabletop:campaign:join",{campaignId},result=>{if(!result?.success)console.warn("[room] Não foi possível acompanhar o estado da transmissão:",result?.error||"falha de conexão")});$("tabletopFrame").onload=syncTabletopFrame;applyTabletopTransmission(campaignInfo.tabletop_transmission_enabled!==false);if(tabletopTransmissionEnabled&&new URLSearchParams(location.search).get("tab")==="tabletop")activateRoomTab("tabletop");document.querySelector(".hero .muted").textContent="CAMPANHA: "+campaignInfo.title+" · crie uma sala ou entre com o código compartilhado.";$("roomName").value=campaignInfo.title+" − Sala";$("adminName").value=campaignUser.displayName||"Mestre";$("playerName").value=campaignUser.displayName||"Jogador";await refreshCampaignSheet();setInterval(()=>{if(room&&$("roomTabSheet").classList.contains("active"))refreshCampaignSheet()},5000)}catch(error){$("lobbyMsg").textContent=error.message+" Retornando ao menu.";setTimeout(()=>window.location.replace("/home?reason=select-campaign"),1000)}
 }
 
 function renderStatus(){
@@ -148,7 +157,7 @@ function unlockRoll(){
   updateRollButton();
  }
  function returnToLobby(message){
- room=null;playerId=null;isResuming=false;unlockRoll();
+ room=null;playerId=null;isResuming=false;unlockRoll();syncTabletopFrame();
  document.body.classList.remove("session-active");
  hideRollFocus();
  $("room").classList.remove("active");
@@ -157,7 +166,7 @@ function unlockRoll(){
  if(message)msg("lobbyMsg",message);
 }
 function show(state){
- room=state;
+ room=state;syncTabletopFrame();
  document.body.classList.add("session-active");
  $("lobby").classList.add("hidden");
  $("room").classList.add("active");
@@ -353,6 +362,10 @@ socket.on("room:joined",state=>{
 });
 socket.on("room:state",state=>{
  if(room&&room.code===state.code)show(state);
+});
+socket.on("room:tabletop:transmission",payload=>{
+ if(!room||String(payload?.campaignId||"")!==(room.campaignId||""))return;
+ room.tabletopTransmitting=Boolean(payload.enabled);syncTabletopFrame();
 });
 socket.on("dice:rolled",r=>{
  if(room){showRollFocus(r);addRoll(r,true);const ds=Array.isArray(r.dice)?r.dice:[{sides:r.sides,total:r.total}];msg("roomMsg",r.playerName+" rolou "+ds.map(d=>"D"+d.sides+": "+d.total).join(" | "))}

@@ -24,14 +24,14 @@
   <main class="tabletop-app">
     <header class="app-titlebar">
       <div class="title-copy"><img class="app-mark-image" src="/img/OTHERWORLD.png" alt="Otherworld Engine"><div><strong>OTHERWORLD ENGINE.exe</strong><small id="campaignTitle" hidden>CARREGANDO CAMPANHA…</small></div></div>
-      <div class="title-actions"><div id="tabletopPresence" class="tabletop-presence" role="status" aria-live="polite" title="Presença dos participantes da campanha">AGUARDANDO MESA</div><div id="tabletopNetwork" class="tabletop-network" data-level="0" role="status" aria-label="Conexão indisponível"><span class="network-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="tabletopPing">-- ms</span></div><button id="gameModeButton" type="button" hidden>MODO JOGO</button><a class="home-link" href="/campaigns" aria-label="Voltar às campanhas" title="Voltar às campanhas"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9.5 21v-7h5v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+      <div class="title-actions"><div id="tabletopPresence" class="tabletop-presence" role="status" aria-live="polite" title="Presença dos participantes da campanha">AGUARDANDO MESA</div><div id="tabletopNetwork" class="tabletop-network" data-level="0" role="status" aria-label="Conexão indisponível"><span class="network-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="tabletopPing">-- ms</span></div><button id="gameModeButton" type="button" hidden>MODO JOGO</button><button id="transmitButton" type="button" hidden aria-pressed="false">TRANSMITIR</button><a class="home-link" href="/campaigns" aria-label="Voltar às campanhas" title="Voltar às campanhas"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9.5 21v-7h5v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
     </header>
 
     <section class="toolbar" aria-label="Ferramentas do mapa">
       <div class="toolbar-group map-tools">
         <label for="mapSelect">MAPA</label>
         <select id="mapSelect" aria-label="Selecionar mapa"><option value="">Nenhum mapa</option></select>
-        <button id="newMapButton" type="button">+ NOVO</button>
+        <button id="newMapButton" type="button">+ NOVO</button><button id="saveLocalButton" type="button" hidden>SALVAR</button>
         <button id="renameMapButton" type="button" disabled>RENOMEAR</button>
         <button id="deleteMapButton" type="button" class="danger" disabled>EXCLUIR</button>
       </div>
@@ -55,6 +55,8 @@
         <button id="fullscreenButton" type="button" disabled>TELA CHEIA</button>
       </div>
     </section>
+
+    <section id="tabletopCrtScreen" class="tabletop-crt-screen" hidden aria-label="Transmissão da mesa desligada"><img id="crtDvdLogo" src="/img/dvdlogo-01.svg" alt="" draggable="false"><span class="crt-offline-label">SEM TRANSMISSÃO</span></section>
 
     <section class="workspace" id="tabletopWorkspace">
       <aside class="maps-panel panel" id="mapsPanel">

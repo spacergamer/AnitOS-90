@@ -84,7 +84,7 @@ async function main(){
     const client=fs.readFileSync("public/tabletop.js","utf8");
     const interactions=fs.readFileSync("public/tabletop-interactions.js","utf8");
     const audio=fs.readFileSync("public/tabletop-audio.js","utf8");
-    const roomClient=fs.readFileSync("public/room-client.js","utf8");
+    const room=fs.readFileSync("public/room.html","utf8");
     assert.match(socket,/attachTabletopPresenceHandlers\(s/);
     assert.match(presenceSocket,/socket\.on\("tabletop:campaign:join"/);
     assert.match(presenceSocket,/canAccessCampaign\(socket\.data\.userId,\s*campaignId\)/);
@@ -95,8 +95,8 @@ async function main(){
     assert.match(client,/socket\.on\("connect",[\s\S]*?recoverRealtimeSession\(\)/,"every new Socket.IO connection starts an explicit recovery cycle");
     assert.match(interactions,/anitope:tabletop:sync/,"interactions refresh after reconnect");
     assert.match(audio,/anitope:tabletop:sync/,"audio playback state refreshes after reconnect");
-    assert.match(roomClient,/classList\.contains\("active"\)\)refreshCampaignSheet\(\)\},5000/,"campaign sheet polling is throttled and only runs while its tab is open");
-    assert.doesNotMatch(roomClient,/refreshCampaignSheet\(\)\},100\)/,"the 100ms polling loop is removed");
+    assert.match(room,/classList\.contains\("active"\)\)refreshCampaignSheet\(\)\},5000/,"campaign sheet polling is throttled and only runs while its tab is open");
+    assert.doesNotMatch(room,/refreshCampaignSheet\(\)\},100\)/,"the 100ms polling loop is removed");
 
     console.log("Tabletop realtime, reconnection and Dice Rooms polling tests passed.");
   }finally{
