@@ -11,7 +11,7 @@ async function main(){
       const query=String(sql).replace(/\s+/g," ").trim();
       if(query.startsWith("SELECT m.*,c.owner_id FROM anitos_tabletop_maps"))return {rows:[map]};
       if(query.startsWith("SELECT c.owner_id,c.title,EXISTS"))return {rows:[{owner_id:"owner-1",title:"Mesa teste",is_member:params[1]==="member-1"}]};
-      if(query.startsWith("SELECT id,category FROM anitos_tabletop_layers"))return {rows:[{id:params[0],category:params[0]==="ground-layer"?"ground":"wall"}]};
+      if(query.startsWith("SELECT id,category,locked FROM anitos_tabletop_layers"))return {rows:[{id:params[0],category:params[0]==="ground-layer"?"ground":"wall",locked:false}]};
       if(query.startsWith("SELECT COUNT(*)::int AS count FROM anitos_tabletop_map_objects"))return {rows:[{count:forcedLightCount===null?inserted.filter(row=>row.metadata.type==="light").length:forcedLightCount}]};
       if(query.startsWith("INSERT INTO anitos_tabletop_map_objects")){
         const row={id:params[0],map_id:params[1],layer_id:params[2],asset_id:params[3],x:params[4],y:params[5],width:params[6],height:params[7],rotation:params[8],created_by:params[9],metadata:JSON.parse(params[10])};
