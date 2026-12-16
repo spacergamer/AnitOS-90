@@ -698,7 +698,7 @@
   }
   async function refreshRealtimeFallback(){
     if(state.realtimeConnected)return;
-    const refreshed=await refreshCampaignData(false);
+    const refreshed=await refreshCampaignData(false,true);
     if(!refreshed||state.realtimeConnected)return;
     const mapId=state.map?.id||null;
     if(mapId)await loadMapCharacters(mapId,{requireRoom:false});
@@ -780,15 +780,15 @@
   let campaignRefreshQueued=false;
   let campaignRefreshQueuedCharacters=false;
   let campaignRefreshRetryTimer=null;
-  function scheduleCampaignRefreshRetry(refreshCharacters=false) {
+  function scheduleCampaignRefreshRetry(refreshCharacters=false,silent=false) {
     if(campaignRefreshRetryTimer)return;
     campaignRefreshRetryTimer=setTimeout(()=>{
       campaignRefreshRetryTimer=null;
-      if(socket?.connected)void refreshCampaignData(refreshCharacters);
+      if(socket?.connected)void refreshCampaignData(refreshCharacters,silent);
       else startRealtimeFallback();
     },3000);
   }
-  async function refreshCampaignData(refreshCharacters=false) {
+  async function refreshCampaignData(refreshCharacters=false,silent=false) {
     if(campaignRefreshPromise){
       campaignRefreshQueued=true;
       campaignRefreshQueuedCharacters=campaignRefreshQueuedCharacters||refreshCharacters;
@@ -825,7 +825,7 @@
       return true;
     })();
     try{return await campaignRefreshPromise;}
-    catch(error){toast(error.message);scheduleCampaignRefreshRetry(refreshCharacters);return false;}
+    catch(error){if(silent)throw error;toast(error.message);scheduleCampaignRefreshRetry(refreshCharacters);return false;}
     finally{
       const selectionChanged=mapSelectionRevision!==state.mapRoomRevision;
       const shouldRefresh=campaignRefreshQueued||selectionChanged;
