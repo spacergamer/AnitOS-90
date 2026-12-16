@@ -188,7 +188,7 @@
     if(screen)screen.hidden=!waiting;
     document.documentElement.classList.toggle("tabletop-waiting-transmission",waiting);
     const button=$("transmitButton");
-    if(button){button.hidden=!state.canEdit;button.textContent=state.transmitting?"TRANSMITINDO":"TRANSMITIR";button.setAttribute("aria-pressed",String(state.transmitting));}
+    if(button){button.hidden=!state.canEdit;button.disabled=embeddedMode&&!state.roomActive;button.textContent=state.transmitting?"TRANSMITINDO":"TRANSMITIR";button.setAttribute("aria-pressed",String(state.transmitting));}
     const save=$("saveLocalButton");if(save)save.hidden=!state.canEdit||state.transmitting;
   }
   function animateCrtLogo(){
@@ -228,7 +228,7 @@
     state.roomActive=Boolean(event.data.active);
     if(typeof event.data.transmitting==="boolean")state.transmitting=event.data.transmitting;
     renderTransmissionView();
-    if(state.transmitting&&!socket?.connected&&state.canEdit)socket?.connect();
+    if(state.transmitting&&!socket?.connected)socket?.connect();
     if(!state.transmitting&&socket?.connected)socket.disconnect();
   });
   function campaignUrl(suffix) { return "/api/campaigns/"+encodeURIComponent(campaignId)+"/tabletop"+(suffix||""); }
@@ -2674,7 +2674,7 @@
       startRealtimeFallback();
       setStatus("NÃO FOI POSSÍVEL CONECTAR À MESA. NOVA TENTATIVA EM ANDAMENTO.");
     });
-    socket.on("tabletop:presence:update",payload=>{
+    socket.on("room:tabletop:transmission",payload=>{if(String(payload?.campaignId||"")===campaignId){state.transmitting=Boolean(payload.enabled);renderTransmissionView();}});\n    socket.on("tabletop:presence:update",payload=>{
       if(payload?.campaign_id!==campaignId)return;
       state.presenceParticipants=Array.isArray(payload.participants)?payload.participants:[];
       renderTabletopPresence();
