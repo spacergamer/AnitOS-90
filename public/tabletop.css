@@ -1,7 +1,7 @@
 :root{--teal:#008080;--blue:#000080;--cyan:#05ffa1;--win:#c0c0c0;--light:#fff;--dark:#808080;--black:#000;--font:'VT323',monospace}
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;font-family:var(--font);color:#111}
-body{min-height:100vh;background:linear-gradient(180deg,#008080 0%,#000033 100%);font-size:19px;padding:0;overflow-x:hidden}
+body{min-height:100vh;background:#c0c0c0;font-size:19px;padding:0;overflow-x:hidden}
 body:before,body:after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.2) 50%);background-size:100% 4px;z-index:10000}
 body:before{animation:scan 8s linear infinite}
 @keyframes scan{to{background-position:0 100%}}
@@ -13,14 +13,14 @@ button.danger{color:#8b0000}
 input,select{min-width:0;min-height:32px;padding:3px 6px;background:#fff;border:2px inset var(--dark);color:#111}
 input[type=color]{padding:2px;width:100%;height:34px}
 label{display:block;margin:6px 0 2px}
-.tabletop-app{width:100%;max-width:none;height:100vh;margin:0;background:var(--win);border:0;box-shadow:none;min-height:100vh;display:flex;flex-direction:column;position:relative;z-index:1}
-.app-titlebar{background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;min-height:80px;padding:6px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tabletop-app{width:100%;max-width:none;height:auto;margin:0;background:var(--win);border:0;box-shadow:none;min-height:100vh;display:flex;flex-direction:column;position:relative;z-index:1}
+.app-titlebar{background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;min-height:56px;padding:5px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .title-copy{display:flex;align-items:center;gap:9px;min-width:0}
 .title-copy>div{display:grid;line-height:1}
 .title-copy strong{font-size:25px;letter-spacing:.04em}
 .title-copy small{font-size:16px;color:#d7efff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
-.app-mark-image{width:68px;height:68px;display:block;flex:0 0 68px;object-fit:contain;image-rendering:auto;background:transparent}
-.exit-link{color:#fff;font-size:17px;white-space:nowrap}
+.app-mark-image{width:42px;height:42px;display:block;flex:0 0 42px;object-fit:contain;image-rendering:auto;background:transparent}
+.home-link{width:36px;height:36px;display:grid;place-items:center;flex:0 0 36px;color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.55);border-radius:3px}.home-link:hover,.home-link:focus-visible{background:rgba(255,255,255,.16);outline:2px solid #fff;outline-offset:2px}
 .toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;background:#b5b5b5;border-bottom:2px solid var(--dark);flex-wrap:wrap}
 .toolbar-group{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .toolbar-group label{margin:0 3px}
@@ -75,9 +75,9 @@ label{display:block;margin:6px 0 2px}
  .app-titlebar{align-items:flex-start;flex-wrap:wrap}
  .title-copy strong{font-size:22px}
  .title-copy small{max-width:75vw}
- .app-titlebar{min-height:68px}
- .app-mark-image{width:56px;height:56px;flex-basis:56px}
- .exit-link{margin-left:auto}
+ .app-titlebar{min-height:52px}
+ .app-mark-image{width:40px;height:40px;flex-basis:40px}
+ .home-link{margin-left:auto}
  .toolbar{align-items:stretch}
  .toolbar-group{width:100%;gap:4px}
  .toolbar-group button{flex:1 1 auto;min-width:70px}
@@ -255,7 +255,7 @@ html.tabletop-game-mode .map-status,
 html.tabletop-game-mode .audio-panel{display:none!important}
 html.tabletop-game-mode .tabletop-app{height:100vh;min-height:0}
 html.tabletop-game-mode .app-titlebar{flex:0 0 auto}
-html.tabletop-game-mode .workspace{display:block;min-height:0;height:calc(100vh - 84px);padding:0;gap:0}
+html.tabletop-game-mode .workspace{display:block;min-height:0;height:calc(100vh - 60px);padding:0;gap:0}
 html.tabletop-game-mode .map-panel{height:100%;min-height:0;border:0}
 html.tabletop-game-mode .map-panel>.panel-heading{display:none}
 html.tabletop-game-mode .canvas-viewport{height:100%;min-height:0;border:0}
