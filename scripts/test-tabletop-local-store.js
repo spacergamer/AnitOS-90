@@ -3,6 +3,7 @@ const fs = require("node:fs");
 
 const store = fs.readFileSync("public/tabletop-local-store.js", "utf8");
 const html = fs.readFileSync("public/tabletop.html", "utf8");
+const editor = fs.readFileSync("public/tabletop.js", "utf8");
 
 assert.match(store, /indexedDB\.open\(DB_NAME, DB_VERSION\)/, "Local drafts must use IndexedDB");
 for (const name of ["snapshots", "operations", "blobs"]) {
