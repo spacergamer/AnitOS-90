@@ -231,7 +231,27 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
           });
         }
       }
-      return res.json({campaignId,campaignTitle:access.title,canEdit:access.owner_id === req.user.id,transmissionEnabled:access.tabletop_transmission_enabled!==false,maps,assets:assetsResult.rows.map(asset => Object.assign({}, asset, {file_url:"/api/tabletop/assets/" + asset.id + "/file"})),sprites:spritesResult.rows.map(sprite=>Object.assign({},sprite,{file_url:"/api/tabletop/assets/"+sprite.asset_id+"/file"}))});
+      const storedSnapshotResult=await db.query("SELECT payload,updated_at FROM anitos_tabletop_snapshots WHERE campaign_id=$1 LIMIT 1",[campaignId]);
+      const storedSnapshot=storedSnapshotResult.rows[0]?.payload||null;
+      let savedSnapshot=null;
+      if(storedSnapshot){
+        if(access.owner_id===req.user.id)savedSnapshot=storedSnapshot;
+        else{
+          const safeMaps=(Array.isArray(storedSnapshot.maps)?storedSnapshot.maps:[]).map(map=>Object.assign({},map,{
+            objects:(Array.isArray(map.objects)?map.objects:[]).map(object=>Object.assign({},object,{
+              event_config:object.event_type==="door"?{locked:Boolean(object.event_config?.locked),open:Boolean(object.event_config?.open)}:null
+            }))
+          }));
+          savedSnapshot={
+            savedAt:storedSnapshot.savedAt||storedSnapshot.saved_at||storedSnapshotResult.rows[0].updated_at,
+            maps:safeMaps,
+            map:safeMaps.find(map=>map.id===storedSnapshot.map?.id)||safeMaps[0]||null,
+            assets:Array.isArray(storedSnapshot.assets)?storedSnapshot.assets:[],
+            sprites:Array.isArray(storedSnapshot.sprites)?storedSnapshot.sprites:[],
+          };
+        }
+      }
+      return res.json({campaignId,campaignTitle:access.title,canEdit:access.owner_id === req.user.id,transmissionEnabled:access.tabletop_transmission_enabled!==false,maps,assets:assetsResult.rows.map(asset => Object.assign({}, asset, {file_url:"/api/tabletop/assets/" + asset.id + "/file"})),sprites:spritesResult.rows.map(sprite=>Object.assign({},sprite,{file_url:"/api/tabletop/assets/"+sprite.asset_id+"/file"})),savedSnapshot});
     } catch (error) {
       console.error("[tabletop] Falha ao carregar mapas:", error.message);
       return sendError(res, 500, "Não foi possível carregar os mapas desta campanha.");
@@ -255,6 +275,29 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     }catch(error){
       console.error("[tabletop] Falha ao alterar transmissão:",error.message);
       return sendError(res,500,"Não foi possível alterar a transmissão da mesa.");
+    }
+  });
+
+  app.put("/api/campaigns/:campaignId/tabletop/snapshot", ...authenticated, async (req,res) => {
+    const campaignId=String(req.params.campaignId||"");
+    if(!validId(campaignId))return sendError(res,400,"Campanha inválida.");
+    const snapshot=req.body?.snapshot;
+    if(!snapshot||typeof snapshot!=="object"||Array.isArray(snapshot)||!Array.isArray(snapshot.maps)||snapshot.maps.length>100||!Array.isArray(snapshot.assets)||snapshot.assets.length>500||!Array.isArray(snapshot.sprites)||snapshot.sprites.length>500||!Array.isArray(snapshot.tokens)||snapshot.tokens.length>1000)return sendError(res,400,"O save local não possui uma estrutura válida.");
+    let serialized;
+    try{serialized=JSON.stringify(snapshot);}catch{return sendError(res,400,"Não foi possível serializar o save local.");}
+    if(Buffer.byteLength(serialized,"utf8")>14*1024*1024)return sendError(res,413,"O save local excede o limite de 14 MB. Reduza os arquivos importados e tente novamente.");
+    try{
+      const access=await campaignAccess(campaignId,req.user.id);
+      if(!access)return sendError(res,404,"Campanha não encontrada ou sem permissão.");
+      if(!ownerOnly(access,req.user.id))return sendError(res,403,"Somente o Mestre proprietário pode enviar o save local.");
+      const saved=await db.query(
+        "INSERT INTO anitos_tabletop_snapshots(campaign_id,payload,updated_by,updated_at) VALUES($1,$2::jsonb,$3,now()) ON CONFLICT(campaign_id) DO UPDATE SET payload=EXCLUDED.payload,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING updated_at",
+        [campaignId,serialized,req.user.id]
+      );
+      return res.json({success:true,savedAt:saved.rows[0].updated_at});
+    }catch(error){
+      console.error("[tabletop] Falha ao enviar save local:",error.message);
+      return sendError(res,500,"Não foi possível enviar o save local ao servidor.");
     }
   });
 

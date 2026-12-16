@@ -534,6 +534,7 @@ function resolveApiBodyLimit(req) {
   if (method === "POST" && route === "/communities") return "15mb";
   if (method === "POST" && /^\/campaigns\/[^/]+\/tabletop\/assets$/.test(route)) return "15mb";
   if (method === "POST" && /^\/campaigns\/[^/]+\/tabletop\/audio$/.test(route)) return "28mb";
+  if (method === "PUT" && /^\/campaigns\/[^/]+\/tabletop\/snapshot$/.test(route)) return "15mb";
   if (method === "POST" && route === "/auth/profile") return "2mb";
   if (method === "POST" && route === "/posts") return "6mb";
   if (method === "PATCH" && route.startsWith("/posts")) return "1mb";

@@ -44,6 +44,7 @@ async function main() {
       if(normalized.startsWith("SELECT * FROM anitos_tabletop_maps")) return {rows:[]};
       if(normalized.startsWith("SELECT id,campaign_id,name,category,mime_type")) return {rows:[]};
       if(normalized.startsWith("SELECT s.*,a.name AS asset_name,a.category AS asset_category")) return {rows:[]};
+      if(normalized.startsWith("SELECT payload,updated_at FROM anitos_tabletop_snapshots")) return {rows:[]};
       throw new Error("Unexpected pool query: "+normalized);
     },
     async connect() {
