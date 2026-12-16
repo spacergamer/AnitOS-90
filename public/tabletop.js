@@ -1023,6 +1023,7 @@
   function objectsSignature(map,layers,lights) {
     let a=0,b=0,count=0,minX=0,minY=0,maxX=Number(map.width)||0,maxY=Number(map.height)||0;
     const mix=(value)=>{const n=Math.round((Number(value)||0)*8)|0;a=(Math.imul(a,31)+n)|0;b=(Math.imul(b^n,16777619)+a)|0;};
+    for(const layer of layers.values()){mix(layer.visible?1:0);mix(layer.opacity);mix(layer.revision);}
     for(const object of map.objects||[]){
       if(layers.get(object.layer_id)?.visible===false)continue;
       count++;{const reach=Math.hypot(Number(object.width)||0,Number(object.height)||0)/2;minX=Math.min(minX,Number(object.x)-reach);minY=Math.min(minY,Number(object.y)-reach);maxX=Math.max(maxX,Number(object.x)+reach);maxY=Math.max(maxY,Number(object.y)+reach);}
@@ -1042,9 +1043,13 @@
     const previous=ctx;ctx=cacheCtx;
     try {
       for(const object of map.objects||[]){
-        if(layers.get(object.layer_id)?.visible===false)continue;
+        const layer=layers.get(object.layer_id);
+        if(layer?.visible===false)continue;
         if(object.asset_category==="background"||object.metadata?.type==="light")continue;
+        ctx.save();
+        ctx.globalAlpha*=Math.max(0,Math.min(1,Number(layer?.opacity??1)));
         drawObjectBody(object,lights);
+        ctx.restore();
       }
     } finally {ctx=previous;}
   }
