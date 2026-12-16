@@ -252,25 +252,12 @@
     if(path.includes("/layers"))return Promise.resolve({layers:state.map?.layers||[],layer:body});
     return Promise.resolve({success:true});
   }
-  function openLocalSnapshotDatabase(){
-    return new Promise((resolve,reject)=>{
-      if(!window.indexedDB)return reject(new Error("IndexedDB indisponível."));
-      const request=window.indexedDB.open("anitope-tabletop-local",1);
-      request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains("snapshots"))db.createObjectStore("snapshots");};
-      request.onsuccess=()=>resolve(request.result);
-      request.onerror=()=>reject(request.error||new Error("Não foi possível abrir o armazenamento local."));
-    });
-  }
   async function saveLocalSnapshot(){
     const snapshot={savedAt:new Date().toISOString(),maps:state.maps.map(item=>item.id===state.map?.id?state.map:item),assets:state.assets,sprites:state.sprites,tokens:state.tokens,characters:state.characters,players:state.players,userId:state.userId,camera:state.camera,cameraPolicies:state.cameraPolicies,map:state.map,localInteractions:state.localInteractions,localAudio:state.localAudio,dirty:state.localDirty};
     try{
-      const db=await openLocalSnapshotDatabase();
-      await new Promise((resolve,reject)=>{
-        const transaction=db.transaction("snapshots","readwrite");
-        transaction.objectStore("snapshots").put(snapshot,campaignId);
-        transaction.oncomplete=resolve;transaction.onerror=()=>reject(transaction.error||new Error("Falha ao gravar o snapshot local."));transaction.onabort=()=>reject(transaction.error||new Error("Gravação local cancelada."));
-      });
-      db.close();
+      const localStore=window.ANITOPE_TABLETOP_LOCAL_STORE;
+      if(!localStore?.saveSnapshot)throw new Error("Armazenamento local indisponível.");
+      await localStore.saveSnapshot(campaignId,snapshot);
       toast("Estado local salvo neste navegador.");
       setStatus("SALVAMENTO LOCAL CONCLUÍDO.");
     }catch(error){
@@ -281,12 +268,11 @@
   async function restoreLocalSnapshot(){
     let saved=null;
     try{
-      const db=await openLocalSnapshotDatabase();
-      saved=await new Promise((resolve,reject)=>{
-        const transaction=db.transaction("snapshots","readonly"),request=transaction.objectStore("snapshots").get(campaignId);
-        request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error||new Error("Falha ao ler snapshot local."));
-      });
-      db.close();
+      const localStore=window.ANITOPE_TABLETOP_LOCAL_STORE;
+      if(localStore?.getSnapshot){
+        const record=await localStore.getSnapshot(campaignId);
+        saved=record?.payload||null;
+      }
     }catch{}
     if(!saved){
       try{const raw=localStorage.getItem(localSaveKey);if(raw)saved=JSON.parse(raw);}catch{}
