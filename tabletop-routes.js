@@ -248,7 +248,6 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
             map:safeMaps.find(map=>map.id===storedSnapshot.map?.id)||safeMaps[0]||null,
             assets:Array.isArray(storedSnapshot.assets)?storedSnapshot.assets:[],
             sprites:Array.isArray(storedSnapshot.sprites)?storedSnapshot.sprites:[],
-            tokens:(Array.isArray(storedSnapshot.tokens)?storedSnapshot.tokens:[]).filter(token=>tokenVisibleToUser(token,req.user.id,access.owner_id))
           };
         }
       }
