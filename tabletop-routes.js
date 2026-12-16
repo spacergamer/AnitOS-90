@@ -638,6 +638,64 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     }
   });
 
+  app.patch("/api/tabletop/maps/:mapId/objects/movement", ...authenticated, async (req,res) => {
+    try{
+    const mapId=String(req.params.mapId||"");
+    const moves=req.body?.moves;
+    if(!Array.isArray(moves)||moves.length<1||moves.length>100)return sendError(res,400,"A movimentação precisa conter entre 1 e 100 objetos.");
+    const ids=moves.map(move=>move?.id);
+    if(ids.some(id=>!validId(id))||new Set(ids).size!==ids.length)return sendError(res,400,"A lista de objetos contém identificadores inválidos ou repetidos.");
+    for(const move of moves){
+      if(!Number.isSafeInteger(Number(move.expected_revision))||Number(move.expected_revision)<1)return sendError(res,400,"Cada objeto precisa informar sua revisão esperada.");
+      if(!Number.isFinite(Number(move.x))||!Number.isFinite(Number(move.y))||Math.abs(Number(move.x))>100000||Math.abs(Number(move.y))>100000)return sendError(res,400,"Uma das posições informadas é inválida.");
+    }
+    const found=await mapAccess(mapId,req.user.id);
+    if(!found)return sendError(res,404,"Mapa não encontrado ou sem permissão.");
+    if(!ownerOnly(found.access,req.user.id))return sendError(res,403,"Somente o Mestre proprietário pode mover objetos neste mapa.");
+    let client=null,transactionOpen=false;
+    try{
+      client=await db.connect();
+      await client.query("BEGIN");transactionOpen=true;
+      const locked=await client.query(
+        "SELECT o.id,o.map_id,o.layer_id,o.x,o.y,o.revision,l.locked FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_layers l ON l.id=o.layer_id AND l.map_id=o.map_id WHERE o.map_id=$1 AND o.id=ANY($2::text[]) ORDER BY o.id FOR UPDATE OF o,l",
+        [mapId,ids]
+      );
+      if(locked.rows.length!==moves.length){
+        await client.query("ROLLBACK");transactionOpen=false;
+        return sendError(res,404,"Um ou mais objetos não pertencem a este mapa ou não estão mais disponíveis.");
+      }
+      const moveById=new Map(moves.map(move=>[move.id,move]));
+      const currentObjects=locked.rows;
+      const conflict=locked.rows.some(object=>object.locked||Number(object.revision)!==Number(moveById.get(object.id).expected_revision));
+      if(conflict){
+        await client.query("ROLLBACK");transactionOpen=false;
+        return res.status(409).json({error:"Um ou mais objetos foram alterados ou estão em uma camada bloqueada. O estado atual foi preservado.",current_objects:currentObjects});
+      }
+      const updated=[];
+      for(const move of moves){
+        const saved=await client.query(
+          "UPDATE anitos_tabletop_map_objects SET x=$1,y=$2,revision=revision+1,updated_at=now() WHERE id=$3 AND map_id=$4 AND revision=$5 RETURNING *",
+          [Math.round(Number(move.x)),Math.round(Number(move.y)),move.id,mapId,Number(move.expected_revision)]
+        );
+        if(!saved.rows[0])throw new Error("A revisão do objeto mudou durante a movimentação.");
+        updated.push(saved.rows[0]);
+      }
+      await client.query("COMMIT");transactionOpen=false;
+      emitMapChange(mapId,"objects");
+      return res.json({objects:updated});
+    }catch(error){
+      if(transactionOpen&&client)await client.query("ROLLBACK").catch(()=>{});
+      console.error("[tabletop] Falha na movimentação atômica de objetos:",error.message);
+      return sendError(res,500,"Não foi possível concluir a movimentação dos objetos.");
+    }finally{
+      if(client)client.release();
+    }
+    }catch(error){
+      console.error("[tabletop] Falha ao preparar movimentação de objetos:",error.message);
+      return sendError(res,500,"Não foi possível preparar a movimentação dos objetos.");
+    }
+  });
+
   app.patch("/api/tabletop/objects/:objectId", ...authenticated, async (req, res) => {
     try {
       const objectQuery = "SELECT o.*,m.campaign_id,m.grid_size,m.width AS map_width,m.height AS map_height,c.owner_id,a.category AS asset_category,a.name AS asset_name,a.shape AS asset_shape FROM anitos_tabletop_map_objects o JOIN anitos_tabletop_maps m ON m.id=o.map_id JOIN anitos_campaigns c ON c.id=m.campaign_id LEFT JOIN anitos_tabletop_assets a ON a.id=o.asset_id WHERE o.id=$1 LIMIT 1";
@@ -742,10 +800,12 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         }
       }
       if (!updates.length) return sendError(res,400,"Nenhuma alteração válida foi enviada.");
+      values.push(object.layer_id,object.map_id);
+      const layerIdParameter=values.length-1,mapIdParameter=values.length;
       values.push(object.id);
       const idParameter=values.length;
       values.push(expectedRevision);
-      const saved = await db.query("UPDATE anitos_tabletop_map_objects SET " + updates.join(",") + ",revision=revision+1,updated_at=now() WHERE id=$" + idParameter + " AND revision=$" + values.length + " RETURNING *",values);
+      const saved = await db.query("UPDATE anitos_tabletop_map_objects SET " + updates.join(",") + ",revision=revision+1,updated_at=now() WHERE id=$" + idParameter + " AND revision=$" + values.length + " AND EXISTS(SELECT 1 FROM anitos_tabletop_layers l WHERE l.id=$" + layerIdParameter + " AND l.map_id=$" + mapIdParameter + " AND l.locked=false) RETURNING *",values);
       if(!saved.rows[0]){
         const currentResult=await db.query(objectQuery,[object.id]);
         const current=currentResult.rows[0];
