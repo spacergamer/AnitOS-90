@@ -6,7 +6,9 @@ const html = fs.readFileSync("public/tabletop.html", "utf8");
 
 assert.match(store, /indexedDB\.open\(DB_NAME, DB_VERSION\)/, "Local drafts must use IndexedDB");
 for (const name of ["snapshots", "operations", "blobs"]) {
-  assert.match(store, new RegExp('createObjectStore\\(' + name + '\\b'), name + " store must exist");
+  const constant = name.toUpperCase();
+  assert.match(store, new RegExp("const " + constant + ' = "' + name + '"'), name + " store name must be declared");
+  assert.match(store, new RegExp("createObjectStore\\(" + constant + "\\b"), name + " store must be created");
 }
 for (const method of ["saveSnapshot", "getSnapshot", "deleteSnapshot", "enqueueOperation", "listPendingOperations", "acknowledgeOperations", "saveBlob", "listBlobs", "clearCampaign"]) {
   assert.match(store, new RegExp(method + ":"), "Local storage must expose " + method);
