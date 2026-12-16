@@ -1328,6 +1328,7 @@
       for(let y=firstY;y<=lastY;y+=step){ctx.moveTo(Math.max(0,visible.left),y);ctx.lineTo(Math.min(map.width,visible.right),y);}
       ctx.stroke();
     }
+
     const layers=new Map((map.layers||[]).map(layer=>[layer.id,layer]));
     const objects=(map.objects||[]).filter(object=>{
       if(layers.get(object.layer_id)?.visible===false)return false;
@@ -2456,14 +2457,14 @@
   $("cameraFollowSelect").addEventListener("change",()=>{const token=state.tokens.find(item=>item.id===$("cameraFollowSelect").value);if(token)setCameraCenter(token.x,token.y,state.zoom);});
   if(socket){
     socket.on("connect",()=>{
-      state.realtimeConnected=false;
+      state.realtimeConnected=false;lastPingMs=null;renderTabletopNetwork();
       if(realtimeRecoveryRetryTimer){clearTimeout(realtimeRecoveryRetryTimer);realtimeRecoveryRetryTimer=null;}
       startRealtimeFallback();
       void recoverRealtimeSession();
     });
     socket.on("disconnect",()=>{
       if(pendingMovementRetryTimer){clearTimeout(pendingMovementRetryTimer);pendingMovementRetryTimer=null;}
-      state.realtimeConnected=false;lastPingMs=null;renderTabletopNetwork();
+      state.realtimeConnected=false;
       state.realtimeRecovering=false;
       state.mapRoomJoinedId=null;state.mapRoomJoinedSocketId=null;
       if($("tabletopPresence")){$("tabletopPresence").textContent="RECONECTANDO…";$("tabletopPresence").dataset.status="reconnecting";}
@@ -2473,7 +2474,7 @@
       setStatus("CONEXÃO PERDIDA. SINCRONIZAÇÃO EM TEMPO REAL PAUSADA; TENTANDO RECONECTAR.");
     });
     socket.on("connect_error",()=>{
-      state.realtimeConnected=false;lastPingMs=null;renderTabletopNetwork();
+      state.realtimeConnected=false;
       startRealtimeFallback();
       setStatus("NÃO FOI POSSÍVEL CONECTAR À MESA. NOVA TENTATIVA EM ANDAMENTO.");
     });
