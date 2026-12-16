@@ -76,10 +76,13 @@ assert.match(html,/id="moveToolButton"/,"editor exposes a Move tool");
 assert.match(html,/id="undoButton"/,"editor exposes a visible Undo button");
 assert.match(html,/id="redoButton"/,"editor exposes a visible Redo button");
 assert.match(tabletop,/async function redoEdit\(\)/,"editor restores the next state with Redo");
-assert.match(tabletop,/function objectCanRotate\(object\)[\s\S]*?\["wall","window","decoration","custom"\]\.includes\(object\.asset_category\)/,
-  "only wall, window, decoration and custom tiles can rotate");
-assert.doesNotMatch(tabletop,/function objectCanRotate\(object\)[\s\S]*?asset_category!=="background"/,
-  "ground, door and background categories are not implicitly rotatable");
+assert.match(tabletop,/function objectCanRotate\(object\)[\s\S]*?\["ground","wall","door","window","decoration","custom"\]\.includes\(object\.asset_category\)/,
+  "all placeable tile categories can rotate");
+assert.match(tabletop,/object\.metadata\?\.type!=="light"[\s\S]*?object\.object_type!=="text"/,
+  "light sources and text objects remain outside tile rotation");
+assert.match(tabletop,/drag\.mode==="move"[\s\S]*?snapObject\(Object\.assign\(\{\},state\.selectedObject/,"editor drag snaps and clamps objects to the grid");
+assert.match(tabletop,/drag\.mode==="game-object-drag"[\s\S]*?snapObject\(Object\.assign\(\{\},drag\.object/,"game-mode drag snaps and clamps objects to the grid");
+assert.match(tabletop,/scheduleCampaignRefreshRetry\(refreshCharacters\)/,"failed authoritative refreshes schedule a retry");
 assert.match(tabletop,/objectRotation"\)\.disabled=!enabled\|\|!rotatable/,"rotation input is disabled for non-tile objects");
 assert.match(html,/&lt;- 90°/,"left rotation control uses the requested label");
 assert.match(html,/90° -&gt;/,"right rotation control uses the requested label");
