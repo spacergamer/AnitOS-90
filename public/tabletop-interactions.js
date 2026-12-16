@@ -93,13 +93,13 @@
     if(event){
       $("eventType").value=event.event_type;
       $("eventLocked").checked=Boolean(event.config?.locked);
-      if(event.event_type==="teleport"||event.event_type==="door"&&event.config?.has_destination){
+      if(data.isOwner&&(event.event_type==="teleport"||event.event_type==="door"&&event.config?.destination_map_id)){
         if(!(data.teleportPointDirty&&data.teleportObjectId===object?.id)){
           data.teleportPoint={mapId:event.config.destination_map_id,x:Number(event.config.x),y:Number(event.config.y)};
           data.teleportObjectId=object?.id||null;
         }
         $("eventDestination").value=data.teleportPoint?.mapId||event.config.destination_map_id||"";
-      }else{data.teleportPoint=null;data.teleportObjectId=null;data.teleportPointDirty=false;}
+      }else if(event.event_type!=="window"){data.teleportPoint=null;data.teleportObjectId=null;data.teleportPointDirty=false;}
       if(event.event_type==="window"){
         $("eventPreviewMap").value=event.config?.preview_map_id||"";
         $("eventPreviewX").value=event.config?.preview_x??0;
