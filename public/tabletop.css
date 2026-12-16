@@ -370,3 +370,12 @@ html.tabletop-embedded:not(.tabletop-game-mode) .canvas-viewport{min-height:calc
 .tabletop-layer-card .layer-opacity{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px}
 .tabletop-layer-card[data-hidden="true"]{opacity:.68}
 .tabletop-layer-card[data-locked="true"]{border-style:dashed}
+
+
+/* Side-panel dock: visible keyboard focus and predictable scroll boundaries. */
+.panel-dock-tools button:focus-visible{outline:3px solid #000080;outline-offset:2px}
+.map-list,.audio-track-list{overscroll-behavior:contain;scrollbar-gutter:stable}
+@media(max-width:700px){
+  .maps-panel,.audio-panel{flex:0 0 auto;min-height:0}
+  .map-list,.audio-track-list{min-height:0;max-height:210px}
+}
