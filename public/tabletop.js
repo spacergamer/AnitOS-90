@@ -688,7 +688,14 @@
   let realtimeRecoveryRun=null;
   let realtimeRecoveryRetryTimer=null;
   let realtimeFallbackTimer=null;
-  function stopRealtimeFallback(){if(realtimeFallbackTimer){clearInterval(realtimeFallbackTimer);realtimeFallbackTimer=null;}}
+  let realtimeFallbackErrorShown=false;
+  function stopRealtimeFallback(){if(realtimeFallbackTimer){clearInterval(realtimeFallbackTimer);realtimeFallbackTimer=null;}realtimeFallbackErrorShown=false;}
+  function reportRealtimeFallbackError(error){
+    if(realtimeFallbackErrorShown)return;
+    realtimeFallbackErrorShown=true;
+    setStatus("SINCRONIZAÇÃO EM TEMPO REAL INDISPONÍVEL. MODO DE ATUALIZAÇÃO AUTOMÁTICA ATIVO.");
+    toast(error?.message||"Falha ao atualizar a mesa offline.");
+  }
   async function refreshRealtimeFallback(){
     if(state.realtimeConnected)return;
     const refreshed=await refreshCampaignData(false);
@@ -696,11 +703,12 @@
     const mapId=state.map?.id||null;
     if(mapId)await loadMapCharacters(mapId,{requireRoom:false});
     if(!state.realtimeConnected)window.dispatchEvent(new Event("anitope:tabletop:sync"));
+    realtimeFallbackErrorShown=false;
   }
   function startRealtimeFallback(){
     if(realtimeFallbackTimer)return;
-    realtimeFallbackTimer=setInterval(()=>{void refreshRealtimeFallback().catch(error=>toast(error.message));},10000);
-    void refreshRealtimeFallback().catch(error=>toast(error.message));
+    realtimeFallbackTimer=setInterval(()=>{void refreshRealtimeFallback().catch(reportRealtimeFallbackError);},10000);
+    void refreshRealtimeFallback().catch(reportRealtimeFallbackError);
   }
   function scheduleRealtimeRecoveryRetry(){
     if(realtimeRecoveryRetryTimer||!socket?.connected||state.realtimeConnected)return;
@@ -1476,7 +1484,7 @@
       count++;{const reach=Math.hypot(Number(object.width)||0,Number(object.height)||0)/2;minX=Math.min(minX,Number(object.x)-reach);minY=Math.min(minY,Number(object.y)-reach);maxX=Math.max(maxX,Number(object.x)+reach);maxY=Math.max(maxY,Number(object.y)+reach);}
       mix(object.x);mix(object.y);mix(object.width);mix(object.height);mix(object.rotation);
       const id=String(object.asset_id||"");mix(id.length);mix(id.charCodeAt(id.length-1));mix(id.charCodeAt(id.length-2));
-      if(object.metadata){const text=JSON.stringify(object.metadata);for(let i=0;i<text.length;i++)mix(text.charCodeAt(i));}
+      if(object.metadata&&(object.metadata.type==="light"||object.metadata.type==="text"||object.object_type==="text")){const text=JSON.stringify(object.metadata);for(let i=0;i<text.length;i++)mix(text.charCodeAt(i));}
     }
     let loaded=0;for(const image of state.images.values())if(image&&typeof image.then!=="function")loaded++;
     minX=Math.floor(minX);minY=Math.floor(minY);maxX=Math.ceil(maxX);maxY=Math.ceil(maxY);
