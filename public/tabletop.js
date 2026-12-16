@@ -107,13 +107,17 @@
     const spriteId=path.match(new RegExp("/api/tabletop/sprites/([^/]+)"))?.[1];
     if(method==="GET"){
       if(path===campaignUrl())return Promise.resolve({maps:state.maps,assets:state.assets,sprites:state.sprites,campaignTitle:state.campaignTitle,canEdit:state.canEdit});
-      if(path.endsWith("/layers"))return Promise.resolve({layers:state.map?.layers||[]});\n      if(path.endsWith("/characters"))return Promise.resolve({tokens:state.tokens.filter(token=>!token.map_id||token.map_id===decodeURIComponent(mapId||"")),characters:state.characters,players:state.players,camera:state.camera,cameraPolicies:state.cameraPolicies,sprites:state.sprites,userId:state.userId,map:state.map});
+      if(path.endsWith("/layers"))return Promise.resolve({layers:state.map?.layers||[]});
+      if(path.endsWith("/characters"))return Promise.resolve({tokens:state.tokens.filter(token=>!token.map_id||token.map_id===decodeURIComponent(mapId||"")),characters:state.characters,players:state.players,camera:state.camera,cameraPolicies:state.cameraPolicies,sprites:state.sprites,userId:state.userId,map:state.map});
       if(path.endsWith("/interactions")){const mapKey=decodeURIComponent(mapId||"");return Promise.resolve({isOwner:state.canEdit,containers:state.localInteractions.containers.filter(item=>item.map_id===mapKey),groundItems:state.localInteractions.groundItems.filter(item=>item.map_id===mapKey),events:state.localInteractions.events.filter(item=>item.map_id===mapKey),items:state.localInteractions.items,characters:state.localInteractions.characters,inventory:state.localInteractions.inventory});}
       if(mapId&&state.map?.id===decodeURIComponent(mapId))return Promise.resolve({map:state.map});
       return Promise.resolve({});
     }
     if(path.endsWith("/maps")&&method==="POST"){
-      const id=crypto.randomUUID();\n      const defaults=[["Terreno","ground",0],["Paredes","wall",1],["Portas","door",2],["Janelas","window",3],["Decoração","decoration",4],["Personalizados","custom",5]];\n      const layers=defaults.map(([name,category,sort_order])=>({id:crypto.randomUUID(),map_id:id,name,category,sort_order,visible:true,locked:false,opacity:1,revision:1}));\n      const map={id,name:String(body.name||"Novo mapa"),width:Number(body.width)||2400,height:Number(body.height)||1600,grid_enabled:true,grid_size:Number(body.grid_size)||64,grid_color:"#9aa0a6",background_color:"#ffffff",rotation:0,objects:[],layers};
+      const id=crypto.randomUUID();
+      const defaults=[["Terreno","ground",0],["Paredes","wall",1],["Portas","door",2],["Janelas","window",3],["Decoração","decoration",4],["Personalizados","custom",5]];
+      const layers=defaults.map(([name,category,sort_order])=>({id:crypto.randomUUID(),map_id:id,name,category,sort_order,visible:true,locked:false,opacity:1,revision:1}));
+      const map={id,name:String(body.name||"Novo mapa"),width:Number(body.width)||2400,height:Number(body.height)||1600,grid_enabled:true,grid_size:Number(body.grid_size)||64,grid_color:"#9aa0a6",background_color:"#ffffff",rotation:0,objects:[],layers};
       state.maps.push(map);state.map=map;return Promise.resolve({map});
     }
     if(mapId&&path==="/api/tabletop/maps/"+mapId&&method==="PATCH"){
