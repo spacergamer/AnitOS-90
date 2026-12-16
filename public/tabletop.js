@@ -200,8 +200,24 @@
     }
     if(eventId&&path.endsWith("/activate")&&method==="POST"){
       const event=state.localInteractions.events.find(item=>item.id===decodeURIComponent(eventId));
-      if(event?.event_type==="door")event.config=Object.assign({},event.config,{open:!event.config?.open});
-      return Promise.resolve({event:event||null});
+      if(!event)return Promise.resolve({event:null});
+      if(event.event_type==="door"&&event.config?.locked)return Promise.reject(new Error("Esta porta está trancada."));
+      if(event.event_type==="door"&&!event.config?.open){event.config=Object.assign({},event.config,{open:true});return Promise.resolve({event});}
+      if(event.event_type==="door"||event.event_type==="teleport"){
+        const token=state.tokens.find(item=>item.id===body.token_id);
+        const destination=event.config?.destination_map_id;
+        if(token&&destination){token.map_id=destination;token.x=Number(event.config.x)||0;token.y=Number(event.config.y)||0;return Promise.resolve({map_id:destination,x:token.x,y:token.y,event});}
+      }
+      if(event.event_type==="trigger"){
+        for(const action of event.config?.actions||[]){
+          if(action.type==="give_item"){
+            const item=state.localInteractions.items.find(entry=>entry.id===action.item_id);
+            const characterId=body.character_id;
+            if(item&&characterId){const existing=state.localInteractions.inventory.find(entry=>entry.character_id===characterId&&entry.item_id===item.id);if(existing)existing.quantity+=Number(action.quantity)||1;else state.localInteractions.inventory.push({id:crypto.randomUUID(),character_id:characterId,item_id:item.id,name:item.name,item_type:item.item_type,quantity:Number(action.quantity)||1});}
+          }
+        }
+      }
+      return Promise.resolve({event});
     }
     if((containerId&&path.endsWith("/take")||groundId&&path.endsWith("/take"))&&method==="POST"){
       const characterId=body.character_id,quantity=Math.max(1,Number(body.quantity)||1);
