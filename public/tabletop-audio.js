@@ -30,7 +30,7 @@
     try{
       const payload=await bridge.api("/api/campaigns/"+encodeURIComponent(campaignId)+"/tabletop/audio");
       if(!bridge.getState().map||bridge.getState().map.campaign_id!==campaignId)return;
-      data.campaignId=campaignId;data.tracks=payload.tracks||[];data.isOwner=Boolean(payload.isOwner);
+      data.campaignId=campaignId;data.tracks=payload.tracks||[];data.isOwner=Boolean(payload.isOwner);bridge.getState().localAudio=data.tracks;
       $("audioFileInput").disabled=!owner();$("audioTrackTitle").disabled=!owner();
       $("uploadAudioTrack").disabled=!owner()||!$("audioFileInput").files?.[0];
       status("");
