@@ -12,6 +12,7 @@ async function main(){
       const q=String(sql).replace(/\s+/g," ").trim();
       if(q.startsWith("SELECT l.*,m.campaign_id,c.owner_id FROM anitos_tabletop_layers"))return {rows:layer?[Object.assign({},layer)]:[]};
       if(q.startsWith("SELECT c.owner_id,c.title,EXISTS"))return {rows:[{owner_id:"owner-1",title:"Campaign",is_member:false}]};
+      if(q.startsWith("SELECT m.*,c.owner_id FROM anitos_tabletop_maps"))return {rows:[{id:"map-1",campaign_id:"campaign-1",owner_id:"owner-1"}]};
       if(q.startsWith("UPDATE anitos_tabletop_layers SET")){
         if(!layer||layer.id!==params[params.length-2]||layer.revision!==params[params.length-1])return {rows:[]};
         const keys=q.slice("UPDATE anitos_tabletop_layers SET ".length,q.indexOf(",revision=revision+1")).split(",");
