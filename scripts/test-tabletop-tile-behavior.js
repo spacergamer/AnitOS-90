@@ -121,3 +121,28 @@ assert.equal(containedImage(drawContext,{width:100,height:200},0,0,64,64),true);
 assert.deepEqual(Array.from(drawCalls[0].slice(1)),[16,0,32,64],"portrait sources must retain their aspect ratio");
 assert.equal(containedImage(drawContext,{width:0,height:200},0,0,64,64),false,"invalid source dimensions must be ignored");
 assert.match(tabletop,/drawContainedTileImage\(cctx,image,x\*cell,y\*cell,cell,cell\)/,"custom patterns must preserve the source image proportions");
+
+const rotateMatch=tabletop.match(/function objectCanRotate\(object\) \{[\s\S]*?\n  \}/);
+assert.ok(rotateMatch,"tile rotation policy is centralized");
+const canRotate=vm.runInNewContext("("+rotateMatch[0].trim()+")",{Boolean});
+for(const category of ["ground","wall","door","window","decoration","custom"]){
+  assert.equal(canRotate({asset_category:category}),true,category+" tiles can rotate");
+}
+assert.equal(canRotate({asset_category:"background"}),false,"map backgrounds are not placed tiles");
+assert.equal(canRotate({asset_category:"ground",metadata:{type:"light"}}),false,"light sources are not tiles");
+assert.equal(canRotate({asset_category:"ground",metadata:{type:"text"}}),false,"text objects are not tiles");
+
+const geometryMatch=tabletop.match(/function tileGridGeometry\(point,requestedWidth,requestedHeight,map,asset,rotation=0,snap=true\) \{[\s\S]*?\n  \}/);
+assert.ok(geometryMatch,"tile geometry calculation is independently testable");
+const tileGridGeometry=vm.runInNewContext("("+geometryMatch[0].trim()+")",{Math,isChessAsset:asset=>/xadrez/i.test(String(asset?.name||""))});
+const mapBounds={width:256,height:192,grid_size:64};
+for(const rotation of [0,45,90,135,180,225,270,315]){
+  const geometry=tileGridGeometry({x:10000,y:-10000},128,64,mapBounds,{category:"ground",name:"Tile"},rotation,true);
+  const left=geometry.x-geometry.boundsWidth/2,top=geometry.y-geometry.boundsHeight/2;
+  assert.ok(left>=-.001,"rotated tile left edge remains inside the map at "+rotation+" degrees");
+  assert.ok(top>=-.001,"rotated tile top edge remains inside the map at "+rotation+" degrees");
+  assert.ok(left+geometry.boundsWidth<=mapBounds.width+.001,"rotated tile right edge remains inside the map at "+rotation+" degrees");
+  assert.ok(top+geometry.boundsHeight<=mapBounds.height+.001,"rotated tile bottom edge remains inside the map at "+rotation+" degrees");
+  assert.equal(left%64,0,"rotated tile left edge remains grid-aligned at "+rotation+" degrees");
+  assert.equal(top%64,0,"rotated tile top edge remains grid-aligned at "+rotation+" degrees");
+}
