@@ -9,7 +9,7 @@ async function main(){
   const objectPatchLines=client.split("\n").filter(line=>line.includes("/api/tabletop/objects/")&&line.includes('method:"PATCH"'));
   assert.ok(objectPatchLines.length>=6,"all object update flows must remain covered by revision checks");
   assert.ok(objectPatchLines.every(line=>line.includes("expected_revision:")),"every object PATCH request must send its known revision");
-  assert.match(client,/expected_revision:move\.object\.revision/,"the atomic movement batch sends each object's known revision");
+  assert.match(client,/expected_revision:Number\(move\.object\.revision\)/,"the atomic movement batch sends each object's known revision as a numeric revision");
   assert.match(client,/payload\.current_object[\s\S]*?Object\.assign\(existing,current\)/,"the client must apply the authoritative object returned by a conflict");
   assert.match(client,/await loadMapAgain\(\);\s*toast\("Não foi possível mover a seleção/,"partial multi-object moves must reconcile from the server instead of replaying an old snapshot");
   assert.match(client,/if\(error\.status===409\)await loadMapAgain\(\);[\s\S]*?else\{drag\.object\.x=drag\.originX/,"drag conflicts reload authoritative state instead of overwriting it with stale coordinates");
