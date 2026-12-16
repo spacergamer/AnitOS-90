@@ -101,6 +101,7 @@ assert.doesNotMatch(auth, /FROM anitos_campaigns c\s+LEFT JOIN anitos_campaign_m
 
 // The integrated pages must resolve to the same server-side routes.
 assert.match(server, /app\.get\("\/room\.html"/);
+assert.match(server, /app\.get\("\/health",\(_q,r\)=>r\.json\(\{ok:true\}\)\)/, "Render health checks must retain a lightweight 200 JSON endpoint");
 assert.match(server, /app\.get\("\/login\.html",\(_q,r\)=>r\.sendFile\(path\.join\(__dirname,"public","login\.html"\)\)\)/);
 assert.match(server, /app\.get\("\/home",\(_q,r\)=>\{?(?:r\.setHeader\("Cache-Control","no-store, no-cache, must-revalidate, private"\);)?r\.sendFile\(path\.join\(__dirname,"public","home\.html"\)\);?\}?\)/);
 assert.match(server, /app\.get\("\/mailbox",\(_q,r\)=>\{r\.setHeader\("Cache-Control","no-store, no-cache, must-revalidate, private"\);r\.setHeader\("Pragma","no-cache"\);r\.setHeader\("Expires","0"\);r\.sendFile\(path\.join\(__dirname,"public","mail\.html"\)\);\}\)/);
