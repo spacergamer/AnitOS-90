@@ -20,7 +20,7 @@ assert.match(roomClient,/tab\.hidden=false/,"the Mesa tab remains available for 
 assert.match(roomClient,/frame\.removeAttribute\("src"\)/,"disabled transmission unloads the Tabletop iframe");
 assert.match(routes,/app\.put\("\/api\/campaigns\/:campaignId\/tabletop\/snapshot"/,"server exposes a manual snapshot upload endpoint");
 assert.match(routes,/ownerOnly\(access,req\.user\.id\)/,"only the campaign owner can upload a server snapshot");
-assert.match(routes,/12\*1024\*1024/,"server bounds uploaded snapshot size");
+assert.match(routes,/14\*1024\*1024/,"server bounds uploaded snapshot size");
 assert.doesNotMatch(routes,/tokens:\(Array\.isArray\(storedSnapshot\.tokens/,"participants load live tokens instead of stale saved token positions");
 assert.match(auth,/method === "PUT".*tabletop.*snapshot/,"snapshot uploads receive a bounded JSON body limit");
 assert.match(migration,/CREATE TABLE IF NOT EXISTS anitos_tabletop_snapshots/,"server snapshots have a dedicated persistent table");
