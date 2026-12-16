@@ -107,8 +107,8 @@
     const spriteId=path.match(new RegExp("/api/tabletop/sprites/([^/]+)"))?.[1];
     if(method==="GET"){
       if(path===campaignUrl())return Promise.resolve({maps:state.maps,assets:state.assets,sprites:state.sprites,campaignTitle:state.campaignTitle,canEdit:state.canEdit});
-      if(path.endsWith("/layers"))return Promise.resolve({layers:state.map?.layers||[]});\n      if(path.endsWith("/characters"))return Promise.resolve({tokens:state.tokens,characters:state.characters,players:state.players,camera:state.camera,cameraPolicies:state.cameraPolicies,sprites:state.sprites,userId:state.userId,map:state.map});
-      if(path.endsWith("/interactions"))return Promise.resolve(Object.assign({isOwner:state.canEdit},state.localInteractions));
+      if(path.endsWith("/layers"))return Promise.resolve({layers:state.map?.layers||[]});\n      if(path.endsWith("/characters"))return Promise.resolve({tokens:state.tokens.filter(token=>!token.map_id||token.map_id===decodeURIComponent(mapId||"")),characters:state.characters,players:state.players,camera:state.camera,cameraPolicies:state.cameraPolicies,sprites:state.sprites,userId:state.userId,map:state.map});
+      if(path.endsWith("/interactions")){const mapKey=decodeURIComponent(mapId||"");return Promise.resolve({isOwner:state.canEdit,containers:state.localInteractions.containers.filter(item=>item.map_id===mapKey),groundItems:state.localInteractions.groundItems.filter(item=>item.map_id===mapKey),events:state.localInteractions.events.filter(item=>item.map_id===mapKey),items:state.localInteractions.items,characters:state.localInteractions.characters,inventory:state.localInteractions.inventory});}
       if(mapId&&state.map?.id===decodeURIComponent(mapId))return Promise.resolve({map:state.map});
       return Promise.resolve({});
     }
@@ -135,7 +135,7 @@
       const ids=new Set(body.object_ids||[]);if(state.map)state.map.objects=(state.map.objects||[]).filter(item=>!ids.has(item.id));return Promise.resolve({success:true});
     }
     if(path.endsWith("/objects/movement")&&method==="PATCH"){
-      for(const movement of body.moves||body.movements||body.objects||[]){const object=state.map?.objects?.find(item=>item.id===movement.id);if(object)Object.assign(object,movement);}
+      for(const movement of body.moves||body.movements||body.objects||[]){const object=state.map?.objects?.find(item=>item.id===movement.id);if(object){const patch={...movement};delete patch.expected_revision;Object.assign(object,patch);}}
       return Promise.resolve({success:true,objects:state.map?.objects||[]});
     }
     if(path.endsWith("/tokens")&&method==="POST"){
