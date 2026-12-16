@@ -11,7 +11,7 @@ for (const name of ["snapshots", "operations", "blobs"]) {
   assert.match(store, new RegExp("createObjectStore\\(" + constant + "\\b"), name + " store must be created");
 }
 for (const method of ["saveSnapshot", "getSnapshot", "deleteSnapshot", "enqueueOperation", "listPendingOperations", "acknowledgeOperations", "saveBlob", "listBlobs", "clearCampaign"]) {
-  assert.match(store, new RegExp(method + ":"), "Local storage must expose " + method);
+  assert.match(store, new RegExp("async function " + method + "\\("), "Local storage must expose " + method);
 }
 assert.match(store, /createIndex\("operationId", "operationId", \{unique: true\}\)/, "Operation IDs must be unique for idempotent journaling");
 assert.match(store, /status: "pending"/, "New operations must remain pending until acknowledged");
