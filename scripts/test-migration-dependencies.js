@@ -4,6 +4,7 @@ const fs=require("node:fs");
 const auth=fs.readFileSync("auth.js","utf8");
 const tabletopObjectRevisions=fs.readFileSync("migrations/20261215000600_tabletop_map_object_revisions.sql","utf8");
 const tabletopObjectOperations=fs.readFileSync("migrations/20261215000700_tabletop_object_operations.sql","utf8");
+const tabletopLayerRevisions=fs.readFileSync("migrations/20261215000800_tabletop_layer_revisions.sql","utf8");
 const legacyGroups=fs.readFileSync("migrations/20261118_anitope_msn_groups.sql","utf8");
 const multiDevice=fs.readFileSync("migrations/20261204_anitope_msn_multi_device.sql","utf8");
 const repair=fs.readFileSync("migrations/20261205_anitope_msn_group_messages_repair.sql","utf8");
@@ -20,6 +21,8 @@ assert.ok(tabletopObjectRevisions.includes("ADD COLUMN IF NOT EXISTS revision in
 assert.ok(tabletopObjectRevisions.includes("CHECK (revision >= 1)"),"map object revisions must remain positive");
 assert.ok(tabletopObjectOperations.includes("PRIMARY KEY (actor_id, operation_id)"),"object deletion operations must be uniquely replayable per actor");
 assert.ok(tabletopObjectOperations.includes("expected_revision integer NOT NULL"),"deletion records must retain the revision that was removed");
+assert.ok(tabletopLayerRevisions.includes("ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 1"),"existing tabletop layers must receive a stable initial revision");
+assert.ok(tabletopLayerRevisions.includes("CHECK (revision >= 1)"),"tabletop layer revisions must remain positive");
 console.log("Database migration dependency checks passed.");
 
 const importChoice=fs.readFileSync("migrations/20261205_anitope_msn_history_import_choice.sql","utf8");
