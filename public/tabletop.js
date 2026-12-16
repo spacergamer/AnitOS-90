@@ -503,6 +503,15 @@
   let campaignRefreshPromise=null;
   let campaignRefreshQueued=false;
   let campaignRefreshQueuedCharacters=false;
+  let campaignRefreshRetryTimer=null;
+  function scheduleCampaignRefreshRetry(refreshCharacters=false) {
+    if(campaignRefreshRetryTimer)return;
+    campaignRefreshRetryTimer=setTimeout(()=>{
+      campaignRefreshRetryTimer=null;
+      if(socket?.connected)void refreshCampaignData(refreshCharacters);
+      else startRealtimeFallback();
+    },3000);
+  }
   async function refreshCampaignData(refreshCharacters=false) {
     if(campaignRefreshPromise){
       campaignRefreshQueued=true;
@@ -515,6 +524,7 @@
       const selectedObjectId=state.selectedObject?.id||null;
       const selectedAssetId=state.selectedAsset?.id||null;
       const payload=await api(campaignUrl());
+      if(campaignRefreshRetryTimer){clearTimeout(campaignRefreshRetryTimer);campaignRefreshRetryTimer=null;}
       if(mapSelectionRevision!==state.mapRoomRevision)return false;
       state.maps=payload.maps||[];
       state.assets=payload.assets||[];
@@ -539,7 +549,7 @@
       return true;
     })();
     try{return await campaignRefreshPromise;}
-    catch(error){toast(error.message);return false;}
+    catch(error){toast(error.message);scheduleCampaignRefreshRetry(refreshCharacters);return false;}
     finally{
       const selectionChanged=mapSelectionRevision!==state.mapRoomRevision;
       const shouldRefresh=campaignRefreshQueued||selectionChanged;
@@ -1490,7 +1500,7 @@
     if(tab)tab.click();
   }
   function objectCanRotate(object) {
-    return Boolean(object&&["wall","window","decoration","custom"].includes(object.asset_category)&&object.metadata?.type!=="light"&&object.object_type!=="light");
+    return Boolean(object&&["ground","wall","door","window","decoration","custom"].includes(object.asset_category)&&object.metadata?.type!=="light"&&object.metadata?.type!=="text"&&object.object_type!=="light"&&object.object_type!=="text");
   }
   function layerIsLocked(layerId){return Boolean(state.map?.layers?.find(layer=>layer.id===layerId)?.locked);}
   function layerFor(asset) {
@@ -1992,7 +2002,8 @@
       return;
     }
     if(drag.mode==="game-object-drag"){
-      drag.object.x=point.x+drag.offsetX;drag.object.y=point.y+drag.offsetY;scheduleDraw();return;
+      const proposed=snapObject(Object.assign({},drag.object,{x:point.x+drag.offsetX,y:point.y+drag.offsetY}),Number(drag.object.width),Number(drag.object.height),Number(drag.object.rotation)||0);
+      drag.object.x=proposed.x;drag.object.y=proposed.y;scheduleDraw();return;
     }
     if(drag.mode==="light-move"){
       drag.object.x=Math.max(0,Math.min(Number(state.map.width),point.x));drag.object.y=Math.max(0,Math.min(Number(state.map.height),point.y));drag.moved=Math.hypot(drag.object.x-drag.originX,drag.object.y-drag.originY)>1;scheduleDraw();return;
@@ -2000,7 +2011,8 @@
     if(drag.mode==="place"&&Math.hypot(event.clientX-drag.startClientX,event.clientY-drag.startClientY)>8){drag.mode="pan";drag.startClientX=drag.startClientX;drag.startClientY=drag.startClientY;drag.originPanX=state.panX;drag.originPanY=state.panY;}
     if(drag.mode==="pan"&&(state.cameraMode==="free"||state.canEdit)) {state.panX=drag.originPanX+(event.clientX-drag.startClientX);state.panY=drag.originPanY+(event.clientY-drag.startClientY);scheduleDraw();}
     if(drag.mode==="move"&&state.selectedObject) {
-      state.selectedObject.x=drag.originX+(point.x-drag.startX);state.selectedObject.y=drag.originY+(point.y-drag.startY);drag.moved=true;scheduleDraw();
+      const proposed=snapObject(Object.assign({},state.selectedObject,{x:drag.originX+(point.x-drag.startX),y:drag.originY+(point.y-drag.startY)}),Number(state.selectedObject.width),Number(state.selectedObject.height),Number(state.selectedObject.rotation)||0);
+      state.selectedObject.x=proposed.x;state.selectedObject.y=proposed.y;drag.moved=true;scheduleDraw();
     }
     if(drag.mode==="moveToken"&&state.selectedToken) {
       const nextX=drag.originX+(point.x-drag.startX),nextY=drag.originY+(point.y-drag.startY);
