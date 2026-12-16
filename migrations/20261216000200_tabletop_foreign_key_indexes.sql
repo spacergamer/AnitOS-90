@@ -1,0 +1,32 @@
+-- Add indexes for uncovered Tabletop foreign keys.
+-- Keep existing composite and partial indexes; these indexes cover the FK columns
+-- from the leftmost position and support parent-row updates/deletes.
+CREATE INDEX IF NOT EXISTS anitos_tabletop_assets_created_by_fk_idx ON anitos_tabletop_assets(created_by);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_audio_folders_created_by_fk_idx ON anitos_tabletop_audio_folders(created_by);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_audio_playback_track_id_fk_idx ON anitos_tabletop_audio_playback(track_id);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_audio_playback_updated_by_fk_idx ON anitos_tabletop_audio_playback(updated_by);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_audio_tracks_created_by_fk_idx ON anitos_tabletop_audio_tracks(created_by);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_audio_tracks_folder_id_fk_idx ON anitos_tabletop_audio_tracks(folder_id);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_cameras_target_token_id_fk_idx ON anitos_tabletop_cameras(target_token_id);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_events_campaign_id_fk_idx ON anitos_tabletop_events(campaign_id);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_events_created_by_fk_idx ON anitos_tabletop_events(created_by);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_ground_items_campaign_id_fk_idx ON anitos_tabletop_ground_items(campaign_id);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_ground_items_created_by_fk_idx ON anitos_tabletop_ground_items(created_by);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_ground_items_item_id_fk_idx ON anitos_tabletop_ground_items(item_id);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_inventories_campaign_id_fk_idx ON anitos_tabletop_inventories(campaign_id);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_inventories_character_id_fk_idx ON anitos_tabletop_inventories(character_id);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_inventories_user_id_fk_idx ON anitos_tabletop_inventories(user_id);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_items_created_by_fk_idx ON anitos_tabletop_items(created_by);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_loot_containers_campaign_id_fk_idx ON anitos_tabletop_loot_containers(campaign_id);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_loot_containers_created_by_fk_idx ON anitos_tabletop_loot_containers(created_by);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_map_objects_created_by_fk_idx ON anitos_tabletop_map_objects(created_by);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_map_objects_layer_id_fk_idx ON anitos_tabletop_map_objects(layer_id);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_maps_background_asset_id_fk_idx ON anitos_tabletop_maps(background_asset_id);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_maps_created_by_fk_idx ON anitos_tabletop_maps(created_by);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_room_audio_playback_track_id_fk_idx ON anitos_tabletop_room_audio_playback(track_id);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_room_audio_playback_updated_by_fk_idx ON anitos_tabletop_room_audio_playback(updated_by);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_sprites_character_id_fk_idx ON anitos_tabletop_sprites(character_id);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_sprites_created_by_fk_idx ON anitos_tabletop_sprites(created_by);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_tokens_character_id_fk_idx ON anitos_tabletop_tokens(character_id);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_tokens_created_by_fk_idx ON anitos_tabletop_tokens(created_by);
+CREATE INDEX IF NOT EXISTS anitos_tabletop_tokens_sprite_id_fk_idx ON anitos_tabletop_tokens(sprite_id);
