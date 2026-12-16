@@ -1490,7 +1490,7 @@
     if(tab)tab.click();
   }
   function objectCanRotate(object) {
-    return Boolean(object&&object.asset_category!=="background"&&object.metadata?.type!=="light"&&object.object_type!=="light");
+    return Boolean(object&&["wall","window","decoration","custom"].includes(object.asset_category)&&object.metadata?.type!=="light"&&object.object_type!=="light");
   }
   function layerIsLocked(layerId){return Boolean(state.map?.layers?.find(layer=>layer.id===layerId)?.locked);}
   function layerFor(asset) {
