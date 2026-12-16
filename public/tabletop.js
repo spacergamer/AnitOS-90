@@ -1994,7 +1994,10 @@
     }
     state.selectedToken=null;
     if(!state.readOnly&&event.button===0){
-      state.pointer={id:event.pointerId,mode:"select-box",startX:point.x,startY:point.y,currentX:point.x,currentY:point.y,additive:Boolean(event.ctrlKey||event.metaKey),previousIds:new Set(state.selectedObjectIds)};
+      const additive=Boolean(event.ctrlKey||event.metaKey);
+      state.selectedObject=null;
+      if(!additive)state.selectedObjectIds.clear();
+      state.pointer={id:event.pointerId,mode:"select-box",startX:point.x,startY:point.y,currentX:point.x,currentY:point.y,additive,previousIds:new Set(state.selectedObjectIds)};
       return;
     }
     state.selectedObject=null;state.selectedObjectIds.clear();renderInspector();renderCharacterTools();draw();
