@@ -40,3 +40,19 @@ assert.doesNotMatch(html,new RegExp(String.fromCharCode(183)),"os textos do edit
 assert.match(css,/\.app-mark-image/,"o logotipo tem dimensões e ajuste próprios");
 
 console.log("Tabletop coordinate plane and light marker tests passed.");
+
+const room=fs.readFileSync("public/room.html","utf8"),server=fs.readFileSync("server.js","utf8");
+assert.match(html,/id="transmitButton"[^>]*>TRANSMITIR<\/button>/,"o controle de transmissão deve ficar no cabeçalho ao lado do Modo Jogo");
+assert.match(html,/id="saveLocalButton"[^>]*>SALVAR<\/button>/,"o salvamento manual deve ficar ao lado de + NOVO");
+assert.match(html,/id="tabletopCrtScreen"/,"a tela de espera CRT deve existir no Tabletop");
+assert.match(html,/dvdlogo-01\.svg/,"a tela de espera deve usar o DVD logo fornecido");
+assert.match(app,/function localApi\(/,"o modo local deve resolver operações sem chamar a API");
+assert.match(app,/state\.localModeReady&&!state\.transmitting/,"as requisições devem ser desviadas para o modo local quando a transmissão estiver desligada");
+assert.match(app,/localStorage\.setItem\(localSaveKey/,"SALVAR deve persistir o snapshot local");
+assert.match(app,/function renderTransmissionView\(/,"a visibilidade do mapa deve depender do estado da transmissão");
+assert.match(css,/\.tabletop-crt-screen/,"a tela de espera deve ter acabamento CRT");
+assert.match(room,/anitope:room-state/,"a Room deve informar ao iframe se existe uma sessão ativa");
+assert.match(room,/room:tabletop:transmission/,"a Room deve retransmitir o estado de transmissão");
+assert.match(server,/s\.on\("room:tabletop:transmission"/,"o servidor deve validar e distribuir a transmissão");
+assert.match(server,/tabletopTransmitting:Boolean\(r\.tabletopTransmitting\)/,"o estado de transmissão deve integrar o snapshot da Room");
+console.log("Tabletop transmission and local-save tests passed.");
