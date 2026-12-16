@@ -5,10 +5,11 @@ const {registerTabletopRoutes}=require("../tabletop-routes");
 
 async function main(){
   let layer={id:"layer-1",map_id:"map-1",campaign_id:"campaign-1",owner_id:"owner-1",name:"Terreno",category:"ground",visible:true,locked:false,opacity:1,sort_order:0,revision:1};
+  let second={id:"layer-2",map_id:"map-1",campaign_id:"campaign-1",owner_id:"owner-1",name:"Paredes",category:"wall",visible:true,locked:false,opacity:1,sort_order:1,revision:1};
   const events=[];
   const db={
     async query(sql,params=[]){
-      const q=String(sql).replace(/\\s+/g," ").trim();
+      const q=String(sql).replace(/\s+/g," ").trim();
       if(q.startsWith("SELECT l.*,m.campaign_id,c.owner_id FROM anitos_tabletop_layers"))return {rows:layer?[Object.assign({},layer)]:[]};
       if(q.startsWith("SELECT c.owner_id,c.title,EXISTS"))return {rows:[{owner_id:"owner-1",title:"Campaign",is_member:false}]};
       if(q.startsWith("UPDATE anitos_tabletop_layers SET")){
@@ -19,6 +20,22 @@ async function main(){
       }
       if(q.startsWith("SELECT * FROM anitos_tabletop_layers WHERE id=$1"))return {rows:layer?[Object.assign({},layer)]:[]};
       throw new Error("Unexpected query: "+q);
+    },
+    async connect(){
+      return {
+        async query(sql,params=[]){
+          const q=String(sql).replace(/\s+/g," ").trim();
+          if(["BEGIN","COMMIT","ROLLBACK"].includes(q))return {rows:[]};
+          if(q.startsWith("SELECT * FROM anitos_tabletop_layers WHERE map_id=$1"))return {rows:[Object.assign({},layer),Object.assign({},second)].sort((a,b)=>a.sort_order-b.sort_order)};
+          if(q.startsWith("UPDATE anitos_tabletop_layers SET sort_order=$1")){
+            const target=params[1]==="layer-1"?layer:second;
+            if(target.revision!==params[3])return {rows:[]};
+            target.sort_order=params[0];target.revision++;return {rows:[Object.assign({},target)]};
+          }
+          throw new Error("Unexpected transaction query: "+q);
+        },
+        release(){}
+      };
     }
   };
   const app=express();app.use(express.json());
@@ -34,12 +51,11 @@ async function main(){
   try{
     const missing=await patch({visible:false});
     assert.equal(missing.status,400,"layer changes must require the revision known by the client");
-    const changed=await patch({expected_revision:1,visible:false,opacity:0.5,sort_order:2});
+    const changed=await patch({expected_revision:1,visible:false,opacity:0.5});
     assert.equal(changed.status,200);
     assert.equal(changed.body.layer.revision,2);
     assert.equal(changed.body.layer.visible,false);
     assert.equal(changed.body.layer.opacity,0.5);
-    assert.equal(changed.body.layer.sort_order,2);
     assert.equal(events.length,1,"successful layer changes must emit exactly one realtime update");
     assert.equal(events[0].room,"tabletop:map:map-1:all");
     assert.equal(events[0].payload.kind,"layers");
@@ -51,6 +67,16 @@ async function main(){
     const invalid=await patch({expected_revision:2,opacity:1.5});
     assert.equal(invalid.status,400,"opacity must stay between zero and one");
     assert.equal(layer.revision,2);
+    const reorderedResponse=await fetch(base+"/api/tabletop/maps/map-1/layers/order",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({layers:[{id:"layer-2",expected_revision:1},{id:"layer-1",expected_revision:2}]})});
+    assert.equal(reorderedResponse.status,200,"the complete layer order can be updated atomically");
+    const reordered=await reorderedResponse.json();
+    assert.deepEqual(reordered.layers.map(item=>item.id),["layer-2","layer-1"]);
+    assert.equal(second.sort_order,0);
+    assert.equal(layer.sort_order,1);
+    assert.equal(events.at(-1).payload.kind,"layers");
+    const staleOrder=await fetch(base+"/api/tabletop/maps/map-1/layers/order",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({layers:[{id:"layer-1",expected_revision:2},{id:"layer-2",expected_revision:2}]})});
+    assert.equal(staleOrder.status,409,"stale reorder requests must not partially apply");
+    assert.equal(layer.sort_order,1);
     console.log("Tabletop layer revision checks passed.");
   }finally{await new Promise(resolve=>server.close(resolve));}
 }
