@@ -576,7 +576,7 @@
     $("emptyCreateMap").hidden=!state.canEdit;
     renderMapSelect();renderLibrary();renderInspector();updateControls();fitMap();draw();
     window.dispatchEvent(new CustomEvent("anitope:tabletop:map",{detail:{mapId:state.map?.id||null}}));
-    if(state.map) { setStatus(state.readOnly?"Mapa carregado em modo de visualização.":"Mapa carregado. Selecione um tile para posicioná-lo."); if(!state.localSnapshotRestored)loadMapCharacters(state.map.id); else {renderCharacterTools();draw();} }
+    if(state.map) { setStatus(state.readOnly?"Mapa carregado em modo de visualização.":"Mapa carregado. Selecione um tile para posicioná-lo."); if(!state.localSnapshotRestored||(state.serverSnapshot&&!Array.isArray(restoredLocalSnapshot?.tokens)))loadMapCharacters(state.map.id); else {renderCharacterTools();draw();} }
     else { state.tokens=[];state.sprites=[];state.characters=[];state.selectedToken=null;renderCharacterTools();draw(); }
   }
 
