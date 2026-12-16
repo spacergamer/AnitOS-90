@@ -1979,7 +1979,7 @@
   function pointerMove(event) {
     if(!state.map)return;
     const point=screenToWorld(event.clientX,event.clientY);
-    $("cursorPosition").textContent="X: "+Math.round(point.x-Number(state.map.width)/2)+"  -  Y: "+Math.round(Number(state.map.height)/2-point.y);
+    state.cursorMapPoint={x:point.x-Number(state.map.width)/2,y:Number(state.map.height)/2-point.y};
     if(!state.pointer){
       const hovered=hitTest(point),nextHovered=hovered?.asset_category==="window"?hovered.id:null;
       if(state.hoveredObjectId!==nextHovered){state.hoveredObjectId=nextHovered;draw();}

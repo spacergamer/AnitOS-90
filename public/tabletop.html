@@ -23,7 +23,7 @@
   <main class="tabletop-app">
     <header class="app-titlebar">
       <div class="title-copy"><img class="app-mark-image" src="/img/OTHERWORLD.png" alt="Otherworld Engine"><div><strong>OTHERWORLD ENGINE.exe</strong><small id="campaignTitle">CARREGANDO CAMPANHA…</small></div></div>
-      <div class="title-actions"><div id="tabletopPresence" class="tabletop-presence" role="status" aria-live="polite" title="Presença dos participantes da campanha">AGUARDANDO MESA</div><button id="gameModeButton" type="button" hidden>MODO JOGO</button><a class="exit-link" href="/campaigns">VOLTAR ÀS CAMPANHAS</a></div>
+      <div class="title-actions"><div id="tabletopPresence" class="tabletop-presence" role="status" aria-live="polite" title="Presença dos participantes da campanha">AGUARDANDO MESA</div><button id="gameModeButton" type="button" hidden>MODO JOGO</button><a class="home-link" href="/campaigns" aria-label="Voltar às campanhas" title="Voltar às campanhas"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9.5 21v-7h5v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
     </header>
 
     <section class="toolbar" aria-label="Ferramentas do mapa">
@@ -107,7 +107,7 @@
           <div id="cameraFixedMarker" class="camera-fixed-marker" aria-hidden="true" hidden><span></span></div>
           <div id="canvasEmpty" class="canvas-empty"><strong>NENHUM MAPA ABERTO</strong><span>Crie um mapa para começar.</span><button id="emptyCreateMap" type="button">CRIAR MAPA</button></div>
         </div>
-        <div class="map-status"><span id="mapStatus" role="status" aria-live="polite">Aguardando campanha.</span><span id="cursorPosition">X: —  -  Y: —</span></div>
+        <div class="map-status"><span id="mapStatus" role="status" aria-live="polite">Aguardando campanha.</span></div>
       </section>
       <section id="characterTheaterPanel" class="character-theater-panel" hidden aria-label="Biblioteca de personagens no Modo Jogo">
         <div class="character-theater-heading"><strong>TEATRINHO  -  PERSONAGENS</strong><span>Arraste da biblioteca para o mapa; use o botão direito para guardar aqui</span><button id="closeCharacterTheater" type="button">FECHAR</button></div>
@@ -121,7 +121,6 @@
         <label for="audioFileInput">Arquivo de áudio (até 20 MB)</label><input id="audioFileInput" type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/webm,audio/mp4,audio/aac,.mp3,.wav,.ogg,.webm,.m4a,.aac">
         <button id="uploadAudioTrack" type="button" disabled>IMPORTAR TRILHA</button>
         <div id="audioTrackList" class="audio-track-list interaction-list" aria-label="Trilhas da campanha" aria-live="polite"><p class="interaction-empty">Carregando trilhas…</p></div>
-        <p class="hint audio-panel-hint">O Tabletop não reproduz áudio. O Mestre pode baixar as trilhas aqui e transmiti‑las na Room da campanha.</p>
       </aside>
       <aside class="inspector-panel panel">
         <div class="panel-heading"><strong>PROPRIEDADES</strong></div>
@@ -196,7 +195,6 @@
                   </div>
           <div id="tileSubpanelCharacters" class="tile-subpanel" role="tabpanel" aria-labelledby="tileSubTabCharacters" tabindex="0" data-tile-panel="characters" hidden>
             <strong>BIBLIOTECA DE PERSONAGENS</strong>
-            <p class="hint">Fichas de empregados sincronizadas do ANITOPEBOARD e sprites cadastrados na campanha.</p>
             <div id="tileCharacterLibrary" class="tile-character-library"><p class="empty-state">Nenhum personagem cadastrado.</p></div>
           </div>
         </section>
@@ -301,8 +299,8 @@
           
         </section>
         <section class="inspector-section inspector-tab-panel tabletop-audio-tools" id="inspectorPanelAudio" role="tabpanel" aria-labelledby="inspectorTabAudio" tabindex="0" data-inspector-panel="audio" hidden>
-          <strong>TRANSMISSÃO DE ÁUDIO</strong>
-          <p class="hint">A reprodução não acontece no editor. Abra a Room da campanha para selecionar uma trilha, transmitir para os participantes e controlar a reprodução sincronizada.</p>
+          <strong>ÁUDIO</strong>
+          <p class="hint">As trilhas da campanha ficam na Biblioteca de Trilhas.</p>
         </section>
       </aside>
     </section>
