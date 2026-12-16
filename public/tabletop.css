@@ -1,7 +1,7 @@
 :root{--teal:#008080;--blue:#000080;--cyan:#05ffa1;--win:#c0c0c0;--light:#fff;--dark:#808080;--black:#000;--font:'VT323',monospace}
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;font-family:var(--font);color:#111}
-body{min-height:100vh;background:linear-gradient(180deg,#008080 0%,#000033 100%);font-size:19px;padding:14px;overflow-x:hidden}
+body{min-height:100vh;background:linear-gradient(180deg,#008080 0%,#000033 100%);font-size:19px;padding:0;overflow-x:hidden}
 body:before,body:after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.2) 50%);background-size:100% 4px;z-index:10000}
 body:before{animation:scan 8s linear infinite}
 @keyframes scan{to{background-position:0 100%}}
@@ -13,7 +13,7 @@ button.danger{color:#8b0000}
 input,select{min-width:0;min-height:32px;padding:3px 6px;background:#fff;border:2px inset var(--dark);color:#111}
 input[type=color]{padding:2px;width:100%;height:34px}
 label{display:block;margin:6px 0 2px}
-.tabletop-app{width:min(1800px,100%);margin:0 auto;background:var(--win);border:3px solid;border-color:var(--light) var(--black) var(--black) var(--light);box-shadow:8px 8px 0 rgba(0,0,0,.28);min-height:calc(100vh - 28px);display:flex;flex-direction:column;position:relative;z-index:1}
+.tabletop-app{width:100%;max-width:none;height:100vh;margin:0;background:var(--win);border:0;box-shadow:none;min-height:100vh;display:flex;flex-direction:column;position:relative;z-index:1}
 .app-titlebar{background:linear-gradient(90deg,var(--blue),#1084d0);color:#fff;min-height:48px;padding:6px 10px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .title-copy{display:flex;align-items:center;gap:9px;min-width:0}
 .title-copy>div{display:grid;line-height:1}
@@ -26,7 +26,7 @@ label{display:block;margin:6px 0 2px}
 .toolbar-group label{margin:0 3px}
 .toolbar select{max-width:190px}
 .toolbar output{min-width:52px;text-align:center;background:#fff;border:2px inset var(--dark);padding:2px 4px}
-.workspace{display:grid;grid-template-columns:180px 220px minmax(320px,1fr) 205px 225px;gap:8px;padding:8px;flex:1;min-height:650px}
+.workspace{display:grid;grid-template-columns:180px 220px minmax(320px,1fr) 205px 225px;gap:8px;padding:8px;flex:1;min-height:0}
 .panel{min-width:0;background:#d0d0d0;border:2px solid;border-color:#fff #555 #555 #fff;box-shadow:inset 1px 1px #fff;display:flex;flex-direction:column}
 .panel-heading{min-height:34px;background:#b8b8b8;border-bottom:1px solid #777;display:flex;align-items:center;justify-content:space-between;padding:5px 8px;gap:8px}
 .panel-heading strong{font-size:19px}
@@ -70,7 +70,7 @@ label{display:block;margin:6px 0 2px}
 #canvasViewport:fullscreen #mapCanvas{height:100vh}
 @media(max-width:1100px){.workspace{grid-template-columns:220px minmax(0,1fr)}.inspector-panel{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.inspector-panel>.panel-heading{grid-column:1/-1}.inspector-section{align-content:start}.tile-library{max-height:330px}}
 @media(max-width:700px){
- body{padding:5px}
+ body{padding:0}
  .tabletop-app{min-height:calc(100vh - 10px)}
  .app-titlebar{align-items:flex-start;flex-wrap:wrap}
  .title-copy strong{font-size:22px}
@@ -361,10 +361,10 @@ html.tabletop-embedded:not(.tabletop-game-mode) .canvas-viewport{min-height:calc
 .tabletop-layer-manager{display:grid;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid #999}
 .tabletop-layer-manager>strong{color:var(--blue);border-bottom:1px solid #aaa;padding-bottom:4px}
 .tabletop-layer-list{display:grid;gap:5px}
-.tabletop-layer-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:6px;background:#e5e5e5;border:1px solid #888}
-.tabletop-layer-card strong{overflow-wrap:anywhere}
-.tabletop-layer-card .layer-controls{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
-.tabletop-layer-card button{font-size:15px;padding:2px 6px}
+.tabletop-layer-card{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:7px;min-width:0;overflow:hidden;background:#e5e5e5;border:1px solid #888}
+.tabletop-layer-card strong{display:block;min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word;line-height:1.15}
+.tabletop-layer-card .layer-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;min-width:0;align-items:stretch}
+.tabletop-layer-card button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:15px;line-height:1.05;padding:4px 5px}
 .tabletop-layer-card label{display:flex;gap:5px;align-items:center;font-size:15px}
 .tabletop-layer-card input[type=range]{width:100%;min-width:80px}
 .tabletop-layer-card .layer-opacity{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px}
@@ -384,3 +384,17 @@ html.tabletop-embedded:not(.tabletop-game-mode) .canvas-viewport{min-height:calc
 /* A failed tile preview remains identifiable instead of appearing as a blank asset. */
 .tile-card.image-error{border-style:dashed;border-color:#9b3030;background:#f7e8e8}
 .tile-card img[data-load-state="loading"]{opacity:.65}
+
+
+/* Otherworld Engine: full-viewport workspace and resilient map-layer controls. */
+.object-rotation-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.object-rotation-actions button{min-width:0}
+.camera-fixed-picker{display:grid;gap:5px;padding:7px;background:#e5e5e5;border:1px inset #888;min-width:0}
+.camera-fixed-picker output{display:block;overflow-wrap:anywhere;line-height:1.15;color:#333}
+.camera-fixed-marker{position:absolute;z-index:4;width:24px;height:24px;transform:translate(-50%,-50%);border:2px solid #ffdf45;border-radius:50%;box-shadow:0 0 0 2px #111,0 0 12px #ffdf45;pointer-events:none}
+.camera-fixed-marker:before,.camera-fixed-marker:after{content:"";position:absolute;background:#ffdf45;box-shadow:0 0 2px #111}
+.camera-fixed-marker:before{width:38px;height:2px;left:-9px;top:9px}
+.camera-fixed-marker:after{height:38px;width:2px;left:9px;top:-9px}
+.camera-fixed-marker span{position:absolute;inset:7px;border-radius:50%;background:#ffdf45}
+.camera-fixed-marker[hidden]{display:none!important}
+@media(max-width:700px){.tabletop-app{height:auto;min-height:100vh}.workspace{min-height:0}.tabletop-layer-card .layer-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
