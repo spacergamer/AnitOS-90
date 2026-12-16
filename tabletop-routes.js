@@ -555,7 +555,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     } finally {
       if(client)client.release();
     }
-  });;
+  });
 
   app.post("/api/tabletop/maps/:mapId/objects", ...authenticated, async (req, res) => {
     try {
@@ -1086,7 +1086,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     }finally{
       if(client)client.release();
     }
-  });;
+  });
 
   app.post("/api/tabletop/maps/:mapId/tokens", ...authenticated, async (req,res) => {
     try {
