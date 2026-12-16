@@ -4,7 +4,7 @@
   const campaignId = params.get("campaign") || "";
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,cameraFixedPoint:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,mapRoomRevision:0,mapRoomJoinedId:null,mapRoomJoinedSocketId:null,presenceParticipants:[]};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],redoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,cameraFixedPoint:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,mapRoomRevision:0,mapRoomJoinedId:null,mapRoomJoinedSocketId:null,presenceParticipants:[]};
   const canvas = $("mapCanvas"), mainCtx = canvas.getContext("2d");
   let ctx = mainCtx;
   const lightingCanvas = document.createElement("canvas");
@@ -16,7 +16,7 @@
   let pendingMovementRetryTimer=null;
   const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
   const shapeNames = {square:"Quadrado",rectangle:"Retângulo",circle:"Círculo",triangle:"Triângulo",pentagon:"Pentágono",hexagon:"Hexágono",heptagon:"Heptágono",octagon:"Octógono"};
-  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","undoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","moveObjectLayer","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","importCharacterButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","cameraZoomRange","saveCameraButton","deleteSpriteButton"];
+  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","undoButton","redoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","moveObjectLayer","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","importCharacterButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","cameraZoomRange","saveCameraButton","deleteSpriteButton"];
   const setStatus = message => { $("mapStatus").textContent = message; };
   function toast(message) {
     const el=$("toast"); el.textContent=message; el.classList.add("visible");
@@ -34,7 +34,7 @@
     if(counts.online)summary.push(counts.online+" ONLINE");
     if(counts.inactive)summary.push(counts.inactive+" INATIVO"+(counts.inactive===1?"":"S"));
     if(counts.reconnecting)summary.push(counts.reconnecting+" RECONECTANDO");
-    host.textContent=summary.length?summary.join(" · "):"MESA SEM PARTICIPANTES";
+    host.textContent=summary.length?summary.join("  -  "):"MESA SEM PARTICIPANTES";
     host.title=participants.map(person=>person.display_name+" — "+({online:"Online",inactive:"Inativo",reconnecting:"Reconectando",disconnected:"Desconectado"}[person.status]||"Desconhecido")).join("\n")||"Presença dos participantes da campanha";
     host.dataset.status=counts.online?"online":counts.reconnecting?"reconnecting":counts.inactive?"inactive":"empty";
     host.setAttribute("aria-label","Presença da mesa: "+host.textContent+". "+visible.length+" participante(s) conectado(s).");
@@ -90,7 +90,7 @@
     for(const id of editableControls) if($(id)) $(id).disabled=!enabled;
     $("newMapButton").disabled=!enabled;
     $("importTileButton").disabled=!enabled;
-    if(!enabled) setStatus("MODO DE VISUALIZAÇÃO · somente o Mestre proprietário pode editar.");
+    if(!enabled) setStatus("MODO DE VISUALIZAÇÃO  -  somente o Mestre proprietário pode editar.");
   }
   async function load() {
     if(!campaignId) {
@@ -201,7 +201,7 @@
       const card=document.createElement("button"); card.type="button"; card.className="tile-card"+(state.selectedAsset?.id===asset.id||(asset.category==="background"&&state.map?.background_asset_id===asset.id)?" selected":"");
       const img=document.createElement("img"); img.alt=""; img.loading="lazy"; img.dataset.loadState="loading";
       const title=document.createElement("strong"); title.textContent=asset.name;
-      const meta=document.createElement("small"); meta.textContent=categories[asset.category]+" · "+asset.width+"×"+asset.height;
+      const meta=document.createElement("small"); meta.textContent=categories[asset.category]+"  -  "+asset.width+"×"+asset.height;
       card.append(img,title,meta);
       card.addEventListener("click",()=>{
         if(asset.category==="background"){
@@ -231,7 +231,7 @@
         img.title="Falha ao carregar a imagem";
         card.classList.add("image-error");
         card.setAttribute("aria-label",asset.name+"; falha ao carregar imagem");
-        meta.textContent+=" · ERRO DE IMAGEM";
+        meta.textContent+="  -  ERRO DE IMAGEM";
       });
     }
   }
@@ -273,7 +273,7 @@
     state.mapPointPicker=null;
     state.map=state.maps.find(map=>map.id===id)||null;state.cameraFixedPoint=null;
     state.pointer=null;state.previewPlacements=null;state.pendingLightPlacement=false;
-    state.undoStack=[];
+    state.undoStack=[];state.redoStack=[];
     state.tokens=[];state.sprites=[];state.characters=[];state.players=[];state.camera=null;state.cameraPolicies=[];state.cameraMode="free";
     state.selectedObject=null;state.selectedObjectIds.clear();state.selectedAsset=null;state.selectedToken=null;state.zoom=1;state.panX=0;state.panY=0;
     $("canvasEmpty").hidden=Boolean(state.map);
@@ -419,6 +419,30 @@
   }
 
   let realtimeRecoveryRun=null;
+  let realtimeRecoveryRetryTimer=null;
+  let realtimeFallbackTimer=null;
+  function stopRealtimeFallback(){if(realtimeFallbackTimer){clearInterval(realtimeFallbackTimer);realtimeFallbackTimer=null;}}
+  async function refreshRealtimeFallback(){
+    if(state.realtimeConnected)return;
+    const refreshed=await refreshCampaignData(false);
+    if(!refreshed||state.realtimeConnected)return;
+    const mapId=state.map?.id||null;
+    if(mapId)await loadMapCharacters(mapId,{requireRoom:false});
+    if(!state.realtimeConnected)window.dispatchEvent(new Event("anitope:tabletop:sync"));
+  }
+  function startRealtimeFallback(){
+    if(realtimeFallbackTimer)return;
+    realtimeFallbackTimer=setInterval(()=>{void refreshRealtimeFallback().catch(error=>toast(error.message));},10000);
+    void refreshRealtimeFallback().catch(error=>toast(error.message));
+  }
+  function scheduleRealtimeRecoveryRetry(){
+    if(realtimeRecoveryRetryTimer||!socket?.connected||state.realtimeConnected)return;
+    realtimeRecoveryRetryTimer=setTimeout(()=>{
+      realtimeRecoveryRetryTimer=null;
+      if(socket?.connected&&!state.realtimeConnected)void recoverRealtimeSession();
+    },5000);
+  }
+
   async function recoverRealtimeSession() {
     if(!socket||!socket.connected)return false;
     const socketId=socket.id;
@@ -458,6 +482,8 @@
         }
         if(!isCurrent())return false;
         state.realtimeConnected=true;
+        if(realtimeRecoveryRetryTimer){clearTimeout(realtimeRecoveryRetryTimer);realtimeRecoveryRetryTimer=null;}
+        stopRealtimeFallback();
         startTabletopPresence();
         setStatus("CONEXÃO RESTABELECIDA. MESA SINCRONIZADA.");
         window.dispatchEvent(new Event("anitope:tabletop:sync"));
@@ -465,6 +491,7 @@
       }finally{
         if(state.realtimeRecoveryRevision===recoveryRevision)state.realtimeRecovering=false;
         if(realtimeRecoveryRun===run)realtimeRecoveryRun=null;
+        if(!state.realtimeConnected&&socket?.connected&&state.realtimeRecoveryRevision===recoveryRevision)scheduleRealtimeRecoveryRetry();
       }
     })().catch(error=>{
       if(isCurrent())toast(error.message||"Não foi possível recuperar a conexão da mesa.");
@@ -602,7 +629,7 @@
     $("deleteSpriteButton").disabled=!owner||!state.selectedSprite;
     renderCharacterTheater();
     $("addTokenButton").disabled=state.addingToken||!owner||!state.map||!(state.selectedSprite||spriteSelect.value);
-    $("selectedTokenInfo").textContent=selected?(selected.display_name+" · "+(selected.sheet_name||"Sem ficha vinculada")):"Nenhum personagem selecionado.";
+    $("selectedTokenInfo").textContent=selected?(selected.display_name+"  -  "+(selected.sheet_name||"Sem ficha vinculada")):"Nenhum personagem selecionado.";
     for(const id of ["tokenWidth","tokenHeight","tokenRotation","tokenVisibility","tokenVisibleUsers","tokenCollision","tokenBlocksMovement","saveTokenButton","removeTokenButton"])$(id).disabled=!selected||!owner;
     if(selected){
       $("tokenWidth").value=selected.width;$("tokenHeight").value=selected.height;$("tokenRotation").value=selected.rotation;
@@ -621,7 +648,7 @@
     if(state.players.some(player=>player.id===oldPlayer))playerSelect.value=oldPlayer;
     const selectedPolicy=state.cameraPolicies.find(item=>item.user_id===playerSelect.value)||null;
     state.cameraFixedPoint=selectedPolicy?.camera_mode==="fixed"&&Number.isFinite(Number(selectedPolicy.x))&&Number.isFinite(Number(selectedPolicy.y))?{x:Number(selectedPolicy.x),y:Number(selectedPolicy.y)}:null;
-    const fixedOutput=$("cameraFixedPoint");if(fixedOutput)fixedOutput.textContent=state.cameraFixedPoint?"Posição fixa: X "+Math.round(state.cameraFixedPoint.x)+" · Y "+Math.round(state.cameraFixedPoint.y):"Posição fixa: não definida.";
+    const fixedOutput=$("cameraFixedPoint");if(fixedOutput)fixedOutput.textContent=state.cameraFixedPoint?"Posição fixa: X "+Math.round(state.cameraFixedPoint.x)+"  -  Y "+Math.round(state.cameraFixedPoint.y):"Posição fixa: não definida.";
     updateCameraPointPreview();
     const zoomRange=$("cameraZoomRange");
     zoomRange.value=String(Math.round(Math.max(.25,Math.min(4,Number(selectedPolicy?.zoom)||1))*100));
@@ -875,6 +902,7 @@
     $("lightToolButton").disabled=!hasMap||state.readOnly||!state.canEdit;
     $("lightToolButton").setAttribute("aria-pressed",String(state.activeTool==="light"));
     $("undoButton").disabled=state.readOnly||!hasMap||!state.undoStack.length;
+    $("redoButton").disabled=state.readOnly||!hasMap||!state.redoStack.length;
     canvas.classList.toggle("tool-move",state.activeTool==="move");canvas.classList.toggle("tool-light",state.activeTool==="light");
   }
   function renderLayerManager(){
@@ -884,7 +912,7 @@
     if(!layers.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent=state.map?"Este mapa não possui camadas.":"Selecione um mapa.";host.append(empty);return;}
     layers.forEach((layer,index)=>{
       const card=document.createElement("div");card.className="tabletop-layer-card";card.dataset.hidden=String(!layer.visible);card.dataset.locked=String(Boolean(layer.locked));
-      const title=document.createElement("strong");title.textContent=layer.name+" · "+String(layer.category||"custom").toUpperCase();
+      const title=document.createElement("strong");title.textContent=layer.name+"  -  "+String(layer.category||"custom").toUpperCase();
       const controls=document.createElement("div");controls.className="layer-controls";
       const visibility=document.createElement("button");visibility.type="button";visibility.disabled=!state.canEdit;visibility.textContent=layer.visible?"VISÍVEL":"OCULTA";visibility.setAttribute("aria-pressed",String(Boolean(layer.visible)));visibility.addEventListener("click",()=>updateLayer(layer,{visible:!layer.visible}));
       const lock=document.createElement("button");lock.type="button";lock.disabled=!state.canEdit;lock.textContent=layer.locked?"BLOQUEADA":"EDITÁVEL";lock.setAttribute("aria-pressed",String(Boolean(layer.locked)));lock.addEventListener("click",()=>updateLayer(layer,{locked:!layer.locked}));
@@ -942,7 +970,7 @@
     compatibleObjectLayers.sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)||String(a.id).localeCompare(String(b.id)));
     for(const layer of compatibleObjectLayers){
       const option=document.createElement("option");option.value=layer.id;
-      option.textContent=layer.name+(layer.locked?" · BLOQUEADA":"");
+      option.textContent=layer.name+(layer.locked?"  -  BLOQUEADA":"");
       option.disabled=Boolean(layer.locked);
       objectLayerSelect.append(option);
     }
@@ -955,13 +983,15 @@
     const fixedDoor=object?.asset_category==="door";
     ["objectWidth","objectHeight","objectRotation","saveObjectSettings","deleteObject"].forEach(id=>$(id).disabled=!enabled);
     $("objectWidth").disabled=!enabled||fixedDoor;$("objectHeight").disabled=!enabled||fixedDoor;
-    $("rotateObjectLeft").disabled=!enabled;$("rotateObjectRight").disabled=!enabled;
+    const rotatable=objectCanRotate(object);
+    $("objectRotation").disabled=!enabled||!rotatable;
+    $("rotateObjectLeft").disabled=!enabled||!rotatable;$("rotateObjectRight").disabled=!enabled||!rotatable;
     $("editTextObject").disabled=!enabled||object?.metadata?.type!=="text";
     $("objectFields").hidden=!object;
     $("lightFields").hidden=!isLight;
     $("lightRadius").disabled=!isLight||!enabled;$("lightIntensity").disabled=!isLight||!enabled;$("lightColor").disabled=!isLight||!enabled;$("saveLightSettings").disabled=!isLight||!enabled;
     if(object) {
-      $("selectedTileInfo").textContent=objectLayerLocked?"Camada bloqueada · desbloqueie a camada para editar este objeto.":isLight?"Fonte de Luz · "+Math.round(Number(object.metadata.radius)||320)+" px":object.metadata?.type==="text"?"Caixa de texto · "+String(object.metadata.text||"").slice(0,80):(object.asset_name||"Tile")+" · "+(object.asset_category?categories[object.asset_category]:"Objeto");
+      $("selectedTileInfo").textContent=objectLayerLocked?"Camada bloqueada  -  desbloqueie a camada para editar este objeto.":isLight?"Fonte de Luz  -  "+Math.round(Number(object.metadata.radius)||320)+" px":object.metadata?.type==="text"?"Caixa de texto  -  "+String(object.metadata.text||"").slice(0,80):(object.asset_name||"Tile")+"  -  "+(object.asset_category?categories[object.asset_category]:"Objeto");
       $("objectWidth").value=object.width;$("objectHeight").value=object.height;$("objectRotation").value=object.rotation;
       $("lightRadius").value=isLight?(Number(object.metadata.radius)||320):320;$("lightIntensity").value=isLight?(Number(object.metadata.intensity)||.85):.85;$("lightColor").value=isLight&&/^#[0-9a-f]{6}$/i.test(object.metadata.color||"")?object.metadata.color:"#fff2c2";
     } else {
@@ -980,7 +1010,7 @@
     $("brushWidth").disabled=!brushAvailable||doorBrush;
     $("brushHeight").disabled=!brushAvailable||doorBrush;
     $("brushSpacing").disabled=!brushAvailable;
-    $("brushSnapToGrid").disabled=true;
+    $("brushSnapToGrid").disabled=!brushAvailable;
     if(document.activeElement!==$("brushWidth"))$("brushWidth").value=state.selectedAsset?(doorBrush?state.brushWidth:(state.brushWidth||state.selectedAsset.metadata?.tile_width||state.selectedAsset.width)):"";
     if(document.activeElement!==$("brushHeight"))$("brushHeight").value=state.selectedAsset?(doorBrush?state.brushHeight:(state.brushHeight||state.selectedAsset.metadata?.tile_height||state.selectedAsset.height)):"";
     $("brushSpacing").value=String(state.brushSpacing);
@@ -1229,20 +1259,15 @@
     const left=Math.max(0,visible.left),right=Math.min(Number(map.width),visible.right);
     const top=Math.max(0,visible.top),bottom=Math.min(Number(map.height),visible.bottom);
     if(left>right||top>bottom)return;
-    const arrow=(x,y,dx,dy)=>{
-      const size=9/state.zoom;
-      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-dx*size-dy*size*.55,y-dy*size+dx*size*.55);
-      ctx.moveTo(x,y);ctx.lineTo(x-dx*size+dy*size*.55,y-dy*size-dx*size*.55);ctx.stroke();
-    };
     ctx.save();
     ctx.strokeStyle="rgba(0,92,92,.78)";ctx.fillStyle="rgba(0,55,55,.95)";
     ctx.font=(15/state.zoom)+"px VT323";ctx.lineWidth=1.5/state.zoom;ctx.setLineDash([8/state.zoom,5/state.zoom]);
     ctx.beginPath();ctx.moveTo(left,centerY);ctx.lineTo(right,centerY);ctx.moveTo(centerX,top);ctx.lineTo(centerX,bottom);ctx.stroke();
     ctx.setLineDash([]);
-    if(right>=map.width-1){arrow(map.width,centerY,1,0);ctx.fillText("+X",map.width-22/state.zoom,centerY-8/state.zoom);}
-    if(left<=1){arrow(0,centerY,-1,0);ctx.fillText("−X",5/state.zoom,centerY-8/state.zoom);}
-    if(top<=1){arrow(centerX,0,0,-1);ctx.fillText("+Y",centerX+8/state.zoom,14/state.zoom);}
-    if(bottom>=map.height-1){arrow(centerX,map.height,0,1);ctx.fillText("−Y",centerX+8/state.zoom,map.height-7/state.zoom);}
+    if(right>=map.width-1){ctx.fillText("+X",map.width-22/state.zoom,centerY-8/state.zoom);}
+    if(left<=1){ctx.fillText("−X",5/state.zoom,centerY-8/state.zoom);}
+    if(top<=1){ctx.fillText("+Y",centerX+8/state.zoom,14/state.zoom);}
+    if(bottom>=map.height-1){ctx.fillText("−Y",centerX+8/state.zoom,map.height-7/state.zoom);}
     ctx.beginPath();ctx.arc(centerX,centerY,3.5/state.zoom,0,Math.PI*2);ctx.fill();
     ctx.fillText("X: 0, Y: 0",centerX+8/state.zoom,centerY-8/state.zoom);
     ctx.restore();
@@ -1464,36 +1489,65 @@
     const tab=document.querySelector('[data-inspector-tab="'+key+'"]');
     if(tab)tab.click();
   }
+  function objectCanRotate(object) {
+    return Boolean(object&&["wall","window","decoration","custom"].includes(object.asset_category)&&object.metadata?.type!=="light"&&object.object_type!=="light");
+  }
   function layerIsLocked(layerId){return Boolean(state.map?.layers?.find(layer=>layer.id===layerId)?.locked);}
   function layerFor(asset) {
     const layer=state.map.layers?.find(item=>item.category===asset.category)||state.map.layers?.[0];
     return layer&&!layer.locked?layer.id:null;
   }
-  function snapObject(object,width,height) {
+  function snapObject(object,width,height,rotation=Number(object.rotation)||0) {
     const asset=state.assets.find(item=>item.id===object.asset_id)||{name:object.asset_name,category:object.asset_category};
-    return tileGridGeometry({x:Number(object.x),y:Number(object.y)},width,height,state.map,asset);
+    return tileGridGeometry({x:Number(object.x),y:Number(object.y)},width,height,state.map,asset,rotation,true);
   }
   function isChessAsset(asset) {return /xadrez/i.test(String(asset?.name||""));}
-  function tileGridGeometry(point,requestedWidth,requestedHeight,map,asset) {
-    const step=Math.max(1,Math.min(Number(map?.grid_size)||64,Number(map.width),Number(map.height)));
-    const isDoor=asset?.category==="door";
-    const maxWidth=Math.max(step,Math.floor(Number(map.width)/step)*step);
-    const maxHeight=Math.max(step,Math.floor(Number(map.height)/step)*step);
-    const width=isDoor?Math.max(8,Math.round(step/2)):Math.min(maxWidth,Math.max(step,Math.round(Number(requestedWidth)/step)*step));
-    const height=isDoor?step:Math.min(maxHeight,Math.max(step,Math.round(Number(requestedHeight)/step)*step));
-    const stepX=isDoor?step/2:(isChessAsset(asset)?width:step),stepY=isDoor?step:(isChessAsset(asset)?height:step);
-    const maxLeft=Math.max(0,Math.floor((Number(map.width)-width)/stepX)*stepX);
-    const maxTop=Math.max(0,Math.floor((Number(map.height)-height)/stepY)*stepY);
-    const left=Math.max(0,Math.min(maxLeft,Math.round((Number(point.x)-width/2)/stepX)*stepX));
-    const top=Math.max(0,Math.min(maxTop,Math.round((Number(point.y)-height/2)/stepY)*stepY));
-    return {x:left+width/2,y:top+height/2,width,height,gridStep:step};
+  function tileGridGeometry(point,requestedWidth,requestedHeight,map,asset,rotation=0,snap=true) {
+    const mapWidth=Math.max(1,Number(map?.width)||1),mapHeight=Math.max(1,Number(map?.height)||1);
+    const step=Math.max(1,Math.min(Number(map?.grid_size)||64,mapWidth,mapHeight));
+    const isDoor=asset?.category==="door",isChess=isChessAsset(asset);
+    let width=isDoor?Math.max(8,Math.round(step/2)):Math.max(1,Math.round(Number(requestedWidth)||step));
+    let height=isDoor?step:Math.max(1,Math.round(Number(requestedHeight)||step));
+    if(snap&&!isDoor){
+      width=Math.max(step,Math.round(width/step)*step);
+      height=Math.max(step,Math.round(height/step)*step);
+    }
+    width=Math.min(mapWidth,width);height=Math.min(mapHeight,height);
+    const angle=((Number(rotation)||0)%360+360)%360*Math.PI/180;
+    const cosine=Math.abs(Math.cos(angle)),sine=Math.abs(Math.sin(angle));
+    let boundsWidth=cosine*width+sine*height,boundsHeight=sine*width+cosine*height;
+    if(boundsWidth>mapWidth||boundsHeight>mapHeight){
+      const scale=Math.min(mapWidth/boundsWidth,mapHeight/boundsHeight,1);
+      width=Math.max(isDoor?8:1,Math.floor(width*scale));
+      height=Math.max(1,Math.floor(height*scale));
+      boundsWidth=cosine*width+sine*height;
+      boundsHeight=sine*width+cosine*height;
+    }
+    const quarterTurn=Math.abs((Number(rotation)||0)%180)===90;
+    const stepX=isDoor?(quarterTurn?step:step/2):(isChess?boundsWidth:step);
+    const stepY=isDoor?(quarterTurn?step/2:step):(isChess?boundsHeight:step);
+    const maxLeft=Math.max(0,mapWidth-boundsWidth),maxTop=Math.max(0,mapHeight-boundsHeight);
+    const rawLeft=Number(point.x)-boundsWidth/2,rawTop=Number(point.y)-boundsHeight/2;
+    const left=snap?Math.max(0,Math.min(Math.floor(maxLeft/stepX)*stepX,Math.round(rawLeft/stepX)*stepX)):Math.max(0,Math.min(maxLeft,rawLeft));
+    const top=snap?Math.max(0,Math.min(Math.floor(maxTop/stepY)*stepY,Math.round(rawTop/stepY)*stepY)):Math.max(0,Math.min(maxTop,rawTop));
+    return {x:left+boundsWidth/2,y:top+boundsHeight/2,width,height,gridStep:snap?step:0,boundsWidth,boundsHeight};
+  }
+  function cloneMapObjects() {
+    return (state.map?.objects||[]).map(object=>Object.assign({},object,{metadata:object.metadata&&typeof object.metadata==="object"?Object.assign({},object.metadata):object.metadata}));
+  }
+  function captureObjectsSnapshot() {
+    return state.map?{mapId:state.map.id,objects:cloneMapObjects()}:null;
+  }
+  function pushUndo(snapshot) {
+    if(!snapshot)return;
+    state.undoStack.push(snapshot);
+    if(state.undoStack.length>40)state.undoStack.shift();
+    state.redoStack=[];
+    updateControls();
   }
   function rememberObjects() {
     if(!state.map)return;
-    const objects=(state.map.objects||[]).map(object=>Object.assign({},object,{metadata:object.metadata&&typeof object.metadata==="object"?Object.assign({},object.metadata):object.metadata}));
-    state.undoStack.push({mapId:state.map.id,objects});
-    if(state.undoStack.length>40)state.undoStack.shift();
-    updateControls();
+    pushUndo(captureObjectsSnapshot());
   }
   async function restoreObjects(snapshot) {
     if(!state.map||snapshot.mapId!==state.map.id)return;
@@ -1527,7 +1581,8 @@
   }
   async function undoEdit() {
     if(state.readOnly||!state.map||!state.undoStack.length)return;
-    const snapshot=state.undoStack.pop();
+    const snapshot=state.undoStack.pop(),redoSnapshot=captureObjectsSnapshot();
+    if(redoSnapshot)state.redoStack.push(redoSnapshot);
     updateControls();
     try{
       if(snapshot.kind==="delete"){
@@ -1537,7 +1592,18 @@
         state.selectedObject=null;state.selectedObjectIds.clear();renderInspector();draw();
       }else await restoreObjects(snapshot);
       setStatus("Última alteração desfeita.");
-    }catch(error){state.undoStack.push(snapshot);updateControls();toast("Não foi possível desfazer: "+error.message);}
+    }catch(error){if(redoSnapshot)state.redoStack.pop();state.undoStack.push(snapshot);updateControls();toast("Não foi possível desfazer: "+error.message);}
+  }
+  async function redoEdit() {
+    if(state.readOnly||!state.map||!state.redoStack.length)return;
+    const snapshot=state.redoStack.pop(),undoSnapshot=captureObjectsSnapshot();
+    if(undoSnapshot)state.undoStack.push(undoSnapshot);
+    if(state.undoStack.length>40)state.undoStack.shift();
+    updateControls();
+    try{
+      await restoreObjects(snapshot);
+      setStatus("Última alteração refeita.");
+    }catch(error){if(undoSnapshot)state.undoStack.pop();state.redoStack.push(snapshot);updateControls();toast("Não foi possível refazer: "+error.message);}
   }
   function selectedObjects() {
     const ids=state.selectedObjectIds.size?state.selectedObjectIds:new Set(state.selectedObject?[state.selectedObject.id]:[]);
@@ -1550,10 +1616,10 @@
       const step=eventStep();const theta=(Number(state.map.rotation)||0)*Math.PI/180;
       const dx=(Math.cos(theta)*screenDx+Math.sin(theta)*screenDy)*step,dy=(-Math.sin(theta)*screenDx+Math.cos(theta)*screenDy)*step;
       const snapshot={mapId:state.map.id,objects:(state.map.objects||[]).map(object=>Object.assign({},object,{metadata:object.metadata&&typeof object.metadata==="object"?Object.assign({},object.metadata):object.metadata}))};
-      state.undoStack.push(snapshot);if(state.undoStack.length>40)state.undoStack.shift();updateControls();
+      pushUndo(snapshot);
       const updates=selected.map(object=>{
         if(object.metadata?.type==="light")return {object,x:Math.max(0,Math.min(Number(state.map.width),Number(object.x)+dx)),y:Math.max(0,Math.min(Number(state.map.height),Number(object.y)+dy))};
-        const geometry=snapObject({x:Number(object.x)+dx,y:Number(object.y)+dy,asset_id:object.asset_id,asset_name:object.asset_name,asset_category:object.asset_category},Number(object.width),Number(object.height));
+        const geometry=snapObject({x:Number(object.x)+dx,y:Number(object.y)+dy,asset_id:object.asset_id,asset_name:object.asset_name,asset_category:object.asset_category,rotation:Number(object.rotation)||0},Number(object.width),Number(object.height),Number(object.rotation)||0);
         return {object,x:geometry.x,y:geometry.y};
       });
       for(const item of updates){item.object.x=item.x;item.object.y=item.y;}
@@ -1622,7 +1688,7 @@
     const step=Number(state.map.grid_size)||64,created=[];
     try{
       for(const object of state.clipboard){
-        const geometry=tileGridGeometry({x:Number(object.x)+step,y:Number(object.y)+step},object.width,object.height,state.map,{name:object.asset_name||""});
+        const geometry=tileGridGeometry({x:Number(object.x)+step,y:Number(object.y)+step},object.width,object.height,state.map,{name:object.asset_name||"",category:object.asset_category},Number(object.rotation)||0,true);
         const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({asset_id:object.asset_id||null,layer_id:object.layer_id,x:geometry.x,y:geometry.y,width:geometry.width,height:geometry.height,rotation:object.rotation,metadata:object.metadata||{}})});
         created.push(Object.assign({},payload.object,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url}));
       }
@@ -1716,7 +1782,7 @@
     }
   }
   function brushPosition(point,drag) {
-    const geometry=tileGridGeometry(point,drag.width,drag.height,drag.map,drag.asset);
+    const geometry=tileGridGeometry(point,drag.width,drag.height,drag.map,drag.asset,0,drag.snapToGrid);
     return {x:Math.round(geometry.x),y:Math.round(geometry.y)};
   }
   function brushSpacingWorld(drag) {
@@ -1750,9 +1816,10 @@
     if(!state.selectedAsset||state.selectedAsset.category==="background"||!Number.isFinite(width)||!Number.isFinite(height)||width<minimumWidth||height<16||width>4096||height>4096||![50,75,100].includes(spacing))return toast("Confira a imagem, as dimensões e o espaçamento do pincel.");
     // Dimensões maiores que o mapa são reduzidas pela geometria do tile;
     // não devem impedir o uso do pincel antes desse ajuste.
-    const geometry=tileGridGeometry(point,width,height,state.map,state.selectedAsset);
+    const snapToGrid=$("brushSnapToGrid").checked;
+    const geometry=tileGridGeometry(point,width,height,state.map,state.selectedAsset,0,snapToGrid);
     const gridStep=geometry.gridStep;
-    const drag={mode:"paint",mapId:state.map.id,map:state.map,asset:state.selectedAsset,layerId:layerFor(state.selectedAsset),width:geometry.width,height:geometry.height,spacing,gridStep,lastRawPoint:{x:point.x,y:point.y},lastKey:null,placements:[]};
+    const drag={mode:"paint",mapId:state.map.id,map:state.map,asset:state.selectedAsset,layerId:layerFor(state.selectedAsset),width:geometry.width,height:geometry.height,spacing,gridStep,lastRawPoint:{x:point.x,y:point.y},lastKey:null,placements:[],snapToGrid};
     state.brushWidth=geometry.width;state.brushHeight=geometry.height;
     $("brushWidth").value=geometry.width;$("brushHeight").value=geometry.height;
     enqueueBrushPoint(drag,point);
@@ -1770,7 +1837,7 @@
       });
       state.previewPlacements=null;
       if(state.map?.id===drag.mapId){
-        state.undoStack.push({kind:"delete",mapId:drag.mapId,objectIds:(result.objects||[]).map(row=>row.id)});if(state.undoStack.length>40)state.undoStack.shift();
+        pushUndo({kind:"delete",mapId:drag.mapId,objectIds:(result.objects||[]).map(row=>row.id)});
         for(const row of result.objects||[]){
           const object=Object.assign({},row,{asset_name:drag.asset.name,asset_category:drag.asset.category,asset_shape:drag.asset.shape});
           if(!state.map.objects.some(item=>item.id===object.id))state.map.objects.push(object);
@@ -1902,7 +1969,7 @@
   function pointerMove(event) {
     if(!state.map)return;
     const point=screenToWorld(event.clientX,event.clientY);
-    $("cursorPosition").textContent="X: "+Math.round(point.x-Number(state.map.width)/2)+" · Y: "+Math.round(Number(state.map.height)/2-point.y);
+    $("cursorPosition").textContent="X: "+Math.round(point.x-Number(state.map.width)/2)+"  -  Y: "+Math.round(Number(state.map.height)/2-point.y);
     if(!state.pointer){
       const hovered=hitTest(point),nextHovered=hovered?.asset_category==="window"?hovered.id:null;
       if(state.hoveredObjectId!==nextHovered){state.hoveredObjectId=nextHovered;draw();}
@@ -1978,7 +2045,7 @@
     if(drag.mode==="light-create"){await createLightAt(drag.point||screenToWorld(event.clientX,event.clientY));draw();return;}
     if(drag.mode==="light-move"){
       if(!drag.moved){draw();return;}
-      state.undoStack.push(drag.snapshot);if(state.undoStack.length>40)state.undoStack.shift();updateControls();
+      pushUndo(drag.snapshot);
       try{
         const saved=await persistObjectMovement([{object:drag.object,x:drag.object.x,y:drag.object.y}]);
         Object.assign(drag.object,saved.objects[0]);state.selectedObject=drag.object;setStatus("Fonte de luz movimentada.");
@@ -2007,7 +2074,7 @@
       await placeAsset(state.selectedAsset,drag.point,{width:state.brushWidth||state.selectedAsset.width,height:state.brushHeight||state.selectedAsset.height});return;
     }
     if(drag.mode==="move"&&drag.moved&&drag.object){
-      state.undoStack.push(drag.snapshot);if(state.undoStack.length>40)state.undoStack.shift();updateControls();
+      pushUndo(drag.snapshot);
       try{
         const saved=await persistObjectMovement([{object:drag.object,x:drag.object.x,y:drag.object.y}]);
         Object.assign(drag.object,saved.objects[0]);state.selectedObject=drag.object;setStatus("ITEM MOVIMENTADO.");
@@ -2144,7 +2211,7 @@
   function openImport(file) {
     state.pendingFile=file;
     $("tileName").value=file.name.replace(/\.[^.]+$/,"");
-    $("importFileInfo").textContent=file.name+" · "+Math.round(file.size/1024)+" KB";
+    $("importFileInfo").textContent=file.name+"  -  "+Math.round(file.size/1024)+" KB";
     $("importDialog").hidden=false;
   }
   function closeImport() {$("importDialog").hidden=true;state.pendingFile=null;}
@@ -2207,14 +2274,15 @@
   }
   function rotateSelectedObject(amount) {
     const object=state.selectedObject;if(!object||state.readOnly||layerIsLocked(object.layer_id))return;
+    if(!objectCanRotate(object))return toast("A rotação não está disponível para esta categoria de tile.");
     const input=$("objectRotation");input.value=String(((Number(input.value||object.rotation)+amount)%360+360)%360);
     saveObject();
   }
   async function saveObject() {
     const object=state.selectedObject;if(!object||state.readOnly)return;
-    const width=Number($("objectWidth").value),height=Number($("objectHeight").value),rotation=Number($("objectRotation").value),minimumWidth=object.asset_category==="door"?8:16;
+    const width=Number($("objectWidth").value),height=Number($("objectHeight").value),rotation=objectCanRotate(object)?Number($("objectRotation").value):(Number(object.rotation)||0),minimumWidth=object.asset_category==="door"?8:16;
     if(![width,height,rotation].every(Number.isFinite)||width<minimumWidth||height<16||width>4096||height>4096||rotation<0||rotation>359)return toast("Confira as dimensões e a rotação do tile.");
-    try {rememberObjects();const g=snapObject(object,width,height);const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({expected_revision:object.revision,x:Math.round(g.x),y:Math.round(g.y),width:g.width,height:g.height,rotation})});Object.assign(object,payload.object);renderInspector();draw();toast("Tile atualizado.");}
+    try {rememberObjects();const g=snapObject(object,width,height,rotation);const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({expected_revision:object.revision,x:Math.round(g.x),y:Math.round(g.y),width:g.width,height:g.height,rotation})});Object.assign(object,payload.object);renderInspector();draw();toast("Tile atualizado.");}
     catch(error){toast(error.message);}
   }
   async function eraseObjectAt(point) {
@@ -2287,13 +2355,16 @@
   $("lightToolButton").addEventListener("click",()=>{if(!state.canEdit||!state.map)return;state.activeTool=state.activeTool==="light"?"select":"light";state.brushEnabled=false;state.eraserEnabled=false;state.pendingLightPlacement=false;state.selectedAsset=null;renderLibrary();renderInspector();updateControls();setStatus(state.activeTool==="light"?"Luz: clique e arraste para criar uma esfera; arraste uma esfera existente para reposicioná-la.":"Ferramenta Selecionar ativada.");});
   $("saveLightSettings").addEventListener("click",saveLightSettings);
   $("undoButton").addEventListener("click",undoEdit);
+  $("redoButton").addEventListener("click",redoEdit);
   $("deleteObject").addEventListener("click",deleteSelectedObject);
   $("editTextObject").addEventListener("click",editSelectedText);
   document.addEventListener("keydown",event=>{
     const target=event.target,typing=target&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
     if(typing)return;
     const mod=event.ctrlKey||event.metaKey,key=event.key.toLowerCase();
-    if(mod&&key==="z"){event.preventDefault();undoEdit();}
+    if(mod&&key==="z"&&event.shiftKey){event.preventDefault();redoEdit();}
+    else if(mod&&key==="z"){event.preventDefault();undoEdit();}
+    else if(mod&&key==="y"){event.preventDefault();redoEdit();}
     else if(mod&&key==="c"){event.preventDefault();copySelection(false);}
     else if(mod&&key==="x"){event.preventDefault();copySelection(true);}
     else if(mod&&key==="v"){event.preventDefault();pasteSelection();}
@@ -2350,7 +2421,7 @@
   $("cameraPlayerSelect").addEventListener("change",renderCharacterTools);
   $("cameraPickFixedPoint").addEventListener("click",()=>{
     if(!state.map||!state.canEdit||!$("cameraPlayerSelect").value||$("cameraModeSelect").value!=="fixed")return;
-    state.mapPointPicker=point=>{state.cameraFixedPoint={x:point.x,y:point.y};$("cameraFixedPoint").textContent="Prévia da posição fixa: X "+point.x+" · Y "+point.y;updateCameraPointPreview();setStatus("Posição da câmera definida. Confira a prévia e aplique ao jogador.");};
+    state.mapPointPicker=point=>{state.cameraFixedPoint={x:point.x,y:point.y};$("cameraFixedPoint").textContent="Prévia da posição fixa: X "+point.x+"  -  Y "+point.y;updateCameraPointPreview();setStatus("Posição da câmera definida. Confira a prévia e aplique ao jogador.");};
     setStatus("Clique no mapa para posicionar a câmera fixa.");
   });
   $("cameraModeSelect").addEventListener("change",()=>{$("cameraPickFixedPoint").disabled=!state.canEdit||!state.map||!$("cameraPlayerSelect").value||$("cameraModeSelect").value!=="fixed";});
@@ -2370,6 +2441,8 @@
   if(socket){
     socket.on("connect",()=>{
       state.realtimeConnected=false;
+      if(realtimeRecoveryRetryTimer){clearTimeout(realtimeRecoveryRetryTimer);realtimeRecoveryRetryTimer=null;}
+      startRealtimeFallback();
       void recoverRealtimeSession();
     });
     socket.on("disconnect",()=>{
@@ -2380,10 +2453,12 @@
       if($("tabletopPresence")){$("tabletopPresence").textContent="RECONECTANDO…";$("tabletopPresence").dataset.status="reconnecting";}
       state.realtimeRecoveryRevision++;
       state.tokenLoadRevision++;
+      startRealtimeFallback();
       setStatus("CONEXÃO PERDIDA. SINCRONIZAÇÃO EM TEMPO REAL PAUSADA; TENTANDO RECONECTAR.");
     });
     socket.on("connect_error",()=>{
       state.realtimeConnected=false;
+      startRealtimeFallback();
       setStatus("NÃO FOI POSSÍVEL CONECTAR À MESA. NOVA TENTATIVA EM ANDAMENTO.");
     });
     socket.on("tabletop:presence:update",payload=>{
@@ -2447,6 +2522,7 @@
     socket.on("tabletop:camera:mode",settings=>{if(!state.map)return;state.cameraMode=state.canEdit?"free":(state.camera?.camera_mode||(settings.camera_mode==="fixed"?"fixed":"free"));state.map.camera_mode=settings.camera_mode;state.map.fixed_camera_x=settings.fixed_camera_x;state.map.fixed_camera_y=settings.fixed_camera_y;state.map.fixed_camera_zoom=settings.fixed_camera_zoom;if(state.cameraMode==="fixed")applyCamera(settings,null);renderCharacterTools();});
     socket.on("tabletop:camera:policy",payload=>{if(!state.map||!payload?.camera)return;const camera=payload.camera;state.cameraPolicies=state.cameraPolicies.filter(item=>item.user_id!==camera.user_id).concat(camera);if(camera.user_id===state.userId){state.camera=camera;state.cameraMode=camera.camera_mode||"free";applyCamera(state.map,camera);updateControls();}renderCharacterTools();});
   }
+  if(!socket)startRealtimeFallback();
 
   viewport.addEventListener("dragover",event=>{if(gameMode&&state.canEdit&&event.dataTransfer?.types.includes("text/anitope-character")){event.preventDefault();event.dataTransfer.dropEffect="copy";}});
   viewport.addEventListener("drop",async event=>{

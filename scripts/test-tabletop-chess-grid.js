@@ -13,13 +13,24 @@ for(const [x,y] of [[300,300],[470,310],[130,300],[300,500],[600,610],[90,90]]){
 }
 // tile 512: quadrantes de 256, período 512
 const g=ctx.tileGridGeometry({x:700,y:700},512,512,map,chess);assert.equal((g.x-256)%512,0);
+// rotated tiles stay within map bounds and align using their rotated footprint
+for(const rotation of [0,90,180,270]){
+  const edge=ctx.tileGridGeometry({x:2048,y:2048},256,128,map,{name:"Wall",category:"wall"},rotation,true);
+  const left=edge.x-edge.boundsWidth/2,top=edge.y-edge.boundsHeight/2;
+  assert.ok(left>=-0.001&&top>=-0.001,"rotated tile never extends beyond the top/left map edge");
+  assert.ok(edge.x+edge.boundsWidth/2<=map.width+0.001&&edge.y+edge.boundsHeight/2<=map.height+0.001,"rotated tile never extends beyond the bottom/right map edge");
+}
+const unsnapped=ctx.tileGridGeometry({x:317,y:319},70,90,map,{name:"Ground",category:"ground"},0,false);
+assert.equal(unsnapped.width,70,"disabled brush snapping preserves requested width");
+assert.equal(unsnapped.height,90,"disabled brush snapping preserves requested height");
+assert.equal(unsnapped.gridStep,0,"disabled brush snapping does not force grid spacing");
 // outros tiles continuam na grade de 64
 const w=ctx.tileGridGeometry({x:300,y:300},256,256,map,{name:"Parede"});assert.equal((w.x-128)%64,0);
 assert.match(html,/<select id="gridSize"/);
 for(const v of [16,32,64,128,256,512])assert.match(html,new RegExp('<option value="'+v+'">'));
 console.log("Tabletop chess/grid checks passed.");
 const hasSnap=/function snapObject\(/.test(app);assert(hasSnap,"mover/redimensionar devem reencaixar");
-assert.match(app,/const g=snapObject\(object,width,height\)/);
+assert.match(app,/const g=snapObject\(object,width,height,rotation\)/,"tile saving snaps with the selected rotation included");
 assert.match(app,/async function nudgeSelection\(screenDx,screenDy\)[\s\S]*?const geometry=snapObject\(/,"keyboard movement snaps selected tiles back to the grid");
 assert.match(html,/id="objectFields" hidden/,"formulário de tile não deve aparecer desabilitado");
 assert.match(app,/pickedAsset/,"personagem deve ser cadastrado e colocado em um passo");

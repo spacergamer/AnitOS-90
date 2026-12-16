@@ -16,7 +16,7 @@
       const row=document.createElement("div");row.className="interaction-row";
       const title=document.createElement("strong");title.textContent=track.title;row.append(title);
       const size=(Number(track.file_size)||0)/1024/1024;
-      const detail=document.createElement("small");detail.textContent=(Number(track.duration_seconds)>0?formatTime(Number(track.duration_seconds))+" · ":"")+size.toFixed(1)+" MB";row.append(detail);
+      const detail=document.createElement("small");detail.textContent=(Number(track.duration_seconds)>0?formatTime(Number(track.duration_seconds))+"  -  ":"")+size.toFixed(1)+" MB";row.append(detail);
       const actions=document.createElement("div");actions.className="audio-track-actions";
       if(owner()){const remove=document.createElement("button");remove.type="button";remove.className="danger";remove.textContent="EXCLUIR";remove.addEventListener("click",()=>deleteTrack(track));actions.append(remove);}
       row.append(actions);list.append(row);

@@ -66,7 +66,7 @@ assert.doesNotMatch(html,/id="addLightButton"/,"light creation is no longer hidd
 assert.match(html,/id="lightRadius"/,"light radius is configurable");
 assert.match(html,/id="lightIntensity"/,"light intensity is configurable");
 assert.match(html,/id="lightColor"/,"light color is configurable");
-assert.match(tabletop,/state\.undoStack\.push\(\{kind:"delete",mapId:drag\.mapId,objectIds:/,"brush strokes use compact undo history");
+assert.match(tabletop,/pushUndo\(\{kind:"delete",mapId:drag\.mapId,objectIds:/,"brush strokes use compact undo history");
 assert.match(tabletop,/const changed=\["x","y","width","height","rotation"\]/,"undo skips unchanged objects instead of issuing redundant API updates");
 assert.match(tabletop,/function rememberObjects\(\)[\s\S]*?map\(object=>Object\.assign\(\{\},object/,"undo snapshots avoid JSON serialization of every tile");
 assert.match(routes,/app\.delete\("\/api\/tabletop\/maps\/:mapId\/objects\/batch"/,"brush undo deletes a batch in one request");
@@ -74,6 +74,16 @@ assert.match(routes,/id=ANY\(\$2::text\[\]\)/,"batch undo compares text object I
 assert.match(html,/id="selectToolButton"/,"editor exposes a Select tool");
 assert.match(html,/id="moveToolButton"/,"editor exposes a Move tool");
 assert.match(html,/id="undoButton"/,"editor exposes a visible Undo button");
+assert.match(html,/id="redoButton"/,"editor exposes a visible Redo button");
+assert.match(tabletop,/async function redoEdit\(\)/,"editor restores the next state with Redo");
+assert.match(tabletop,/function objectCanRotate\(object\)[\s\S]*?\["wall","window","decoration","custom"\]\.includes\(object\.asset_category\)/,
+  "only wall, window, decoration and custom tiles can rotate");
+assert.doesNotMatch(tabletop,/function objectCanRotate\(object\)[\s\S]*?asset_category!=="background"/,
+  "ground, door and background categories are not implicitly rotatable");
+assert.match(tabletop,/objectRotation"\)\.disabled=!enabled\|\|!rotatable/,"rotation input is disabled for non-tile objects");
+assert.match(html,/&lt;- 90°/,"left rotation control uses the requested label");
+assert.match(html,/90° -&gt;/,"right rotation control uses the requested label");
+assert.match(tabletop,/\$\("brushSnapToGrid"\)\.disabled=!brushAvailable/,"grid snapping can be toggled when the brush is available");
 assert.match(tabletop,/function patternCategory\(\)[\s\S]*?allowed\.includes\(filter\)[\s\S]*?return allowed\.includes\(selected\)\?selected:"ground"/,"pattern creation inherits the selected tile category");
 assert.match(tabletop,/uploadFile\(await blobFile\(blob,"padrao-xadrez-2x2-v2\.png"\),category,/,"chess pattern uses the selected category");
 assert.match(tabletop,/uploadFile\(await blobFile\(blob,"padrao-personalizado\.png"\),patternCategory\(\)/,"custom pattern uses the selected category");

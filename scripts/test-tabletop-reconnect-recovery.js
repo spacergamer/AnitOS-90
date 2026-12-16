@@ -33,6 +33,9 @@ assert.match(recovery,/socket\.id===socketId&&state\.realtimeRecoveryRevision===
 assert.match(recovery,/state\.realtimeConnected=true/,"connection is marked recovered only after room joins and snapshot loading");
 assert.match(recovery,/while\(isCurrent\(\)\)[\s\S]*mapSelectionRevision!==state\.mapRoomRevision[\s\S]*continue/,"recovery retries the latest map when the user switches maps mid-reconnect");
 assert.match(recovery,/anitope:tabletop:sync/,"other Tabletop modules are notified after recovery");
+assert.match(recovery,/scheduleRealtimeRecoveryRetry\(\)/,"transient room or snapshot failures schedule another recovery attempt");
+assert.match(client,/setInterval\(\(\)=>\{void refreshRealtimeFallback\(\)/,"authoritative snapshots are polled while realtime transport is unavailable");
+assert.match(client,/stopRealtimeFallback\(\)/,"fallback polling stops after realtime recovery");
 
 const handlers=client.slice(client.indexOf("if(socket){",client.indexOf("cameraFollowSelect").valueOf()),client.indexOf('socket.on("tabletop:campaign:changed"'));
 assert.match(handlers,/socket\.on\("connect",\(\)=>\{[\s\S]*?recoverRealtimeSession\(\)/,"connect events run the recovery coordinator");
