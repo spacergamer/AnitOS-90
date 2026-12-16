@@ -13,7 +13,7 @@
   const socket = typeof window.io === "function" ? window.io() : null;
   const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
   const shapeNames = {square:"Quadrado",rectangle:"Retângulo",circle:"Círculo",triangle:"Triângulo",pentagon:"Pentágono",hexagon:"Hexágono",heptagon:"Heptágono",octagon:"Octógono"};
-  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","undoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","importCharacterButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","cameraZoomRange","saveCameraButton","deleteSpriteButton"];
+  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","undoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","moveObjectLayer","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","importCharacterButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","cameraZoomRange","saveCameraButton","deleteSpriteButton"];
   const setStatus = message => { $("mapStatus").textContent = message; };
   function toast(message) {
     const el=$("toast"); el.textContent=message; el.classList.add("visible");
@@ -824,6 +824,20 @@
     const gridSelect=$("gridSize");if(map&&![...gridSelect.options].some(option=>Number(option.value)===Number(map.grid_size))){const extra=document.createElement("option");extra.value=map.grid_size;extra.textContent=map.grid_size+" px";gridSelect.append(extra);gridSelect.value=map.grid_size;}
     const object=state.selectedObject;
     const isLight=object?.metadata?.type==="light";
+    const objectLayerSelect=$("objectLayerSelect");
+    objectLayerSelect.replaceChildren();
+    const compatibleObjectLayers=(map?.layers||[]).filter(layer=>isLight?layer.category==="ground":(!object?.asset_category||layer.category===object.asset_category));
+    compatibleObjectLayers.sort((a,b)=>Number(a.sort_order)-Number(b.sort_order)||String(a.id).localeCompare(String(b.id)));
+    for(const layer of compatibleObjectLayers){
+      const option=document.createElement("option");option.value=layer.id;
+      option.textContent=layer.name+(layer.locked?" · BLOQUEADA":"");
+      option.disabled=Boolean(layer.locked);
+      objectLayerSelect.append(option);
+    }
+    objectLayerSelect.value=object?.layer_id||"";
+    const selectedTargetLayer=compatibleObjectLayers.find(layer=>layer.id===objectLayerSelect.value);
+    objectLayerSelect.disabled=!object||state.readOnly||layerIsLocked(object.layer_id)||!compatibleObjectLayers.some(layer=>layer.id!==object.layer_id&&!layer.locked);
+    $("moveObjectLayer").disabled=!object||state.readOnly||layerIsLocked(object.layer_id)||!selectedTargetLayer||selectedTargetLayer.id===object.layer_id||Boolean(selectedTargetLayer.locked);
     const objectLayerLocked=Boolean(object)&&layerIsLocked(object.layer_id);
     const enabled=Boolean(object)&&!state.readOnly&&!objectLayerLocked;
     const fixedDoor=object?.asset_category==="door";
@@ -1335,9 +1349,9 @@
     const restored=await Promise.all(snapshot.objects.map(async object=>{
       const live=current.find(item=>item.id===object.id);
       if(live){
-        const changed=["x","y","width","height","rotation"].some(key=>Number(live[key])!==Number(object[key]))||JSON.stringify(live.metadata||{})!==JSON.stringify(object.metadata||{});
+        const changed=["x","y","width","height","rotation"].some(key=>Number(live[key])!==Number(object[key]))||live.layer_id!==object.layer_id||JSON.stringify(live.metadata||{})!==JSON.stringify(object.metadata||{});
         if(!changed)return live;
-        const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({expected_revision:live.revision,x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,metadata:object.metadata||{}})});
+        const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({expected_revision:live.revision,x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,layer_id:object.layer_id,metadata:object.metadata||{}})});
         return Object.assign({},payload.object,{asset_name:object.asset_name,asset_category:object.asset_category,asset_shape:object.asset_shape,file_url:object.file_url});
       }
       const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/objects",{method:"POST",body:JSON.stringify({id:object.id,asset_id:object.asset_id||null,layer_id:object.layer_id,x:object.x,y:object.y,width:object.width,height:object.height,rotation:object.rotation,metadata:object.metadata||{}})});
@@ -1971,6 +1985,21 @@
       await uploadFile(await blobFile(blob,"padrao-personalizado.png"),patternCategory(),"square","Padrão Personalizado");
     } catch(error){toast(error.message);}
   }
+  async function moveSelectedObjectLayer(){
+    const object=state.selectedObject,targetLayerId=$("objectLayerSelect").value;
+    const targetLayer=state.map?.layers?.find(layer=>layer.id===targetLayerId);
+    if(!object||!targetLayer||state.readOnly||targetLayer.locked||targetLayer.id===object.layer_id)return;
+    if(layerIsLocked(object.layer_id))return toast("Desbloqueie a camada atual antes de mover este objeto.");
+    rememberObjects();
+    try{
+      const payload=await api("/api/tabletop/objects/"+encodeURIComponent(object.id),{method:"PATCH",body:JSON.stringify({expected_revision:object.revision,layer_id:targetLayer.id})});
+      Object.assign(object,payload.object);
+      renderInspector();draw();toast("Objeto movido para "+targetLayer.name+".");
+    }catch(error){
+      if(error.status===409){await loadMapAgain();toast("A camada ou o objeto mudou em outra sessão. O estado atualizado foi carregado.");}
+      else toast(error.message);
+    }
+  }
   async function saveObject() {
     const object=state.selectedObject;if(!object||state.readOnly)return;
     const width=Number($("objectWidth").value),height=Number($("objectHeight").value),rotation=Number($("objectRotation").value),minimumWidth=object.asset_category==="door"?8:16;
@@ -2010,6 +2039,8 @@
   $("fullscreenButton").addEventListener("click",async()=>{try{if(!document.fullscreenElement)await viewport.requestFullscreen();else await document.exitFullscreen();}catch{toast("Tela cheia indisponível neste navegador.");}});
   $("saveMapSettings").addEventListener("click",()=>updateMap({width:Number($("mapWidth").value),height:Number($("mapHeight").value),grid_size:Number($("gridSize").value),grid_color:$("gridColor").value,background_color:$("backgroundColor").value,background_asset_id:$("backgroundAssetSelect").value||null}));
   $("saveObjectSettings").addEventListener("click",saveObject);
+  $("moveObjectLayer").addEventListener("click",moveSelectedObjectLayer);
+  $("objectLayerSelect").addEventListener("change",()=>{const object=state.selectedObject,layer=state.map?.layers?.find(item=>item.id===$("objectLayerSelect").value);$("moveObjectLayer").disabled=!object||state.readOnly||layerIsLocked(object.layer_id)||!layer||layer.locked||layer.id===object.layer_id;});
   $("tileEraserToggle").addEventListener("click",()=>{
     if(!state.map||state.readOnly)return;
     state.eraserEnabled=!state.eraserEnabled;
