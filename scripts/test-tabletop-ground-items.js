@@ -35,4 +35,5 @@ assert.ok(chestTake.indexOf('client.query("BEGIN")')<chestTake.indexOf('FOR UPDA
 assert.match(chestTake,/if\(container\.is_locked\)\{await client\.query\("ROLLBACK"\)/,"locked state is checked while holding the transaction lock");
 assert.match(interactions,/if\(event\.event_type==="teleport"\|\|event\.event_type==="door"\)\{/,"client sends token identity even when hidden event configuration is redacted");
 
+assert.match(route,/interaction:updated.*event\.event_type\}\)/,"socket interaction updates must omit event configuration");
 console.log("Tabletop ground items and interaction security tests passed.");
