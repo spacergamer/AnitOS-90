@@ -24,6 +24,7 @@
       const current=state();
       if(!current.map||current.map.id!==mapId||revision!==refreshRevision)return;
       Object.assign(data,payload);
+      Object.assign(current.localInteractions||{},payload);
       for(const object of current.map.objects||[]){
         const event=data.events.find(item=>item.object_id===object.id);
         object.event_type=event?.event_type||null;
