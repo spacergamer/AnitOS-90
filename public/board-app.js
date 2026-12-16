@@ -891,7 +891,7 @@
         function switchTab(tab) {
             if (tab === 'mesa') {
                 const url = '/tabletop.html' + (remoteCampaignId ? '?campaign=' + encodeURIComponent(remoteCampaignId) : '');
-                window.open(url, '_blank', 'noopener,noreferrer');
+                window.location.assign(url);
                 return;
             }
             if (tab === 'dados') {
