@@ -84,7 +84,7 @@ async function main(){
     const client=fs.readFileSync("public/tabletop.js","utf8");
     const interactions=fs.readFileSync("public/tabletop-interactions.js","utf8");
     const audio=fs.readFileSync("public/tabletop-audio.js","utf8");
-    const room=fs.readFileSync("public/room.html","utf8");
+    const roomClient=fs.readFileSync("public/room-client.js","utf8");
     assert.match(socket,/attachTabletopPresenceHandlers\(s/);
     assert.match(presenceSocket,/socket\.on\("tabletop:campaign:join"/);
     assert.match(presenceSocket,/canAccessCampaign\(socket\.data\.userId,\s*campaignId\)/);
