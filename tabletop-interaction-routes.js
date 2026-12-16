@@ -37,6 +37,14 @@ function withinInteractionRange(token,target,gridSize=64){
 function publicEvent(event){
   const config=event.config&&typeof event.config==="object"?event.config:{};
   if(event.event_type==="door")return {...event,config:{open:Boolean(config.open),has_destination:Boolean(config.destination_map_id)}};
+  if(event.event_type==="window")return {...event,config:{
+    preview_map_id:config.preview_map_id,
+    preview_x:config.preview_x,
+    preview_y:config.preview_y,
+    preview_width:config.preview_width,
+    preview_height:config.preview_height,
+    preview_zoom:config.preview_zoom
+  }};
   return {...event,config:{}};
 }
 async function characterNearInteraction(client,characterId,mapId,target,gridSize){
