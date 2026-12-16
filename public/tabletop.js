@@ -199,7 +199,7 @@
     for(const token of state.tokens) ensureImage({id:token.asset_id,file_url:token.file_url,name:token.sprite_name}).then(draw).catch(()=>{});
     for(const asset of assets) {
       const card=document.createElement("button"); card.type="button"; card.className="tile-card"+(state.selectedAsset?.id===asset.id||(asset.category==="background"&&state.map?.background_asset_id===asset.id)?" selected":"");
-      const img=document.createElement("img"); img.src=asset.file_url; img.alt=""; img.loading="lazy";
+      const img=document.createElement("img"); img.alt=""; img.loading="lazy"; img.dataset.loadState="loading";
       const title=document.createElement("strong"); title.textContent=asset.name;
       const meta=document.createElement("small"); meta.textContent=categories[asset.category]+" · "+asset.width+"×"+asset.height;
       card.append(img,title,meta);
@@ -219,22 +219,48 @@
         setStatus("Tile selecionado: "+asset.name+". Clique para posicionar ou ative o pincel para pintar.");
       });
       list.append(card);
-      ensureImage(asset).then(draw).catch(()=>{});
+      ensureImage(asset).then(image=>{
+        if(!card.isConnected)return;
+        img.src=image.src;
+        img.dataset.loadState="loaded";
+        draw();
+      }).catch(()=>{
+        if(!card.isConnected)return;
+        img.dataset.loadState="error";
+        img.alt="Imagem indisponível";
+        img.title="Falha ao carregar a imagem";
+        card.classList.add("image-error");
+        card.setAttribute("aria-label",asset.name+"; falha ao carregar imagem");
+        meta.textContent+=" · ERRO DE IMAGEM";
+      });
     }
   }
   function ensureImage(asset) {
+    if(!asset||typeof asset.id!=="string"||!asset.id||typeof asset.file_url!=="string"||!asset.file_url){
+      return Promise.reject(new Error("Imagem inválida para carregar."));
+    }
     const cached=state.images.get(asset.id);
     if(cached) return cached instanceof Promise ? cached : Promise.resolve(cached);
-    const promise=new Promise((resolve,reject)=>{
-      const image=new Image();
-      image.onload=()=>{state.images.set(asset.id,image);resolve(image);};
-      image.onerror=()=>{
-        if(state.images.get(asset.id)===promise)state.images.delete(asset.id);
-        reject(new Error("Não foi possível carregar "+asset.name));
-      };
-      image.src=asset.file_url;
-    });
+
+    let resolveLoad,rejectLoad;
+    const promise=new Promise((resolve,reject)=>{resolveLoad=resolve;rejectLoad=reject;});
     state.images.set(asset.id,promise);
+    const fail=()=>{
+      if(state.images.get(asset.id)===promise)state.images.delete(asset.id);
+      rejectLoad(new Error("Não foi possível carregar "+(asset.name||"a imagem")));
+    };
+
+    try{
+      const image=new Image();
+      image.onload=()=>{
+        if(state.images.get(asset.id)===promise)state.images.set(asset.id,image);
+        resolveLoad(image);
+      };
+      image.onerror=fail;
+      image.src=asset.file_url;
+    }catch{
+      fail();
+    }
     return promise;
   }
   function selectMap(id) {
@@ -2090,6 +2116,14 @@
     const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));
     await uploadFile(await blobFile(blob,"padrao-xadrez-2x2-v2.png"),category,"square","Padrão Xadrez 2×2 (256px)");
   }
+  function drawContainedTileImage(context,image,x,y,width,height) {
+    const sourceWidth=Number(image?.naturalWidth||image?.width),sourceHeight=Number(image?.naturalHeight||image?.height);
+    if(![sourceWidth,sourceHeight,width,height].every(Number.isFinite)||sourceWidth<=0||sourceHeight<=0||width<=0||height<=0)return false;
+    const scale=Math.min(width/sourceWidth,height/sourceHeight);
+    const drawWidth=sourceWidth*scale,drawHeight=sourceHeight*scale;
+    context.drawImage(image,x+(width-drawWidth)/2,y+(height-drawHeight)/2,drawWidth,drawHeight);
+    return true;
+  }
   async function createCustomPattern() {
     if(state.readOnly)return;
     const a=state.assets.find(item=>item.id===$("customTileA").value),b=state.assets.find(item=>item.id===$("customTileB").value);
@@ -2097,7 +2131,10 @@
     try {
       const [ia,ib]=await Promise.all([ensureImage(a),ensureImage(b)]);
       const c=document.createElement("canvas");c.width=256;c.height=256;const cctx=c.getContext("2d"),cell=64;
-      for(let y=0;y<4;y++)for(let x=0;x<4;x++){const image=(x+y)%2?ia:ib;cctx.drawImage(image,x*cell,y*cell,cell,cell);}
+      for(let y=0;y<4;y++)for(let x=0;x<4;x++){
+        const image=(x+y)%2?ia:ib;
+        drawContainedTileImage(cctx,image,x*cell,y*cell,cell,cell);
+      }
       const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));
       await uploadFile(await blobFile(blob,"padrao-personalizado.png"),patternCategory(),"square","Padrão Personalizado");
     } catch(error){toast(error.message);}
