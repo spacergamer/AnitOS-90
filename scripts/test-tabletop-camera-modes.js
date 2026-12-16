@@ -4,6 +4,7 @@ const migration = fs.readFileSync("migrations/20261215000100_tabletop_player_cam
 const schema = fs.readFileSync("supabase/schema.sql","utf8");
 const html = fs.readFileSync("public/tabletop.html","utf8");
 const js = fs.readFileSync("public/tabletop.js","utf8");
+const css = fs.readFileSync("public/tabletop.css","utf8");
 const routes = fs.readFileSync("tabletop-routes.js","utf8");
 
 assert.match(migration,/camera_mode text NOT NULL DEFAULT 'free'/,"camera policies default to free movement");
