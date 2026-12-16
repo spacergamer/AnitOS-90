@@ -66,7 +66,7 @@ assert.doesNotMatch(html,/id="addLightButton"/,"light creation is no longer hidd
 assert.match(html,/id="lightRadius"/,"light radius is configurable");
 assert.match(html,/id="lightIntensity"/,"light intensity is configurable");
 assert.match(html,/id="lightColor"/,"light color is configurable");
-assert.match(tabletop,/state\.undoStack\.push\(\{kind:"delete",mapId:drag\.mapId,objectIds:/,"brush strokes use compact undo history");
+assert.match(tabletop,/pushUndo\(\{kind:"delete",mapId:drag\.mapId,objectIds:/,"brush strokes use compact undo history");
 assert.match(tabletop,/const changed=\["x","y","width","height","rotation"\]/,"undo skips unchanged objects instead of issuing redundant API updates");
 assert.match(tabletop,/function rememberObjects\(\)[\s\S]*?map\(object=>Object\.assign\(\{\},object/,"undo snapshots avoid JSON serialization of every tile");
 assert.match(routes,/app\.delete\("\/api\/tabletop\/maps\/:mapId\/objects\/batch"/,"brush undo deletes a batch in one request");
