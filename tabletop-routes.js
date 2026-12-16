@@ -619,14 +619,14 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     const expectedRevision=Number(req.body?.expected_revision);
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operationId))return sendError(res,400,"O identificador único da exclusão é obrigatório.");
     if(!Number.isSafeInteger(expectedRevision)||expectedRevision<1)return sendError(res,400,"A revisão esperada do objeto é obrigatória.");
-    let client=null,transaction=false,changed=false,mapId=null;
+    let client=null,transaction=false,mapId=null;
     try {
       client=await db.connect();
       await client.query("BEGIN");transaction=true;
       const previous=await client.query("SELECT operation_id,object_id,map_id,result FROM anitos_tabletop_object_operations WHERE actor_id=$1 AND operation_id=$2 FOR UPDATE",[req.user.id,operationId]);
       if(previous.rows[0]){
         const saved=previous.rows[0];
-        if(saved.object_id!==objectId)return sendError(res,409,"Este identificador de operação já foi usado em outra exclusão.");
+        if(saved.object_id!==objectId){await client.query("ROLLBACK");transaction=false;return sendError(res,409,"Este identificador de operação já foi usado em outra exclusão.");}
         await client.query("COMMIT");transaction=false;
         return res.json(Object.assign({},saved.result,{replayed:true}));
       }
@@ -660,7 +660,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       mapId=object.map_id;
       const result={success:true,deleted:true,object_id:objectId,revision:expectedRevision};
       await client.query("INSERT INTO anitos_tabletop_object_operations(actor_id,operation_id,map_id,object_id,expected_revision,result) VALUES($1,$2,$3,$4,$5,$6::jsonb)",[req.user.id,operationId,mapId,objectId,expectedRevision,JSON.stringify(result)]);
-      await client.query("COMMIT");transaction=false;changed=true;
+      await client.query("COMMIT");transaction=false;
       emitMapChange(mapId,"objects");
       return res.json(result);
     } catch (error) {
