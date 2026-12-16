@@ -96,7 +96,7 @@ assert.match(migration,/width BETWEEN 8 AND 4096/,"database permits a half-cell 
 console.log("Tabletop tile category semantics tests passed.");
 
 
-const containedMatch=tabletop.match(/function drawContainedTileImage\\(context,image,x,y,width,height\\) \\{[\\s\\S]*?\\n  \\}/);
+const containedMatch=tabletop.match(/function drawContainedTileImage\(context,image,x,y,width,height\) \{[\s\S]*?\n  \}/);
 assert.ok(containedMatch,"custom tile patterns must use the aspect-preserving image helper");
 const containedImage=vm.runInNewContext("("+containedMatch[0].trim().replace(/^function/,"function")+")",{Number});
 const drawCalls=[];
