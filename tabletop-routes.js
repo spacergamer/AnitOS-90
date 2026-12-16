@@ -639,6 +639,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
   });
 
   app.patch("/api/tabletop/maps/:mapId/objects/movement", ...authenticated, async (req,res) => {
+    try{
     const mapId=String(req.params.mapId||"");
     const moves=req.body?.moves;
     if(!Array.isArray(moves)||moves.length<1||moves.length>100)return sendError(res,400,"A movimentação precisa conter entre 1 e 100 objetos.");
@@ -663,16 +664,15 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         await client.query("ROLLBACK");transactionOpen=false;
         return sendError(res,404,"Um ou mais objetos não pertencem a este mapa ou não estão mais disponíveis.");
       }
-      const currentById=new Map(locked.rows.map(object=>[object.id,object]));
-      const currentObjects=locked.rows.map(object=>Object.assign({},object,{file_url:null}));
-      const conflict=locked.rows.some(object=>object.locked||Number(object.revision)!==Number(moves.find(move=>move.id===object.id).expected_revision));
+      const moveById=new Map(moves.map(move=>[move.id,move]));
+      const currentObjects=locked.rows;
+      const conflict=locked.rows.some(object=>object.locked||Number(object.revision)!==Number(moveById.get(object.id).expected_revision));
       if(conflict){
         await client.query("ROLLBACK");transactionOpen=false;
         return res.status(409).json({error:"Um ou mais objetos foram alterados ou estão em uma camada bloqueada. O estado atual foi preservado.",current_objects:currentObjects});
       }
       const updated=[];
       for(const move of moves){
-        const current=currentById.get(move.id);
         const saved=await client.query(
           "UPDATE anitos_tabletop_map_objects SET x=$1,y=$2,revision=revision+1,updated_at=now() WHERE id=$3 AND map_id=$4 AND revision=$5 RETURNING *",
           [Math.round(Number(move.x)),Math.round(Number(move.y)),move.id,mapId,Number(move.expected_revision)]
@@ -689,6 +689,10 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
       return sendError(res,500,"Não foi possível concluir a movimentação dos objetos.");
     }finally{
       if(client)client.release();
+    }
+    }catch(error){
+      console.error("[tabletop] Falha ao preparar movimentação de objetos:",error.message);
+      return sendError(res,500,"Não foi possível preparar a movimentação dos objetos.");
     }
   });
 
