@@ -285,7 +285,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
     if(!snapshot||typeof snapshot!=="object"||Array.isArray(snapshot)||!Array.isArray(snapshot.maps)||snapshot.maps.length>100||!Array.isArray(snapshot.assets)||snapshot.assets.length>500||!Array.isArray(snapshot.sprites)||snapshot.sprites.length>500||!Array.isArray(snapshot.tokens)||snapshot.tokens.length>1000)return sendError(res,400,"O save local não possui uma estrutura válida.");
     let serialized;
     try{serialized=JSON.stringify(snapshot);}catch{return sendError(res,400,"Não foi possível serializar o save local.");}
-    if(Buffer.byteLength(serialized,"utf8")>12*1024*1024)return sendError(res,413,"O save local excede o limite de 12 MB. Reduza os arquivos importados e tente novamente.");
+    if(Buffer.byteLength(serialized,"utf8")>14*1024*1024)return sendError(res,413,"O save local excede o limite de 14 MB. Reduza os arquivos importados e tente novamente.");
     try{
       const access=await campaignAccess(campaignId,req.user.id);
       if(!access)return sendError(res,404,"Campanha não encontrada ou sem permissão.");
