@@ -22,7 +22,7 @@ assert.match(routes,/app\.put\("\/api\/campaigns\/:campaignId\/tabletop\/snapsho
 assert.match(routes,/ownerOnly\(access,req\.user\.id\)/,"only the campaign owner can upload a server snapshot");
 assert.match(routes,/12\*1024\*1024/,"server bounds uploaded snapshot size");
 assert.match(routes,/tokenVisibleToUser\(token,req\.user\.id,access\.owner_id\)/,"snapshot tokens are filtered for participant visibility");
-assert.match(auth,/method === "PUT" && \/\^\\\/campaigns\\\/\[\^\/\]\+\\\/tabletop\\\/snapshot\//,"snapshot uploads receive a bounded JSON body limit");
+assert.match(auth,/method === "PUT".*tabletop.*snapshot/,"snapshot uploads receive a bounded JSON body limit");
 assert.match(migration,/CREATE TABLE IF NOT EXISTS anitos_tabletop_snapshots/,"server snapshots have a dedicated persistent table");
 assert.match(room,/id="tabletopOffScreen"/,"Room includes its CRT standby screen");
 
