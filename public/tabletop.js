@@ -2,15 +2,16 @@
   "use strict";
   const params = new URLSearchParams(location.search);
   const campaignId = params.get("campaign") || "";
+  const embeddedMode = params.get("embed") === "1";
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],redoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,cameraFixedPoint:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,mapRoomRevision:0,mapRoomJoinedId:null,mapRoomJoinedSocketId:null,presenceParticipants:[]};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],redoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,cameraFixedPoint:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,mapRoomRevision:0,mapRoomJoinedId:null,mapRoomJoinedSocketId:null,presenceParticipants:[],transmitting:false,roomActive:false,localModeReady:false,localInteractions:{containers:[],groundItems:[],events:[],items:[],characters:[],inventory:[],currentContainer:null}};
   const canvas = $("mapCanvas"), mainCtx = canvas.getContext("2d");
   let ctx = mainCtx;
   const lightingCanvas = document.createElement("canvas");
   const lightingCtx = lightingCanvas.getContext("2d");
   const viewport = $("canvasViewport");
-  const socket = typeof window.io === "function" ? window.io() : null;
+  const socket = typeof window.io === "function" ? window.io({autoConnect:false}) : null;
   const pendingMovementStorageKey="anitos.tabletop.pending-movements.v1:"+campaignId;
   let pendingMovementRecoveryRun=null;
   let pendingMovementRetryTimer=null;
@@ -93,6 +94,143 @@
     }
     return payload;
   }
+  const localSaveKey="anitope.tabletop.local.v1:"+campaignId;
+  function localApi(url,method,options={}) {
+    const body=(()=>{try{return JSON.parse(options.body||"{}")}catch{return {}}})();
+    const path=String(url).split("?")[0];
+    const mapId=path.match(/\\/api\\/tabletop\\/maps\\/([^/]+)/)?.[1];
+    const objectId=path.match(/\\/api\\/tabletop\\/objects\\/([^/]+)/)?.[1];
+    const tokenId=path.match(/\\/api\\/tabletop\\/tokens\\/([^/]+)/)?.[1];
+    const assetId=path.match(/\\/api\\/tabletop\\/assets\\/([^/]+)/)?.[1];
+    const spriteId=path.match(/\\/api\\/tabletop\\/sprites\\/([^/]+)/)?.[1];
+    if(method==="GET"){
+      if(path===campaignUrl())return Promise.resolve({maps:state.maps,assets:state.assets,sprites:state.sprites,campaignTitle:state.campaignTitle,canEdit:state.canEdit});
+      if(/\\/characters$/.test(path))return Promise.resolve({tokens:state.tokens,characters:state.characters,players:state.players,camera:state.camera,cameraPolicies:state.cameraPolicies});
+      if(/\\/interactions$/.test(path))return Promise.resolve(state.localInteractions);
+      if(mapId&&state.map?.id===decodeURIComponent(mapId))return Promise.resolve({map:state.map});
+      return Promise.resolve({});
+    }
+    if(path.endsWith("/maps")&&method==="POST"){
+      const map={id:crypto.randomUUID(),name:String(body.name||"Novo mapa"),width:Number(body.width)||2048,height:Number(body.height)||2048,grid_size:Number(body.grid_size)||64,rotation:0,objects:[],layers:[]};
+      state.maps.push(map);state.map=map;return Promise.resolve({map});
+    }
+    if(mapId&&path==="/api/tabletop/maps/"+mapId&&method==="PATCH"){
+      const map=state.maps.find(item=>item.id===decodeURIComponent(mapId));if(map)Object.assign(map,body);if(state.map?.id===map?.id)Object.assign(state.map,map);return Promise.resolve({map:map||state.map});
+    }
+    if(mapId&&path==="/api/tabletop/maps/"+mapId&&method==="DELETE"){
+      state.maps=state.maps.filter(item=>item.id!==decodeURIComponent(mapId));if(state.map?.id===decodeURIComponent(mapId))state.map=null;return Promise.resolve({success:true});
+    }
+    if(path.endsWith("/objects")&&method==="POST"&&state.map){
+      const object=Object.assign({id:crypto.randomUUID(),map_id:state.map.id,revision:1,rotation:0,metadata:{}},body);
+      state.map.objects=state.map.objects||[];state.map.objects.push(object);return Promise.resolve({object});
+    }
+    if(objectId){
+      const object=state.map?.objects?.find(item=>item.id===decodeURIComponent(objectId));
+      if(method==="PATCH"&&object){const patch={...body};delete patch.expected_revision;Object.assign(object,patch,{revision:(Number(object.revision)||0)+1});return Promise.resolve({object});}
+      if(method==="DELETE"){if(state.map)state.map.objects=(state.map.objects||[]).filter(item=>item.id!==decodeURIComponent(objectId));return Promise.resolve({success:true});}
+    }
+    if(path.endsWith("/objects/batch")&&method==="DELETE"){
+      const ids=new Set(body.object_ids||[]);if(state.map)state.map.objects=(state.map.objects||[]).filter(item=>!ids.has(item.id));return Promise.resolve({success:true});
+    }
+    if(path.endsWith("/objects/movement")&&method==="PATCH"){
+      for(const movement of body.movements||body.objects||[]){const object=state.map?.objects?.find(item=>item.id===movement.id);if(object)Object.assign(object,movement);}
+      return Promise.resolve({success:true,objects:state.map?.objects||[]});
+    }
+    if(path.endsWith("/tokens")&&method==="POST"){
+      const token=Object.assign({id:crypto.randomUUID(),map_id:state.map?.id,can_control:true},body);state.tokens.push(token);return Promise.resolve({token});
+    }
+    if(tokenId){
+      const token=state.tokens.find(item=>item.id===decodeURIComponent(tokenId));
+      if(method==="PATCH"&&token){const patch={...body};delete patch.expected_x;delete patch.expected_y;Object.assign(token,patch);return Promise.resolve({token});}
+      if(method==="DELETE"){state.tokens=state.tokens.filter(item=>item.id!==decodeURIComponent(tokenId));return Promise.resolve({success:true});}
+    }
+    if(path.endsWith("/camera")&&method==="PATCH"){state.camera=Object.assign({},state.camera||{},body);return Promise.resolve({camera:state.camera});}
+    if(path.endsWith("/assets")&&method==="POST"){
+      const asset={id:crypto.randomUUID(),name:body.name||"Imagem local",original_name:body.original_name||"",mime_type:body.mime_type||"image/png",category:body.category||"custom",shape:body.shape||"square",width:256,height:256,file_url:"data:"+(body.mime_type||"image/png")+";base64,"+(body.base64||""),metadata:{}};
+      state.assets.unshift(asset);return Promise.resolve({asset});
+    }
+    if(assetId){
+      const asset=state.assets.find(item=>item.id===decodeURIComponent(assetId));
+      if(method==="PATCH"&&asset){Object.assign(asset,body);return Promise.resolve({asset});}
+      if(method==="DELETE"){state.assets=state.assets.filter(item=>item.id!==decodeURIComponent(assetId));return Promise.resolve({success:true});}
+    }
+    if(path.endsWith("/sprites")&&method==="POST"){
+      const sprite=Object.assign({id:crypto.randomUUID()},body);state.sprites.push(sprite);return Promise.resolve({sprite});
+    }
+    if(spriteId){
+      const sprite=state.sprites.find(item=>item.id===decodeURIComponent(spriteId));
+      if(method==="PATCH"&&sprite){Object.assign(sprite,body);return Promise.resolve({sprite});}
+      if(method==="DELETE"){state.sprites=state.sprites.filter(item=>item.id!==decodeURIComponent(spriteId));return Promise.resolve({success:true});}
+    }
+    if(path.includes("/layers"))return Promise.resolve({layers:state.map?.layers||[],layer:body});
+    return Promise.resolve({success:true});
+  }
+  function saveLocalSnapshot(){
+    try{
+      const snapshot={savedAt:new Date().toISOString(),maps:state.maps,assets:state.assets,sprites:state.sprites,tokens:state.tokens,characters:state.characters,players:state.players,camera:state.camera,cameraPolicies:state.cameraPolicies,map:state.map,localInteractions:state.localInteractions};
+      localStorage.setItem(localSaveKey,JSON.stringify(snapshot));
+      toast("Estado local salvo neste navegador.");
+      setStatus("SALVAMENTO LOCAL CONCLUÍDO.");
+    }catch(error){toast("Não foi possível salvar localmente: "+error.message);}
+  }
+  function restoreLocalSnapshot(){
+    try{
+      const raw=localStorage.getItem(localSaveKey);if(!raw)return false;
+      const saved=JSON.parse(raw);if(!saved||!Array.isArray(saved.maps))return false;
+      for(const key of ["maps","assets","sprites","tokens","characters","players","camera","cameraPolicies","map","localInteractions"])if(Object.prototype.hasOwnProperty.call(saved,key))state[key]=saved[key];
+      return true;
+    }catch{return false;}
+  }
+  function renderTransmissionView(){
+    const waiting=embeddedMode&&(!state.roomActive||!state.transmitting);
+    const workspace=$("tabletopWorkspace"),screen=$("tabletopCrtScreen");
+    if(workspace)workspace.hidden=waiting;
+    if(screen)screen.hidden=!waiting;
+    document.documentElement.classList.toggle("tabletop-waiting-transmission",waiting);
+    const button=$("transmitButton");
+    if(button){button.hidden=!state.canEdit;button.textContent=state.transmitting?"TRANSMITINDO":"TRANSMITIR";button.setAttribute("aria-pressed",String(state.transmitting));}
+    const save=$("saveLocalButton");if(save)save.hidden=!state.canEdit||state.transmitting;
+  }
+  function animateCrtLogo(){
+    const screen=$("tabletopCrtScreen"),logo=$("crtDvdLogo");if(!screen||!logo)return;
+    let x=42,y=36,vx=2.1,vy=1.55,hue=0,last=0;
+    const tick=now=>{
+      if(!document.body.contains(logo))return;
+      if(now-last<16){requestAnimationFrame(tick);return;}last=now;
+      const bounds=screen.getBoundingClientRect(),w=logo.offsetWidth||150,h=logo.offsetHeight||60;
+      x+=vx;y+=vy;
+      if(x<=0||x+w>=bounds.width){vx*=-1;x=Math.max(0,Math.min(bounds.width-w,x));hue=(hue+57)%360;}
+      if(y<=0||y+h>=bounds.height){vy*=-1;y=Math.max(0,Math.min(bounds.height-h,y));hue=(hue+57)%360;}
+      logo.style.transform="translate("+x+"px,"+y+"px)";
+      logo.style.filter="hue-rotate("+hue+"deg) saturate(1.7)";
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  function setTransmission(enabled,notify=true){
+    state.transmitting=Boolean(enabled);
+    renderTransmissionView();
+    if(!state.transmitting){
+      if(socket?.connected)socket.disconnect();
+      state.realtimeConnected=false;state.realtimeRecovering=false;
+      if(presenceHeartbeatTimer)clearInterval(presenceHeartbeatTimer);
+      if(connectionPingTimer)clearInterval(connectionPingTimer);
+      presenceHeartbeatTimer=null;connectionPingTimer=null;lastPingMs=null;renderTabletopNetwork();
+    }else if(socket){
+      if(!socket.connected)socket.connect();
+      else if(notify)socket.emit("room:tabletop:transmission",{campaignId,enabled:true});
+    }
+    if(notify&&embeddedMode&&window.parent!==window)window.parent.postMessage({type:"anitope:tabletop-transmission",enabled:state.transmitting,campaignId},"*");
+    if(notify&&state.transmitting&&socket?.connected)socket.emit("room:tabletop:transmission",{campaignId,enabled:true});
+  }
+  window.addEventListener("message",event=>{
+    if(event.source!==window.parent||!event.data||event.data.type!=="anitope:room-state")return;
+    state.roomActive=Boolean(event.data.active);
+    if(typeof event.data.transmitting==="boolean")state.transmitting=event.data.transmitting;
+    renderTransmissionView();
+    if(state.transmitting&&!socket?.connected&&state.canEdit)socket?.connect();
+    if(!state.transmitting&&socket?.connected)socket.disconnect();
+  });
   function campaignUrl(suffix) { return "/api/campaigns/"+encodeURIComponent(campaignId)+"/tabletop"+(suffix||""); }
   function currentMapUrl(suffix) { return "/api/tabletop/maps/"+encodeURIComponent(state.map.id)+(suffix||""); }
   function setGameMode(enabled) {
@@ -134,7 +272,7 @@
       renderMapSelect();
       renderLibrary();
       if(state.maps.length) selectMap(state.maps[0].id);
-      if(socket?.connected)void recoverRealtimeSession();
+      if(state.transmitting&&socket?.connected)void recoverRealtimeSession();\n      renderTransmissionView();
       if(!state.maps.length) {
         state.map=null;
         $("canvasEmpty").hidden=false;
@@ -2597,7 +2735,7 @@
     socket.on("tabletop:camera:mode",settings=>{if(!state.map)return;state.cameraMode=state.canEdit?"free":(state.camera?.camera_mode||(settings.camera_mode==="fixed"?"fixed":"free"));state.map.camera_mode=settings.camera_mode;state.map.fixed_camera_x=settings.fixed_camera_x;state.map.fixed_camera_y=settings.fixed_camera_y;state.map.fixed_camera_zoom=settings.fixed_camera_zoom;if(state.cameraMode==="fixed")applyCamera(settings,null);renderCharacterTools();});
     socket.on("tabletop:camera:policy",payload=>{if(!state.map||!payload?.camera)return;const camera=payload.camera;state.cameraPolicies=state.cameraPolicies.filter(item=>item.user_id!==camera.user_id).concat(camera);if(camera.user_id===state.userId){state.camera=camera;state.cameraMode=camera.camera_mode||"free";applyCamera(state.map,camera);updateControls();}renderCharacterTools();});
   }
-  if(!socket)startRealtimeFallback();
+  if(!socket&&state.transmitting)startRealtimeFallback();
 
   viewport.addEventListener("dragover",event=>{if(gameMode&&state.canEdit&&event.dataTransfer?.types.includes("text/anitope-character")){event.preventDefault();event.dataTransfer.dropEffect="copy";}});
   viewport.addEventListener("drop",async event=>{
@@ -2647,5 +2785,5 @@
     setGameMode,
     socket
   };
-  resizeCanvas();load();
+  $("transmitButton").addEventListener("click",()=>setTransmission(!state.transmitting));\n  $("saveLocalButton").addEventListener("click",saveLocalSnapshot);\n  renderTransmissionView();\n  animateCrtLogo();\n  resizeCanvas();load();
 })();
