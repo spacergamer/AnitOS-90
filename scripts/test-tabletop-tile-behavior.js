@@ -143,6 +143,6 @@ for(const rotation of [0,45,90,135,180,225,270,315]){
   assert.ok(top>=-.001,"rotated tile top edge remains inside the map at "+rotation+" degrees");
   assert.ok(left+geometry.boundsWidth<=mapBounds.width+.001,"rotated tile right edge remains inside the map at "+rotation+" degrees");
   assert.ok(top+geometry.boundsHeight<=mapBounds.height+.001,"rotated tile bottom edge remains inside the map at "+rotation+" degrees");
-  assert.equal(left%64,0,"rotated tile left edge remains grid-aligned at "+rotation+" degrees");
-  assert.equal(top%64,0,"rotated tile top edge remains grid-aligned at "+rotation+" degrees");
+  assert.ok(Math.abs(left/64-Math.round(left/64))<1e-8,"rotated tile left edge remains grid-aligned at "+rotation+" degrees");
+  assert.ok(Math.abs(top/64-Math.round(top/64))<1e-8,"rotated tile top edge remains grid-aligned at "+rotation+" degrees");
 }
