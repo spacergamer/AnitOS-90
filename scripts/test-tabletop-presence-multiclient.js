@@ -3,6 +3,32 @@
 const assert = require("node:assert/strict");
 const { createTabletopPresenceRegistry } = require("../tabletop-presence");
 const { attachTabletopPresenceHandlers } = require("../tabletop-presence-socket");
+const { tokenVisibleToUser } = require("../tabletop-routes");
+
+function testParticipantCharacterVisibility() {
+  const owner = "master-1";
+  const playerA = "player-a";
+  const playerB = "player-b";
+
+  const publicToken = { visibility_mode: "everyone", assigned_player_id: playerA, visible_to_user_ids: [] };
+  assert.equal(tokenVisibleToUser(publicToken, owner, owner), true, "the Master always sees public characters");
+  assert.equal(tokenVisibleToUser(publicToken, playerA, owner), true, "the assigned player sees public characters");
+  assert.equal(tokenVisibleToUser(publicToken, playerB, owner), true, "other campaign participants see public characters");
+
+  const controllerToken = { visibility_mode: "controller", assigned_player_id: playerA, visible_to_user_ids: [] };
+  assert.equal(tokenVisibleToUser(controllerToken, owner, owner), true, "the Master can inspect controller-only characters");
+  assert.equal(tokenVisibleToUser(controllerToken, playerA, owner), true, "the assigned controller sees their character");
+  assert.equal(tokenVisibleToUser(controllerToken, playerB, owner), false, "another participant cannot see a controller-only character");
+
+  const selectedToken = { visibility_mode: "selected", assigned_player_id: playerA, visible_to_user_ids: [playerB] };
+  assert.equal(tokenVisibleToUser(selectedToken, owner, owner), true, "the Master can inspect selected-visibility characters");
+  assert.equal(tokenVisibleToUser(selectedToken, playerA, owner), false, "assignment alone does not bypass selected visibility");
+  assert.equal(tokenVisibleToUser(selectedToken, playerB, owner), true, "an explicitly selected participant can see the character");
+  assert.equal(tokenVisibleToUser(selectedToken, "outsider", owner), false, "users outside the visibility list cannot see the character");
+
+  const malformedToken = { visibility_mode: "selected", visible_to_user_ids: null };
+  assert.equal(tokenVisibleToUser(malformedToken, playerA, owner), false, "malformed visibility lists fail closed");
+}
 
 class FakeClock {
   constructor() { this.time = 10_000; this.nextId = 1; this.tasks = new Map(); }
@@ -98,6 +124,8 @@ function setupSocket(io, presence, id, userId) {
 }
 
 async function run() {
+  testParticipantCharacterVisibility();
+
   const clock = new FakeClock();
   const io = new FakeIO();
   const presence = createTabletopPresenceRegistry({
@@ -154,7 +182,7 @@ async function run() {
   assert.equal(alphaStatus("user-a"), "disconnected", "a participant becomes disconnected after the grace period");
   assert.equal(latestBeta().participants[0].user_id, "user-a", "the same user remains independently present in another campaign");
 
-  console.log("Tabletop multi-client presence integration tests passed.");
+  console.log("Tabletop multi-client presence and participant visibility tests passed.");
 }
 
 run().catch(error => { console.error(error); process.exitCode = 1; });
