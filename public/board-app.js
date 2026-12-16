@@ -872,7 +872,7 @@
         function closeMainWindow() { document.getElementById('main-window').classList.add('hidden'); }
 
         function syncTabs() {
-            document.querySelectorAll('.tab').forEach(tabEl => {
+            document.querySelectorAll('#main-window .tabs .tab').forEach(tabEl => {
                 const explicitTab = tabEl.getAttribute('data-tab');
                 const onclick = tabEl.getAttribute('onclick') || '';
                 const match = onclick.match(/'([^']+)'/);
@@ -889,6 +889,11 @@
         }
 
         function switchTab(tab) {
+            if (tab === 'mesa') {
+                const url = '/tabletop.html' + (remoteCampaignId ? '?campaign=' + encodeURIComponent(remoteCampaignId) : '');
+                window.open(url, '_blank', 'noopener,noreferrer');
+                return;
+            }
             if (tab === 'dados') {
                 const url = '/room.html' + (remoteCampaignId ? '?campaign=' + encodeURIComponent(remoteCampaignId) : '');
                 window.open(url, '_blank', 'noopener,noreferrer');
