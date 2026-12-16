@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS anitos_campaigns (
   title text NOT NULL,
   join_code text NOT NULL UNIQUE,
   data jsonb NOT NULL DEFAULT '{}'::jsonb,
+  tabletop_transmission_enabled boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
