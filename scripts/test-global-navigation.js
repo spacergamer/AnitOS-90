@@ -7,6 +7,7 @@ const profilePage = fs.readFileSync("public/profiles.html", "utf8");
 const sharedNav = fs.readFileSync("public/global-nav.js", "utf8");
 const messengerExtension = fs.readFileSync("public/anitope-messenger.js", "utf8");
 const room = fs.readFileSync("public/room.html", "utf8");
+const roomClient = fs.readFileSync("public/room-client.js", "utf8");
 const messengerShell = fs.readFileSync("public/messenger-shell.html", "utf8");
 const messengerCss = fs.readFileSync("public/messenger.css", "utf8");
 const helpPage = fs.readFileSync("public/help.html", "utf8");
@@ -145,7 +146,7 @@ for (const href of ["/about.html", "/mailbox?folder=site", "/terms.html", "/priv
 assert.match(server, /app\.get\("\/notifications"[^\n]*\/mailbox/);
 assert.match(campaignPage, /openAssignedSheets\(campaign\)/);
 assert.match(campaignPage, /setInterval\(\(\)=>\{if\(token===assignedSheetViewToken/);
-assert.match(room, /get\("tab"\)==="sheet"\?"sheet":"data"/);
+assert.match(roomClient, /get\("tab"\)==="sheet"\?"sheet":"data"/);
 assert.match(campaignPage, /class="mobile-app-nav"/);
 assert.match(campaignPage, /id="openChatHeaderButton"/, "Campaigns must use the shared AnitOS Messenger header button");
 
