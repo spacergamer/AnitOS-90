@@ -464,6 +464,17 @@ io.on("connection",s=>{
   }
   connectPlayer(s,r,player);
  });
+ s.on("room:tabletop:transmission",async(payload,ack)=>{
+  if(!allowEvent(s,"room:tabletop:transmission",8,10_000))return;
+  const r=rooms.get(s.data.roomCode),pl=r?.players.get(s.data.playerId);
+  if(!r||!pl||!pl.connected||pl.socketId!==s.id||!pl.admin){if(typeof ack==="function")ack({success:false,error:"Somente o Mestre pode transmitir a mesa."});return;}
+  if(r.campaignId&&(!s.data.userId||!await canAccessCampaign(s.data.userId,r.campaignId))){if(typeof ack==="function")ack({success:false,error:"Acesso à campanha negado."});return;}
+  if(String(payload?.campaignId||"")!==(r.campaignId||"")){if(typeof ack==="function")ack({success:false,error:"A transmissão não corresponde à campanha desta Room."});return;}
+  r.tabletopTransmitting=Boolean(payload?.enabled);
+  io.to(r.code).emit("room:tabletop:transmission",{campaignId:r.campaignId||null,enabled:r.tabletopTransmitting});
+  sync(r);
+  if(typeof ack==="function")ack({success:true,enabled:r.tabletopTransmitting});
+ });
  s.on("room:audio:join",async(_payload,ack)=>{
   if(!allowEvent(s,"room:audio:join",12,60_000))return;
   const r=rooms.get(s.data.roomCode),pl=r?.players.get(s.data.playerId);
