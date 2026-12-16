@@ -2129,10 +2129,11 @@
     const asset=state.selectedAsset;if(!asset||state.readOnly||!state.canEdit)return;
     if(!confirm("Excluir \""+asset.name+"\" da biblioteca e remover também todas as cópias posicionadas nos mapas? Esta ação não pode ser desfeita."))return;
     try{
-      await api("/api/tabletop/assets/"+encodeURIComponent(asset.id),{method:"DELETE",body:JSON.stringify({remove_placements:true})});
+      const result=await api("/api/tabletop/assets/"+encodeURIComponent(asset.id),{method:"DELETE",body:JSON.stringify({remove_placements:true})});
       state.assets=state.assets.filter(item=>item.id!==asset.id);state.images.delete(asset.id);
       state.selectedAsset=null;state.brushEnabled=false;state.brushWidth=null;state.brushHeight=null;
-      renderLibrary();renderInspector();toast("Tile removido da biblioteca.");
+      renderLibrary();renderInspector();
+      toast(result.storage_cleanup_pending?"Tile removido; a limpeza do arquivo no armazenamento ficou pendente.":"Tile removido da biblioteca.");
     }catch(error){toast(error.message);}
   }
   $("saveLibraryTileSize").addEventListener("click",saveLibraryTileSize);
@@ -2193,7 +2194,10 @@
       renderTabletopPresence();
     });
     socket.on("tabletop:campaign:changed",payload=>{
-      if(payload?.campaign_id===campaignId)refreshCampaignData(false);
+      if(payload?.campaign_id===campaignId){
+        const refreshCharacters=String(payload.kind||"").startsWith("sprite-");
+        refreshCampaignData(refreshCharacters);
+      }
     });
     socket.on("tabletop:map:changed",payload=>{
       if(payload?.map_id===state.map?.id)refreshCampaignData(false);
