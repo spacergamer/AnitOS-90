@@ -125,6 +125,14 @@ button:disabled{color:#777;cursor:default;text-shadow:1px 1px #fff}
 #roomPaneChat .chat-panel{margin-top:0;}
 @media(max-width:700px){.room-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:9px}.room-tab{min-width:0;margin:0;padding:7px 4px;font-size:19px}.room-tab.active{top:1px}}
 #roomTabTabletop[hidden]{display:none!important}
+.tabletop-off-screen{height:min(78vh,900px);min-height:560px;position:relative;overflow:hidden;background:#000;border:1px solid #111;isolation:isolate}
+.tabletop-off-screen[hidden]{display:none!important}
+.tabletop-off-screen:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(20,20,20,.14),#000 78%);box-shadow:inset 0 0 42px #000;z-index:2}
+.tabletop-off-screen:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(to bottom,transparent 0 2px,rgba(255,255,255,.025) 3px 4px);z-index:3}
+.tabletop-off-screen img{position:absolute;width:clamp(110px,18vw,187px);height:auto;left:0;top:0;filter:hue-rotate(var(--dvd-hue,0deg)) saturate(1.2);will-change:transform}
+.tabletop-off-label{position:absolute;left:0;right:0;bottom:18px;text-align:center;color:#555;font:18px 'VT323',monospace;letter-spacing:.14em;z-index:4}
+@media(max-width:700px){.tabletop-off-screen{height:72vh;min-height:480px}}
+@media(prefers-reduced-motion:reduce){.tabletop-off-screen img{will-change:auto}}
 .tabletop-room-panel{padding:0!important;overflow:hidden}
 .tabletop-room-frame{display:block;width:100%;height:min(78vh,900px);min-height:560px;border:0;background:#008080}
 @media(max-width:700px){.room-tabs.has-tabletop{grid-template-columns:repeat(4,minmax(0,1fr))}.tabletop-room-frame{height:72vh;min-height:480px}}
@@ -276,7 +284,7 @@ body.session-active .hero{display:none}
 </nav>
 <div class="room-tab-pane" id="roomPaneData" role="tabpanel" aria-labelledby="roomTabData"><div class="roomgrid"><div class="panel"><h2>Histórico de rolagens</h2><div id="log" class="muted">Nenhuma rolagem registrada.</div><p class="tiny">Os resultados são calculados pelo servidor e sincronizados com a sala.</p></div><div><div class="panel"><h2>Rolar dados</h2><div class="muted">Adicione os dados que deseja usar.</div><div class="dice" id="dice"><button class="die" data-s="4">+ D4</button><button class="die" data-s="6">+ D6</button><button class="die" data-s="8">+ D8</button><button class="die" data-s="10">+ D10</button><button class="die" data-s="12">+ D12</button><button class="die" data-s="20">+ D20</button><button class="die" data-s="100">+ D100</button></div><div class="pool-row"><strong>Dados na rolagem:</strong> <span id="dicePool">1d4</span> <button type="button" class="secondary" id="clearDice" style="padding:2px 7px">LIMPAR</button></div><label class="field">Personagem</label><input id="character" maxlength="24" placeholder="Nome do personagem"><button class="btn" id="roll">🎲 ROLAR</button><div id="adminTools" class="hidden"><button class="btn secondary" id="close">ENCERRAR SALA</button></div><div class="toast" id="roomMsg"></div></div><div class="panel"><h2>Jogadores <span id="count" class="brand"></span></h2><div id="players"></div></div></div></div></div>
 <div class="room-tab-pane hidden" id="roomPaneSheet" role="tabpanel" aria-labelledby="roomTabSheet"><div class="panel hidden" id="campaignSheetPanel"><h2>FICHA DO PERSONAGEM <button type="button" class="secondary" id="refreshCampaignSheet" style="float:right;padding:2px 7px">ATUALIZAR</button></h2><div class="tiny" id="campaignSheetStatus">Carregando ficha da campanha...</div><div id="campaignSheetData"></div></div></div>
-<div class="room-tab-pane hidden" id="roomPaneChat" role="tabpanel" aria-labelledby="roomTabChat"><div class="panel chat-panel"><h2>Chat da sessão</h2><div id="chatMessages" class="chat-messages"><div class="chat-empty">Nenhuma mensagem ainda.</div></div><form id="chatForm" class="chat-form"><input id="chatInput" maxlength="240" placeholder="Mensagem para a sessão..." autocomplete="off" aria-label="Mensagem para a sessão"><button type="submit">ENVIAR</button></form><div class="tiny">Mensagens visíveis para todos nesta sala.</div></div></div><div class="room-tab-pane hidden" id="roomPaneTabletop" role="tabpanel" aria-labelledby="roomTabTabletop"><div class="panel tabletop-room-panel"><iframe id="tabletopFrame" class="tabletop-room-frame" title="Mesa da campanha" loading="lazy" allow="autoplay; fullscreen" referrerpolicy="same-origin"></iframe></div><section id="roomAudioPanel" class="panel room-audio-panel hidden" aria-label="Controles de áudio do Mestre">
+<div class="room-tab-pane hidden" id="roomPaneChat" role="tabpanel" aria-labelledby="roomTabChat"><div class="panel chat-panel"><h2>Chat da sessão</h2><div id="chatMessages" class="chat-messages"><div class="chat-empty">Nenhuma mensagem ainda.</div></div><form id="chatForm" class="chat-form"><input id="chatInput" maxlength="240" placeholder="Mensagem para a sessão..." autocomplete="off" aria-label="Mensagem para a sessão"><button type="submit">ENVIAR</button></form><div class="tiny">Mensagens visíveis para todos nesta sala.</div></div></div><div class="room-tab-pane hidden" id="roomPaneTabletop" role="tabpanel" aria-labelledby="roomTabTabletop"><div class="panel tabletop-room-panel"><div id="tabletopOffScreen" class="tabletop-off-screen" hidden aria-label="Transmissão da mesa desligada"><img id="tabletopDvdLogo" src="/img/dvdlogo-01.svg" alt="DVD"><div class="tabletop-off-label">TRANSMISSÃO DESLIGADA</div></div><iframe id="tabletopFrame" class="tabletop-room-frame" title="Mesa da campanha" loading="lazy" allow="autoplay; fullscreen" referrerpolicy="same-origin"></iframe></div><section id="roomAudioPanel" class="panel room-audio-panel hidden" aria-label="Controles de áudio do Mestre">
  <div class="room-audio-heading"><h2>ÁUDIO DA CAMPANHA</h2><span id="roomAudioStatus" class="tiny">Aguardando Room...</span></div>
  <div class="room-audio-library-heading"><strong>BIBLIOTECA DE ÁUDIO <span id="roomAudioTrackCount" class="tiny"></span></strong><button type="button" id="roomAudioCreateFolder" class="secondary">CRIAR PASTA</button><button type="button" id="roomAudioToggleLibrary" class="secondary" aria-expanded="true">OCULTAR</button></div>
  <div id="roomAudioFolderNav" class="room-audio-folder-nav"></div><div id="roomAudioTrackList" class="room-audio-track-list"></div>
@@ -354,6 +362,39 @@ function renderSheetValue(value, fallbackName){
   return root;
  }
 let campaignSheetRefreshInFlight=false;
+let tabletopTransmissionEnabled=true;
+let dvdAnimationFrame=null;
+let dvdLastFrame=0,dvdX=22,dvdY=22,dvdVX=2.4,dvdVY=1.8,dvdHue=0;
+function stopDvdAnimation(){if(dvdAnimationFrame!==null)cancelAnimationFrame(dvdAnimationFrame);dvdAnimationFrame=null}
+function animateDvd(timestamp){
+ const host=$("tabletopOffScreen"),logo=$("tabletopDvdLogo");
+ if(!host||host.hidden||!logo){stopDvdAnimation();return}
+ if(!dvdLastFrame)dvdLastFrame=timestamp;
+ const delta=Math.min(2,(timestamp-dvdLastFrame)/16.67);dvdLastFrame=timestamp;
+ const maxX=Math.max(0,host.clientWidth-logo.offsetWidth),maxY=Math.max(0,host.clientHeight-logo.offsetHeight);
+ dvdX+=dvdVX*delta;dvdY+=dvdVY*delta;
+ let collided=false;
+ if(dvdX<=0||dvdX>=maxX){dvdX=Math.max(0,Math.min(maxX,dvdX));dvdVX*=-1;collided=true}
+ if(dvdY<=0||dvdY>=maxY){dvdY=Math.max(0,Math.min(maxY,dvdY));dvdVY*=-1;collided=true}
+ if(collided){dvdHue=(dvdHue+47+Math.floor(Math.random()*31))%360;logo.style.setProperty("--dvd-hue",dvdHue+"deg")}
+ logo.style.transform="translate("+dvdX+"px,"+dvdY+"px)";
+ dvdAnimationFrame=requestAnimationFrame(animateDvd)
+}
+function applyTabletopTransmission(enabled){
+ tabletopTransmissionEnabled=enabled===true;
+ const tab=$("roomTabTabletop"),screen=$("tabletopOffScreen"),frame=$("tabletopFrame");
+ tab.hidden=!tabletopTransmissionEnabled;
+ $("roomTabs").classList.toggle("has-tabletop",tabletopTransmissionEnabled);
+ screen.hidden=tabletopTransmissionEnabled;
+ if(tabletopTransmissionEnabled){
+  stopDvdAnimation();dvdLastFrame=0;
+  if(!frame.src||!frame.src.includes("/tabletop.html?"))frame.src="/tabletop.html?campaign="+encodeURIComponent(campaignId)+"&embed=1&mode=game";
+ }else{
+  frame.removeAttribute("src");stopDvdAnimation();dvdLastFrame=0;
+  if(!screen.hidden)dvdAnimationFrame=requestAnimationFrame(animateDvd);
+  if($("roomTabTabletop").classList.contains("active"))activateRoomTab("data");
+ }
+}
 async function refreshCampaignSheet(){
  if(!campaignId||campaignSheetRefreshInFlight)return;campaignSheetRefreshInFlight=true;try{const response=await fetch("/api/campaigns/"+encodeURIComponent(campaignId)+"/characters",{credentials:"same-origin"});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Não foi possível carregar sua ficha.");const characters=Array.isArray(payload.characters)?payload.characters:[];const isCampaignOwner=campaignInfo?.is_owner===true;const visibleCharacters=isCampaignOwner?characters.filter(character=>character.assigned_player_id===campaignUser.id):characters;$("campaignSheetData").replaceChildren();if(!visibleCharacters.length)$("campaignSheetStatus").textContent=isCampaignOwner?"Nenhuma ficha foi atribuída à sua conta nesta campanha. Atribua uma ficha a você pelo menu da campanha.":"Nenhuma ficha foi atribuída a esta conta nesta campanha.";else{for(const character of visibleCharacters){$("campaignSheetData").append(renderSheetValue(character.data,character.name))}$("campaignSheetStatus").textContent=visibleCharacters.length+" ficha(s) vinculada(s) · somente leitura · verificado "+new Date().toLocaleTimeString("pt-BR")}}catch(error){$("campaignSheetStatus").textContent=error.message}finally{campaignSheetRefreshInFlight=false}
 }
@@ -366,9 +407,10 @@ function activateRoomTab(tabName){
 $("roomTabs").addEventListener("click",event=>{const button=event.target.closest("[data-room-tab]");if(button)activateRoomTab(button.dataset.roomTab)});
 $("roomTabs").addEventListener("keydown",event=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;const tabs=Array.from(document.querySelectorAll("[data-room-tab]")).filter(button=>!button.hidden);const current=tabs.indexOf(document.activeElement);let next=current;if(event.key==="ArrowLeft")next=(current-1+tabs.length)%tabs.length;else if(event.key==="ArrowRight")next=(current+1)%tabs.length;else if(event.key==="Home")next=0;else next=tabs.length-1;event.preventDefault();tabs[next].focus();activateRoomTab(tabs[next].dataset.roomTab)});
 activateRoomTab(new URLSearchParams(location.search).get("tab")==="sheet"?"sheet":"data");
-async function initializeCampaignContext(){
+socket.on("tabletop:transmission:changed",payload=>{if(payload?.campaign_id!==campaignId||typeof payload.enabled!=="boolean")return;campaignInfo=Object.assign({},campaignInfo,{tabletop_transmission_enabled:payload.enabled});applyTabletopTransmission(payload.enabled)});
+ async function initializeCampaignContext(){
  if(!campaignId)return;$("campaignSheetPanel").classList.remove("hidden");$("campaignSheetStatus").textContent="Validando acesso à campanha...";
- try{const [mr,cr]=await Promise.all([fetch("/api/auth/me",{credentials:"same-origin"}),fetch("/api/campaigns/"+encodeURIComponent(campaignId),{credentials:"same-origin"})]);const me=await mr.json().catch(()=>({})),camp=await cr.json().catch(()=>({}));if(!mr.ok||!camp.campaign)throw new Error(camp.error||me.error||"Acesso à campanha negado.");campaignUser=me.user;campaignInfo=camp.campaign;$("roomTabTabletop").hidden=false;$("roomTabs").classList.add("has-tabletop");$("tabletopFrame").src="/tabletop.html?campaign="+encodeURIComponent(campaignId)+"&embed=1&mode=game";if(new URLSearchParams(location.search).get("tab")==="tabletop")activateRoomTab("tabletop");document.querySelector(".hero .muted").textContent="CAMPANHA: "+campaignInfo.title+" · crie uma sala ou entre com o código compartilhado.";$("roomName").value=campaignInfo.title+" − Sala";$("adminName").value=campaignUser.displayName||"Mestre";$("playerName").value=campaignUser.displayName||"Jogador";await refreshCampaignSheet();setInterval(()=>{if(room&&$("roomTabSheet").classList.contains("active"))refreshCampaignSheet()},5000)}catch(error){$("lobbyMsg").textContent=error.message+" Retornando ao menu.";setTimeout(()=>window.location.replace("/home?reason=select-campaign"),1000)}
+ try{const [mr,cr]=await Promise.all([fetch("/api/auth/me",{credentials:"same-origin"}),fetch("/api/campaigns/"+encodeURIComponent(campaignId),{credentials:"same-origin"})]);const me=await mr.json().catch(()=>({})),camp=await cr.json().catch(()=>({}));if(!mr.ok||!camp.campaign)throw new Error(camp.error||me.error||"Acesso à campanha negado.");campaignUser=me.user;campaignInfo=camp.campaign;applyTabletopTransmission(campaignInfo.tabletop_transmission_enabled!==false);if(tabletopTransmissionEnabled&&new URLSearchParams(location.search).get("tab")==="tabletop")activateRoomTab("tabletop");document.querySelector(".hero .muted").textContent="CAMPANHA: "+campaignInfo.title+" · crie uma sala ou entre com o código compartilhado.";$("roomName").value=campaignInfo.title+" − Sala";$("adminName").value=campaignUser.displayName||"Mestre";$("playerName").value=campaignUser.displayName||"Jogador";await refreshCampaignSheet();setInterval(()=>{if(room&&$("roomTabSheet").classList.contains("active"))refreshCampaignSheet()},5000)}catch(error){$("lobbyMsg").textContent=error.message+" Retornando ao menu.";setTimeout(()=>window.location.replace("/home?reason=select-campaign"),1000)}
 }
 
 function renderStatus(){
