@@ -9,8 +9,9 @@ const server=fs.readFileSync("server.js","utf8");
 const tabletopRoutes=fs.readFileSync("tabletop-routes.js","utf8");
 const auth=fs.readFileSync("auth.js","utf8");
 
-assert.match(board,/id="boardMesaTab"[^>]*>MESA/);
-assert.match(boardApp,/boardMesaTab\.href\s*=\s*'\/tabletop\.html\?campaign='/);
+assert.doesNotMatch(board,/id="boardMesaTab"/,"ANITOPEBOARD.EXE não deve exibir abas próprias");
+assert.match(board,/switchTab\('mesa'\)/,"DATA_VIEWER deve oferecer acesso à Mesa");
+assert.match(boardApp,/if \(tab === 'mesa'\)[\s\S]*?\/tabletop\.html/,"a aba Mesa deve abrir o Tabletop");
 assert.match(room,/data-room-tab="tabletop"[^>]*>MESA/);
 assert.match(room,/id="roomPaneTabletop"/);
 assert.match(room,/tabletopFrame/);
