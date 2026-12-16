@@ -75,6 +75,7 @@
 
   async function api(url,options={}) {
     const method=String(options.method||"GET").toUpperCase();
+    if(state.localModeReady&&!state.transmitting)return localApi(url,method,options);
     const tokenMutation=["POST","PATCH","DELETE"].includes(method)&&/\/tokens(?:\/|$)/.test(String(url));
     if(tokenMutation)state.tokenMutationRevision++;
     const response=await fetch(url,Object.assign({credentials:"same-origin",headers:{"Content-Type":"application/json"}},options));
