@@ -137,7 +137,7 @@ async function main() {
   assert.match(refresh,/current\.map\.id!==mapId/,"interaction snapshots are discarded after a map switch");
   assert.match(refresh,/revision!==refreshRevision/,"older interaction snapshots cannot overwrite newer requests");
 
-  const campaignRefreshStart=client.indexOf("async function refreshCampaignData(refreshCharacters=false)");
+  const campaignRefreshStart=client.indexOf("async function refreshCampaignData(refreshCharacters=false,silent=false)");
   const campaignRefreshEnd=client.indexOf("function renderCharacterTheater()",campaignRefreshStart);
   const campaignRefresh=client.slice(campaignRefreshStart,campaignRefreshEnd);
   assert.match(campaignRefresh,/const mapSelectionRevision=state/,"campaign refresh captures the map selection revision");
