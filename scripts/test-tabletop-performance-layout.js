@@ -1,5 +1,5 @@
 const fs=require("node:fs"),assert=require("node:assert/strict");
-const app=fs.readFileSync("public/tabletop.js","utf8"),css=fs.readFileSync("public/tabletop.css","utf8"),panels=fs.readFileSync("public/tabletop-panels.js","utf8");
+const app=fs.readFileSync("public/tabletop.js","utf8"),css=fs.readFileSync("public/tabletop.css","utf8"),panels=fs.readFileSync("public/tabletop-panels.js","utf8"),html=fs.readFileSync("public/tabletop.html","utf8");
 assert.match(app,/function draw\(\) \{scheduleDraw\(\);\}/,"draw() deve juntar chamadas em um quadro");
 assert.match(app,/drawFramePending=false;drawNow\(\)/);
 assert.match(app,/if\(!litBy\.length\)/,"tiles fora do alcance das luzes não devem montar canvas auxiliar");
