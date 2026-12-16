@@ -824,7 +824,8 @@
     const gridSelect=$("gridSize");if(map&&![...gridSelect.options].some(option=>Number(option.value)===Number(map.grid_size))){const extra=document.createElement("option");extra.value=map.grid_size;extra.textContent=map.grid_size+" px";gridSelect.append(extra);gridSelect.value=map.grid_size;}
     const object=state.selectedObject;
     const isLight=object?.metadata?.type==="light";
-    const enabled=Boolean(object)&&!state.readOnly;
+    const objectLayerLocked=Boolean(object)&&layerIsLocked(object.layer_id);
+    const enabled=Boolean(object)&&!state.readOnly&&!objectLayerLocked;
     const fixedDoor=object?.asset_category==="door";
     ["objectWidth","objectHeight","objectRotation","saveObjectSettings","deleteObject"].forEach(id=>$(id).disabled=!enabled);
     $("objectWidth").disabled=!enabled||fixedDoor;$("objectHeight").disabled=!enabled||fixedDoor;
@@ -833,14 +834,14 @@
     $("lightFields").hidden=!isLight;
     $("lightRadius").disabled=!isLight||!enabled;$("lightIntensity").disabled=!isLight||!enabled;$("lightColor").disabled=!isLight||!enabled;$("saveLightSettings").disabled=!isLight||!enabled;
     if(object) {
-      $("selectedTileInfo").textContent=isLight?"Fonte de Luz · "+Math.round(Number(object.metadata.radius)||320)+" px":object.metadata?.type==="text"?"Caixa de texto · "+String(object.metadata.text||"").slice(0,80):(object.asset_name||"Tile")+" · "+(object.asset_category?categories[object.asset_category]:"Objeto");
+      $("selectedTileInfo").textContent=objectLayerLocked?"Camada bloqueada · desbloqueie a camada para editar este objeto.":isLight?"Fonte de Luz · "+Math.round(Number(object.metadata.radius)||320)+" px":object.metadata?.type==="text"?"Caixa de texto · "+String(object.metadata.text||"").slice(0,80):(object.asset_name||"Tile")+" · "+(object.asset_category?categories[object.asset_category]:"Objeto");
       $("objectWidth").value=object.width;$("objectHeight").value=object.height;$("objectRotation").value=object.rotation;
       $("lightRadius").value=isLight?(Number(object.metadata.radius)||320):320;$("lightIntensity").value=isLight?(Number(object.metadata.intensity)||.85):.85;$("lightColor").value=isLight&&/^#[0-9a-f]{6}$/i.test(object.metadata.color||"")?object.metadata.color:"#fff2c2";
     } else {
       $("selectedTileInfo").textContent=state.selectedAsset?"Biblioteca: "+state.selectedAsset.name+". Clique no mapa ou use o pincel para colocar. Para editar tamanho e rotação, clique num tile já colocado.":"Nenhum tile selecionado. Clique num tile do mapa para editar.";
       $("objectWidth").value="";$("objectHeight").value="";$("objectRotation").value="";$("lightRadius").value=320;$("lightIntensity").value=.85;$("lightColor").value="#fff2c2";
     }
-    const brushAvailable=Boolean(state.selectedAsset)&&state.selectedAsset.category!=="background"&&!state.readOnly&&Boolean(state.map);
+    const brushAvailable=Boolean(state.selectedAsset)&&state.selectedAsset.category!=="background"&&!state.readOnly&&Boolean(state.map)&&Boolean(layerFor(state.selectedAsset));
     const doorBrush=state.selectedAsset?.category==="door";
     if(doorBrush){const step=Math.max(1,Math.min(Number(map?.grid_size)||64,Number(map?.width)||64,Number(map?.height)||64));state.brushWidth=Math.max(8,step/2);state.brushHeight=step;}
     $("tileBrushToggle").disabled=!brushAvailable;
@@ -1292,8 +1293,10 @@
     const tab=document.querySelector('[data-inspector-tab="'+key+'"]');
     if(tab)tab.click();
   }
+  function layerIsLocked(layerId){return Boolean(state.map?.layers?.find(layer=>layer.id===layerId)?.locked);}
   function layerFor(asset) {
-    return state.map.layers?.find(layer=>layer.category===asset.category)?.id||state.map.layers?.[0]?.id;
+    const layer=state.map.layers?.find(item=>item.category===asset.category)||state.map.layers?.[0];
+    return layer&&!layer.locked?layer.id:null;
   }
   function snapObject(object,width,height) {
     const asset=state.assets.find(item=>item.id===object.asset_id)||{name:object.asset_name,category:object.asset_category};
@@ -1423,7 +1426,7 @@
     }catch(error){toast(error.message);}
   }
   async function deleteSelection(confirmFirst=true) {
-    const objects=selectedObjects();
+    const objects=selectedObjects().filter(object=>!layerIsLocked(object.layer_id));
     if(!objects.length||state.readOnly)return;
     if(confirmFirst&&!confirm("Excluir "+objects.length+" objeto(s) selecionado(s)?"))return;
     rememberObjects();
@@ -1618,6 +1621,7 @@
         }
         const objectHit=hitTest(point);
         if(objectHit&&state.canEdit){
+          if(layerIsLocked(objectHit.layer_id)){toast("Esta camada está bloqueada.");return;}
           state.pointer={id:event.pointerId,mode:"game-object-drag",object:objectHit,originX:Number(objectHit.x),originY:Number(objectHit.y),offsetX:Number(objectHit.x)-point.x,offsetY:Number(objectHit.y)-point.y};
           return;
         }
@@ -1637,6 +1641,7 @@
         }
         const hit=hitTest(point);
         if(hit){
+          if(layerIsLocked(hit.layer_id)){toast("Esta camada está bloqueada.");return;}
           state.selectedObject=hit;state.selectedObjectIds=new Set([hit.id]);state.selectedToken=null;
           state.pointer={id:event.pointerId,mode:"move",object:hit,originX:Number(hit.x),originY:Number(hit.y),startX:point.x,startY:point.y,moved:false,snapshot:{mapId:state.map.id,objects:(state.map.objects||[]).map(object=>Object.assign({},object,{metadata:object.metadata&&typeof object.metadata==="object"?Object.assign({},object.metadata):object.metadata}))}};
           renderInspector();renderCharacterTools();draw();return;
@@ -1647,6 +1652,7 @@
     if(state.activeTool==="light"&&event.button===0&&!state.readOnly){
       const hit=(state.map.objects||[]).slice().reverse().find(object=>object.metadata?.type==="light"&&Math.hypot(point.x-Number(object.x),point.y-Number(object.y))<=20);
       if(hit){
+        if(layerIsLocked(hit.layer_id)){toast("Esta camada está bloqueada.");return;}
         state.selectedObject=hit;state.selectedObjectIds=new Set([hit.id]);state.pointer={id:event.pointerId,mode:"light-move",object:hit,originX:Number(hit.x),originY:Number(hit.y),moved:false,snapshot:{mapId:state.map.id,objects:(state.map.objects||[]).map(object=>Object.assign({},object,{metadata:object.metadata&&typeof object.metadata==="object"?Object.assign({},object.metadata):object.metadata}))}};
         renderInspector();draw();return;
       }
@@ -1975,7 +1981,7 @@
   async function eraseObjectAt(point) {
     if(!state.map||state.readOnly||!state.eraserEnabled)return;
     const object=hitTest(point);
-    if(!object||state.eraserPending.has(object.id))return;
+    if(!object||layerIsLocked(object.layer_id)||state.eraserPending.has(object.id))return;
     state.eraserPending.add(object.id);
     try {
       rememberObjects();
