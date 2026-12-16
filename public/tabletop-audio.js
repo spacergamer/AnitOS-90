@@ -33,7 +33,7 @@
       data.campaignId=campaignId;data.tracks=payload.tracks||[];data.isOwner=Boolean(payload.isOwner);
       $("audioFileInput").disabled=!owner();$("audioTrackTitle").disabled=!owner();
       $("uploadAudioTrack").disabled=!owner()||!$("audioFileInput").files?.[0];
-      status(data.isOwner?"":"Biblioteca de áudio da campanha. A reprodução acontece na Room.");
+      status("");
       renderTracks();
     }catch(error){status(error.message);}
   }
