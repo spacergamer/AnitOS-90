@@ -69,8 +69,9 @@
     validCampaignId(campaignId);
     const db = await openDatabase();
     const tx = db.transaction(SNAPSHOTS, "readonly");
+    const done = transactionDone(tx);
     const result = await requestResult(tx.objectStore(SNAPSHOTS).get(campaignId));
-    await transactionDone(tx);
+    await done;
     return result || null;
   }
 
@@ -103,9 +104,10 @@
     validCampaignId(campaignId);
     const db = await openDatabase();
     const tx = db.transaction(OPERATIONS, "readonly");
+    const done = transactionDone(tx);
     const index = tx.objectStore(OPERATIONS).index("campaignId");
     const records = await requestResult(index.getAll(IDBKeyRange.only(campaignId)));
-    await transactionDone(tx);
+    await done;
     return records.filter(record => record.status === "pending").sort((a, b) => a.sequence - b.sequence);
   }
 
@@ -114,11 +116,12 @@
     if (!Array.isArray(operationIds) || operationIds.some(id => typeof id !== "string")) throw new TypeError("Lista de operações inválida.");
     const db = await openDatabase();
     const tx = db.transaction(OPERATIONS, "readwrite");
+    const done = transactionDone(tx);
     const store = tx.objectStore(OPERATIONS);
     const index = store.index("campaignId");
     const records = await requestResult(index.getAll(IDBKeyRange.only(campaignId)));
     for (const record of records) if (operationIds.includes(record.operationId)) store.delete(record.sequence);
-    await transactionDone(tx);
+    await done;
   }
 
   async function saveBlob(campaignId, id, blob, metadata = {}) {
@@ -134,8 +137,9 @@
     validCampaignId(campaignId);
     const db = await openDatabase();
     const tx = db.transaction(BLOBS, "readonly");
+    const done = transactionDone(tx);
     const records = await requestResult(tx.objectStore(BLOBS).index("campaignId").getAll(IDBKeyRange.only(campaignId)));
-    await transactionDone(tx);
+    await done;
     return records;
   }
 
