@@ -90,8 +90,8 @@ async function main(){
     assert.match(presenceSocket,/canAccessCampaign\(socket\.data\.userId,\s*campaignId\)/);
     assert.match(client,/socket\.on\("tabletop:campaign:changed"/);
     assert.match(client,/socket\.on\("tabletop:map:changed"/);
-    assert.match(client,/function scheduleCampaignRefreshRetry\(refreshCharacters=false\)/,"transient HTTP failures have a retry path while Socket.IO remains connected");
-    assert.match(client,/if\(socket\?\.connected\)void refreshCampaignData\(refreshCharacters\)/,"the retry refreshes authoritative campaign/map state over HTTP");
+    assert.match(client,/function scheduleCampaignRefreshRetry\(refreshCharacters=false,silent=false\)/,"transient HTTP failures have a retry path while Socket.IO remains connected");
+    assert.match(client,/if\(socket\?\.connected\)void refreshCampaignData\(refreshCharacters,silent\)/,"the retry refreshes authoritative campaign/map state over HTTP while preserving silent fallback mode");
     assert.match(client,/socket\.on\("connect",[\s\S]*?recoverRealtimeSession\(\)/,"every new Socket.IO connection starts an explicit recovery cycle");
     assert.match(interactions,/anitope:tabletop:sync/,"interactions refresh after reconnect");
     assert.match(audio,/anitope:tabletop:sync/,"audio playback state refreshes after reconnect");

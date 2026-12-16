@@ -8,6 +8,10 @@ assert.match(css,/html\.tabletop-embedded:not\(\.tabletop-game-mode\) \.map-pane
 assert.match(panels,/tabletop-embedded[\s\S]*innerWidth<1280/,"painéis laterais começam recolhidos na room");
 assert.match(app,/const objectCache=\{/,"camada de objetos deve ter cache");
 assert.match(app,/function objectsSignature\(/);
+assert.match(app,/object\.metadata&&\(object\.metadata\.type==="light"\|\|object\.metadata\.type==="text"\|\|object\.object_type==="text"\)/,"cache signatures serialize metadata only for visual light and text objects");
+assert.match(app,/let realtimeFallbackErrorShown=false[\s\S]*?function reportRealtimeFallbackError\(error\)[\s\S]*?if\(realtimeFallbackErrorShown\)return/,"offline fallback reports an error only once until a successful refresh");
+assert.match(app,/async function refreshRealtimeFallback\(\)[\s\S]*?refreshCampaignData\(false,true\)/,"offline fallback suppresses the regular refresh error toast and reports it through its throttle");
+assert.match(app,/async function refreshCampaignData\(refreshCharacters=false,silent=false\)[\s\S]*?if\(silent\)throw error/,"silent refresh mode propagates errors without duplicating toast notifications");
 assert.match(app,/state\.zoom<=cacheScale\*1\.05/,"cache só vale com zoom baixo");
 assert.match(app,/state\.pointer\?\.mode!=="move"/,"não usa cache ao arrastar tile");
 assert.match(css,/\.inspector-tab-panel\{grid-auto-rows:min-content\}/,"linhas das abas não podem ser espremidas");

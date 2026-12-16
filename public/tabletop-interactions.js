@@ -280,7 +280,7 @@
     if(!event)return bridge.toast("Este tile não possui uma interação configurada.");
     if(event.event_type==="window")return bridge.toast("A prévia da janela aparece ao passar o cursor.");
     const body={};
-    if(event.event_type==="teleport"||event.event_type==="door"&&event.config?.destination_map_id){
+    if(event.event_type==="teleport"||event.event_type==="door"){
       const token=s.selectedToken||s.tokens.find(item=>item.id===s.gameSelectedTokenId);
       if(!token)return bridge.toast("Selecione seu personagem no mapa antes de atravessar a porta.");
       body.token_id=token.id;

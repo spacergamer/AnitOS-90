@@ -5,7 +5,7 @@ const fs=require("node:fs");
 const client=fs.readFileSync("public/tabletop.js","utf8");
 const routes=fs.readFileSync("tabletop-routes.js","utf8");
 
-const refresh=client.match(/async function refreshCampaignData\(refreshCharacters=false\) \{([\s\S]*?)\n  \}\n  function renderCharacterTheater/);
+const refresh=client.match(/async function refreshCampaignData\(refreshCharacters=false,silent=false\) \{([\s\S]*?)\n  \}\n  function renderCharacterTheater/);
 assert.ok(refresh,"refreshCampaignData must remain the campaign refresh entry point.");
 assert.match(refresh[1],/state\.sprites=payload\.sprites\|\|\[\]/,"campaign refresh must replace the local sprite list with the server snapshot.");
 assert.match(refresh[1],/renderCharacterTools\(\)/,"campaign refresh must redraw sprite library and character theater.");

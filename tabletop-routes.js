@@ -220,7 +220,15 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         const objects = objectsResult.rows;
         for (const map of maps) {
           map.layers = layers.filter(layer => layer.map_id === map.id);
-          map.objects = objects.filter(object => object.map_id === map.id).map(object => Object.assign({}, object, {file_url:"/api/tabletop/assets/" + object.asset_id + "/file"}));
+          map.objects = objects.filter(object => object.map_id === map.id).map(object => {
+            const safeObject=Object.assign({},object,{file_url:"/api/tabletop/assets/" + object.asset_id + "/file"});
+            if(access.owner_id!==req.user.id&&safeObject.event_type!=="window"){
+              safeObject.event_config=safeObject.event_type==="door"
+                ?{locked:Boolean(safeObject.event_config?.locked),open:Boolean(safeObject.event_config?.open)}
+                :null;
+            }
+            return safeObject;
+          });
         }
       }
       return res.json({campaignId,campaignTitle:access.title,canEdit:access.owner_id === req.user.id,transmissionEnabled:access.tabletop_transmission_enabled!==false,maps,assets:assetsResult.rows.map(asset => Object.assign({}, asset, {file_url:"/api/tabletop/assets/" + asset.id + "/file"})),sprites:spritesResult.rows.map(sprite=>Object.assign({},sprite,{file_url:"/api/tabletop/assets/"+sprite.asset_id+"/file"}))});
