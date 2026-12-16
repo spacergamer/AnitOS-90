@@ -1,9 +1,22 @@
 const assert=require("node:assert/strict");
 const express=require("express");
-const {registerTabletopInteractionRoutes,normalizeEventConfig}=require("../tabletop-interaction-routes");
+const fs=require("node:fs");
+const {registerTabletopInteractionRoutes,normalizeEventConfig,withinInteractionRange,publicEvent}=require("../tabletop-interaction-routes");
 
 async function main(){
   assert.equal(normalizeEventConfig("door",{open:true,locked:true}),null,"a Door must have a destination map and arrival point");
+  assert.equal(withinInteractionRange({x:0,y:0,width:64,height:64},{x:128,y:0,width:64,height:64},64),true,"adjacent tokens can interact within one grid cell");
+  assert.equal(withinInteractionRange({x:0,y:0,width:64,height:64},{x:240,y:0,width:64,height:64},64),false,"distant tokens cannot interact remotely");
+  const privateDoor=publicEvent({event_type:"door",config:{open:false,locked:true,destination_map_id:"secret-map",x:400,y:500}});
+  assert.deepEqual(privateDoor.config,{open:false,has_destination:true},"players receive only the public door state");
+  const privateTrigger=publicEvent({event_type:"trigger",config:{actions:[{type:"give_item",item_id:"secret-item",quantity:1}]}});
+  assert.deepEqual(privateTrigger.config,{},"players cannot inspect trigger actions");
+  const routeSource=fs.readFileSync("tabletop-interaction-routes.js","utf8");
+  const containerTake=routeSource.slice(routeSource.indexOf('app.post("/api/tabletop/containers/:containerId/take"'),routeSource.indexOf('app.post("/api/tabletop/maps/:mapId/ground-items"'));
+  assert.ok(containerTake.indexOf('await client.query("BEGIN")')<containerTake.indexOf("FOR UPDATE OF c"),"the chest lock must be acquired inside a transaction");
+  assert.match(containerTake,/characterNearInteraction/,"chest withdrawals must enforce server-side interaction range");
+  assert.match(routeSource,/characterNearInteraction\(client,characterId,ground\.map_id/,"ground pickups must enforce server-side interaction range");
+  assert.match(routeSource,/withinInteractionRange\(token,/,"door activation must enforce server-side interaction range");
   assert.deepEqual(normalizeEventConfig("door",{open:false,locked:true,destination_map_id:"map-2",x:40,y:80}),{open:false,locked:true,destination_map_id:"map-2",x:40,y:80});
   assert.deepEqual(normalizeEventConfig("window",{preview_map_id:"map-2",preview_x:64,preview_y:96,preview_width:320,preview_height:240,preview_zoom:1.5}),{preview_map_id:"map-2",preview_x:64,preview_y:96,preview_width:320,preview_height:240,preview_zoom:1.5});
   assert.equal(normalizeEventConfig("window",{preview_map_id:"",preview_x:0,preview_y:0,preview_width:320,preview_height:240}),null,"a Window must have a preview map");
@@ -20,6 +33,8 @@ async function main(){
   const object={id:"door-object",map_id:"map-1",asset_id:"asset-1",category:"door",campaign_id:"campaign-1",owner_id:"owner-1"};
   const events=[];
   let transmissionEnabled=true;
+  const interactionContainer={id:"container-1",map_id:"map-1",is_locked:true,name:"Baú secreto",x:100,y:100,width:64,height:64,rotation:0};
+  const interactionEvent={id:"door-secret",campaign_id:"campaign-1",map_id:"map-1",object_id:"door-object",event_type:"door",config:{open:false,locked:true,destination_map_id:"secret-map",x:800,y:900}};
   let transferEvent={id:"teleport-1",campaign_id:"campaign-1",map_id:"map-1",event_type:"teleport",config:{destination_map_id:"map-2",x:300,y:300}};
   let transferToken={id:"token-1",campaign_id:"campaign-1",map_id:"map-1",sprite_id:"sprite-1",asset_id:"asset-1",assigned_player_id:"player-1",width:64,height:64,rotation:0,visibility_mode:"everyone",visible_to_user_ids:[],x:100,y:100};
   let destinationMap={id:"map-2",width:1000,height:800};
@@ -29,6 +44,13 @@ async function main(){
   const db={
     async query(sql,params=[]){
       const q=String(sql).replace(/\s+/g," ").trim();
+      if(q.startsWith("SELECT c.*,o.x,o.y,o.width,o.height,o.rotation FROM anitos_tabletop_loot_containers"))return {rows:[interactionContainer]};
+      if(q.startsWith("SELECT gi.*,o.x,o.y,o.width,o.height,o.rotation,i.name"))return {rows:[]};
+      if(q.startsWith("SELECT * FROM anitos_tabletop_events WHERE map_id"))return {rows:[interactionEvent]};
+      if(q.startsWith("SELECT id,name,description,item_type,stackable,max_stack FROM anitos_tabletop_items"))return {rows:[{id:"item-1",name:"Chave mestra",description:"Segredo",item_type:"key",stackable:false,max_stack:1}]};
+      if(q.startsWith("SELECT id,name,assigned_player_id FROM anitos_characters"))return {rows:[{id:"character-1",name:"Personagem",assigned_player_id:"player-1"}]};
+      if(q.startsWith("SELECT ci.container_id,ci.item_id,ci.quantity,i.name"))return {rows:params[1]?[{container_id:"container-1",item_id:"item-1",quantity:1,name:"Chave mestra",description:"Segredo",item_type:"key"}]:[]};
+      if(q.startsWith("SELECT inv.character_id,ii.item_id,ii.quantity,i.name"))return {rows:[]};
       if(q.startsWith("SELECT e.*,m.width AS map_width"))return {rows:[transferEvent]};
       if(q.startsWith("SELECT t.*,s.asset_id,s.name AS sprite_name"))return {rows:params[0]===transferToken.id&&params[1]===transferToken.map_id?[transferToken]:[]};
       if(q.startsWith("SELECT id,width,height FROM anitos_tabletop_maps"))return {rows:destinationMap&&params[0]===destinationMap.id?[destinationMap]:[]};
@@ -70,6 +92,19 @@ async function main(){
     const hiddenInteractions=await fetch(base+"/api/tabletop/maps/map-1/interactions",{headers:{"x-user":"player-1"}});
     assert.equal(hiddenInteractions.status,404,"participants cannot read tabletop interactions while transmission is off");
     transmissionEnabled=true;
+
+    const playerInteractions=await fetch(base+"/api/tabletop/maps/map-1/interactions",{headers:{"x-user":"player-1"}});
+    assert.equal(playerInteractions.status,200);
+    const playerInteractionData=await playerInteractions.json();
+    assert.deepEqual(playerInteractionData.events[0].config,{open:false,has_destination:true},"players must not receive door destination or lock configuration");
+    assert.equal(playerInteractionData.containers[0].items.length,0,"locked chest contents stay hidden from players");
+    assert.equal(playerInteractionData.items.length,0,"the full item catalog stays private to the Master");
+    assert.equal(Object.keys(playerInteractionData).filter(key=>key==="groundItems").length,1,"the interactions response exposes groundItems only once");
+    const ownerInteractions=await fetch(base+"/api/tabletop/maps/map-1/interactions",{headers:{"x-user":"owner-1"}});
+    const ownerInteractionData=await ownerInteractions.json();
+    assert.equal(ownerInteractionData.events[0].config.destination_map_id,"secret-map","the Master retains complete event configuration");
+    assert.equal(ownerInteractionData.containers[0].items[0].name,"Chave mestra","the Master retains chest contents");
+    assert.equal(ownerInteractionData.items.length,1,"the Master retains the item catalog");
 
     const player=await request("/api/tabletop/maps/map-1/events","player-1",{object_id:"door-object",event_type:"door",config:{open:true,destination_map_id:"map-2",x:40,y:80}});
     assert.equal(player.status,403,"campaign members cannot reconfigure map events");
