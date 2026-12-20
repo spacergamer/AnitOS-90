@@ -1266,7 +1266,7 @@
     ["gridToggle","zoomOut","zoomIn","centerMap","rotateLeft","rotateRight","fullscreenButton","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","backgroundAssetSelect","saveMapSettings"].forEach(id=>$(id).disabled=!hasMap||(state.readOnly&&["gridToggle","rotateLeft","rotateRight","mapWidth","mapHeight","gridSize","gridColor","backgroundColor","backgroundAssetSelect","saveMapSettings"].includes(id))||(!state.canEdit&&state.cameraMode!=="free"&&["zoomOut","zoomIn","centerMap"].includes(id)));
     $("renameMapButton").disabled=!hasMap||state.readOnly;
     $("deleteMapButton").disabled=!hasMap||state.readOnly;
-    $("mapHeading").textContent=hasMap?state.map.name.toUpperCase():"VISUALIZADOR DE MAPAS";
+    $("mapHeading").textContent=hasMap?state.map.name:"VISUALIZADOR DE MAPAS";
     $("mapDimensions").textContent=hasMap?state.map.width+" × "+state.map.height+" px":"—";
     $("gridToggle").textContent=hasMap&&state.map.grid_enabled?"GRADE: ON":"GRADE: OFF";
     $("gridToggle").setAttribute("aria-pressed",String(Boolean(hasMap&&state.map.grid_enabled)));
@@ -1370,7 +1370,7 @@
       $("objectWidth").value=object.width;$("objectHeight").value=object.height;$("objectRotation").value=object.rotation;
       $("lightRadius").value=isLight?(Number(object.metadata.radius)||320):320;$("lightIntensity").value=isLight?(Number(object.metadata.intensity)||.85):.85;$("lightColor").value=isLight&&/^#[0-9a-f]{6}$/i.test(object.metadata.color||"")?object.metadata.color:"#fff2c2";
     } else {
-      $("selectedTileInfo").textContent=state.selectedAsset?"Biblioteca: "+state.selectedAsset.name+". Clique no mapa ou use o pincel para colocar. Para editar tamanho e rotação, clique num tile já colocado.":"Nenhum tile selecionado. Clique num tile do mapa para editar.";
+      $("selectedTileInfo").textContent=state.selectedAsset?"Biblioteca: "+state.selectedAsset.name+".":"Nenhum tile selecionado.";
       $("objectWidth").value="";$("objectHeight").value="";$("objectRotation").value="";$("lightRadius").value=320;$("lightIntensity").value=.85;$("lightColor").value="#fff2c2";
     }
     const brushAvailable=Boolean(state.selectedAsset)&&state.selectedAsset.category!=="background"&&!state.readOnly&&Boolean(state.map)&&Boolean(layerFor(state.selectedAsset));
@@ -1651,17 +1651,17 @@
       top:Math.min(...screenCorners.map(point=>point.y)),
       bottom:Math.max(...screenCorners.map(point=>point.y))
     };
+    const rotation=(Number(map.rotation)||0)*Math.PI/180;
+    ctx.save();ctx.translate(w/2+state.panX,h/2+state.panY);ctx.scale(state.zoom,state.zoom);ctx.rotate(rotation);ctx.translate(-map.width/2,-map.height/2);
+    ctx.fillStyle=map.background_color||"#fff";ctx.fillRect(0,0,map.width,map.height);
     const backgroundAsset=state.assets.find(asset=>asset.id===map.background_asset_id&&asset.category==="background");
     const backgroundImage=backgroundAsset?state.images.get(backgroundAsset.id):null;
     if(backgroundImage&&typeof backgroundImage.then!=="function"){
       const pattern=ctx.createPattern(backgroundImage,"repeat");
-      if(pattern){ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);}
+      if(pattern){ctx.fillStyle=pattern;ctx.fillRect(0,0,map.width,map.height);}
     }else if(backgroundAsset&&!backgroundImage){
       ensureImage(backgroundAsset).then(draw).catch(()=>{});
     }
-    const rotation=(Number(map.rotation)||0)*Math.PI/180;
-    ctx.save();ctx.translate(w/2+state.panX,h/2+state.panY);ctx.scale(state.zoom,state.zoom);ctx.rotate(rotation);ctx.translate(-map.width/2,-map.height/2);
-    ctx.fillStyle=map.background_color||"#fff";ctx.fillRect(0,0,map.width,map.height);
     if(map.grid_enabled&&!gameMode) {
       const step=Number(map.grid_size)||64,originX=map.width/2,originY=map.height/2;
       ctx.beginPath();ctx.strokeStyle=map.grid_color||"#9aa0a6";ctx.lineWidth=1/state.zoom;
@@ -1856,6 +1856,15 @@
     return Boolean(object&&["ground","wall","door","window","decoration","custom"].includes(object.asset_category)&&object.metadata?.type!=="light"&&object.metadata?.type!=="text"&&object.object_type!=="light"&&object.object_type!=="text");
   }
   function layerIsLocked(layerId){return Boolean(state.map?.layers?.find(layer=>layer.id===layerId)?.locked);}
+  function tileObjectsOverlap(a,b){
+    if(!a?.asset_id||!b?.asset_id||a.metadata?.type==="light"||a.metadata?.type==="text"||b.metadata?.type==="light"||b.metadata?.type==="text")return false;
+    const bounds=object=>{
+      const angle=(Number(object.rotation)||0)*Math.PI/180,cos=Math.abs(Math.cos(angle)),sin=Math.abs(Math.sin(angle));
+      return {width:cos*Number(object.width)+sin*Number(object.height),height:sin*Number(object.width)+cos*Number(object.height)};
+    };
+    const aa=bounds(a),bb=bounds(b);
+    return Math.abs(Number(a.x)-Number(b.x))*2<aa.width+bb.width&&Math.abs(Number(a.y)-Number(b.y))*2<aa.height+bb.height;
+  }
   function layerFor(asset) {
     const layer=state.map.layers?.find(item=>item.category===asset.category)||state.map.layers?.[0];
     return layer&&!layer.locked?layer.id:null;
@@ -2132,6 +2141,7 @@
       const payload=await api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/objects",{method:"POST",body:JSON.stringify({asset_id:asset.id,layer_id:layerId,x:Math.round(x),y:Math.round(y),width,height,rotation:0})});
       const object=Object.assign({},payload.object,{asset_name:asset.name,asset_category:asset.category,asset_shape:asset.shape});
       if(state.map?.id===mapId){
+        state.map.objects=state.map.objects.filter(item=>item.id===object.id||!tileObjectsOverlap(item,object));
         if(!state.map.objects.some(item=>item.id===object.id))state.map.objects.push(object);
         if(options.select!==false){state.selectedObject=object;state.selectedAsset=null;renderLibrary();renderInspector();}
         if(options.render!==false)draw();
@@ -2149,7 +2159,7 @@
     return {x:Math.round(geometry.x),y:Math.round(geometry.y)};
   }
   function brushSpacingWorld(drag) {
-    const base=Math.max(16,Math.min(drag.width,drag.height)*(drag.spacing/100));
+    const base=Math.max(16,Math.max(drag.width,drag.height)*(drag.spacing/100));
     // Quando encaixado, a distância entre marcas também é múltipla da grade.
     return drag.gridStep>0?Math.max(drag.gridStep,Math.ceil(base/drag.gridStep)*drag.gridStep):base;
   }
@@ -2158,6 +2168,8 @@
     const position=brushPosition(point,drag);
     const key=position.x+":"+position.y;
     if(drag.lastKey===key)return;
+    const candidate={asset_id:drag.asset.id,x:position.x,y:position.y,width:drag.width,height:drag.height,rotation:0};
+    if(drag.placements.some(item=>tileObjectsOverlap(Object.assign({asset_id:drag.asset.id},item),candidate)))return;
     drag.lastKey=key;
     drag.placements.push({x:position.x,y:position.y,width:drag.width,height:drag.height,rotation:0});
   }
@@ -2174,9 +2186,9 @@
     }
   }
   function beginBrush(point) {
-    const width=Number($("brushWidth").value),height=Number($("brushHeight").value),spacing=Number($("brushSpacing").value);
+    const width=Number($("brushWidth").value),height=Number($("brushHeight").value),spacing=100;
     const minimumWidth=state.selectedAsset?.category==="door"?8:16;
-    if(!state.selectedAsset||state.selectedAsset.category==="background"||!Number.isFinite(width)||!Number.isFinite(height)||width<minimumWidth||height<16||width>4096||height>4096||![50,75,100].includes(spacing))return toast("Confira a imagem, as dimensões e o espaçamento do pincel.");
+    if(!state.selectedAsset||state.selectedAsset.category==="background"||!Number.isFinite(width)||!Number.isFinite(height)||width<minimumWidth||height<16||width>4096||height>4096||spacing!==100)return toast("Confira a imagem, as dimensões e o espaçamento do pincel.");
     // Dimensões maiores que o mapa são reduzidas pela geometria do tile;
     // não devem impedir o uso do pincel antes desse ajuste.
     const snapToGrid=$("brushSnapToGrid").checked;
@@ -2193,6 +2205,7 @@
     if(state.map?.id!==drag.mapId)return;
     if(!drag.layerId)return toast("Este mapa não possui uma camada disponível.");
     try {
+      const undoSnapshot=captureObjectsSnapshot();
       state.previewPlacements={asset:drag.asset,placements:drag.placements};draw();
       const result=await api("/api/tabletop/maps/"+encodeURIComponent(drag.mapId)+"/objects/batch",{
         method:"POST",
@@ -2200,9 +2213,10 @@
       });
       state.previewPlacements=null;
       if(state.map?.id===drag.mapId){
-        pushUndo({kind:"delete",mapId:drag.mapId,objectIds:(result.objects||[]).map(row=>row.id)});
+        pushUndo(undoSnapshot);
         for(const row of result.objects||[]){
           const object=Object.assign({},row,{asset_name:drag.asset.name,asset_category:drag.asset.category,asset_shape:drag.asset.shape});
+          state.map.objects=state.map.objects.filter(item=>item.id===object.id||!tileObjectsOverlap(item,object));
           if(!state.map.objects.some(item=>item.id===object.id))state.map.objects.push(object);
         }
         state.previewPlacements=null;draw();updateControls();

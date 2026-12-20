@@ -76,7 +76,7 @@
             </div>
             <button id="saveLibraryTileSize" type="button" disabled>SALVAR TAMANHO PADRÃO</button>
             <button id="deleteLibraryTile" type="button" class="danger" disabled>EXCLUIR TILE DA BIBLIOTECA</button>
-            <p class="hint">O tamanho padrão fica salvo neste tile e será usado ao posicioná-lo ou pintá-lo. Objetos já colocados não serão redimensionados.</p>
+            
           </div>
           <label for="categoryFilter">CATEGORIA</label>
           <select id="categoryFilter">
@@ -186,12 +186,8 @@
               <div><label for="brushWidth">Largura (px)</label><input id="brushWidth" type="number" min="8" max="4096" step="1" disabled></div>
               <div><label for="brushHeight">Altura (px)</label><input id="brushHeight" type="number" min="16" max="4096" step="1" disabled></div>
             </div>
-            <label for="brushSpacing">Espaçamento</label>
-            <select id="brushSpacing" disabled>
-              <option value="50">50% — sobrepor</option>
-              <option value="75">75%</option>
-              <option value="100" selected>100% — padrão</option>
-            </select>
+            <select id="brushSpacing" hidden><option value="100" selected>100%</option></select>
+
             <label class="inline-check"><input id="brushSnapToGrid" type="checkbox" disabled> Alinhar ao centro da grade</label>
             
           </div>
@@ -241,7 +237,7 @@
             <label for="cameraCoordinateX">COORDENADA X<input id="cameraCoordinateX" type="number" min="0" max="16384" step="1" value="0" disabled></label>
             <label for="cameraCoordinateY">COORDENADA Y<input id="cameraCoordinateY" type="number" min="0" max="16384" step="1" value="0" disabled></label>
           </div>
-          <p class="hint">Informe o ponto central da visão em pixels do mapa. Não é necessário arrastar a câmera.</p>
+          
           <label for="cameraModeSelect">Modo de visão</label>
           <select id="cameraModeSelect" disabled>
             <option value="free">Movimento livre</option>
@@ -254,7 +250,7 @@
           <input id="cameraZoomRange" type="range" min="25" max="400" step="5" value="100" disabled>
           <output id="cameraZoomValue" for="cameraZoomRange">100%</output>
           <div class="camera-apply-actions"><button id="saveCameraButton" type="button" disabled>APLICAR AO JOGADOR</button><button id="applyCameraAllButton" type="button" disabled>APLICAR PARA TODOS JOGADORES</button></div>
-          <p class="hint">O Mestre define a posição, o modo e o zoom da câmera de cada jogador. A câmera do Mestre permanece livre.</p>
+          
         </section>
         <section class="inspector-section inspector-tab-panel tabletop-interaction-tools" id="inspectorPanelInteractions" role="tabpanel" aria-labelledby="inspectorTabInteractions" tabindex="0" data-inspector-panel="interactions" hidden>
           <strong>LOOTS E EVENTOS</strong>
