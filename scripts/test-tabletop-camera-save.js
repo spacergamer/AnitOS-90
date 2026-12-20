@@ -20,6 +20,10 @@ assert.match(source,/const worldX=point\.x\+Number\(state\.map\.width\)\/2,world
 assert.match(source,/point\.mapId!==state\.map\.id/,"coordenadas copiadas de outro mapa não podem ser reutilizadas.");
 assert.match(source,/event\.code==="Quote"/,"o atalho de cópia deve reconhecer a tecla de apóstrofo.");
 assert.match(source,/event\.code==="Slash"/,"o atalho de preenchimento deve reconhecer a tecla de barra.");
+assert.match(source,/cameraCursorHidden:false/,"a mira da câmera deve iniciar visível.");
+assert.match(source,/state\.cameraCursorHidden\)\{marker\.hidden=true;return;/,"a mira deve respeitar o estado de visibilidade.");
+assert.match(source,/ctrlShiftPressed&&!event\.repeat&&!typing/,"Ctrl+Shift deve alternar a mira sem repetir enquanto as teclas ficam pressionadas.");
+assert.match(source,/state\.cameraCursorHidden=!state\.cameraCursorHidden/,"o atalho deve alternar a visibilidade da mira.");
 assert.match(source,/\$\("cameraCoordinateX"\)\.value=String\(worldX\)/,"o preenchimento deve converter e atualizar X.");
 assert.match(source,/\$\("cameraCoordinateY"\)\.value=String\(worldY\)/,"o preenchimento deve converter e atualizar Y.");
 const pasteMatch=source.match(/function pasteCameraCursorCoordinates\(\)\{([\s\S]*?)\n  \}/);
