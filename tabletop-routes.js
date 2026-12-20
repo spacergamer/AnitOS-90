@@ -669,7 +669,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         objectY=Math.round((y-objectHeight/2)/step)*step+objectHeight/2;
       }
       const result = await db.query(
-        "INSERT INTO anitos_tabletop_map_objects(id,map_id,layer_id,asset_id,x,y,width,height,rotation,z_index,created_by,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10,$11::jsonb) RETURNING *",
+        "WITH replaced AS (DELETE FROM anitos_tabletop_map_objects WHERE map_id=$2 AND asset_id IS NOT NULL AND x-width/2.0 < $4+$6/2.0 AND x+width/2.0 > $4-$6/2.0 AND y-height/2.0 < $5+$7/2.0 AND y+height/2.0 > $5-$7/2.0 RETURNING id) INSERT INTO anitos_tabletop_map_objects(id,map_id,layer_id,asset_id,x,y,width,height,rotation,z_index,created_by,metadata) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,0,$10,$11::jsonb) RETURNING *",
         [req.body?.id && /^[0-9a-f-]{36}$/i.test(String(req.body.id)) ? String(req.body.id) : crypto.randomUUID(),found.map.id,layerId,assetId,objectX,objectY,objectWidth,objectHeight,rotation,req.user.id,JSON.stringify(metadata)]
       );
       emitMapChange(found.map.id,"objects");
@@ -711,6 +711,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
           x=Math.round((x-width/2)/half)*half+width/2;
           y=Math.round((y-height/2)/step)*step+height/2;
         }
+        if(rows.some(row=>Math.abs(row[4]-x)*2<row[6]+width&&Math.abs(row[5]-y)*2<row[7]+height))return sendError(res,400,"O pincel não pode posicionar tiles sobrepostos.");
         rows.push([crypto.randomUUID(),found.map.id,layerId,assetId,x,y,width,height,rotation,0,req.user.id]);
       }
       const values=[];
@@ -719,7 +720,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         return "("+placeholders.join(",")+")";
       });
       const inserted=await db.query(
-        "INSERT INTO anitos_tabletop_map_objects(id,map_id,layer_id,asset_id,x,y,width,height,rotation,z_index,created_by) VALUES "+tuples.join(",")+" RETURNING *",
+        "WITH incoming(id,map_id,layer_id,asset_id,x,y,width,height,rotation,z_index,created_by) AS (VALUES "+tuples.join(",")+"), replaced AS (DELETE FROM anitos_tabletop_map_objects AS old USING incoming AS next WHERE old.map_id=next.map_id AND old.asset_id IS NOT NULL AND old.x-old.width/2.0 < next.x+next.width/2.0 AND old.x+old.width/2.0 > next.x-next.width/2.0 AND old.y-old.height/2.0 < next.y+next.height/2.0 AND old.y+old.height/2.0 > next.y-next.height/2.0 RETURNING old.id) INSERT INTO anitos_tabletop_map_objects(id,map_id,layer_id,asset_id,x,y,width,height,rotation,z_index,created_by) SELECT id,map_id,layer_id,asset_id,x,y,width,height,rotation,z_index,created_by FROM incoming RETURNING *",
         values
       );
       emitMapChange(found.map.id,"objects");
