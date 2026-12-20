@@ -18,7 +18,15 @@
   function setVolume(){audio.volume=Math.max(0,Math.min(1,Number($("roomAudioMasterVolume").value)/100));}
   function setPreview(){
     const active=trackById(data.playback?.track_id),selected=trackById(data.selectedTrackId);
-    $("roomAudioPreview").textContent="TRILHA: "+(active?.title||data.playback?.track_title||selected?.title||"nenhuma");
+    const title=active?.title||data.playback?.track_title||selected?.title||"nenhuma";
+    const nowPlaying=$("roomAudioNowPlaying"),meta=$("roomAudioPlayerMeta");
+    $("roomAudioPreview").textContent="TRILHA: "+title;
+    if(nowPlaying)nowPlaying.textContent=title==="nenhuma"?"Nenhuma faixa selecionada":title;
+    if(meta){
+      const track=active||selected;
+      const duration=Number(track?.duration_seconds)||0;
+      meta.textContent=active?(data.playback?.is_playing?"REPRODUZINDO · ":"PAUSADA · ")+formatTime(position(data.playback))+(duration?" / "+formatTime(duration):""):(track?formatTime(duration)+" · pronta para reproduzir":"Escolha uma faixa na biblioteca.");
+    }
   }
   function setSource(playback){
     const src=playback?.track_id?"/api/tabletop/audio/"+encodeURIComponent(playback.track_id)+"/stream":"";
@@ -35,16 +43,6 @@
     if(!data.isAdmin||!trackId)return;
     folderAction("room:audio:track:move",{track_id:trackId,folder_id:folderId||null});
   }
-  function makeDropTarget(element,folderId){
-    element.addEventListener("dragover",event=>{if(!data.isAdmin)return;event.preventDefault();element.classList.add("drag-over");});
-    element.addEventListener("dragleave",()=>element.classList.remove("drag-over"));
-    element.addEventListener("drop",event=>{
-      if(!data.isAdmin)return;
-      event.preventDefault();element.classList.remove("drag-over");
-      const trackId=event.dataTransfer?.getData("text/anitope-track");
-      if(trackId)moveTrack(trackId,folderId);
-    });
-  }
   function render(){
     const list=$("roomAudioTrackList"),nav=$("roomAudioFolderNav");
     list.replaceChildren();nav.replaceChildren();
@@ -55,78 +53,43 @@
     $("roomAudioToggleLibrary").setAttribute("aria-expanded",String(data.libraryVisible));
     list.classList.toggle("hidden",!data.libraryVisible);
     if(data.isAdmin){
-      const activeFolder=data.activeFolderId==="__unfiled__"?{id:null,name:"Sem pasta",isUnfiled:true}:(data.folders.find(folder=>folder.id===data.activeFolderId)||null);
-      if(data.activeFolderId&&data.activeFolderId!=="__unfiled__"&&!activeFolder)data.activeFolderId=null;
-      const back=document.createElement("button");back.type="button";back.className="secondary room-audio-folder-back";
-      back.textContent="← PASTAS";back.classList.toggle("hidden",!data.activeFolderId);
-      back.addEventListener("click",()=>{data.activeFolderId=null;render();});
-      nav.append(back);
-      const heading=document.createElement("strong");heading.className="room-audio-current-folder";
-      heading.textContent=activeFolder?"Pasta: "+activeFolder.name:"PASTAS DA CAMPANHA";
-      nav.append(heading);
-      if(activeFolder&&!activeFolder.isUnfiled){
-        const rename=document.createElement("button");rename.type="button";rename.className="secondary room-audio-folder-action";rename.textContent="RENOMEAR";
+      const folderSelect=document.createElement("select");
+      folderSelect.id="roomAudioFolderSelect";
+      folderSelect.setAttribute("aria-label","Filtrar biblioteca por pasta");
+      const all=document.createElement("option");all.value="__all__";all.textContent="Todas as faixas";folderSelect.append(all);
+      for(const folder of data.folders){const option=document.createElement("option");option.value=folder.id;option.textContent=folder.name;folderSelect.append(option);}
+      if(data.tracks.some(track=>!track.folder_id)){const option=document.createElement("option");option.value="__unfiled__";option.textContent="Sem pasta";folderSelect.append(option);}
+      folderSelect.value=data.activeFolderId||"__all__";
+      folderSelect.addEventListener("change",()=>{data.activeFolderId=folderSelect.value==="__all__"?null:folderSelect.value;render();});
+      nav.append(folderSelect);
+      const activeFolder=data.folders.find(folder=>folder.id===data.activeFolderId)||null;
+      if(activeFolder){
+        const rename=document.createElement("button");rename.type="button";rename.className="secondary";rename.textContent="RENOMEAR";
         rename.addEventListener("click",()=>{const value=prompt("Novo nome da pasta:",activeFolder.name);if(value?.trim())folderAction("room:audio:folder:rename",{folder_id:activeFolder.id,name:value});});
-        const remove=document.createElement("button");remove.type="button";remove.className="secondary room-audio-folder-action";remove.textContent="EXCLUIR";
+        const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="EXCLUIR";
         remove.addEventListener("click",()=>{if(confirm("Excluir a pasta \""+activeFolder.name+"\"? As faixas serão mantidas em SEM PASTA."))folderAction("room:audio:folder:delete",{folder_id:activeFolder.id});});
         nav.append(rename,remove);
       }
-      if(!activeFolder){
-        const folderGrid=document.createElement("div");folderGrid.className="room-audio-folder-grid";
-        const folders=[...data.folders.map(folder=>({id:folder.id,name:folder.name,folder})),
-          ...(data.tracks.some(track=>!track.folder_id)?[{id:"__unfiled__",folderId:null,name:"Sem pasta",folder:null}]:[])];
-        for(const entry of folders){
-          const targetFolderId=entry.id==="__unfiled__"?null:entry.id;
-          const count=data.tracks.filter(track=>(track.folder_id||null)===targetFolderId).length;
-          const card=document.createElement("div");card.className="room-audio-folder-card";card.tabIndex=0;card.setAttribute("role","button");
-          card.setAttribute("aria-label","Abrir Pasta: "+entry.name);
-          const label=document.createElement("strong");label.textContent="Pasta: "+entry.name;
-          const meta=document.createElement("small");meta.textContent=count+" faixa(s)";
-          card.append(label,meta);
-          const open=()=>{data.activeFolderId=entry.id;render();};
-          card.addEventListener("click",open);
-          card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();open();}});
-          if(entry.folder){
-            const actions=document.createElement("div");actions.className="room-audio-folder-card-actions";
-            const rename=document.createElement("button");rename.type="button";rename.className="secondary room-audio-folder-action";rename.textContent="RENOMEAR";
-            rename.addEventListener("click",event=>{event.stopPropagation();const value=prompt("Novo nome da pasta:",entry.name);if(value?.trim())folderAction("room:audio:folder:rename",{folder_id:entry.id,name:value});});
-            const remove=document.createElement("button");remove.type="button";remove.className="secondary room-audio-folder-action";remove.textContent="EXCLUIR";
-            remove.addEventListener("click",event=>{event.stopPropagation();if(confirm("Excluir a pasta \""+entry.name+"\"? As faixas serão mantidas em SEM PASTA."))folderAction("room:audio:folder:delete",{folder_id:entry.id});});
-            actions.append(rename,remove);card.append(actions);
-          }
-          makeDropTarget(card,targetFolderId);folderGrid.append(card);
-        }
-        if(!data.folders.length&&!data.tracks.length){
-          const empty=document.createElement("div");empty.className="room-audio-track-empty";empty.textContent="Crie uma pasta ou importe trilhas na biblioteca do Tabletop.";folderGrid.append(empty);
-        }
-        list.append(folderGrid);
-      }else{
-        const tracks=data.tracks.filter(track=>(track.folder_id||null)===activeFolder.id);
-        const dropTargets=document.createElement("div");dropTargets.className="room-audio-folder-drop-targets";
-        const dropLabel=document.createElement("small");dropLabel.textContent="ARRASTE PARA MOVER:";dropTargets.append(dropLabel);
-        for(const folder of data.folders){if(folder.id===activeFolder.id)continue;const target=document.createElement("button");target.type="button";target.className="secondary room-audio-folder-drop";target.textContent="Pasta: "+folder.name;makeDropTarget(target,folder.id);dropTargets.append(target);}
-        if(activeFolder.id!==null){const unfiled=document.createElement("button");unfiled.type="button";unfiled.className="secondary room-audio-folder-drop";unfiled.textContent="Sem pasta";makeDropTarget(unfiled,null);dropTargets.append(unfiled);}
-        nav.append(dropTargets);
-        const trackGrid=document.createElement("div");trackGrid.className="room-audio-track-list-inner";
-        for(const track of tracks){
-          const row=document.createElement("div");row.className="room-audio-track-row";row.draggable=true;
-          row.dataset.trackId=track.id;
-          row.addEventListener("dragstart",event=>{
-            event.dataTransfer.effectAllowed="move";
-            event.dataTransfer.setData("text/anitope-track",track.id);
-            row.classList.add("dragging");
-          });
-          row.addEventListener("dragend",()=>row.classList.remove("dragging"));
-          const button=document.createElement("button");button.type="button";
-          button.className="room-audio-track-main"+(data.selectedTrackId===track.id?" selected":"");
-          const name=document.createElement("strong");name.textContent=track.title;
-          const duration=document.createElement("small");duration.textContent=formatTime(Number(track.duration_seconds)||0);
-          button.append(name,duration);
-          button.addEventListener("click",()=>{data.selectedTrackId=track.id;render();setPreview();$("roomAudioPlayPause").disabled=false;});
-          row.append(button);trackGrid.append(row);
-        }
-        if(!tracks.length){const empty=document.createElement("div");empty.className="room-audio-track-empty";empty.textContent="Esta pasta ainda não tem faixas. Arraste uma faixa para cá pela tela de pastas.";trackGrid.append(empty);}
-        list.append(trackGrid);
+      const tracks=data.activeFolderId==="__unfiled__"?data.tracks.filter(track=>!track.folder_id):data.activeFolderId?data.tracks.filter(track=>track.folder_id===data.activeFolderId):data.tracks;
+      for(const track of tracks){
+        const row=document.createElement("div");row.className="room-audio-track-row";row.dataset.trackId=track.id;
+        const button=document.createElement("button");button.type="button";
+        button.className="room-audio-track-main"+(data.selectedTrackId===track.id?" selected":"");
+        const name=document.createElement("strong");name.textContent=track.title;
+        const duration=document.createElement("small");duration.textContent=formatTime(Number(track.duration_seconds)||0);
+        button.append(name,duration);
+        button.addEventListener("click",()=>{data.selectedTrackId=track.id;render();setPreview();});
+        const move=document.createElement("select");move.className="room-audio-track-move";move.setAttribute("aria-label","Mover "+track.title+" para outra pasta");
+        const moveOptions=[{id:"__unfiled__",name:"Sem pasta"},...data.folders.map(folder=>({id:folder.id,name:folder.name}))];
+        for(const entry of moveOptions){const option=document.createElement("option");option.value=entry.id;option.textContent="Mover: "+entry.name;move.append(option);}
+        move.value=track.folder_id||"__unfiled__";
+        move.addEventListener("change",()=>{const target=move.value==="__unfiled__"?null:move.value;if(target!==(track.folder_id||null))moveTrack(track.id,target);});
+        row.append(button,move);list.append(row);
+      }
+      if(!tracks.length){
+        const empty=document.createElement("div");empty.className="room-audio-track-empty";
+        empty.textContent=data.tracks.length?"Nenhuma faixa nesta pasta.":"Importe trilhas na biblioteca do Tabletop para começar.";
+        list.append(empty);
       }
     }
     $("roomAudioMasterControls").classList.toggle("hidden",!data.isAdmin);
@@ -136,10 +99,11 @@
     $("roomAudioRepeat").disabled=!data.isAdmin;
     $("roomAudioPlayPause").textContent=data.playback?.is_playing&&data.playback?.track_id===data.selectedTrackId?"PAUSAR":"REPRODUZIR";
     $("roomAudioMasterVolume").value=Math.round(Number(data.playback?.volume??0.7)*100);
+    $("roomAudioVolumeValue").textContent=$("roomAudioMasterVolume").value+"%";
     $("roomAudioRepeat").checked=Boolean(data.playback?.repeat_enabled);
     const duration=Number(trackById(data.playback?.track_id)?.duration_seconds)||Number(data.playback?.duration_seconds)||audio.duration||0;
     $("roomAudioSeek").disabled=!data.isAdmin||duration<=0;
-    if(!data.seeking&&duration>0)$("roomAudioSeek").value=String(Math.round(Math.max(0,Math.min(1,position(data.playback)/duration))*1000));
+    if(!data.seeking)$("roomAudioSeek").value=duration>0?String(Math.round(Math.max(0,Math.min(1,position(data.playback)/duration))*1000)):"0";
     setPreview();setVolume();
   }
   function sync(playback,fromSocket=false){
@@ -193,7 +157,7 @@
   $("roomAudioStop").addEventListener("click",()=>{if(data.isAdmin)send({is_playing:false,position_seconds:0});});
   $("roomAudioSeek").addEventListener("input",()=>{data.seeking=true;const duration=Number(trackById(data.playback?.track_id)?.duration_seconds)||audio.duration||0;if(duration>0)status("Posição: "+formatTime(duration*Number($("roomAudioSeek").value)/1000));});
   $("roomAudioSeek").addEventListener("change",()=>{data.seeking=false;const duration=Number(trackById(data.playback?.track_id)?.duration_seconds)||audio.duration||0;if(data.isAdmin&&duration>0)send({position_seconds:duration*Number($("roomAudioSeek").value)/1000});});
-  $("roomAudioMasterVolume").addEventListener("input",setVolume);
+  $("roomAudioMasterVolume").addEventListener("input",()=>{setVolume();$("roomAudioVolumeValue").textContent=$("roomAudioMasterVolume").value+"%";});
   $("roomAudioMasterVolume").addEventListener("change",()=>{if(data.isAdmin)send({volume:Number($("roomAudioMasterVolume").value)/100});});
   $("roomAudioRepeat").addEventListener("change",()=>{if(data.isAdmin)send({repeat_enabled:$("roomAudioRepeat").checked});});
   audio.addEventListener("loadedmetadata",()=>{if(!data.playback?.track_id)return;const target=position(data.playback);try{audio.currentTime=target;}catch{}if(data.playback.is_playing&&data.unlocked)audio.play().catch(()=>{});render();});
