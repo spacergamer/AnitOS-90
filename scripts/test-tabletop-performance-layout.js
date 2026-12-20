@@ -13,6 +13,9 @@ assert.match(app,/let realtimeFallbackErrorShown=false[\s\S]*?function reportRea
 assert.match(app,/async function refreshRealtimeFallback\(\)[\s\S]*?refreshCampaignData\(false,true\)/,"offline fallback suppresses the regular refresh error toast and reports it through its throttle");
 assert.match(app,/async function refreshCampaignData\(refreshCharacters=false,silent=false\)[\s\S]*?if\(silent\)throw error/,"silent refresh mode propagates errors without duplicating toast notifications");
 assert.match(app,/state\.zoom<=cacheScale\*1\.05/,"cache só vale com zoom baixo");
+assert.match(app,/\(map\.objects\|\|\[\]\)\.length<=600/,"mapas com muitos tiles decorativos devem evitar rasterizar o mapa inteiro em um único cache; renderizar apenas a área visível");
+assert.doesNotMatch(app,/state\.tokens=\[\];state\.sprites=\[\];state\.characters=\[\]/,"trocar de mapa não deve apagar a biblioteca de sprites que pertence à campanha");
+assert.match(app,/state\.sprites=\(Array\.isArray\(payload\.sprites\)\?payload\.sprites:state\.sprites\)\.map\(sprite=>Object\.assign\(\{\},sprite,\{file_url:sprite\.file_url\|\|/,"sprites da campanha devem manter URL de imagem resolvível após trocar de mapa");
 assert.match(app,/state\.pointer\?\.mode!=="move"/,"não usa cache ao arrastar tile");
 assert.match(css,/\.inspector-tab-panel\{grid-auto-rows:min-content\}/,"linhas das abas não podem ser espremidas");
 
