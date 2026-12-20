@@ -199,6 +199,11 @@
             ambiente: new Audio(),
             efeitos: new Audio()
         };
+        const audioCategoryFolders = { musicas: null, temas: null, ambiente: null, efeitos: null };
+        const audioCategoryStatus = { musicas: '', temas: '', ambiente: '', efeitos: '' };
+        const audioCategoryNames = { musicas: 'MÚSICA', temas: 'TEMAS', ambiente: 'AMBIENTE', efeitos: 'EFEITOS' };
+        const audioMimeByExtension = { mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', webm: 'audio/webm', m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac' };
+        const audioMimeTypes = new Set(Object.values(audioMimeByExtension));
         const audioVolumes = {
             musicas: 1,
             temas: 1,
@@ -1248,10 +1253,11 @@
                     return `
                         <div class="char-card audio-card">
                             <div style="font-weight:bold; margin-bottom:8px;">${cat.label}</div>
-                            <p style="margin-bottom:8px;">Carregue uma pasta para <strong>${cat.label}</strong>.</p>
+                            <p style="margin-bottom:8px;">Importe uma pasta de arquivos de áudio. As trilhas ficam salvas na campanha e aparecem no painel ÁUDIO da Room.</p>
                             <input type="file" id="audio-upload-${cat.key}" webkitdirectory directory multiple accept="audio/*" onchange="loadMusic(event, '${cat.key}')" style="margin: 10px 0; width:100%;">
+                            <div id="audio-library-status-${cat.key}" class="tiny" role="status" aria-live="polite">${escapeHtml(audioCategoryStatus[cat.key] || '')}</div>
                             <div style="background:#000; color:#05ffa1; padding:10px; font-family:'VT323'; margin-bottom:10px;">
-                                TOCANDO: <span id="current-track-${cat.key}">${current ? escapeHtml(current.name) : 'Nenhuma música carregada'}</span>
+                                SELECIONADA: <span id="current-track-${cat.key}">${current ? escapeHtml(current.title || current.name) : 'Nenhuma música carregada'}</span>
                             </div>
                             <div style="display:flex; flex-wrap:wrap; gap:12px; margin-bottom:10px; align-items:center;">
                                 <div>Itens na fila: <strong>${list.length}</strong></div>
@@ -2115,13 +2121,101 @@
         // =========================================================
         // MÚSICA (Audio API)
         // =========================================================
-        function loadMusic(e, category) {
-            const files = Array.from(e.target.files).filter(f => f.type.startsWith('audio/'));
-            audioCategories[category] = files;
-            currentAudioIndex[category] = 0;
-            const trackEl = document.getElementById(`current-track-${category}`);
-            if (trackEl) {
-                trackEl.innerText = files.length > 0 ? files[0].name : 'Nenhuma música carregada';
+        async function audioApi(path, options = {}) {
+            const response = await fetch(path, { credentials: 'same-origin', ...options });
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(payload.error || 'Não foi possível acessar a biblioteca de áudio.');
+            return payload;
+        }
+
+        async function loadCampaignAudioLibrary() {
+            if (!remoteCampaignId || !remoteCampaignReady) return;
+            const base = '/api/campaigns/' + encodeURIComponent(remoteCampaignId) + '/tabletop/audio';
+            let library = await audioApi(base);
+            let folders = Array.isArray(library.folders) ? library.folders : [];
+            for (const [category, name] of Object.entries(audioCategoryNames)) {
+                let folder = folders.find(item => String(item.name || '').trim().toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'));
+                if (!folder) {
+                    const created = await audioApi(base + '/folders', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name })
+                    });
+                    folder = created.folder;
+                    if (folder) folders.push(folder);
+                }
+                audioCategoryFolders[category] = folder?.id || null;
+                audioCategories[category] = (library.tracks || []).filter(track => track.folder_id === audioCategoryFolders[category]);
+                currentAudioIndex[category] = Math.min(currentAudioIndex[category], Math.max(0, audioCategories[category].length - 1));
+            }
+        }
+
+        function readAudioBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+                reader.onerror = () => reject(new Error('Não foi possível ler o arquivo ' + file.name + '.'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function readAudioDuration(file) {
+            return new Promise(resolve => {
+                const url = URL.createObjectURL(file);
+                const probe = new Audio();
+                const finish = value => {
+                    URL.revokeObjectURL(url);
+                    probe.removeAttribute('src');
+                    resolve(Number.isFinite(value) && value > 0 && value <= 86400 ? value : 0);
+                };
+                probe.preload = 'metadata';
+                probe.onloadedmetadata = () => finish(probe.duration);
+                probe.onerror = () => finish(0);
+                probe.src = url;
+            });
+        }
+
+        async function loadMusic(e, category) {
+            const files = Array.from(e.target.files || []);
+            if (!files.length) return;
+            if (!remoteCampaignReady || !remoteCampaignId) {
+                audioCategoryStatus[category] = 'A campanha ainda não está pronta para receber trilhas.';
+                renderTab();
+                return;
+            }
+            try {
+                if (!audioCategoryFolders[category]) await loadCampaignAudioLibrary();
+                const folderId = audioCategoryFolders[category];
+                if (!folderId) throw new Error('Não foi possível preparar a categoria de áudio.');
+                let uploaded = 0;
+                for (const file of files) {
+                    const extension = (file.name.split('.').pop() || '').toLowerCase();
+                    const mime = audioMimeByExtension[extension] || file.type;
+                    if (!audioMimeTypes.has(mime)) continue;
+                    if (file.size < 1 || file.size > 20 * 1024 * 1024) {
+                        audioCategoryStatus[category] = file.name + ': arquivo acima do limite de 20 MB ou vazio.';
+                        continue;
+                    }
+                    audioCategoryStatus[category] = 'Importando ' + file.name + '... (' + (uploaded + 1) + '/' + files.length + ')';
+                    const [base64, duration] = await Promise.all([readAudioBase64(file), readAudioDuration(file)]);
+                    await audioApi('/api/campaigns/' + encodeURIComponent(remoteCampaignId) + '/tabletop/audio', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            title: file.name.replace(/\\s+/g, ' ').trim().slice(0, 100),
+                            mime_type: mime,
+                            base64,
+                            duration_seconds: duration,
+                            folder_id: folderId
+                        })
+                    });
+                    uploaded++;
+                }
+                await loadCampaignAudioLibrary();
+                audioCategoryStatus[category] = uploaded ? uploaded + ' trilha(s) salva(s) na campanha.' : 'Nenhum arquivo de áudio válido foi importado.';
+            } catch (error) {
+                audioCategoryStatus[category] = error.message || 'Falha ao importar as trilhas.';
+                try { await loadCampaignAudioLibrary(); } catch {}
             }
             renderTab();
         }
@@ -2139,13 +2233,19 @@
                 if (trackEl) trackEl.innerText = 'Nenhuma música carregada';
                 return;
             }
-            let file = currentList[currentAudioIndex[category]];
+            const track = currentList[currentAudioIndex[category]];
+            if (!track?.id) return;
             const player = audioPlayers[category];
             player.volume = audioVolumes[category] ?? 1;
-            player.src = URL.createObjectURL(file);
+            player.pause();
+            player.src = '/api/tabletop/audio/' + encodeURIComponent(track.id) + '/stream';
             const trackEl = document.getElementById(`current-track-${category}`);
-            if (trackEl) trackEl.innerText = file.name;
-            player.play();
+            if (trackEl) trackEl.innerText = track.title || 'Trilha sem nome';
+            const playPromise = player.play();
+            if (playPromise?.catch) playPromise.catch(error => {
+                audioCategoryStatus[category] = 'O navegador bloqueou a reprodução. Clique em Tocar novamente.';
+                console.warn('[ANITOPEBOARD] Reprodução de áudio bloqueada:', error);
+            });
         }
         function pauseCurrentMusic(category) {
             const player = audioPlayers[category];
@@ -2153,14 +2253,26 @@
                 player.pause();
             }
         }
-        function clearMusicQueue(category) {
-            audioCategories[category] = [];
-            currentAudioIndex[category] = 0;
+        async function clearMusicQueue(category) {
+            const tracks = [...(audioCategories[category] || [])];
             const player = audioPlayers[category];
             player.pause();
-            player.src = '';
-            const trackEl = document.getElementById(`current-track-${category}`);
-            if (trackEl) trackEl.innerText = 'Nenhuma música carregada';
+            player.removeAttribute('src');
+            player.load();
+            audioCategories[category] = [];
+            currentAudioIndex[category] = 0;
+            audioCategoryStatus[category] = 'Excluindo fila...';
+            renderTab();
+            try {
+                for (const track of tracks) {
+                    if (track.id) await audioApi('/api/tabletop/audio/' + encodeURIComponent(track.id), { method: 'DELETE' });
+                }
+                await loadCampaignAudioLibrary();
+                audioCategoryStatus[category] = 'Fila excluída da biblioteca da campanha.';
+            } catch (error) {
+                audioCategoryStatus[category] = error.message || 'Não foi possível excluir toda a fila.';
+                try { await loadCampaignAudioLibrary(); } catch {}
+            }
             renderTab();
         }
         function nextMusic(category) {
@@ -2182,8 +2294,8 @@
             const trackEl = document.getElementById(`current-track-${category}`);
             if (trackEl) {
                 if (currentList.length > 0) {
-                    const file = currentList[currentAudioIndex[category]];
-                    trackEl.innerText = file.name;
+                    const track = currentList[currentAudioIndex[category]];
+                    trackEl.innerText = track.title || 'Trilha sem nome';
                 } else {
                     trackEl.innerText = 'Nenhuma música carregada';
                 }
@@ -2294,6 +2406,7 @@
                     appData.shops = Array.isArray(appData.shops) ? appData.shops : [];
                     remoteCampaignReady = true;
                 }
+                await loadCampaignAudioLibrary();
                 const status = document.createElement('button');
                 status.id = 'remote-save-status';
                 status.type = 'button';
