@@ -16,6 +16,14 @@ async function main() {
       if(query.startsWith("SELECT id,category FROM anitos_tabletop_assets")) return {rows:params[0]==="asset-1"&&params[1]==="campaign-1"?[{id:"asset-1",category:"ground"}]:[]};
       if(query.startsWith("SELECT id,category,locked FROM anitos_tabletop_layers")) return {rows:params[0]==="layer-1"&&params[1]==="map-1"?[{id:"layer-1",category:"ground",locked:false}]:[]};
       if(query.startsWith("DELETE FROM anitos_tabletop_map_objects")) { deletedIds.push(...params[1]); return {rows:params[1].map(id=>({id}))}; }
+      if(query.startsWith("WITH incoming(id,map_id,layer_id,asset_id,x,y,width,height,rotation,z_index,created_by) AS (VALUES ")) {
+        const rows=[];
+        for(let i=0;i<params.length;i+=11) {
+          const row={id:params[i],map_id:params[i+1],layer_id:params[i+2],asset_id:params[i+3],x:params[i+4],y:params[i+5],width:params[i+6],height:params[i+7],rotation:params[i+8],z_index:params[i+9],created_by:params[i+10]};
+          rows.push(row);inserted.push(row);
+        }
+        return {rows};
+      }
       if(query.startsWith("INSERT INTO anitos_tabletop_map_objects")) {
         const rows=[];
         for(let i=0;i<params.length;i+=11) {
