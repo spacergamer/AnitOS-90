@@ -12,8 +12,11 @@ assert.match(editor,/state\.transmitting=payload\.transmissionEnabled===true/,"e
 assert.match(editor,/fetch\(campaignUrl\("\/transmission"\),\{method:"PATCH"/,"transmission toggle persists directly to the campaign API");
 assert.match(editor,/fetch\(campaignUrl\("\/snapshot"\),\{method:"PUT"/,"manual save uploads the local snapshot to the server");
 assert.match(editor,/scheduleServerSnapshotSave\(\)/,"live mutations schedule an automatic server snapshot");
-assert.match(editor,/const waiting=embeddedMode&&!state\.transmitting/,"embedded Room view depends only on the transmission boolean");
-assert.match(editor,/if\(embeddedMode\|\|!state\.map\)return/,"the embedded Room display rejects map pointer interactions");
+assert.match(editor,/const waiting=embeddedMode&&!state\.transmitting&&!state\.canEdit/,"only participants see CRT standby while the owner keeps the local editor available");
+assert.match(editor,/if\(\(embeddedMode&&!state\.canEdit\)\|\|!state\.map\)return/,"the embedded Room blocks map editing only for non-owners");
+assert.match(editor,/setEditingEnabled\(state\.canEdit\)/,"the owner retains editing controls while transmission is off");
+assert.match(editor,/saveLocalButton"\)\.addEventListener\("click",\(\)=>saveLocalSnapshot\(\{forceServer:true\}\)\)/,"manual Save uploads the local snapshot to the server without enabling transmission");
+assert.match(editor,/path\.endsWith\("\/objects\/batch"\)&&method==="POST"&&state\.map/,"local mode implements batch tile painting instead of silently dropping the operation");
 assert.match(editor,/button\.disabled=false/,"transmission does not depend on an active dice-room session");
 assert.match(roomClient,/transmitting:campaignInfo\?\.tabletop_transmission_enabled===true/,"Room iframe receives the campaign transmission state");
 assert.match(roomClient,/tab\.hidden=false/,"the Mesa tab remains available for CRT standby");
@@ -26,4 +29,4 @@ assert.match(auth,/method === "PUT".*tabletop.*snapshot/,"snapshot uploads recei
 assert.match(migration,/CREATE TABLE IF NOT EXISTS anitos_tabletop_snapshots/,"server snapshots have a dedicated persistent table");
 assert.match(room,/id="tabletopOffScreen"/,"Room includes its CRT standby screen");
 
-console.log("Tabletop transmission, manual server save and Room display-only tests passed.");
+console.log("Tabletop local editing, manual server save and Room transmission tests passed.");
