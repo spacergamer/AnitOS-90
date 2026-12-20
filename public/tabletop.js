@@ -2806,21 +2806,24 @@
   $("editTextObject").addEventListener("click",editSelectedText);
   function copyCameraCursorCoordinates(){
     if(!state.map||!state.cursorInsideViewport||!state.cursorWorldPoint)return toast("Posicione o cursor sobre o mapa antes de copiar as coordenadas.");
-    const point=state.cursorWorldPoint,x=Number(point.x),y=Number(point.y);
-    if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0||x>Number(state.map.width)||y>Number(state.map.height))return toast("O cursor precisa estar dentro dos limites do mapa.");
-    state.cameraCoordinateClipboard={x:Math.round(x),y:Math.round(y)};
-    const text=state.cameraCoordinateClipboard.x+", "+state.cameraCoordinateClipboard.y;
+    const world=state.cursorWorldPoint,x=Number(world.x),y=Number(world.y),width=Number(state.map.width),height=Number(state.map.height);
+    if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0||x>width||y>height)return toast("O cursor precisa estar dentro dos limites do mapa.");
+    const point={x:Math.round(x-width/2),y:Math.round(height/2-y),mapId:state.map.id,mapWidth:width,mapHeight:height};
+    state.cameraCoordinateClipboard=point;
+    const text=point.x+", "+point.y;
     if(navigator.clipboard?.writeText)void navigator.clipboard.writeText(text).catch(()=>{});
-    toast("Coordenadas copiadas: X "+state.cameraCoordinateClipboard.x+" / Y "+state.cameraCoordinateClipboard.y+".");
+    toast("Coordenadas copiadas: X "+point.x+" / Y "+point.y+".");
   }
   function pasteCameraCursorCoordinates(){
     const point=state.cameraCoordinateClipboard;
     if(!state.map)return toast("Abra um mapa antes de preencher a câmera.");
     if(!point)return toast("Copie primeiro as coordenadas com Ctrl + '.");
+    if(point.mapId!==state.map.id||point.mapWidth!==Number(state.map.width)||point.mapHeight!==Number(state.map.height))return toast("As coordenadas copiadas pertencem a outro mapa.");
     if(!$("cameraPlayerSelect").value)return toast("Selecione o jogador cuja câmera será configurada.");
-    $("cameraCoordinateX").value=String(point.x);
-    $("cameraCoordinateY").value=String(point.y);
-    state.cameraFixedPoint={x:point.x,y:point.y};
+    const worldX=point.x+Number(state.map.width)/2,worldY=Number(state.map.height)/2-point.y;
+    $("cameraCoordinateX").value=String(worldX);
+    $("cameraCoordinateY").value=String(worldY);
+    state.cameraFixedPoint={x:worldX,y:worldY};
     updateCameraPointPreview();
     toast("Coordenadas preenchidas na câmera do jogador selecionado.");
   }
