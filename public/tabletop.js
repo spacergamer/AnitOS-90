@@ -136,6 +136,16 @@
       if(method==="PATCH"&&object){const patch={...body};delete patch.expected_revision;Object.assign(object,patch,{revision:(Number(object.revision)||0)+1});return Promise.resolve({object});}
       if(method==="DELETE"){if(state.map)state.map.objects=(state.map.objects||[]).filter(item=>item.id!==decodeURIComponent(objectId));return Promise.resolve({success:true});}
     }
+    if(path.endsWith("/objects/batch")&&method==="POST"&&state.map){
+      const asset=state.assets.find(item=>item.id===body.asset_id);
+      const layer=state.map.layers?.find(item=>item.id===body.layer_id);
+      if(!asset||!layer||layer.locked||layer.category!==asset.category||asset.category==="background")return Promise.reject(new Error("Tile ou camada inválida para esta operação local."));
+      const placements=Array.isArray(body.placements)?body.placements:[];
+      if(!placements.length||placements.length>250)return Promise.reject(new Error("O pincel precisa enviar entre 1 e 250 posições."));
+      const objects=placements.map(placement=>Object.assign({id:crypto.randomUUID(),map_id:state.map.id,layer_id:layer.id,asset_id:asset.id,asset_name:asset.name,asset_category:asset.category,asset_shape:asset.shape,revision:1,z_index:0,metadata:{}},placement));
+      state.map.objects=state.map.objects||[];state.map.objects.push(...objects);
+      return Promise.resolve({objects});
+    }
     if(path.endsWith("/objects/batch")&&method==="DELETE"){
       const ids=new Set(body.object_ids||[]);if(state.map)state.map.objects=(state.map.objects||[]).filter(item=>!ids.has(item.id));return Promise.resolve({success:true});
     }
@@ -332,7 +342,7 @@
     }catch(error){toast("Não foi possível atualizar o save local: "+error.message);return false;}
   }
   function renderTransmissionView(){
-    const waiting=embeddedMode&&!state.transmitting;
+    const waiting=embeddedMode&&!state.transmitting&&!state.canEdit;
     const workspace=$("tabletopWorkspace"),screen=$("tabletopCrtScreen");
     if(workspace)workspace.hidden=waiting;
     if(screen)screen.hidden=!waiting;
@@ -429,7 +439,7 @@
       await restoreLocalSnapshot(payload.savedSnapshot||null);
       state.campaignTitle=payload.campaignTitle||("CAMPANHA "+campaignId);
       $("campaignTitle").textContent=state.campaignTitle;
-      setEditingEnabled(state.canEdit&&!embeddedMode);
+      setEditingEnabled(state.canEdit);
       setGameMode(gameMode);
       renderMapSelect();
       renderLibrary();
@@ -2201,7 +2211,7 @@
     }catch(error){state.previewPlacements=null;draw();toast(error.message);setStatus("Não foi possível aplicar o pincel.");}
   }
   function pointerDown(event) {
-    if(embeddedMode||!state.map)return;
+    if((embeddedMode&&!state.canEdit)||!state.map)return;
     const point=screenToWorld(event.clientX,event.clientY),tokenHit=hitTestToken(point);
     const objectAtPoint=hitTest(point);
     const isDoor=objectAtPoint?.asset_category==="door";
@@ -3049,7 +3059,7 @@
     }
     state.pointer=null;draw();
   });
-  viewport.addEventListener("wheel",event=>{if(embeddedMode||!state.map||(!state.canEdit&&state.cameraMode!=="free"))return;event.preventDefault();zoomAt(event.deltaY<0?1.12:1/1.12,event.clientX,event.clientY);},{passive:false});
+  viewport.addEventListener("wheel",event=>{if((embeddedMode&&!state.canEdit)||!state.map||(!state.canEdit&&state.cameraMode!=="free"))return;event.preventDefault();zoomAt(event.deltaY<0?1.12:1/1.12,event.clientX,event.clientY);},{passive:false});
   window.addEventListener("resize",resizeCanvas);
   document.addEventListener("fullscreenchange",()=>setTimeout(resizeCanvas,40));
   window.ANITOPE_TABLETOP = {
@@ -3066,7 +3076,7 @@
     socket
   };
   $("transmitButton").addEventListener("click",()=>setTransmission(!state.transmitting));
-  $("saveLocalButton").addEventListener("click",saveLocalSnapshot);
+  $("saveLocalButton").addEventListener("click",()=>saveLocalSnapshot({forceServer:true}));
   renderTransmissionView();
   animateCrtLogo();
   resizeCanvas();load();

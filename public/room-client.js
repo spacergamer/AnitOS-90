@@ -93,16 +93,17 @@ function animateDvd(timestamp){
 function applyTabletopTransmission(enabled){
  tabletopTransmissionEnabled=enabled===true;
  const tab=$("roomTabTabletop"),screen=$("tabletopOffScreen"),frame=$("tabletopFrame");
+ const ownerCanEdit=campaignInfo?.is_owner===true;
+ const editorAvailable=tabletopTransmissionEnabled||ownerCanEdit;
  tab.hidden=false;
  $("roomTabs").classList.add("has-tabletop");
- screen.hidden=tabletopTransmissionEnabled;
- if(tabletopTransmissionEnabled){
+ screen.hidden=editorAvailable;
+ if(editorAvailable){
   stopDvdAnimation();dvdLastFrame=0;
   if(!frame.src||!frame.src.includes("/tabletop.html?"))frame.src="/tabletop.html?campaign="+encodeURIComponent(campaignId)+"&embed=1&mode=game";
  }else{
   frame.removeAttribute("src");stopDvdAnimation();dvdLastFrame=0;
   if(!screen.hidden)dvdAnimationFrame=requestAnimationFrame(animateDvd);
-
  }
 }
 async function refreshCampaignSheet(){
