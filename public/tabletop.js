@@ -5,7 +5,7 @@
   const embeddedMode = params.get("embed") === "1";
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],redoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,cameraFixedPoint:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,mapRoomRevision:0,mapRoomJoinedId:null,mapRoomJoinedSocketId:null,presenceParticipants:[],transmitting:false,roomActive:false,localModeReady:false,localSnapshotRestored:false,localDirty:false,mapMutationPending:false,localAudio:[],localInteractions:{containers:[],groundItems:[],events:[],items:[],characters:[],inventory:[],currentContainer:null,isOwner:false}};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],redoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,cameraFixedPoint:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,mapRoomRevision:0,mapRoomJoinedId:null,mapRoomJoinedSocketId:null,presenceParticipants:[],transmitting:false,roomActive:false,localModeReady:false,localSnapshotRestored:false,localDirty:false,mapMutationPending:false,mapRefreshPending:false,localAudio:[],localInteractions:{containers:[],groundItems:[],events:[],items:[],characters:[],inventory:[],currentContainer:null,isOwner:false}};
   let restoredLocalSnapshot=null;
   const canvas = $("mapCanvas"), mainCtx = canvas.getContext("2d");
   let ctx = mainCtx;
@@ -2569,6 +2569,14 @@
     if(state.readOnly)return;
     $("newMapDialog").hidden=false;$("newMapName").focus();$("newMapName").select();
   }
+  function finishMapMutation(){
+    state.mapMutationPending=false;
+    renderTransmissionView();
+    if(state.mapRefreshPending){
+      state.mapRefreshPending=false;
+      if(state.transmitting)void refreshCampaignData(false,true);
+    }
+  }
   async function submitNewMap(event) {
     event.preventDefault();
     if(state.readOnly||state.mapMutationPending)return;
@@ -2586,7 +2594,7 @@
       toast("Mapa criado e selecionado.");setStatus("MAPA CRIADO: "+payload.map.name);
     }
     catch(error){toast(error.message);setStatus("FALHA AO CRIAR MAPA: "+error.message);}
-    finally{state.mapMutationPending=false;if(submit)submit.disabled=false;renderTransmissionView();}
+    finally{if(submit)submit.disabled=false;finishMapMutation();}
   }
   async function updateMap(patch) {
     if(!state.map||state.readOnly)return;
@@ -2737,7 +2745,7 @@
       if(!state.transmitting)await persistLocalSnapshotOnly();
       toast("Mapa excluído.");
     }catch(error){toast(error.message);setStatus("FALHA AO EXCLUIR MAPA: "+error.message);}
-    finally{state.mapMutationPending=false;button.disabled=!state.map;renderTransmissionView();}
+    finally{button.disabled=!state.map;finishMapMutation();}
   });
   $("gridToggle").addEventListener("click",()=>updateMap({grid_enabled:!state.map.grid_enabled}));
   $("zoomIn").addEventListener("click",()=>zoomAt(1.2,viewport.getBoundingClientRect().left+viewport.clientWidth/2,viewport.getBoundingClientRect().top+viewport.clientHeight/2));
@@ -2896,12 +2904,16 @@
     });
     socket.on("tabletop:campaign:changed",payload=>{
       if(payload?.campaign_id===campaignId){
+        if(state.mapMutationPending){state.mapRefreshPending=true;return;}
         const refreshCharacters=String(payload.kind||"").startsWith("sprite-");
         refreshCampaignData(refreshCharacters);
       }
     });
     socket.on("tabletop:map:changed",payload=>{
-      if(payload?.map_id===state.map?.id)refreshCampaignData(false);
+      if(payload?.map_id===state.map?.id){
+        if(state.mapMutationPending){state.mapRefreshPending=true;return;}
+        refreshCampaignData(false);
+      }
     });
     socket.on("tabletop:character:created",token=>{
       if(!state.map||token.map_id!==state.map.id)return;
