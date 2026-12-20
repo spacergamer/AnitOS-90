@@ -5,7 +5,7 @@
   const embeddedMode = params.get("embed") === "1";
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],redoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,cameraFixedPoint:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,mapRoomRevision:0,mapRoomJoinedId:null,mapRoomJoinedSocketId:null,presenceParticipants:[],transmitting:false,roomActive:false,localModeReady:false,localSnapshotRestored:false,localDirty:false,localAudio:[],localInteractions:{containers:[],groundItems:[],events:[],items:[],characters:[],inventory:[],currentContainer:null,isOwner:false}};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],redoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,cameraFixedPoint:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,mapRoomRevision:0,mapRoomJoinedId:null,mapRoomJoinedSocketId:null,presenceParticipants:[],transmitting:false,roomActive:false,localModeReady:false,localSnapshotRestored:false,localDirty:false,mapMutationPending:false,mapRefreshPending:false,localAudio:[],localInteractions:{containers:[],groundItems:[],events:[],items:[],characters:[],inventory:[],currentContainer:null,isOwner:false}};
   let restoredLocalSnapshot=null;
   const canvas = $("mapCanvas"), mainCtx = canvas.getContext("2d");
   let ctx = mainCtx;
@@ -18,7 +18,7 @@
   let pendingMovementRetryTimer=null;
   const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
   const shapeNames = {square:"Quadrado",rectangle:"Retângulo",circle:"Círculo",triangle:"Triângulo",pentagon:"Pentágono",hexagon:"Hexágono",heptagon:"Heptágono",octagon:"Octógono"};
-  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","undoButton","redoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","moveObjectLayer","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","importCharacterButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","cameraZoomRange","saveCameraButton","deleteSpriteButton"];
+  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","undoButton","redoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","moveObjectLayer","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","importCharacterButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","cameraCoordinateX","cameraCoordinateY","cameraZoomRange","saveCameraButton","applyCameraAllButton","deleteSpriteButton"];
   const setStatus = message => { $("mapStatus").textContent = message; };
   function toast(message) {
     const el=$("toast"); el.textContent=message; el.classList.add("visible");
@@ -151,7 +151,16 @@
       if(method==="PATCH"&&token){const patch={...body};delete patch.expected_x;delete patch.expected_y;Object.assign(token,patch);return Promise.resolve({token});}
       if(method==="DELETE"){state.tokens=state.tokens.filter(item=>item.id!==decodeURIComponent(tokenId));return Promise.resolve({success:true});}
     }
-    if(path.endsWith("/camera")&&method==="PATCH"){state.camera=Object.assign({},state.camera||{},body);return Promise.resolve({camera:state.camera});}
+    if(path.endsWith("/camera")&&method==="PATCH"){
+      const makeCamera=userId=>({id:crypto.randomUUID(),map_id:state.map?.id,user_id:userId,x:Number(body.x),y:Number(body.y),zoom:Number(body.zoom)||1,target_token_id:body.mode==="follow"?(body.target_token_id||null):null,camera_mode:body.mode||"free"});
+      if(body.player_id==="all"){
+        const cameras=state.players.filter(player=>player.id!==state.userId).map(player=>makeCamera(player.id));
+        state.cameraPolicies=state.cameraPolicies.filter(item=>!cameras.some(camera=>camera.user_id===item.user_id)).concat(cameras);
+        return Promise.resolve({cameras,applied_count:cameras.length});
+      }
+      if(body.player_id){const camera=makeCamera(body.player_id);state.cameraPolicies=state.cameraPolicies.filter(item=>item.user_id!==body.player_id).concat(camera);return Promise.resolve({camera});}
+      state.camera=Object.assign({},state.camera||{},body);return Promise.resolve({camera:state.camera});
+    }
     if(path.endsWith("/assets")&&method==="POST"){
       const asset={id:crypto.randomUUID(),name:body.name||"Imagem local",original_name:body.original_name||"",mime_type:body.mime_type||"image/png",category:body.category||"custom",shape:body.shape||"square",width:256,height:256,file_url:"data:"+(body.mime_type||"image/png")+";base64,"+(body.base64||""),metadata:{}};
       state.assets.unshift(asset);return Promise.resolve({asset});
@@ -268,6 +277,12 @@
       try{localStorage.setItem(localSaveKey,JSON.stringify(snapshot));}
       catch{if(!options.silent)toast("Não foi possível salvar localmente: "+error.message);return false;}
     }
+    if(!state.transmitting&&!options.forceServer){
+      state.localDirty=false;snapshot.dirty=false;
+      try{if(localStore?.saveSnapshot)await localStore.saveSnapshot(campaignId,snapshot);else localStorage.setItem(localSaveKey,JSON.stringify(snapshot));}catch{}
+      if(!options.silent){toast("SAVE LOCAL SALVO NESTE NAVEGADOR.");setStatus("ALTERAÇÕES SALVAS LOCALMENTE. USE TRANSMITIR PARA PUBLICAR.");}
+      return true;
+    }
     try{
       const response=await fetch(campaignUrl("/snapshot"),{method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({snapshot})});
       const payload=await response.json().catch(()=>({}));
@@ -297,9 +312,24 @@
   }
   function applyLocalSnapshot(){
     const saved=restoredLocalSnapshot;if(!saved)return;
+    if(state.serverSnapshot){
+      for(const key of ["localInteractions","localAudio"])if(Object.prototype.hasOwnProperty.call(saved,key))state[key]=saved[key];
+      state.map=state.maps.find(item=>item.id===saved.map?.id)||state.maps[0]||null;
+      return;
+    }
     for(const key of ["maps","assets","sprites","tokens","characters","players","userId","camera","cameraPolicies","localInteractions","localAudio"])if(Object.prototype.hasOwnProperty.call(saved,key))state[key]=saved[key];
     state.map=saved.map||state.maps[0]||null;
     if(state.map)state.maps=state.maps.map(item=>item.id===state.map.id?state.map:item);
+  }
+  async function persistLocalSnapshotOnly(){
+    const snapshot={savedAt:new Date().toISOString(),maps:state.maps.map(item=>item.id===state.map?.id?state.map:item),assets:state.assets,sprites:state.sprites,tokens:state.tokens,characters:state.characters,players:state.players,userId:state.userId,camera:state.camera,cameraPolicies:state.cameraPolicies,map:state.map,localInteractions:state.localInteractions,localAudio:state.localAudio,dirty:true};
+    try{
+      const store=window.ANITOPE_TABLETOP_LOCAL_STORE;
+      if(store?.saveSnapshot)await store.saveSnapshot(campaignId,snapshot);
+      else localStorage.setItem(localSaveKey,JSON.stringify(snapshot));
+      restoredLocalSnapshot=snapshot;state.localSnapshotRestored=true;state.serverSnapshot=false;state.localDirty=true;
+      return true;
+    }catch(error){toast("Não foi possível atualizar o save local: "+error.message);return false;}
   }
   function renderTransmissionView(){
     const waiting=embeddedMode&&!state.transmitting;
@@ -308,7 +338,7 @@
     if(screen)screen.hidden=!waiting;
     document.documentElement.classList.toggle("tabletop-waiting-transmission",waiting);
     const button=$("transmitButton");
-    if(button){button.hidden=!state.canEdit;button.disabled=false;button.textContent=state.transmitting?"TRANSMITINDO":"TRANSMITIR";button.setAttribute("aria-pressed",String(state.transmitting));}
+    if(button){button.hidden=!state.canEdit;button.disabled=Boolean(state.mapMutationPending);button.textContent=state.transmitting?"TRANSMITINDO":"TRANSMITIR";button.setAttribute("aria-pressed",String(state.transmitting));}
     const save=$("saveLocalButton");if(save)save.hidden=!state.canEdit||state.transmitting;
   }
   function animateCrtLogo(){
@@ -330,10 +360,11 @@
   async function setTransmission(enabled){
     const next=Boolean(enabled);
     if(next===state.transmitting)return;
+    if(state.mapMutationPending){toast("Aguarde a operação do mapa terminar antes de alterar a transmissão.");return;}
     const button=$("transmitButton");if(button)button.disabled=true;
     try{
       if(next&&state.localDirty){
-        const saved=await saveLocalSnapshot({silent:true});
+        const saved=await saveLocalSnapshot({silent:true,forceServer:true});
         if(!saved)throw new Error("Salve o estado local no servidor antes de iniciar a transmissão.");
       }
       const response=await fetch(campaignUrl("/transmission"),{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({enabled:next})});
@@ -402,7 +433,7 @@
       setGameMode(gameMode);
       renderMapSelect();
       renderLibrary();
-      const initialMapId=restoredLocalSnapshot?.map?.id||state.maps[0]?.id;
+      const savedMapId=restoredLocalSnapshot?.map?.id;const initialMapId=savedMapId&&state.maps.some(map=>map.id===savedMapId)?savedMapId:state.maps[0]?.id;
       if(initialMapId)selectMap(initialMapId);
       if(restoredLocalSnapshot){applyLocalSnapshot();renderMapSelect();renderLibrary();renderCharacterTools();draw();}
       else if(state.map)await loadMapCharacters(state.map.id);
@@ -576,7 +607,7 @@
     $("emptyCreateMap").hidden=!state.canEdit;
     renderMapSelect();renderLibrary();renderInspector();updateControls();fitMap();draw();
     window.dispatchEvent(new CustomEvent("anitope:tabletop:map",{detail:{mapId:state.map?.id||null}}));
-    if(state.map) { setStatus(state.readOnly?"Mapa carregado em modo de visualização.":"Mapa carregado. Selecione um tile para posicioná-lo."); if(!state.localSnapshotRestored||(state.serverSnapshot&&!Array.isArray(restoredLocalSnapshot?.tokens)))loadMapCharacters(state.map.id); else {renderCharacterTools();draw();} }
+    if(state.map) { setStatus(state.readOnly?"Mapa carregado em modo de visualização.":"Mapa carregado. Selecione um tile para posicioná-lo."); if(!state.localSnapshotRestored||state.serverSnapshot||restoredLocalSnapshot?.map?.id!==state.map.id||!Array.isArray(restoredLocalSnapshot?.tokens))loadMapCharacters(state.map.id); else {renderCharacterTools();draw();} }
     else { state.tokens=[];state.sprites=[];state.characters=[];state.selectedToken=null;renderCharacterTools();draw(); }
   }
 
@@ -962,9 +993,10 @@
     state.players.filter(player=>player.id!==state.userId).forEach(player=>{const option=document.createElement("option");option.value=player.id;option.textContent=player.display_name||player.username;playerSelect.append(option);});
     if(state.players.some(player=>player.id===oldPlayer))playerSelect.value=oldPlayer;
     const selectedPolicy=state.cameraPolicies.find(item=>item.user_id===playerSelect.value)||null;
-    state.cameraFixedPoint=selectedPolicy?.camera_mode==="fixed"&&Number.isFinite(Number(selectedPolicy.x))&&Number.isFinite(Number(selectedPolicy.y))?{x:Number(selectedPolicy.x),y:Number(selectedPolicy.y)}:null;
-    const fixedOutput=$("cameraFixedPoint");if(fixedOutput)fixedOutput.textContent=state.cameraFixedPoint?"Posição fixa: X "+Math.round(state.cameraFixedPoint.x)+"  -  Y "+Math.round(state.cameraFixedPoint.y):"Posição fixa: não definida.";
-    updateCameraPointPreview();
+    const coordinateX=$("cameraCoordinateX"),coordinateY=$("cameraCoordinateY");
+    if(coordinateX&&document.activeElement!==coordinateX)coordinateX.value=String(Math.round(Number(selectedPolicy?.x??state.map?.width/2)||0));
+    if(coordinateY&&document.activeElement!==coordinateY)coordinateY.value=String(Math.round(Number(selectedPolicy?.y??state.map?.height/2)||0));
+    state.cameraFixedPoint=coordinateX&&coordinateY?{x:Number(coordinateX.value),y:Number(coordinateY.value)}:null;
     const zoomRange=$("cameraZoomRange");
     zoomRange.value=String(Math.round(Math.max(.25,Math.min(4,Number(selectedPolicy?.zoom)||1))*100));
     $("cameraZoomValue").textContent=zoomRange.value+"%";
@@ -978,7 +1010,9 @@
     $("cameraModeSelect").disabled=!owner||!state.map||!playerSelect.value;
     $("cameraFollowSelect").disabled=!owner||!state.map||!playerSelect.value||$("cameraModeSelect").value!=="follow";
     $("saveCameraButton").disabled=!owner||!state.map||!playerSelect.value||($("cameraModeSelect").value==="follow"&&!follow.value);
-    $("cameraPickFixedPoint").disabled=!owner||!state.map||!playerSelect.value||$("cameraModeSelect").value!=="fixed";
+    coordinateX.disabled=!owner||!state.map||!playerSelect.value;
+    coordinateY.disabled=!owner||!state.map||!playerSelect.value;
+    $("applyCameraAllButton").disabled=!owner||!state.map||!state.players.some(player=>player.id!==state.userId);
   }
   function applyCamera(mapSettings,camera) {
     const mode=state.canEdit?"free":(camera?.camera_mode||(mapSettings.camera_mode==="fixed"?"fixed":"free"));
@@ -1186,20 +1220,36 @@
       state.tokens=state.tokens.filter(item=>item.id!==token.id);cancelTokenAnimation(token.id);state.selectedToken=null;if(state.gameSelectedTokenId===token.id)state.gameSelectedTokenId=null;renderCharacterTools();draw();toast("Personagem removido.");
     }catch(error){toast(error.message);}
   }
-  async function saveCameraMode() {
+  function cameraCoordinates(){
+    const x=Number($("cameraCoordinateX").value),y=Number($("cameraCoordinateY").value);
+    if(!$("cameraCoordinateX").value.trim()||!$("cameraCoordinateY").value.trim()||!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0||x>Number(state.map?.width)||y>Number(state.map?.height))throw new Error("Informe X e Y dentro dos limites do mapa.");
+    return {x:Math.round(x),y:Math.round(y)};
+  }
+  function cameraPayload(playerId){
+    const mode=$("cameraModeSelect").value,targetTokenId=$("cameraFollowSelect").value||null;
+    if(mode==="follow"&&!targetTokenId)throw new Error("Selecione o personagem que a câmera deverá acompanhar.");
+    const point=cameraCoordinates();
+    return {player_id:playerId,mode,target_token_id:mode==="follow"?targetTokenId:null,x:point.x,y:point.y,zoom:Number($("cameraZoomRange").value)/100};
+  }
+  async function saveCameraMode(){
     if(!state.map||!state.canEdit)return;
-    const playerId=$("cameraPlayerSelect").value,mode=$("cameraModeSelect").value,targetTokenId=$("cameraFollowSelect").value||null;
-    if(!playerId)return toast("Selecione um jogador.");
-    if(mode==="follow"&&!targetTokenId)return toast("Selecione o personagem que o jogador deverá acompanhar.");
-    if(mode==="fixed"&&!state.cameraFixedPoint)return toast("Localize a posição da câmera no mapa e confira a prévia antes de aplicar.");
-    const rect=viewport.getBoundingClientRect(),center=screenToWorld(rect.left+rect.width/2,rect.top+rect.height/2);
-    const fixedPoint=state.cameraFixedPoint||center;
+    const playerId=$("cameraPlayerSelect").value;if(!playerId)return toast("Selecione um jogador.");
     try{
-      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/camera",{method:"PATCH",body:JSON.stringify({player_id:playerId,mode,target_token_id:mode==="follow"?targetTokenId:null,x:mode==="fixed"?fixedPoint.x:center.x,y:mode==="fixed"?fixedPoint.y:center.y,zoom:Number($("cameraZoomRange").value)/100})});
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/camera",{method:"PATCH",body:JSON.stringify(cameraPayload(playerId))});
       state.cameraPolicies=state.cameraPolicies.filter(item=>item.user_id!==playerId).concat(payload.camera);
-      renderCharacterTools();
-      toast("Visão aplicada ao jogador.");
+      renderCharacterTools();toast("Visão aplicada ao jogador.");
     }catch(error){toast(error.message);}
+  }
+  async function applyCameraToAll(){
+    if(!state.map||!state.canEdit)return;
+    const button=$("applyCameraAllButton");button.disabled=true;
+    try{
+      const payload=await api("/api/tabletop/maps/"+encodeURIComponent(state.map.id)+"/camera",{method:"PATCH",body:JSON.stringify(cameraPayload("all"))});
+      const cameras=Array.isArray(payload.cameras)?payload.cameras:[];
+      state.cameraPolicies=state.cameraPolicies.filter(item=>!cameras.some(camera=>camera.user_id===item.user_id)).concat(cameras);
+      renderCharacterTools();toast("Visão aplicada a "+(payload.applied_count||cameras.length)+" jogador(es).");
+    }catch(error){toast(error.message);}
+    finally{renderCharacterTools();}
   }
   function updateControls() {
     const hasMap=Boolean(state.map);
@@ -2525,15 +2575,32 @@
     if(state.readOnly)return;
     $("newMapDialog").hidden=false;$("newMapName").focus();$("newMapName").select();
   }
+  function finishMapMutation(){
+    state.mapMutationPending=false;
+    renderTransmissionView();
+    if(state.mapRefreshPending){
+      state.mapRefreshPending=false;
+      if(state.transmitting)void refreshCampaignData(false,true);
+    }
+  }
   async function submitNewMap(event) {
     event.preventDefault();
-    if(state.readOnly)return;
+    if(state.readOnly||state.mapMutationPending)return;
+    const form=$("newMapForm"),submit=form.querySelector('button[type="submit"]');
     const name=$("newMapName").value.trim()||"Novo mapa",[width,height]=$("newMapSize").value.split("x").map(Number),grid_size=Number($("newMapGrid").value);
+    state.mapMutationPending=true;if(submit)submit.disabled=true;renderTransmissionView();setStatus("CRIANDO MAPA…");
     try {
       const payload=await api(campaignUrl("/maps"),{method:"POST",body:JSON.stringify({name,width,height,grid_size})});
-      $("newMapDialog").hidden=true;await load();selectMap(payload.map.id);toast("Mapa criado.");
+      if(!payload.map?.id)throw new Error("O servidor não retornou o mapa criado.");
+      if(!state.maps.some(map=>map.id===payload.map.id))state.maps.push(payload.map);
+      $("newMapDialog").hidden=true;
+      selectMap(payload.map.id);
+      renderMapSelect();updateControls();draw();
+      if(!state.transmitting)await persistLocalSnapshotOnly();
+      toast("Mapa criado e selecionado.");setStatus("MAPA CRIADO: "+payload.map.name);
     }
-    catch(error){toast(error.message);}
+    catch(error){toast(error.message);setStatus("FALHA AO CRIAR MAPA: "+error.message);}
+    finally{if(submit)submit.disabled=false;finishMapMutation();}
   }
   async function updateMap(patch) {
     if(!state.map||state.readOnly)return;
@@ -2665,7 +2732,27 @@
   $("cancelNewMap").addEventListener("click",()=>{$("newMapDialog").hidden=true;});
   $("emptyCreateMap").addEventListener("click",createMap);
   $("renameMapButton").addEventListener("click",()=>{if(!state.map)return;const name=prompt("Novo nome:",state.map.name);if(name!==null)updateMap({name});});
-  $("deleteMapButton").addEventListener("click",async()=>{if(!state.map||!confirm("Excluir este mapa e todos os seus elementos?"))return;try{await api(currentMapUrl(),{method:"DELETE"});state.map=null;state.selectedObject=null;state.selectedAsset=null;await load();toast("Mapa excluído.");}catch(error){toast(error.message);}});
+  $("deleteMapButton").addEventListener("click",async()=>{
+    if(!state.map||state.mapMutationPending||!confirm("Excluir este mapa e todos os seus elementos?"))return;
+    const deletedId=state.map.id,button=$("deleteMapButton");state.mapMutationPending=true;button.disabled=true;renderTransmissionView();setStatus("EXCLUINDO MAPA…");
+    try{
+      await api(currentMapUrl(),{method:"DELETE"});
+      state.maps=state.maps.filter(map=>map.id!==deletedId);
+      state.selectedObject=null;state.selectedObjectIds.clear();state.selectedAsset=null;state.selectedToken=null;
+      state.map=null;
+      if(state.maps.length)selectMap(state.maps[0].id);
+      else{
+        state.tokens=[];state.sprites=[];state.characters=[];state.players=[];
+        $("canvasEmpty").hidden=false;$("emptyCreateMap").hidden=!state.canEdit;
+        renderMapSelect();renderInspector();renderCharacterTools();updateControls();draw();
+        setStatus("MAPA EXCLUÍDO. CRIE UM NOVO MAPA PARA CONTINUAR.");
+      }
+      renderMapSelect();updateControls();draw();
+      if(!state.transmitting)await persistLocalSnapshotOnly();
+      toast("Mapa excluído.");
+    }catch(error){toast(error.message);setStatus("FALHA AO EXCLUIR MAPA: "+error.message);}
+    finally{button.disabled=!state.map;finishMapMutation();}
+  });
   $("gridToggle").addEventListener("click",()=>updateMap({grid_enabled:!state.map.grid_enabled}));
   $("zoomIn").addEventListener("click",()=>zoomAt(1.2,viewport.getBoundingClientRect().left+viewport.clientWidth/2,viewport.getBoundingClientRect().top+viewport.clientHeight/2));
   $("zoomOut").addEventListener("click",()=>zoomAt(1/1.2,viewport.getBoundingClientRect().left+viewport.clientWidth/2,viewport.getBoundingClientRect().top+viewport.clientHeight/2));
@@ -2777,12 +2864,8 @@
   $("removeTokenButton").addEventListener("click",removeToken);
   $("tokenVisibility").addEventListener("change",()=>{$("tokenVisibleUsers").disabled=!state.selectedToken||!state.canEdit||$("tokenVisibility").value!=="selected";});
   $("cameraPlayerSelect").addEventListener("change",renderCharacterTools);
-  $("cameraPickFixedPoint").addEventListener("click",()=>{
-    if(!state.map||!state.canEdit||!$("cameraPlayerSelect").value||$("cameraModeSelect").value!=="fixed")return;
-    state.mapPointPicker=point=>{state.cameraFixedPoint={x:point.x,y:point.y};$("cameraFixedPoint").textContent="Prévia da posição fixa: X "+point.x+"  -  Y "+point.y;updateCameraPointPreview();setStatus("Posição da câmera definida. Confira a prévia e aplique ao jogador.");};
-    setStatus("Clique no mapa para posicionar a câmera fixa.");
-  });
-  $("cameraModeSelect").addEventListener("change",()=>{$("cameraPickFixedPoint").disabled=!state.canEdit||!state.map||!$("cameraPlayerSelect").value||$("cameraModeSelect").value!=="fixed";});
+  $("cameraCoordinateX").addEventListener("change",()=>{state.cameraFixedPoint={x:Number($("cameraCoordinateX").value),y:Number($("cameraCoordinateY").value)};updateCameraPointPreview();});
+  $("cameraCoordinateY").addEventListener("change",()=>{state.cameraFixedPoint={x:Number($("cameraCoordinateX").value),y:Number($("cameraCoordinateY").value)};updateCameraPointPreview();});
   $("cameraZoomRange").addEventListener("input",()=>{$("cameraZoomValue").textContent=$("cameraZoomRange").value+"%";});
   $("cameraModeSelect").addEventListener("change",()=>{
     $("cameraFollowSelect").disabled=$("cameraModeSelect").value!=="follow";
@@ -2790,6 +2873,7 @@
   });
   $("cameraFollowSelect").addEventListener("change",()=>{$("saveCameraButton").disabled=!state.canEdit||!$("cameraPlayerSelect").value||($("cameraModeSelect").value==="follow"&&!$("cameraFollowSelect").value);});
   $("saveCameraButton").addEventListener("click",saveCameraMode);
+  $("applyCameraAllButton").addEventListener("click",applyCameraToAll);
   $("gameModeButton").addEventListener("click",()=>setGameMode(!gameMode));
   $("closeCharacterTheater").addEventListener("click",()=>{state.characterTheaterOpen=false;setGameMode(gameMode);});
   $("tileSubTabTiles").addEventListener("click",()=>{$("tileSubpanelTiles").hidden=false;$("tileSubpanelCharacters").hidden=true;$("tileSubTabTiles").setAttribute("aria-selected","true");$("tileSubTabCharacters").setAttribute("aria-selected","false");});
@@ -2826,12 +2910,16 @@
     });
     socket.on("tabletop:campaign:changed",payload=>{
       if(payload?.campaign_id===campaignId){
+        if(state.mapMutationPending){state.mapRefreshPending=true;return;}
         const refreshCharacters=String(payload.kind||"").startsWith("sprite-");
         refreshCampaignData(refreshCharacters);
       }
     });
     socket.on("tabletop:map:changed",payload=>{
-      if(payload?.map_id===state.map?.id)refreshCampaignData(false);
+      if(payload?.map_id===state.map?.id){
+        if(state.mapMutationPending){state.mapRefreshPending=true;return;}
+        refreshCampaignData(false);
+      }
     });
     socket.on("tabletop:character:created",token=>{
       if(!state.map||token.map_id!==state.map.id)return;

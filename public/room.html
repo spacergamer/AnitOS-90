@@ -24,6 +24,43 @@
 .sheet-field span{display:block;font-size:19px;white-space:pre-wrap}
 .sheet-empty{color:#666;font-style:italic}
 @media(max-width:640px){.sheet-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sheet-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.sheet-card{padding:8px}.sheet-name{font-size:26px}}
+
+/* Room audio console: explicit selection, compact library and dedicated transport controls. */
+.room-audio-panel{background:#0d1511;border:1px solid #365342;border-radius:12px;padding:14px;margin-top:14px}
+.room-audio-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.room-audio-heading h2{margin:0;color:var(--a);letter-spacing:.06em}
+.room-audio-heading p{margin:4px 0 0}
+.room-audio-console{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(250px,.85fr);gap:12px;align-items:stretch}
+.room-audio-library,.room-audio-player{min-width:0;background:#111c16;border:1px solid #2c4435;border-radius:9px;padding:10px}
+.room-audio-library-heading{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 0 8px;padding:0 0 8px;background:none;border:0;border-bottom:1px solid #2c4435}
+.room-audio-library-heading strong{margin-right:auto;color:var(--a);font-size:12px;letter-spacing:.08em}
+.room-audio-library-heading button{padding:6px 9px;font-size:11px}
+.room-audio-folder-nav{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:0;margin:0 0 8px;background:none;border:0;color:var(--text)}
+.room-audio-folder-nav select{flex:1;min-width:150px;width:auto;background:#0a120e;color:var(--text);border:1px solid #365342;border-radius:6px;padding:8px}
+.room-audio-folder-nav button{padding:6px 8px;font-size:11px}
+.room-audio-track-list{display:flex;flex-direction:column;gap:5px;max-height:310px;overflow:auto;margin:0}
+.room-audio-track-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,150px);gap:7px;align-items:center;margin:0;padding:5px;background:#0b130f;border:1px solid #2a3d31;border-radius:6px}
+.room-audio-track-main{display:flex;min-width:0;flex-direction:column;align-items:flex-start;gap:2px;padding:7px 9px;text-align:left;background:#14231a;color:var(--text);border:1px solid #385542;border-radius:5px}
+.room-audio-track-main strong{max-width:100%;overflow-wrap:anywhere}
+.room-audio-track-main small,.room-audio-track-main.selected small{color:#9db7a5}
+.room-audio-track-main.selected{background:#1d4930;border-color:var(--a);color:#fff}
+.room-audio-track-move{width:100%;min-width:0;padding:6px;background:#0a120e;color:var(--text);border:1px solid #365342;border-radius:5px;font-size:11px}
+.room-audio-track-empty{padding:16px 10px;color:var(--muted);text-align:center;border:1px dashed #365342;border-radius:6px}
+.room-audio-player{display:flex;flex-direction:column;gap:14px}
+.room-audio-now-playing{display:flex;flex-direction:column;gap:7px;min-height:82px;padding:12px;background:#080f0b;border:1px inset #365342;border-radius:7px}
+.room-audio-now-playing small{color:var(--a);font-size:10px;letter-spacing:.1em}
+.room-audio-now-playing strong{font-size:17px;overflow-wrap:anywhere}
+.room-audio-controls{display:grid;grid-template-columns:1fr;gap:9px;margin:0}
+.room-audio-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.room-audio-actions button{margin:0;padding:9px}
+.room-audio-controls label{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px;letter-spacing:.06em}
+.room-audio-controls input[type=range]{width:100%;margin:0;accent-color:var(--a)}
+.room-audio-volume-row output{color:var(--a);font-variant-numeric:tabular-nums}
+.room-audio-controls .inline-check{justify-content:flex-start;color:var(--text);letter-spacing:0}
+.room-audio-footnote{margin:10px 0 0}
+@media(max-width:760px){.room-audio-console{grid-template-columns:minmax(0,1fr)}.room-audio-track-list{max-height:240px}.room-audio-heading{align-items:flex-start;flex-direction:column}}
+@media(max-width:420px){.room-audio-track-row{grid-template-columns:minmax(0,1fr)}.room-audio-track-move{font-size:12px}}
+
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -285,16 +322,24 @@ body.session-active .hero{display:none}
 <div class="room-tab-pane" id="roomPaneData" role="tabpanel" aria-labelledby="roomTabData"><div class="roomgrid"><div class="panel"><h2>Histórico de rolagens</h2><div id="log" class="muted">Nenhuma rolagem registrada.</div><p class="tiny">Os resultados são calculados pelo servidor e sincronizados com a sala.</p></div><div><div class="panel"><h2>Rolar dados</h2><div class="muted">Adicione os dados que deseja usar.</div><div class="dice" id="dice"><button class="die" data-s="4">+ D4</button><button class="die" data-s="6">+ D6</button><button class="die" data-s="8">+ D8</button><button class="die" data-s="10">+ D10</button><button class="die" data-s="12">+ D12</button><button class="die" data-s="20">+ D20</button><button class="die" data-s="100">+ D100</button></div><div class="pool-row"><strong>Dados na rolagem:</strong> <span id="dicePool">1d4</span> <button type="button" class="secondary" id="clearDice" style="padding:2px 7px">LIMPAR</button></div><label class="field">Personagem</label><input id="character" maxlength="24" placeholder="Nome do personagem"><button class="btn" id="roll">🎲 ROLAR</button><div id="adminTools" class="hidden"><button class="btn secondary" id="close">ENCERRAR SALA</button></div><div class="toast" id="roomMsg"></div></div><div class="panel"><h2>Jogadores <span id="count" class="brand"></span></h2><div id="players"></div></div></div></div></div>
 <div class="room-tab-pane hidden" id="roomPaneSheet" role="tabpanel" aria-labelledby="roomTabSheet"><div class="panel hidden" id="campaignSheetPanel"><h2>FICHA DO PERSONAGEM <button type="button" class="secondary" id="refreshCampaignSheet" style="float:right;padding:2px 7px">ATUALIZAR</button></h2><div class="tiny" id="campaignSheetStatus">Carregando ficha da campanha...</div><div id="campaignSheetData"></div></div></div>
 <div class="room-tab-pane hidden" id="roomPaneChat" role="tabpanel" aria-labelledby="roomTabChat"><div class="panel chat-panel"><h2>Chat da sessão</h2><div id="chatMessages" class="chat-messages"><div class="chat-empty">Nenhuma mensagem ainda.</div></div><form id="chatForm" class="chat-form"><input id="chatInput" maxlength="240" placeholder="Mensagem para a sessão..." autocomplete="off" aria-label="Mensagem para a sessão"><button type="submit">ENVIAR</button></form><div class="tiny">Mensagens visíveis para todos nesta sala.</div></div></div><div class="room-tab-pane hidden" id="roomPaneTabletop" role="tabpanel" aria-labelledby="roomTabTabletop"><div class="panel tabletop-room-panel"><div id="tabletopOffScreen" class="tabletop-off-screen" hidden aria-label="Transmissão da mesa desligada"><img id="tabletopDvdLogo" src="/img/dvdlogo-01.svg" alt="DVD"><div class="tabletop-off-label">TRANSMISSÃO DESLIGADA</div></div><iframe id="tabletopFrame" class="tabletop-room-frame" title="Mesa da campanha" loading="lazy" allow="autoplay; fullscreen" referrerpolicy="same-origin"></iframe></div><section id="roomAudioPanel" class="panel room-audio-panel hidden" aria-label="Controles de áudio do Mestre">
- <div class="room-audio-heading"><h2>ÁUDIO DA CAMPANHA</h2><span id="roomAudioStatus" class="tiny">Aguardando Room...</span></div>
- <div class="room-audio-library-heading"><strong>BIBLIOTECA DE ÁUDIO <span id="roomAudioTrackCount" class="tiny"></span></strong><button type="button" id="roomAudioCreateFolder" class="secondary">CRIAR PASTA</button><button type="button" id="roomAudioToggleLibrary" class="secondary" aria-expanded="true">OCULTAR</button></div>
- <div id="roomAudioFolderNav" class="room-audio-folder-nav"></div><div id="roomAudioTrackList" class="room-audio-track-list"></div>
- <div id="roomAudioMasterControls" class="room-audio-controls hidden">
-  <div class="room-audio-actions"><button type="button" id="roomAudioPlayPause" class="btn" disabled>REPRODUZIR</button><button type="button" id="roomAudioStop" class="btn secondary" disabled>PARAR</button></div>
-  <label for="roomAudioSeek">Posição da trilha</label><input id="roomAudioSeek" type="range" min="0" max="1000" value="0" disabled>
-  <label for="roomAudioMasterVolume">Volume para a Room</label><input id="roomAudioMasterVolume" type="range" min="0" max="100" value="70">
-  <label class="inline-check"><input id="roomAudioRepeat" type="checkbox"> Repetir trilha</label>
+ <div class="room-audio-heading"><div><h2>ÁUDIO DA CAMPANHA</h2><p class="tiny">Selecione uma faixa e controle a reprodução compartilhada.</p></div><span id="roomAudioStatus" class="tiny" role="status">Aguardando Room...</span></div>
+ <div class="room-audio-console">
+  <section class="room-audio-library">
+   <div class="room-audio-library-heading"><strong>BIBLIOTECA <span id="roomAudioTrackCount" class="tiny"></span></strong><button type="button" id="roomAudioCreateFolder" class="secondary">NOVA PASTA</button><button type="button" id="roomAudioToggleLibrary" class="secondary" aria-expanded="true">OCULTAR</button></div>
+   <div id="roomAudioFolderNav" class="room-audio-folder-nav"></div>
+   <div id="roomAudioTrackList" class="room-audio-track-list"></div>
+  </section>
+  <section class="room-audio-player">
+   <div class="room-audio-now-playing"><small>FAIXA SELECIONADA / EM REPRODUÇÃO</small><strong id="roomAudioNowPlaying">Nenhuma faixa selecionada</strong><span id="roomAudioPlayerMeta" class="tiny">Escolha uma faixa na biblioteca.</span></div>
+   <div id="roomAudioMasterControls" class="room-audio-controls">
+    <div class="room-audio-actions"><button type="button" id="roomAudioPlayPause" class="btn" disabled>REPRODUZIR</button><button type="button" id="roomAudioStop" class="btn secondary" disabled>PARAR</button></div>
+    <label for="roomAudioSeek">POSIÇÃO <input id="roomAudioSeek" type="range" min="0" max="1000" value="0" disabled></label>
+    <div class="room-audio-volume-row"><label for="roomAudioMasterVolume">VOLUME DA ROOM</label><output id="roomAudioVolumeValue">70%</output></div><input id="roomAudioMasterVolume" type="range" min="0" max="100" value="70">
+    <label class="inline-check"><input id="roomAudioRepeat" type="checkbox"> Repetir faixa</label>
+   </div>
+  </section>
  </div>
  <audio id="roomAudioPlayer" preload="metadata"></audio>
- <p class="tiny">A reprodução é sincronizada automaticamente com os participantes da Room.</p>
+ <p class="tiny room-audio-footnote">A reprodução é sincronizada automaticamente com os participantes da Room.</p>
 </section></div></section><div id="rollFocusOverlay" aria-live="polite" aria-atomic="true"><div class="roll-focus-window"><div class="roll-focus-title">AnitOS RGN System '91 − ROLAGEM</div><div id="rollFocusSubtitle" class="roll-focus-subtitle"></div><div id="rollFocusResults" class="roll-focus-results"></div><div id="rollFocusStatus" class="roll-focus-status">Calculando resultado...</div></div></div><footer class="foot"><div class="foot-main"><div>AnitOS RGN System '91</div><span>Versão 1.1 - Sistema de sessões</span></div><div class="copyright">Todos os direitos reservados - Anitope Science © 1990</div></footer></main>
 <script src="/socket.io/socket.io.js"></script><script src="/room-client.js" defer></script><script src="/room-audio.js" defer></script></body></html>

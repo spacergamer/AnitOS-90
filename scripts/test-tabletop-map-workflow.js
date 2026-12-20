@@ -1,0 +1,25 @@
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const html=fs.readFileSync("public/tabletop.html","utf8");
+const css=fs.readFileSync("public/tabletop.css","utf8");
+const js=fs.readFileSync("public/tabletop.js","utf8");
+const routes=fs.readFileSync("tabletop-routes.js","utf8");
+
+assert.match(html,/id="newMapDialog"/,"the new map form remains available as a modal");
+assert.match(css,/\.dialog-window:after/,"the new map modal receives its own CRT scanline treatment");
+assert.match(css,/\.anitope-crt-disabled \.dialog-window:after/,"modal scanlines respect the user CRT preference");
+assert.match(js,/if\(!state\.transmitting&&!options\.forceServer\)/,"manual save remains local while transmission is disabled");
+assert.match(js,/saveLocalSnapshot\(\{silent:true,forceServer:true\}\)/,"turning transmission on uploads the pending local snapshot before enabling it");
+assert.match(js,/state\.mapMutationPending=true;[\s\S]*?CRIANDO MAPA/,"map creation is guarded and reports progress");
+assert.match(js,/if\(!state\.maps\.some\(map=>map\.id===payload\.map\.id\)\)state\.maps\.push\(payload\.map\)/,"newly created maps enter the current client state directly");
+assert.match(js,/selectMap\(payload\.map\.id\)/,"the newly created map is selected without a full campaign reload");
+assert.doesNotMatch(js,/\$\("newMapDialog"\)\.hidden=true;await load\(\)/,"map creation no longer reloads the whole campaign and races with transmission");
+assert.match(js,/async function persistLocalSnapshotOnly\(\)/,"local map changes are persisted locally without a server request");
+assert.match(js,/if\(!state\.transmitting\)await persistLocalSnapshotOnly\(\)/,"local map creation and deletion update the local snapshot");
+assert.match(js,/state\.maps=state\.maps\.filter\(map=>map\.id!==deletedId\)/,"deleted maps are removed from the current map list immediately");
+assert.doesNotMatch(js,/state\.selectedAsset=null;await load\(\)/,"map deletion no longer requires a page or campaign reload");
+assert.match(js,/if\(state\.mapMutationPending\)\{toast\("Aguarde a operação do mapa terminar antes de alterar a transmissão\."/,"transmission cannot race an in-flight map create or delete");
+assert.match(routes,/map\.layers\.push\(layer\)/,"map creation returns its default layers to the client");
+assert.match(routes,/for \(const \[layerName,category,sort_order\] of defaults\)/,"default layers are created inside the same map transaction");
+assert.match(js,/if\(state\.serverSnapshot\)\{[\s\S]*?state\.map=state\.maps\.find/,"server snapshots cannot resurrect deleted maps over canonical database state");
+console.log("Tabletop map creation, deletion, CRT modal and transmission race tests passed.");

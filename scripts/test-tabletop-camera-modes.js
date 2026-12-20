@@ -69,11 +69,15 @@ assert.match(js,/drawTileLighting\(previewObject,lights\)/,"wall brush previews 
 assert.match(js,/width>4096\|\|height>4096\|\|!\[50,75,100\]\.includes\(spacing\)/,"brush dimensions are validated against supported limits without rejecting dimensions merely larger than the map");
 assert.match(js,/const snapToGrid=\$\("brushSnapToGrid"\)\.checked;\s*const geometry=tileGridGeometry\(point,width,height,state\.map,state\.selectedAsset,0,snapToGrid\)/,"brush dimensions are normalized with the selected grid-alignment mode before placements are created");
 
-assert.match(html,/id="cameraPickFixedPoint"/,"the fixed camera editor exposes a map-position picker");
-assert.match(html,/id="cameraFixedMarker"/,"the selected fixed camera position has a visible preview marker");
-assert.match(js,/state\.mapPointPicker=point=>\{state\.cameraFixedPoint=\{x:point\.x,y:point\.y\}/,"the camera picker stores the selected map coordinates");
-assert.match(js,/mode==="fixed"&&!state\.cameraFixedPoint/,"fixed camera mode requires an explicit map position before saving");
-assert.match(js,/x:mode==="fixed"\?fixedPoint\.x:center\.x,y:mode==="fixed"\?fixedPoint\.y:center\.y/,"the fixed camera coordinates are persisted for the selected player");
+assert.match(html,/id="cameraCoordinateX" type="number"/,"the camera editor accepts a manual X coordinate");
+assert.match(html,/id="cameraCoordinateY" type="number"/,"the camera editor accepts a manual Y coordinate");
+assert.match(html,/id="applyCameraAllButton"[^>]*>APLICAR PARA TODOS JOGADORES/,"the Master can apply one camera configuration to all players");
+assert.doesNotMatch(html,/id="cameraPickFixedPoint"/,"camera positioning no longer requires clicking or dragging on the map");
+assert.match(js,/function cameraCoordinates\(\)/,"camera coordinates are validated before applying");
+assert.match(js,/Informe X e Y dentro dos limites do mapa/,"manual coordinates are constrained to the current map bounds");
+assert.match(js,/body:JSON\.stringify\(cameraPayload\("all"\)\)/,"the all-player action sends one shared camera payload");
+assert.match(routes,/targetUserId==="all"/,"the server has a dedicated all-campaign-player camera policy path");
+assert.match(routes,/applied_count:cameras\.length/,"the all-player camera action reports how many players were updated");
 assert.match(js,/function updateCameraPointPreview\(\)/,"the selected camera location is previewed on the map");
 assert.match(html,/id="rotateObjectLeft"/,"selected map objects expose counter-clockwise rotation");
 assert.match(html,/id="rotateObjectRight"/,"selected map objects expose clockwise rotation");
