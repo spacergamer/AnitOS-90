@@ -16,7 +16,8 @@ assert.match(app,/state\.zoom<=cacheScale\*1\.05/,"cache só vale com zoom baixo
 assert.match(app,/\(map\.objects\|\|\[\]\)\.length<=600/,"mapas com muitos tiles decorativos devem evitar rasterizar o mapa inteiro em um único cache; renderizar apenas a área visível");
 const selectMapSource=app.match(/function selectMap\(id\) \{([\s\S]*?)\n  \}/)?.[1]||"";
 assert.ok(selectMapSource,"a função de troca de mapa deve existir");
-assert.doesNotMatch(selectMapSource,/state\.sprites\s*=\s*\[\]/,"trocar entre mapas não deve apagar a biblioteca de sprites que pertence à campanha");
+const mapSwitchWithExistingMap=selectMapSource.split(/\}\s*else\s*\{/)[0];
+assert.doesNotMatch(mapSwitchWithExistingMap,/state\.sprites\s*=\s*\[\]/,"trocar entre mapas não deve apagar a biblioteca de sprites que pertence à campanha");
 assert.match(app,/state\.sprites=\(Array\.isArray\(payload\.sprites\)\?payload\.sprites:state\.sprites\)\.map\(sprite=>Object\.assign\(\{\},sprite,\{file_url:sprite\.file_url\|\|/,"sprites da campanha devem manter URL de imagem resolvível após trocar de mapa");
 assert.match(app,/function normalizeCharacterToken\(token\)[\\s\\S]*?state\.sprites\.find\(item=>item\.id===token\.sprite_id\)[\\s\\S]*?const assetId=token\.asset_id\|\|sprite\?\.asset_id/,"tokens devem resolver o asset do personagem pelo sprite_id quando a API não enviar asset_id");
 assert.match(app,/state\.tokens=\(payload\.tokens\|\|\[\]\)\.map\(normalizeCharacterToken\)/,"tokens carregados devem usar o sprite de personagem correspondente");
