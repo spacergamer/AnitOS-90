@@ -18,7 +18,7 @@
   let pendingMovementRetryTimer=null;
   const categories = {background:"Background",ground:"Ground",wall:"Wall",door:"Door",window:"Window",decoration:"Decoração",custom:"Personalizado"};
   const shapeNames = {square:"Quadrado",rectangle:"Retângulo",circle:"Círculo",triangle:"Triângulo",pentagon:"Pentágono",hexagon:"Hexágono",heptagon:"Heptágono",octagon:"Octógono"};
-  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","undoButton","redoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","moveObjectLayer","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","importCharacterButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","cameraZoomRange","saveCameraButton","deleteSpriteButton"];
+  const editableControls = ["newMapButton","renameMapButton","deleteMapButton","undoButton","redoButton","gridToggle","rotateLeft","rotateRight","saveMapSettings","saveObjectSettings","moveObjectLayer","deleteObject","tileBrushToggle","tileEraserToggle","brushWidth","brushHeight","brushSpacing","brushSnapToGrid","importTileButton","importCharacterButton","createChessPattern","createCustomPattern","tileFileInput","registerSpriteButton","addTokenButton","saveTokenButton","removeTokenButton","cameraModeSelect","cameraCoordinateX","cameraCoordinateY","cameraZoomRange","saveCameraButton","applyCameraAllButton","deleteSpriteButton"];
   const setStatus = message => { $("mapStatus").textContent = message; };
   function toast(message) {
     const el=$("toast"); el.textContent=message; el.classList.add("visible");
@@ -990,6 +990,7 @@
     const coordinateX=$("cameraCoordinateX"),coordinateY=$("cameraCoordinateY");
     if(coordinateX&&document.activeElement!==coordinateX)coordinateX.value=String(Math.round(Number(selectedPolicy?.x??state.map?.width/2)||0));
     if(coordinateY&&document.activeElement!==coordinateY)coordinateY.value=String(Math.round(Number(selectedPolicy?.y??state.map?.height/2)||0));
+    state.cameraFixedPoint=coordinateX&&coordinateY?{x:Number(coordinateX.value),y:Number(coordinateY.value)}:null;
     const zoomRange=$("cameraZoomRange");
     zoomRange.value=String(Math.round(Math.max(.25,Math.min(4,Number(selectedPolicy?.zoom)||1))*100));
     $("cameraZoomValue").textContent=zoomRange.value+"%";
