@@ -2208,7 +2208,7 @@
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
-                            title: file.name.replace(/\\s+/g, ' ').trim().slice(0, 100),
+                            title: file.name.replace(/\s+/g, ' ').trim().slice(0, 100),
                             mime_type: mime,
                             base64,
                             duration_seconds: duration,
