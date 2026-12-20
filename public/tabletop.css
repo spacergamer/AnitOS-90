@@ -432,3 +432,14 @@ html.tabletop-embedded:not(.tabletop-game-mode) .canvas-viewport{min-height:calc
 #transmitButton[aria-pressed="true"]{background:#b9f2c8;border-color:#fff #315c3a #315c3a #fff}
 #saveLocalButton{font-weight:bold}
 @media(max-width:700px){.tabletop-crt-screen{min-height:260px}#crtDvdLogo{width:clamp(90px,30vw,160px)}}
+
+/* Accessible CRT treatment for modal windows and coordinate-based camera controls. */
+.dialog-window{position:relative;overflow:hidden;isolation:isolate}
+.dialog-window>*{position:relative;z-index:1}
+.dialog-window:after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.025) 0 1px,transparent 1px 3px),linear-gradient(90deg,rgba(0,255,220,.025),transparent 18%,transparent 82%,rgba(255,0,120,.02));box-shadow:inset 0 0 28px rgba(0,0,0,.16)}
+.camera-coordinate-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.camera-coordinate-grid label{display:grid;gap:4px;font-weight:bold;font-size:15px}
+.camera-coordinate-grid input{width:100%;min-width:0}
+.camera-apply-actions{display:grid;grid-template-columns:1fr;gap:6px}
+#applyCameraAllButton{background:#d9e8ff;border-color:#fff #36547a #36547a #fff}
+@media(max-width:700px){.camera-coordinate-grid{grid-template-columns:1fr}}
