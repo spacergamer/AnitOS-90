@@ -1,0 +1,26 @@
+"use strict";
+// The interactive subsystem is intentionally dormant; this suite validates its maintenance boundary.
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const server=fs.readFileSync("server.js","utf8");
+const page=fs.readFileSync("public/tabletop.html","utf8");
+const room=fs.readFileSync("public/room.html","utf8");
+const client=fs.readFileSync("public/room-client.js","utf8");
+const maintenance=fs.readFileSync("public/tabletop-maintenance.js","utf8");
+assert.match(server,/Suspensão global do subsistema Tabletop/);
+assert.match(server,/requestPath\.startsWith\("\/api\/tabletop\/"\)/);
+assert.match(server,/api\\\/campaigns\\\/\[\^\/\]\+\\\/tabletop/);
+assert.match(server,/event\.startsWith\("tabletop:"\)/);
+assert.match(server,/event\.startsWith\("room:audio:"\)/);
+assert.match(server,/event==="room:tabletop:transmission"/);
+assert.match(server,/app\.get\("\/tabletop\.html",\(_q,r\)=>/);
+assert.match(page,/EM DESENVOLVIMENTO/);
+assert.match(page,/dvdlogo-01\.svg/);
+assert.match(page,/border-radius:6\.5% \/ 7%/);
+assert.match(maintenance,/Math\.max\(30,screen\.clientWidth\*\.065\)/);
+assert.match(page,/<script src="\/tabletop-maintenance\.js" defer><\/script>/);
+assert.doesNotMatch(page,/<script>[^<]/,"maintenance page contains no inline scripts, preserving CSP hashes");
+assert.match(client,/const maintenanceUrl="\/tabletop\.html\?maintenance=1&embed=1"/);
+assert.match(client,/tab\.hidden=false/);
+assert.doesNotMatch(room,/room-audio\.js/);
+console.log("Tabletop maintenance mode tests passed.");

@@ -20,7 +20,7 @@ assert.match(editor,/path\.endsWith\("\/objects\/batch"\)&&method==="POST"&&stat
 assert.match(editor,/button\.disabled=false/,"transmission does not depend on an active dice-room session");
 assert.match(roomClient,/transmitting:campaignInfo\?\.tabletop_transmission_enabled===true/,"Room iframe receives the campaign transmission state");
 assert.match(roomClient,/tab\.hidden=false/,"the Mesa tab remains available for CRT standby");
-assert.match(roomClient,/frame\.removeAttribute\("src"\)/,"disabled transmission unloads the Tabletop iframe");
+assert.match(roomClient,/const maintenanceUrl="\/tabletop\.html\?maintenance=1&embed=1"/,"Room always loads the maintenance screen");
 assert.match(routes,/app\.put\("\/api\/campaigns\/:campaignId\/tabletop\/snapshot"/,"server exposes a manual snapshot upload endpoint");
 assert.match(routes,/ownerOnly\(access,req\.user\.id\)/,"only the campaign owner can upload a server snapshot");
 assert.match(routes,/14\*1024\*1024/,"server bounds uploaded snapshot size");
