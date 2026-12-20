@@ -102,6 +102,21 @@ assert.match(interactions,/preview_map_id:previewMapId/,"window preview region i
 assert.match(interactions,/destination_map_id:destinationMapId/,"door destination is saved by the editor");
 assert.match(interactions,/event\.event_type==="window"\)return bridge\.toast/,"window interaction is explained as hover-only");
 assert.match(html,/id="backgroundAssetSelect"/,"map editor exposes the Void background selector");
+assert.match(tabletop,/\$\("mapHeading"\)\.textContent=hasMap\?state\.map\.name:/,"map title preserves the name's original capitalization");
+assert.match(tabletop,/function tileObjectsOverlap\(a,b\)[\s\S]*?return Math\.abs\(Number\(a\.x\)-Number\(b\.x\)\)\*2<aa\.width\+bb\.width/,"tile overlap checks use rotated tile bounds");
+assert.match(tabletop,/drag\.placements\.some\(item=>tileObjectsOverlap/,"brush skips placements that would overlap another tile in the same stroke");
+assert.match(tabletop,/Math\.max\(drag\.width,drag\.height\)\*\(drag\.spacing\/100\)/,"brush spacing is based on the larger tile dimension");
+assert.match(tabletop,/state\.map\.objects=state\.map\.objects\.filter\(item=>item\.id===object\.id\|\|!tileObjectsOverlap\(item,object\)\)/,"local canvas state removes tiles replaced by a new placement");
+assert.match(tabletop,/pushUndo\(undoSnapshot\)/,"brush overwrite keeps a full undo snapshot so replaced tiles can be restored");
+assert.match(tabletop,/ctx\.fillStyle=map\.background_color\|\|"#fff";ctx\.fillRect\(0,0,map\.width,map\.height\);[\s\S]*?ctx\.createPattern\(backgroundImage,"repeat"\)[\s\S]*?ctx\.fillRect\(0,0,map\.width,map\.height\)/,"Void texture is drawn inside the map after its base color");
+assert.match(routes,/WITH replaced AS \(DELETE FROM anitos_tabletop_map_objects WHERE map_id=\$2 AND asset_id IS NOT NULL[\s\S]*?INSERT INTO anitos_tabletop_map_objects/,"single placement atomically replaces intersecting tiles across layers");
+assert.match(routes,/WITH incoming\(id,map_id,layer_id,asset_id,x,y,width,height,rotation,z_index,created_by\)[\s\S]*?replaced AS \(DELETE FROM anitos_tabletop_map_objects AS old USING incoming AS next[\s\S]*?INSERT INTO anitos_tabletop_map_objects/,"brush atomically replaces intersecting tiles across layers");
+assert.match(routes,/O pincel não pode posicionar tiles sobrepostos/,"server rejects overlapping tiles within one brush batch");
+assert.doesNotMatch(html,/O tamanho padrão fica salvo neste tile e será usado ao posicioná-lo ou pintá-lo/,"obsolete tile size hint is removed");
+assert.doesNotMatch(html,/Informe o ponto central da visão em pixels do mapa/,"obsolete camera coordinate hint is removed");
+assert.doesNotMatch(html,/O Mestre define a posição, o modo e o zoom da câmera de cada jogador/,"obsolete camera policy hint is removed");
+assert.doesNotMatch(html,/50% — sobrepor|75%/,"brush no longer offers overlapping spacing presets");
+
 assert.match(html,/id="eventPreviewZoom"/,"window preview zoom has an editor control");
 assert.match(migration,/ADD COLUMN IF NOT EXISTS background_asset_id/,"migration adds map-level Background property");
 assert.match(migration,/width BETWEEN 8 AND 4096/,"database permits a half-cell Door on 16px grids");
