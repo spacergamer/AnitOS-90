@@ -160,7 +160,8 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
       if(!buffer.length||buffer.length>MAX_TRACK_BYTES||!validAudioSignature(buffer,mime))return fail(res,400,"O arquivo não corresponde a um áudio válido do formato informado.");
       const title=cleanTitle(req.body?.title);
       if(title.length<1)return fail(res,400,"Informe o nome da trilha.");
-      const folderId=req.body?.folder_id===null||req.body?.folder_id===""?null:String(req.body?.folder_id||"");
+      const rawFolderId=req.body?.folder_id;
+      const folderId=rawFolderId===undefined||rawFolderId===null||rawFolderId===""?null:String(rawFolderId);
       if(folderId!==null){
         if(!validId(folderId))return fail(res,400,"Categoria de áudio inválida.");
         const folder=await db.query("SELECT id FROM anitos_tabletop_audio_folders WHERE id=$1 AND campaign_id=$2 LIMIT 1",[folderId,campaignId]);
