@@ -309,6 +309,101 @@ body.session-active .hero{display:none}
 
 .palette-dock{position:fixed;right:14px;bottom:14px;z-index:15000;display:flex;align-items:center;gap:7px;padding:7px 9px;background:var(--win-bg);color:#000;border-top:2px solid var(--win-border-light);border-left:2px solid var(--win-border-light);border-right:2px solid var(--win-border-darker);border-bottom:2px solid var(--win-border-darker);box-shadow:inset -1px -1px 0 var(--win-border-dark),inset 1px 1px 0 #dfdfdf;max-width:calc(100vw - 20px)}.palette-dock label{font-size:17px;font-weight:700;white-space:nowrap}.palette-dock select{width:auto;min-width:125px;max-width:calc(100vw - 120px);min-height:34px;margin:0;padding:3px 5px;font-size:18px}.palette-dock select:focus{outline:2px solid var(--title-highlight)}@media(max-width:700px){.palette-dock{right:8px;bottom:calc(8px + env(safe-area-inset-bottom));padding:5px 7px;gap:5px}.palette-dock label{font-size:16px}.palette-dock select{min-width:110px;font-size:17px}}
 </style>
+<style id="room-audio-win95-identity">
+/* Áudio da campanha: mantém a linguagem visual clássica da Room / AnitOS '91. */
+#roomAudioPanel.room-audio-panel{
+ margin:12px 0;padding:2px;background:var(--win-bg);color:#000;
+ border-top:2px solid var(--win-border-light);border-left:2px solid var(--win-border-light);
+ border-right:2px solid var(--win-border-darker);border-bottom:2px solid var(--win-border-darker);
+ border-radius:0;box-shadow:inset -1px -1px 0 var(--win-border-dark),inset 1px 1px 0 #dfdfdf;
+ font-family:var(--font-sys);font-size:20px;
+}
+#roomAudioPanel .room-audio-heading{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+ margin:0 0 8px;padding:5px 8px;
+ background:linear-gradient(90deg,var(--title-blue),var(--title-highlight,#1084d0));color:#fff;
+}
+#roomAudioPanel .room-audio-heading h2{
+ margin:0;padding:0;background:none!important;color:#fff;font:700 23px/1.1 var(--font-sys);
+ text-shadow:1px 1px #000;letter-spacing:0;
+}
+#roomAudioPanel .room-audio-heading .tiny{color:#fff;font-size:17px}
+#roomAudioPanel .room-audio-heading p{margin:3px 0 0;color:#fff}
+#roomAudioPanel .room-audio-console{
+ display:grid;grid-template-columns:minmax(0,1.15fr) minmax(240px,.85fr);gap:8px;align-items:stretch;
+}
+#roomAudioPanel .room-audio-library,#roomAudioPanel .room-audio-player{
+ min-width:0;padding:8px;background:#fff;color:#000;border:2px inset var(--win-border-dark);
+ border-radius:0;box-shadow:none;
+}
+#roomAudioPanel .room-audio-library-heading{
+ display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 0 8px;padding:5px 6px;
+ background:#f0f0f0;border:2px inset var(--win-border-dark);border-bottom:2px inset var(--win-border-dark);
+}
+#roomAudioPanel .room-audio-library-heading strong{margin-right:auto;color:var(--title-blue);font-size:20px;letter-spacing:0}
+#roomAudioPanel .room-audio-library-heading .tiny{color:#333}
+#roomAudioPanel .room-audio-library-heading button{padding:3px 7px;font-size:18px}
+#roomAudioPanel .room-audio-folder-nav{
+ display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 7px;padding:6px;
+ background:#f0f0f0;border:2px inset var(--win-border-dark);color:#000;
+}
+#roomAudioPanel .room-audio-folder-nav select,
+#roomAudioPanel .room-audio-track-move{
+ min-width:0;width:auto;max-width:100%;padding:3px 5px;background:#fff;color:#000;
+ border:2px inset var(--win-border-dark);border-radius:0;font:18px var(--font-sys);
+}
+#roomAudioPanel .room-audio-folder-nav select{flex:1;min-width:130px}
+#roomAudioPanel .room-audio-folder-nav button{padding:3px 7px;font-size:18px}
+#roomAudioPanel .room-audio-track-list{display:flex;flex-direction:column;gap:6px;max-height:310px;overflow:auto;margin:0;padding:0}
+#roomAudioPanel .room-audio-track-row{
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(115px,155px);align-items:center;gap:6px;
+ margin:0;padding:5px;background:#f0f0f0;border:1px solid #aaa;border-radius:0;
+}
+#roomAudioPanel .room-audio-track-main{
+ display:flex;min-width:0;flex-direction:column;align-items:flex-start;gap:2px;padding:4px 7px;
+ background:#fff;color:#000;border:2px outset var(--win-border-dark);border-radius:0;
+ font:19px var(--font-sys);text-align:left;
+}
+#roomAudioPanel .room-audio-track-main strong{max-width:100%;overflow-wrap:anywhere}
+#roomAudioPanel .room-audio-track-main small{color:#555;font-size:16px}
+#roomAudioPanel .room-audio-track-main.selected{background:var(--title-blue);color:#fff;border:2px inset var(--win-border-dark)}
+#roomAudioPanel .room-audio-track-main.selected small{color:#eee}
+#roomAudioPanel .room-audio-track-move{width:100%;font-size:16px}
+#roomAudioPanel .room-audio-track-empty{padding:10px;color:#555;text-align:left;background:#fff;border:1px dashed #888;border-radius:0}
+#roomAudioPanel .room-audio-player{display:flex;flex-direction:column;gap:9px}
+#roomAudioPanel .room-audio-now-playing{
+ display:flex;flex-direction:column;gap:5px;min-height:78px;padding:8px;
+ background:#fff;color:#000;border:2px inset var(--win-border-dark);border-radius:0;
+}
+#roomAudioPanel .room-audio-now-playing small{color:var(--title-blue);font-size:17px;letter-spacing:0}
+#roomAudioPanel .room-audio-now-playing strong{color:#000;font-size:22px;overflow-wrap:anywhere}
+#roomAudioPanel .room-audio-now-playing .tiny{color:#444;font-size:17px}
+#roomAudioPanel .room-audio-controls{display:grid;grid-template-columns:1fr;gap:7px;margin:0;padding:7px;background:#f0f0f0;border:2px inset var(--win-border-dark)}
+#roomAudioPanel .room-audio-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#roomAudioPanel .room-audio-actions button{margin:0;padding:4px 6px;font-size:19px}
+#roomAudioPanel .room-audio-controls label,
+#roomAudioPanel .room-audio-volume-row label{display:flex;align-items:center;justify-content:space-between;gap:7px;margin:0;color:#000;font-size:18px}
+#roomAudioPanel .room-audio-controls label[for="roomAudioSeek"]{display:block}
+#roomAudioPanel .room-audio-controls label[for="roomAudioSeek"] input{display:block;width:100%;margin:4px 0 0}
+#roomAudioPanel .room-audio-volume-row{display:flex;justify-content:space-between;gap:8px}
+#roomAudioPanel .room-audio-volume-row output{color:var(--title-blue);font-variant-numeric:tabular-nums}
+#roomAudioPanel .room-audio-controls input[type=range]{width:100%;margin:0;accent-color:var(--title-blue)}
+#roomAudioPanel .room-audio-controls .inline-check{justify-content:flex-start;gap:7px}
+#roomAudioPanel .room-audio-controls .inline-check input{width:auto;min-height:0;margin:0}
+#roomAudioPanel .room-audio-footnote{margin:7px 5px 3px;color:#333;font-size:17px}
+#roomAudioPanel .room-audio-heading,#roomAudioPanel .room-audio-library-heading,
+#roomAudioPanel .room-audio-folder-nav,#roomAudioPanel .room-audio-track-row,
+#roomAudioPanel .room-audio-now-playing,#roomAudioPanel .room-audio-controls{border-radius:0}
+@media(max-width:760px){
+ #roomAudioPanel .room-audio-console{grid-template-columns:minmax(0,1fr)}
+ #roomAudioPanel .room-audio-track-list{max-height:230px}
+}
+@media(max-width:420px){
+ #roomAudioPanel .room-audio-track-row{grid-template-columns:minmax(0,1fr)}
+ #roomAudioPanel .room-audio-track-move{font-size:17px}
+ #roomAudioPanel .room-audio-heading{align-items:flex-start}
+}
+</style>
 </head><body><div id="paletteDock" class="palette-dock"><label for="palette">PALETA</label><select id="palette" aria-label="Escolher paleta de cores"><option value="menta">Menta</option><option value="morango">Morango</option><option value="acucar">Açúcar</option><option value="amendoim">Amendoim</option><option value="hazard">Hazard</option><option value="sangue">Sangue</option><option value="lavanda">Lavanda</option></select></div><main class="wrap"><header class="top"><div><div class="brand">AnitOS RGN System '91</div><div class="tiny">ANITOPE TECHNOLOGIES - D.I.C.E ROOM</div></div><div class="status" id="status">Conectando...</div></header>
 <section class="hero"><h1>“<em>A Ciência Salvando Vidas desde 1972.</em>”</h1><div class="muted">Crie uma sala, compartilhe o código e role dados em tempo real com o grupo.</div></section>
 <section id="lobby" class="grid"><div class="panel"><h2>01 - Criar sala</h2><div class="muted">Você será o administrador da sessão.</div><label class="field">Seu nome</label><input id="adminName" maxlength="24" value="Mestre"><label class="field">Nome da sessão</label><input id="roomName" maxlength="36" value="Light Fade − Sessão 01"><button class="btn" id="create">＋ CRIAR SALA</button></div><div class="panel"><h2>02 - Entrar em sala</h2><div class="muted">Digite o código compartilhado pelo mestre.</div><label class="field">Seu nome</label><input id="playerName" maxlength="24" placeholder="Ex.: Scott"><label class="field">Código da sala</label><input id="roomCode" maxlength="5" placeholder="ABCDE" style="text-transform:uppercase;letter-spacing:.15em"><button class="btn secondary" id="join">↳ ENTRAR NA SALA</button><div class="toast" id="lobbyMsg"></div></div></section>
