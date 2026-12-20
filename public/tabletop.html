@@ -1,338 +1,42 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#008080">
-  <title>ANITOPE TABLETOP — AnitOS '90</title>
-  <link rel="icon" href="/anitopeboard/img/as.ico">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
-  <script>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.classList.add("tabletop-embedded");</script>
-  <link rel="stylesheet" href="/tabletop.css">
-  <script src="/crt-preferences.js"></script>
-  <script src="/socket.io/socket.io.js"></script>
-  <script src="/tabletop-local-store.js" defer></script>
-  <script src="/tabletop.js" defer></script>
-  <script src="/tabletop-interactions.js" defer></script>
-  <script src="/tabletop-audio.js" defer></script>
-  <script src="/tabletop-tabs.js" defer></script>
-  <script src="/tabletop-panels.js" defer></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000"><meta name="robots" content="noindex,nofollow">
+<title>DVD SCREEN — Em desenvolvimento</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#050505}
+body{display:grid;place-items:center;color:#fff;font-family:"Press Start 2P",monospace}
+.crt-case{width:100vw;height:100dvh;padding:clamp(8px,2vw,22px);background:#111;display:grid;place-items:center}
+.crt-screen{position:relative;width:100%;height:100%;overflow:hidden;border-radius:6.5% / 7%;background:radial-gradient(ellipse at center,#080808 0%,#020202 72%,#000 100%);box-shadow:inset 0 0 34px 8px #000,inset 0 0 4px 2px #333;isolation:isolate}
+.crt-screen:before{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;border-radius:inherit;background:repeating-linear-gradient(to bottom,transparent 0 2px,rgba(255,255,255,.035) 3px 4px);opacity:.45}
+.crt-screen:after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 75px 22px rgba(0,0,0,.82)}
+.maintenance-title{position:absolute;z-index:3;top:13%;left:5%;right:5%;text-align:center;color:#fff;font-size:clamp(14px,3.1vw,38px);line-height:1.65;letter-spacing:.025em;text-shadow:2px 2px 0 #777,4px 4px 0 #222;white-space:nowrap}
+#dvdLogo{position:absolute;z-index:2;width:clamp(100px,15vw,190px);height:auto;left:0;top:0;will-change:transform;filter:saturate(1.25)}
+@media(max-width:520px){.maintenance-title{font-size:clamp(12px,3.3vw,17px);top:14%}#dvdLogo{width:clamp(88px,27vw,130px)}}
+@media(prefers-reduced-motion:reduce){#dvdLogo{will-change:auto}}
+</style>
 </head>
-<body>
-  <main class="tabletop-app">
-    <header class="app-titlebar">
-      <div class="title-copy"><img class="app-mark-image" src="/img/OTHERWORLD.png" alt="Otherworld Engine"><div><strong>OTHERWORLD ENGINE.exe</strong><small id="campaignTitle" hidden>CARREGANDO CAMPANHA…</small></div></div>
-      <div class="title-actions"><div id="tabletopPresence" class="tabletop-presence" role="status" aria-live="polite" title="Presença dos participantes da campanha">AGUARDANDO MESA</div><div id="tabletopNetwork" class="tabletop-network" data-level="0" role="status" aria-label="Conexão indisponível"><span class="network-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="tabletopPing">-- ms</span></div><button id="gameModeButton" type="button" hidden>MODO JOGO</button><button id="transmitButton" type="button" hidden aria-pressed="false">TRANSMITIR</button><a class="home-link" href="/campaigns" aria-label="Voltar às campanhas" title="Voltar às campanhas"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9.5 21v-7h5v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
-    </header>
-
-    <section class="toolbar" aria-label="Ferramentas do mapa">
-      <div class="toolbar-group map-tools">
-        <label for="mapSelect">MAPA</label>
-        <select id="mapSelect" aria-label="Selecionar mapa"><option value="">Nenhum mapa</option></select>
-        <button id="newMapButton" type="button">+ NOVO</button><button id="saveLocalButton" type="button" hidden>SALVAR</button>
-        <button id="renameMapButton" type="button" disabled>RENOMEAR</button>
-        <button id="deleteMapButton" type="button" class="danger" disabled>EXCLUIR</button>
-      </div>
-      <div class="toolbar-group panel-dock-tools" aria-label="Painéis laterais">
-        <button id="mapsPanelToggle" type="button" aria-controls="mapsPanel" aria-expanded="true">MAPAS: OCULTAR</button>
-        <button id="audioPanelToggle" type="button" aria-controls="audioPanel" aria-expanded="true">MÚSICAS: OCULTAR</button>
-      </div>
-      <div class="toolbar-group view-tools">
-        <button id="selectToolButton" type="button" aria-pressed="true">SELECIONAR</button>
-        <button id="lightToolButton" type="button" aria-pressed="false" disabled>LUZ</button>
-        <button id="moveToolButton" type="button" aria-pressed="false" disabled>MOVER</button>
-        <button id="undoButton" type="button" disabled>DESFAZER</button>
-        <button id="redoButton" type="button" disabled>REFAZER</button>
-        <button id="gridToggle" type="button" aria-pressed="true" disabled>GRADE: ON</button>
-        <button id="zoomOut" type="button" disabled aria-label="Diminuir zoom">−</button>
-        <output id="zoomValue">100%</output>
-        <button id="zoomIn" type="button" disabled aria-label="Aumentar zoom">+</button>
-        <button id="centerMap" type="button" disabled>CENTRALIZAR</button>
-        <button id="rotateLeft" type="button" disabled>&lt;- 90°</button>
-        <button id="rotateRight" type="button" disabled>90° -&gt;</button>
-        <button id="fullscreenButton" type="button" disabled>TELA CHEIA</button>
-      </div>
-    </section>
-
-    <section id="tabletopCrtScreen" class="tabletop-crt-screen" hidden aria-label="Transmissão da mesa desligada"><img id="crtDvdLogo" src="/img/dvdlogo-01.svg" alt="" draggable="false"><span class="crt-offline-label">SEM TRANSMISSÃO</span></section>
-
-    <section class="workspace" id="tabletopWorkspace">
-      <aside class="maps-panel panel" id="mapsPanel">
-        <div class="panel-heading"><strong>MAPAS DA MESA</strong><span id="mapCount">0</span></div>
-        <div id="mapList" class="map-list" aria-label="Mapas da campanha" aria-live="polite"><p class="empty-state">Carregando mapas…</p></div>
-      </aside>
-      <aside class="library-panel panel">
-        <div class="panel-heading"><strong>BIBLIOTECA DE TILES</strong><span id="assetCount">0</span></div>
-        <div class="library-actions">
-          <button id="importTileButton" type="button">IMPORTAR IMAGEM</button>
-          <input id="tileFileInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
-          <div class="library-tile-settings" id="libraryTileSettings" hidden>
-            <strong id="libraryTileName">TILE SELECIONADO</strong>
-            <div class="library-size-fields">
-              <div><label for="libraryTileWidth">Largura fixa (px)</label><input id="libraryTileWidth" type="number" min="16" max="4096" step="1" disabled></div>
-              <div><label for="libraryTileHeight">Altura fixa (px)</label><input id="libraryTileHeight" type="number" min="16" max="4096" step="1" disabled></div>
-            </div>
-            <button id="saveLibraryTileSize" type="button" disabled>SALVAR TAMANHO PADRÃO</button>
-            <button id="deleteLibraryTile" type="button" class="danger" disabled>EXCLUIR TILE DA BIBLIOTECA</button>
-            
-          </div>
-          <label for="categoryFilter">CATEGORIA</label>
-          <select id="categoryFilter">
-            <option value="all">Todas</option>
-            <option value="background">Backgrounds</option>
-            <option value="ground">Grounds</option>
-            <option value="wall">Walls</option>
-            <option value="door">Doors</option>
-            <option value="window">Windows</option>
-            <option value="decoration">Decoração</option>
-            <option value="custom">Personalizados</option>
-          </select>
-          <div class="pattern-tools">
-            <strong>CRIAR PADRÃO</strong>
-            <div class="pattern-row"><label for="chessColorA">Cor A</label><input id="chessColorA" type="color" value="#d8d8d8"><label for="chessColorB">Cor B</label><input id="chessColorB" type="color" value="#777777"></div>
-            <button id="createChessPattern" type="button">PADRÃO XADREZ</button>
-            <div class="custom-pattern-fields">
-              <select id="customTileA" aria-label="Primeira imagem do padrão"><option value="">Imagem A</option></select>
-              <select id="customTileB" aria-label="Segunda imagem do padrão"><option value="">Imagem B</option></select>
-              <button id="createCustomPattern" type="button">PADRÃO PERSONALIZADO</button>
-            </div>
-          </div>
-        </div>
-        <div id="tileLibrary" class="tile-library" aria-live="polite"><p class="empty-state">Carregando biblioteca…</p></div>
-      </aside>
-
-      <section class="map-panel panel">
-        <div class="panel-heading"><strong id="mapHeading">VISUALIZADOR DE MAPAS</strong><span id="mapDimensions">—</span></div>
-        <div id="canvasViewport" class="canvas-viewport">
-          <canvas id="mapCanvas" aria-label="Área de edição do mapa"></canvas>
-          <div id="cameraFixedMarker" class="camera-fixed-marker" aria-hidden="true" hidden><span></span></div>
-          <div id="canvasEmpty" class="canvas-empty"><strong>NENHUM MAPA ABERTO</strong><span>Crie um mapa para começar.</span><button id="emptyCreateMap" type="button">CRIAR MAPA</button></div>
-        </div>
-        <div class="map-status"><span id="mapStatus" role="status" aria-live="polite" hidden>Aguardando campanha.</span><span id="cursorPosition" aria-label="Coordenadas do cursor">X: —  -  Y: —</span></div>
-      </section>
-      <section id="characterTheaterPanel" class="character-theater-panel" hidden aria-label="Biblioteca de personagens no Modo Jogo">
-        <div class="character-theater-heading"><strong>CAIXA DE BRINQUEDOS</strong><span>Arraste da biblioteca para o mapa; use o botão direito para guardar aqui</span><button id="closeCharacterTheater" type="button">FECHAR</button></div>
-        <div id="characterTheaterList" class="character-theater-list"><p class="empty-state">Nenhum personagem na biblioteca.</p></div>
-      </section>
-
-      <aside class="audio-panel panel" id="audioPanel">
-        <div class="panel-heading"><strong>BIBLIOTECA DE TRILHAS</strong><span id="audioTrackCount">0</span></div>
-        <div id="audioStatus" class="selected-info" aria-live="polite">Aguardando campanha...</div>
-        <label for="audioTrackTitle">Nome da trilha</label><input id="audioTrackTitle" maxlength="100" placeholder="Nome exibido na Room">
-        <label for="audioFileInput">Arquivo de áudio (até 20 MB)</label><input id="audioFileInput" type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/webm,audio/mp4,audio/aac,.mp3,.wav,.ogg,.webm,.m4a,.aac">
-        <button id="uploadAudioTrack" type="button" disabled>IMPORTAR TRILHA</button>
-        <div id="audioTrackList" class="audio-track-list interaction-list" aria-label="Trilhas da campanha" aria-live="polite"><p class="interaction-empty">Carregando trilhas…</p></div>
-      </aside>
-      <aside class="inspector-panel panel">
-        <div class="panel-heading"><strong>PROPRIEDADES</strong></div>
-        <div class="inspector-tabs" role="tablist" aria-label="Ferramentas da mesa">
-          <button type="button" class="inspector-tab" id="inspectorTabMap" role="tab" aria-selected="true" aria-controls="inspectorPanelMap" tabindex="0" data-inspector-tab="map">MAPA</button>
-          <button type="button" class="inspector-tab" id="inspectorTabTiles" role="tab" aria-selected="false" aria-controls="inspectorPanelTiles" tabindex="-1" data-inspector-tab="tiles">TILES</button>
-          <button type="button" class="inspector-tab" id="inspectorTabCharacters" role="tab" aria-selected="false" aria-controls="inspectorPanelCharacters" tabindex="-1" data-inspector-tab="characters">PERSONAGENS</button>
-          <button type="button" class="inspector-tab" id="inspectorTabCamera" role="tab" aria-selected="false" aria-controls="inspectorPanelCamera" tabindex="-1" data-inspector-tab="camera">CÂMERA</button>
-          <button type="button" class="inspector-tab" id="inspectorTabInteractions" role="tab" aria-selected="false" aria-controls="inspectorPanelInteractions" tabindex="-1" data-inspector-tab="interactions">LOOTS / EVENTOS</button>
-          <button type="button" class="inspector-tab" id="inspectorTabAudio" role="tab" aria-selected="false" aria-controls="inspectorPanelAudio" tabindex="-1" data-inspector-tab="audio">ÁUDIO</button>
-        </div>
-        <section class="inspector-section inspector-tab-panel" id="inspectorPanelMap" role="tabpanel" aria-labelledby="inspectorTabMap" tabindex="0" data-inspector-panel="map">
-          <strong>MAPA</strong>
-          <label for="mapWidth">Largura</label><input id="mapWidth" type="number" min="256" max="16384" step="1" disabled>
-          <label for="mapHeight">Altura</label><input id="mapHeight" type="number" min="256" max="16384" step="1" disabled>
-          <label for="gridSize">Tamanho da grade</label><select id="gridSize" disabled><option value="16">16 px</option><option value="32">32 px</option><option value="64">64 px</option><option value="128">128 px</option><option value="256">256 px</option><option value="512">512 px</option></select>
-          <label for="gridColor">Cor da grade</label><input id="gridColor" type="color" value="#9aa0a6" disabled>
-          <label for="backgroundColor">Cor do piso</label><input id="backgroundColor" type="color" value="#ffffff" disabled>
-          <label for="backgroundAssetSelect">Textura do Void (Background)</label><select id="backgroundAssetSelect" disabled><option value="">Sem textura de Void</option></select>
-          <button id="saveMapSettings" type="button" disabled>APLICAR CONFIGURAÇÕES</button>
-          <div class="tabletop-layer-manager">
-            <strong>CAMADAS DO MAPA</strong>
-            
-            <div id="tabletopLayerList" class="tabletop-layer-list"><p class="empty-state">Selecione um mapa.</p></div>
-          </div>
-        </section>
-        <section class="inspector-section inspector-tab-panel" id="inspectorPanelTiles" role="tabpanel" aria-labelledby="inspectorTabTiles" tabindex="0" data-inspector-panel="tiles" hidden>
-          <div class="tile-subtabs" role="tablist" aria-label="Bibliotecas de tiles e personagens">
-            <button type="button" id="tileSubTabTiles" role="tab" aria-selected="true" aria-controls="tileSubpanelTiles" tabindex="0" data-tile-tab="tiles">TILES</button>
-            <button type="button" id="tileSubTabCharacters" role="tab" aria-selected="false" aria-controls="tileSubpanelCharacters" tabindex="-1" data-tile-tab="characters">BIBLIOTECA DE PERSONAGENS</button>
-          </div>
-          <div id="tileSubpanelTiles" class="tile-subpanel" role="tabpanel" aria-labelledby="tileSubTabTiles" tabindex="0" data-tile-panel="tiles">
-          <strong>OBJETO SELECIONADO</strong>
-          <div id="selectedTileInfo" class="selected-info">Nenhum objeto selecionado. Clique em Selecionar e depois no objeto.</div>
-          
-          <div id="lightFields" class="light-settings" hidden>
-            <strong>FONTE DE LUZ</strong>
-            <label for="lightRadius">Alcance (px)</label><input id="lightRadius" type="number" min="16" max="8192" step="16" value="320" disabled>
-            <label for="lightIntensity">Intensidade</label><input id="lightIntensity" type="number" min="0.05" max="1" step="0.05" value="0.85" disabled>
-            <label for="lightColor">Cor da luz</label><input id="lightColor" type="color" value="#fff2c2" disabled>
-            <button id="saveLightSettings" type="button" disabled>APLICAR LUZ</button>
-          </div>
-          <div id="objectFields" hidden>
-          <label for="objectWidth">Largura</label><input id="objectWidth" type="number" min="8" max="4096" disabled>
-          <label for="objectHeight">Altura</label><input id="objectHeight" type="number" min="16" max="4096" disabled>
-          <label for="objectRotation">Rotação</label><input id="objectRotation" type="number" min="0" max="359" disabled>
-          <div class="object-rotation-actions"><button id="rotateObjectLeft" type="button" disabled>&lt;- 90°</button><button id="rotateObjectRight" type="button" disabled>90° -&gt;</button></div>
-          <label for="objectLayerSelect">Camada do objeto</label><select id="objectLayerSelect" disabled><option value="">Selecione uma camada</option></select>
-          <button id="moveObjectLayer" type="button" disabled>MOVER PARA CAMADA</button>
-          <button id="saveObjectSettings" type="button" disabled>APLICAR TILE</button>
-          <button id="deleteObject" type="button" class="danger" disabled>EXCLUIR SELEÇÃO</button>
-          <button id="editTextObject" type="button" disabled>EDITAR CAIXA DE TEXTO</button>
-          <p class="hint">Atalhos: Ctrl+Z desfazer  -  Ctrl+C copiar  -  Ctrl+X recortar  -  Ctrl+V colar  -  Delete excluir  -  Ctrl+A selecionar tudo  -  Ctrl+M caixa de texto. Arraste em uma área vazia para selecionar vários objetos; arraste um objeto selecionado para mover o grupo. Ctrl+clique adiciona ou remove itens da seleção. Setas movem a seleção; sem seleção, movem a câmera.</p>
-          </div>
-          <div class="tile-brush-tools">
-            <strong>FERRAMENTA DE PINTURA</strong>
-            
-            <div class="tile-tool-actions"><button id="tileBrushToggle" type="button" aria-pressed="false" disabled>PINCEL: OFF</button><button id="tileEraserToggle" type="button" aria-pressed="false" disabled>BORRACHA: OFF</button></div>
-            <div class="brush-size-fields">
-              <div><label for="brushWidth">Largura (px)</label><input id="brushWidth" type="number" min="8" max="4096" step="1" disabled></div>
-              <div><label for="brushHeight">Altura (px)</label><input id="brushHeight" type="number" min="16" max="4096" step="1" disabled></div>
-            </div>
-            <select id="brushSpacing" hidden><option value="100" selected>100%</option></select>
-
-            <label class="inline-check"><input id="brushSnapToGrid" type="checkbox" disabled> Alinhar ao centro da grade</label>
-            
-          </div>
-                  </div>
-          <div id="tileSubpanelCharacters" class="tile-subpanel" role="tabpanel" aria-labelledby="tileSubTabCharacters" tabindex="0" data-tile-panel="characters" hidden>
-            <strong>BIBLIOTECA DE PERSONAGENS</strong>
-            <div id="tileCharacterLibrary" class="tile-character-library"><p class="empty-state">Nenhum personagem cadastrado.</p></div>
-          </div>
-        </section>
-        <section class="inspector-section inspector-tab-panel tabletop-character-tools" id="inspectorPanelCharacters" role="tabpanel" aria-labelledby="inspectorTabCharacters" tabindex="0" data-inspector-panel="characters" hidden>
-          <strong>SPRITES E PERSONAGENS</strong>
-          <button id="importCharacterButton" type="button">IMPORTAR PERSONAGEM</button>
-          <input id="characterFileInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
-          <label for="spriteAssetSelect">Imagem de personagem importada</label>
-          <select id="spriteAssetSelect"><option value="">Selecione uma imagem</option></select>
-          <button id="registerSpriteButton" type="button" disabled>SALVAR SÓ COMO SPRITE</button>
-          <button id="saveCharacterLibraryButton" type="button" disabled>ADICIONAR À BIBLIOTECA DE PERSONAGENS</button>
-          <div id="spriteLibrary" class="sprite-library"><p class="empty-state">Nenhum sprite cadastrado.</p></div>
-          <button id="deleteSpriteButton" type="button" class="danger" disabled>EXCLUIR SPRITE DA BIBLIOTECA</button>
-          <label for="characterName">Nome do personagem</label>
-          <input id="characterName" maxlength="80" placeholder="Igual ao nome da ficha, se houver">
-          <label for="characterSheetSelect">Ficha vinculada</label>
-          <select id="characterSheetSelect"><option value="">Sem ficha vinculada</option></select>
-          <button id="addTokenButton" type="button" disabled>COLOCAR PERSONAGEM NO MAPA</button>
-          <div class="selected-info" id="selectedTokenInfo">Nenhum personagem selecionado.</div>
-          <label for="tokenWidth">Largura do personagem</label><input id="tokenWidth" type="number" min="16" max="4096" disabled>
-          <label for="tokenHeight">Altura do personagem</label><input id="tokenHeight" type="number" min="16" max="4096" disabled>
-          <label for="tokenRotation">Rotação</label><input id="tokenRotation" type="number" min="0" max="359" disabled>
-          <label for="tokenVisibility">Visibilidade</label>
-          <select id="tokenVisibility" disabled>
-            <option value="everyone">Todos os participantes</option>
-            <option value="controller">Mestre e jogador atribuído</option>
-            <option value="selected">Mestre e jogadores selecionados</option>
-          </select>
-          <label for="tokenVisibleUsers">Jogadores autorizados</label>
-          <select id="tokenVisibleUsers" multiple size="3" disabled></select>
-          <label class="inline-check"><input id="tokenCollision" type="checkbox" checked disabled> Colisão habilitada</label>
-          <label class="inline-check"><input id="tokenBlocksMovement" type="checkbox" checked disabled> Bloqueia outros personagens</label>
-          <button id="saveTokenButton" type="button" disabled>APLICAR PERSONAGEM</button>
-          <button id="removeTokenButton" type="button" class="danger" disabled>REMOVER DO MAPA</button>
-        </section>
-        <section class="inspector-section inspector-tab-panel tabletop-camera-tools" id="inspectorPanelCamera" role="tabpanel" aria-labelledby="inspectorTabCamera" tabindex="0" data-inspector-panel="camera" hidden>
-          <strong>CÂMERA</strong>
-          <label for="cameraPlayerSelect">Jogador</label>
-          <select id="cameraPlayerSelect" disabled><option value="">Selecione um jogador</option></select>
-          <div class="camera-coordinate-grid">
-            <label for="cameraCoordinateX">COORDENADA X<input id="cameraCoordinateX" type="number" min="0" max="16384" step="1" value="0" disabled></label>
-            <label for="cameraCoordinateY">COORDENADA Y<input id="cameraCoordinateY" type="number" min="0" max="16384" step="1" value="0" disabled></label>
-          </div>
-          
-          <label for="cameraModeSelect">Modo de visão</label>
-          <select id="cameraModeSelect" disabled>
-            <option value="free">Movimento livre</option>
-            <option value="follow">Seguir personagem</option>
-            <option value="fixed">Câmera fixa</option>
-          </select>
-          <label for="cameraFollowSelect">Personagem acompanhado</label>
-          <select id="cameraFollowSelect" disabled><option value="">Selecione um personagem</option></select>
-          <label for="cameraZoomRange">Zoom da câmera do jogador</label>
-          <input id="cameraZoomRange" type="range" min="25" max="400" step="5" value="100" disabled>
-          <output id="cameraZoomValue" for="cameraZoomRange">100%</output>
-          <div class="camera-apply-actions"><button id="saveCameraButton" type="button" disabled>APLICAR AO JOGADOR</button><button id="applyCameraAllButton" type="button" disabled>APLICAR PARA TODOS JOGADORES</button></div>
-          
-        </section>
-        <section class="inspector-section inspector-tab-panel tabletop-interaction-tools" id="inspectorPanelInteractions" role="tabpanel" aria-labelledby="inspectorTabInteractions" tabindex="0" data-inspector-panel="interactions" hidden>
-          <strong>LOOTS E EVENTOS</strong>
-          <div id="interactionObjectInfo" class="selected-info">Selecione um tile no mapa.</div>
-          <label for="containerName">Nome do baú</label><input id="containerName" maxlength="80" value="Baú">
-          <label class="inline-check"><input id="containerLocked" type="checkbox"> Baú trancado</label>
-          <button id="configureContainer" type="button" disabled>CONFIGURAR BAÚ NO TILE</button>
-          <label for="lootItemName">Novo item</label><input id="lootItemName" maxlength="80" placeholder="Nome do item">
-          <label for="lootItemDescription">Descrição</label><textarea id="lootItemDescription" rows="2" maxlength="500" placeholder="Descrição opcional"></textarea>
-          <label for="lootItemType">Tipo</label>
-          <select id="lootItemType"><option value="misc">Diversos</option><option value="weapon">Arma</option><option value="armor">Armadura</option><option value="consumable">Consumível</option><option value="key">Chave</option><option value="quest">Missão</option></select>
-          <button id="createLootItem" type="button" disabled>Cadastrar item</button>
-          <label for="lootItemSelect">Item para adicionar ao baú</label><select id="lootItemSelect"><option value="">Nenhum item cadastrado</option></select>
-          <label for="lootItemQuantity">Quantidade</label><input id="lootItemQuantity" type="number" min="1" max="999" value="1">
-          <button id="addLootToContainer" type="button" disabled>Adicionar ao baú selecionado</button>
-          <label for="eventType">Evento do tile</label>
-          <select id="eventType"><option value="door">Porta</option><option value="window">Janela</option><option value="teleport">Teletransporte</option><option value="trigger">Trigger</option></select>
-          <label class="inline-check"><input id="eventLocked" type="checkbox"> Trancado (porta)</label>
-          <label for="eventDestination">Mapa de destino</label><select id="eventDestination"><option value="">Selecione o destino</option></select>
-          <div id="eventDestinationPicker" class="event-destination-picker"><button id="eventPickDestination" type="button">ESCOLHER PONTO NO MAPA</button><output id="eventDestinationPoint" aria-live="polite">Nenhum ponto selecionado.</output></div>
-          <div id="windowPreviewSettings" class="window-preview-settings" hidden>
-            <strong>PRÉVIA DA JANELA</strong>
-            <label for="eventPreviewMap">Mapa observado</label><select id="eventPreviewMap"><option value="">Selecione outro mapa</option></select>
-            <div class="window-preview-coordinates">
-              <label for="eventPreviewX">X</label><input id="eventPreviewX" type="number" min="0" max="16384" value="0">
-              <label for="eventPreviewY">Y</label><input id="eventPreviewY" type="number" min="0" max="16384" value="0">
-              <label for="eventPreviewWidth">Largura</label><input id="eventPreviewWidth" type="number" min="1" max="16384" value="256">
-              <label for="eventPreviewHeight">Altura</label><input id="eventPreviewHeight" type="number" min="1" max="16384" value="256">
-            </div>
-            <label for="eventPreviewZoom">Zoom da prévia</label><input id="eventPreviewZoom" type="number" min="0.25" max="4" step="0.25" value="1">
-            <p class="hint">A região é exibida ao apontar para a janela. Ela não é uma segunda área jogável.</p>
-          </div>
-          <label for="triggerMessage">Mensagem do trigger</label><input id="triggerMessage" maxlength="250" placeholder="Mensagem exibida aos participantes">
-          <button id="configureEvent" type="button" disabled>CONFIGURAR EVENTO NO TILE</button>
-          <button id="activateInteraction" type="button" disabled>INTERAGIR COM TILE SELECIONADO</button>
-          <div class="interaction-subheading">ITEM NO CHÃO — TILE SELECIONADO</div>
-          <label for="groundItemSelect">Item</label><select id="groundItemSelect"><option value="">Selecione um item</option></select>
-          <label for="groundItemQuantity">Quantidade</label><input id="groundItemQuantity" type="number" min="1" max="999" value="1">
-          <button id="placeGroundItem" type="button" disabled>POSICIONAR ITEM NO CHÃO</button>
-          <div class="interaction-subheading">ITENS NO CHÃO</div><div id="groundItemList" class="interaction-list"><p class="empty-state">Nenhum item no chão.</p></div>
-          <div class="interaction-subheading">BAÚS DESTE MAPA</div>
-          <div id="lootContainerList" class="interaction-list"><p class="empty-state">Nenhum baú neste mapa.</p></div>
-          <div class="interaction-subheading">INVENTÁRIO DAS FICHAS</div>
-          <label for="inventoryCharacter">Ficha</label><select id="inventoryCharacter"><option value="">Selecione uma ficha</option></select>
-          <div id="characterInventory" class="interaction-list"><p class="empty-state">Selecione uma ficha para ver o inventário.</p></div>
-          
-        </section>
-        <section class="inspector-section inspector-tab-panel tabletop-audio-tools" id="inspectorPanelAudio" role="tabpanel" aria-labelledby="inspectorTabAudio" tabindex="0" data-inspector-panel="audio" hidden>
-          <strong>ÁUDIO</strong>
-          <p class="hint">As trilhas da campanha ficam na Biblioteca de Trilhas.</p>
-        </section>
-      </aside>
-    </section>
-
-  </main>
-  <div id="newMapDialog" class="dialog-backdrop" hidden>
-    <form id="newMapForm" class="dialog-window">
-      <div class="dialog-title">NOVO MAPA</div>
-      <label for="newMapName">Nome</label><input id="newMapName" maxlength="80" value="Novo mapa" required>
-      <label for="newMapSize">Tamanho do mapa</label>
-      <select id="newMapSize">
-        <option value="1024x1024">Pequeno — 1024 × 1024</option>
-        <option value="2048x2048" selected>Médio — 2048 × 2048</option>
-        <option value="4096x4096">Grande — 4096 × 4096</option>
-        <option value="2400x1600">Paisagem — 2400 × 1600</option>
-        <option value="1600x2400">Retrato — 1600 × 2400</option>
-      </select>
-      <label for="newMapGrid">Tamanho da grade</label>
-      <select id="newMapGrid"><option value="32">32 px</option><option value="64" selected>64 px</option><option value="128">128 px</option><option value="256">256 px</option></select>
-      <div class="dialog-actions"><button type="submit">CRIAR MAPA</button><button id="cancelNewMap" type="button">CANCELAR</button></div>
-    </form>
-  </div>
-  <div id="importDialog" class="dialog-backdrop" hidden>
-    <form id="importForm" class="dialog-window">
-      <div class="dialog-title">IMPORTAR TILE</div>
-      <label for="tileName">Nome</label><input id="tileName" maxlength="80" required>
-      <label for="tileCategory">Categoria</label><select id="tileCategory"><option value="ground">Ground</option><option value="wall">Wall</option><option value="background">Background</option><option value="door">Door</option><option value="window">Window</option><option value="decoration">Decoração</option><option value="custom">Personalizado</option></select>
-      <label for="tileShape">Formato geométrico</label><select id="tileShape"><option value="square">Quadrado</option><option value="rectangle">Retângulo</option><option value="circle">Círculo</option><option value="triangle">Triângulo</option><option value="pentagon">Pentágono</option><option value="hexagon">Hexágono</option><option value="heptagon">Heptágono</option><option value="octagon">Octógono</option></select>
-      <p id="importFileInfo" class="hint"></p>
-      <div class="dialog-actions"><button type="submit">IMPORTAR</button><button id="cancelImport" type="button">CANCELAR</button></div>
-    </form>
-  </div>
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-</body>
-</html>
+<body><main class="crt-case" aria-label="DVD Screen em desenvolvimento"><section class="crt-screen" id="crtScreen">
+<div class="maintenance-title">EM DESENVOLVIMENTO</div><img id="dvdLogo" src="/img/dvdlogo-01.svg" alt="DVD">
+</section></main>
+<script>
+(()=>{
+ const screen=document.getElementById("crtScreen"),logo=document.getElementById("dvdLogo");
+ let x=92,y=230,vx=2.1,vy=1.65,hue=0,last=0,frame=0;
+ const safe=()=>({x:Math.max(30,screen.clientWidth*.065),y:Math.max(34,screen.clientHeight*.09)});
+ function animate(now){
+  if(!last)last=now;const delta=Math.min(2,(now-last)/16.667);last=now;
+  const pad=safe(),maxX=Math.max(pad.x,screen.clientWidth-logo.offsetWidth-pad.x),maxY=Math.max(pad.y,screen.clientHeight-logo.offsetHeight-pad.y);
+  x+=vx*delta;y+=vy*delta;let hit=false;
+  if(x<pad.x||x>maxX){x=Math.max(pad.x,Math.min(maxX,x));vx*=-1;hit=true}
+  if(y<pad.y||y>maxY){y=Math.max(pad.y,Math.min(maxY,y));vy*=-1;hit=true}
+  if(hit){hue=(hue+53)%360;logo.style.filter="hue-rotate("+hue+"deg) saturate(1.25)"}
+  logo.style.transform="translate3d("+x+"px,"+y+"px,0)";frame=requestAnimationFrame(animate);
+ }
+ logo.addEventListener("load",()=>{const pad=safe();x=pad.x+24;y=Math.max(pad.y+80,screen.clientHeight*.38);if(!frame)frame=requestAnimationFrame(animate)},{once:true});
+ if(logo.complete&&logo.naturalWidth&&!frame)frame=requestAnimationFrame(animate);
+ addEventListener("resize",()=>{const pad=safe();x=Math.max(pad.x,Math.min(x,screen.clientWidth-logo.offsetWidth-pad.x));y=Math.max(pad.y,Math.min(y,screen.clientHeight-logo.offsetHeight-pad.y))});
+})();
+</script></body></html>
