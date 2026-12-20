@@ -277,6 +277,12 @@
       try{localStorage.setItem(localSaveKey,JSON.stringify(snapshot));}
       catch{if(!options.silent)toast("Não foi possível salvar localmente: "+error.message);return false;}
     }
+    if(!state.transmitting&&!options.forceServer){
+      state.localDirty=false;snapshot.dirty=false;
+      try{if(localStore?.saveSnapshot)await localStore.saveSnapshot(campaignId,snapshot);else localStorage.setItem(localSaveKey,JSON.stringify(snapshot));}catch{}
+      if(!options.silent){toast("SAVE LOCAL SALVO NESTE NAVEGADOR.");setStatus("ALTERAÇÕES SALVAS LOCALMENTE. USE TRANSMITIR PARA PUBLICAR.");}
+      return true;
+    }
     try{
       const response=await fetch(campaignUrl("/snapshot"),{method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({snapshot})});
       const payload=await response.json().catch(()=>({}));
@@ -321,7 +327,7 @@
       const store=window.ANITOPE_TABLETOP_LOCAL_STORE;
       if(store?.saveSnapshot)await store.saveSnapshot(campaignId,snapshot);
       else localStorage.setItem(localSaveKey,JSON.stringify(snapshot));
-      restoredLocalSnapshot=snapshot;state.localSnapshotRestored=true;state.localDirty=true;
+      restoredLocalSnapshot=snapshot;state.localSnapshotRestored=true;state.serverSnapshot=false;state.localDirty=true;
       return true;
     }catch(error){toast("Não foi possível atualizar o save local: "+error.message);return false;}
   }
@@ -358,7 +364,7 @@
     const button=$("transmitButton");if(button)button.disabled=true;
     try{
       if(next&&state.localDirty){
-        const saved=await saveLocalSnapshot({silent:true});
+        const saved=await saveLocalSnapshot({silent:true,forceServer:true});
         if(!saved)throw new Error("Salve o estado local no servidor antes de iniciar a transmissão.");
       }
       const response=await fetch(campaignUrl("/transmission"),{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({enabled:next})});
