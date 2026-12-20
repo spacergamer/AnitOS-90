@@ -1216,7 +1216,7 @@
   }
   function cameraCoordinates(){
     const x=Number($("cameraCoordinateX").value),y=Number($("cameraCoordinateY").value);
-    if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0||x>Number(state.map?.width)||y>Number(state.map?.height))throw new Error("Informe X e Y dentro dos limites do mapa.");
+    if(!$("cameraCoordinateX").value.trim()||!$("cameraCoordinateY").value.trim()||!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0||x>Number(state.map?.width)||y>Number(state.map?.height))throw new Error("Informe X e Y dentro dos limites do mapa.");
     return {x:Math.round(x),y:Math.round(y)};
   }
   function cameraPayload(playerId){
