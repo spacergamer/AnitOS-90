@@ -66,7 +66,7 @@ console.log("Tabletop per-player camera mode tests passed.");
 assert.doesNotMatch(js,/drawWallDepth\s*\(/,"wall brush previews do not call an undefined drawing helper");
 assert.match(js,/if\(preview\.asset\.category==="wall"&&image&&typeof image\.then!=="function"\)drawWallCastShadow\(previewObject,image,lights\)/,"wall brush previews reuse the existing wall shadow renderer");
 assert.match(js,/drawTileLighting\(previewObject,lights\)/,"wall brush previews render their lighting overlay");
-assert.match(js,/width>4096\|\|height>4096\|\|!\[50,75,100\]\.includes\(spacing\)/,"brush dimensions are validated against supported limits without rejecting dimensions merely larger than the map");
+assert.match(js,/width>4096\|\|height>4096\|\|spacing!==100/,"brush dimensions are validated against supported limits and the removed spacing control stays fixed at 100%");
 assert.match(js,/const snapToGrid=\$\("brushSnapToGrid"\)\.checked;\s*const geometry=tileGridGeometry\(point,width,height,state\.map,state\.selectedAsset,0,snapToGrid\)/,"brush dimensions are normalized with the selected grid-alignment mode before placements are created");
 
 assert.match(html,/id="cameraCoordinateX" type="number"/,"the camera editor accepts a manual X coordinate");
