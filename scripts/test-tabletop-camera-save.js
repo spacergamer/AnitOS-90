@@ -20,8 +20,8 @@ assert.match(source,/const worldX=point\.x\+Number\(state\.map\.width\)\/2,world
 assert.match(source,/point\.mapId!==state\.map\.id/,"coordenadas copiadas de outro mapa não podem ser reutilizadas.");
 assert.match(source,/event\.code==="Quote"/,"o atalho de cópia deve reconhecer a tecla de apóstrofo.");
 assert.match(source,/event\.code==="Slash"/,"o atalho de preenchimento deve reconhecer a tecla de barra.");
-assert.match(source,/\$\("cameraCoordinateX"\)\.value=String\(point\.x\)/,"o preenchimento deve atualizar X.");
-assert.match(source,/\$\("cameraCoordinateY"\)\.value=String\(point\.y\)/,"o preenchimento deve atualizar Y.");
+assert.match(source,/\$\("cameraCoordinateX"\)\.value=String\(worldX\)/,"o preenchimento deve converter e atualizar X.");
+assert.match(source,/\$\("cameraCoordinateY"\)\.value=String\(worldY\)/,"o preenchimento deve converter e atualizar Y.");
 const pasteMatch=source.match(/function pasteCameraCursorCoordinates\(\)\{([\s\S]*?)\n  \}/);
 assert.ok(pasteMatch,"a rotina de preenchimento deve estar delimitada.");
 assert.doesNotMatch(pasteMatch[1],/saveCameraMode\(/,"preencher coordenadas não deve aplicar/salvar a câmera automaticamente.");
