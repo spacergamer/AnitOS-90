@@ -611,7 +611,7 @@
     state.map=state.maps.find(map=>map.id===id)||null;state.cameraFixedPoint=null;
     state.pointer=null;state.previewPlacements=null;state.pendingLightPlacement=false;
     state.undoStack=[];state.redoStack=[];
-    state.tokens=[];state.sprites=[];state.characters=[];state.players=[];state.camera=null;state.cameraPolicies=[];state.cameraMode="free";
+    state.tokens=[];state.characters=[];state.players=[];state.camera=null;state.cameraPolicies=[];state.cameraMode="free";
     state.selectedObject=null;state.selectedObjectIds.clear();state.selectedAsset=null;state.selectedToken=null;state.zoom=1;state.panX=0;state.panY=0;
     $("canvasEmpty").hidden=Boolean(state.map);
     $("emptyCreateMap").hidden=!state.canEdit;
@@ -650,9 +650,9 @@
       const payload=await api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/characters");
       if(!state.map||state.map.id!==mapId||loadRevision!==state.tokenLoadRevision)return false;
       if(state.tokenMutationRevision!==mutationRevision)return loadMapCharacters(mapId,options);
-      state.sprites=payload.sprites||[];
+      state.sprites=(Array.isArray(payload.sprites)?payload.sprites:state.sprites).map(sprite=>Object.assign({},sprite,{file_url:sprite.file_url||("/api/tabletop/assets/"+sprite.asset_id+"/file")}));
       const previousTokenId=state.selectedToken?.id;
-      state.tokens=payload.tokens||[];
+      state.tokens=(payload.tokens||[]).map(token=>Object.assign({},token,{file_url:token.file_url||("/api/tabletop/assets/"+token.asset_id+"/file")}));
       state.selectedToken=state.tokens.find(token=>token.id===previousTokenId)||null;
       if(!state.tokens.some(token=>token.id===state.gameSelectedTokenId))state.gameSelectedTokenId=null;
       state.characters=payload.characters||[];
@@ -975,7 +975,7 @@
     if(!state.sprites.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="Cadastre uma imagem da biblioteca como sprite.";list.append(empty);}
     for(const sprite of state.sprites){
       const card=document.createElement("button");card.type="button";card.className="sprite-card"+(state.selectedSprite?.id===sprite.id?" selected":"");
-      const img=document.createElement("img");img.src=sprite.file_url;img.alt="";img.loading="lazy";
+      const img=document.createElement("img");img.src=sprite.file_url||("/api/tabletop/assets/"+sprite.asset_id+"/file");img.alt="";img.loading="lazy";
       const label=document.createElement("span");label.textContent=sprite.name;
       card.append(img,label);card.addEventListener("click",()=>{state.selectedSprite=sprite;$("spriteAssetSelect").value="";renderCharacterTools();});
       list.append(card);
@@ -1681,7 +1681,7 @@
     });
     const lights=objects.filter(object=>object.metadata?.type==="light");
     if(state.pointer?.mode==="light-create"&&state.pointer.previewLight)lights.push(state.pointer.previewLight);
-    const cacheAllowed=!window.__anitosNoObjectCache&&!state.pointer?.previewLight&&state.pointer?.mode!=="move";
+    const cacheAllowed=!window.__anitosNoObjectCache&&!state.pointer?.previewLight&&state.pointer?.mode!=="move"&&(map.objects||[]).length<=600;
     let useCache=false;
     if(cacheAllowed){
       const info=objectsSignature(map,layers,(map.objects||[]).filter(object=>object.metadata?.type==="light"&&layers.get(object.layer_id)?.visible!==false).length);
