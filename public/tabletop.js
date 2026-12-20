@@ -2827,18 +2827,24 @@
     updateCameraPointPreview();
     toast("Coordenadas preenchidas na câmera do jogador selecionado.");
   }
+  let cameraCursorShortcutLatched=false;
   document.addEventListener("keydown",event=>{
-    const target=event.target,typing=target&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
-    const mod=event.ctrlKey||event.metaKey,key=event.key.toLowerCase();
-    const cameraShortcutTarget=["cameraCoordinateX","cameraCoordinateY","cameraPlayerSelect","cameraModeSelect","cameraFollowSelect"].includes(target?.id);
-    const ctrlShiftPressed=event.ctrlKey&&event.shiftKey&&(key==="shift"||key==="control");
-    if(ctrlShiftPressed&&!event.repeat&&!typing){
+    if(event.ctrlKey&&event.shiftKey&&!cameraCursorShortcutLatched){
+      cameraCursorShortcutLatched=true;
       event.preventDefault();
       state.cameraCursorHidden=!state.cameraCursorHidden;
       updateCameraPointPreview();
       toast(state.cameraCursorHidden?"Cursor da câmera oculto.":"Cursor da câmera visível.");
-      return;
     }
+  },true);
+  document.addEventListener("keyup",event=>{
+    if(!event.ctrlKey||!event.shiftKey)cameraCursorShortcutLatched=false;
+  },true);
+  window.addEventListener("blur",()=>{cameraCursorShortcutLatched=false;});
+  document.addEventListener("keydown",event=>{
+    const target=event.target,typing=target&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+    const mod=event.ctrlKey||event.metaKey,key=event.key.toLowerCase();
+    const cameraShortcutTarget=["cameraCoordinateX","cameraCoordinateY","cameraPlayerSelect","cameraModeSelect","cameraFollowSelect"].includes(target?.id);
     if(mod&&(key==="'"||event.code==="Quote")){
       if(typing&&!cameraShortcutTarget)return;
       event.preventDefault();copyCameraCursorCoordinates();return;
