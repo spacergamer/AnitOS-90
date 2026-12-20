@@ -12,4 +12,15 @@ assert.match(save,/const mapId=state\.map\.id/,"a operação deve capturar o map
 assert.match(save,/state\.map\.id!==mapId/,"um timer antigo não deve salvar a câmera após a troca de mapa.");
 assert.match(save,/state\.map\?\.id===mapId/,"uma resposta atrasada não deve sobrescrever a câmera de outro mapa.");
 assert.match(save,/zoom,targetTokenId/,"o salvamento deve preservar zoom e alvo de acompanhamento.");
+
+assert.match(source,/function copyCameraCursorCoordinates\(\)/,"Ctrl+' deve copiar as coordenadas do cursor.");
+assert.match(source,/function pasteCameraCursorCoordinates\(\)/,"Ctrl+/ deve preencher as coordenadas da câmera.");
+assert.match(source,/state\.cursorWorldPoint=\{x:point\.x,y:point\.y\}/,"a captura deve usar coordenadas reais do mapa, sem conversão visual.");
+assert.match(source,/event\.code==="Quote"/,"o atalho de cópia deve reconhecer a tecla de apóstrofo.");
+assert.match(source,/event\.code==="Slash"/,"o atalho de preenchimento deve reconhecer a tecla de barra.");
+assert.match(source,/\$\("cameraCoordinateX"\)\.value=String\(point\.x\)/,"o preenchimento deve atualizar X.");
+assert.match(source,/\$\("cameraCoordinateY"\)\.value=String\(point\.y\)/,"o preenchimento deve atualizar Y.");
+const pasteMatch=source.match(/function pasteCameraCursorCoordinates\(\)\{([\s\S]*?)\n  \}/);
+assert.ok(pasteMatch,"a rotina de preenchimento deve estar delimitada.");
+assert.doesNotMatch(pasteMatch[1],/saveCameraMode\(/,"preencher coordenadas não deve aplicar/salvar a câmera automaticamente.");
 console.log("Tabletop camera save regression tests passed.");
