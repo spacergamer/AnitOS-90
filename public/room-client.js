@@ -90,21 +90,15 @@ function animateDvd(timestamp){
  logo.style.transform="translate("+dvdX+"px,"+dvdY+"px)";
  dvdAnimationFrame=requestAnimationFrame(animateDvd)
 }
-function applyTabletopTransmission(enabled){
- tabletopTransmissionEnabled=enabled===true;
+function applyTabletopTransmission(_enabled){
  const tab=$("roomTabTabletop"),screen=$("tabletopOffScreen"),frame=$("tabletopFrame");
- const ownerCanEdit=campaignInfo?.is_owner===true;
- const editorAvailable=tabletopTransmissionEnabled||ownerCanEdit;
+ if(!tab||!frame)return;
  tab.hidden=false;
  $("roomTabs").classList.add("has-tabletop");
- screen.hidden=editorAvailable;
- if(editorAvailable){
-  stopDvdAnimation();dvdLastFrame=0;
-  if(!frame.src||!frame.src.includes("/tabletop.html?"))frame.src="/tabletop.html?campaign="+encodeURIComponent(campaignId)+"&embed=1&mode=game";
- }else{
-  frame.removeAttribute("src");stopDvdAnimation();dvdLastFrame=0;
-  if(!screen.hidden)dvdAnimationFrame=requestAnimationFrame(animateDvd);
- }
+ if(screen)screen.hidden=true;
+ stopDvdAnimation();dvdLastFrame=0;
+ const maintenanceUrl="/tabletop.html?maintenance=1&embed=1";
+ if(frame.getAttribute("src")!==maintenanceUrl)frame.setAttribute("src",maintenanceUrl);
 }
 async function refreshCampaignSheet(){
  if(!campaignId||campaignSheetRefreshInFlight)return;campaignSheetRefreshInFlight=true;try{const response=await fetch("/api/campaigns/"+encodeURIComponent(campaignId)+"/characters",{credentials:"same-origin"});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Não foi possível carregar sua ficha.");const characters=Array.isArray(payload.characters)?payload.characters:[];const isCampaignOwner=campaignInfo?.is_owner===true;const visibleCharacters=isCampaignOwner?characters.filter(character=>character.assigned_player_id===campaignUser.id):characters;$("campaignSheetData").replaceChildren();if(!visibleCharacters.length)$("campaignSheetStatus").textContent=isCampaignOwner?"Nenhuma ficha foi atribuída à sua conta nesta campanha. Atribua uma ficha a você pelo menu da campanha.":"Nenhuma ficha foi atribuída a esta conta nesta campanha.";else{for(const character of visibleCharacters){$("campaignSheetData").append(renderSheetValue(character.data,character.name))}$("campaignSheetStatus").textContent=visibleCharacters.length+" ficha(s) vinculada(s) · somente leitura · verificado "+new Date().toLocaleTimeString("pt-BR")}}catch(error){$("campaignSheetStatus").textContent=error.message}finally{campaignSheetRefreshInFlight=false}
