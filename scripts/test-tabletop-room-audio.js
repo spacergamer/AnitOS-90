@@ -54,7 +54,7 @@ assert.match(routes,/async function campaignAudioAccess/,"campaign audio access 
 assert.match(routes,/folder_id,created_by/,"audio tracks are stored in their campaign category folder");
 const boardApp=fs.readFileSync("public/board-app.js","utf8");
 assert.match(boardApp,/loadCampaignAudioLibrary/,"ANITOPEBOARD loads the persistent campaign audio library");
-assert.match(boardApp,/audio\/folders/,"ANITOPEBOARD creates persistent category folders");
+assert.match(boardApp,/base \+ '\/folders'/,"ANITOPEBOARD creates persistent category folders");
 assert.match(boardApp,/folder_id: folderId/,"ANITOPEBOARD assigns imported tracks to their category");
 assert.match(boardApp,/\/api\/tabletop\/audio\/.*\/stream/,"ANITOPEBOARD previews tracks from private campaign storage");
 assert.match(server,/requestPath\.startsWith\("\/api\/tabletop\/"\)/,"all Tabletop API endpoints are suspended");
