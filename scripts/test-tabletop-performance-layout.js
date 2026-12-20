@@ -20,6 +20,8 @@ assert.doesNotMatch(selectMapSource,/state\.sprites\s*=\s*\[\]/,"trocar entre ma
 assert.match(app,/state\.sprites=\(Array\.isArray\(payload\.sprites\)\?payload\.sprites:state\.sprites\)\.map\(sprite=>Object\.assign\(\{\},sprite,\{file_url:sprite\.file_url\|\|/,"sprites da campanha devem manter URL de imagem resolvível após trocar de mapa");
 assert.match(app,/function normalizeCharacterToken\(token\)[\\s\\S]*?state\.sprites\.find\(item=>item\.id===token\.sprite_id\)[\\s\\S]*?const assetId=token\.asset_id\|\|sprite\?\.asset_id/,"tokens devem resolver o asset do personagem pelo sprite_id quando a API não enviar asset_id");
 assert.match(app,/state\.tokens=\(payload\.tokens\|\|\[\]\)\.map\(normalizeCharacterToken\)/,"tokens carregados devem usar o sprite de personagem correspondente");
+assert.match(app,/state\.tokens\.forEach\(token=>\{[\s\S]*?ensureImage\(\{id:token\.asset_id,file_url:token\.file_url/,"o carregamento do mapa deve buscar as imagens dos sprites dos tokens antes de desenhá-los");
+assert.match(app,/if\(token\.asset_id&&token\.file_url\)\{[\s\S]*?ensureImage\(\{id:token\.asset_id,file_url:token\.file_url/,"tokens recebidos em tempo real também devem carregar a imagem do sprite");
 assert.match(app,/state\.pointer\?\.mode!=="move"/,"não usa cache ao arrastar tile");
 assert.match(css,/\.inspector-tab-panel\{grid-auto-rows:min-content\}/,"linhas das abas não podem ser espremidas");
 
