@@ -37,7 +37,7 @@
     }
   }
   function folderAction(event,payload){
-    bridge.socket.emit(event,payload,response=>{if(!response?.success){status(response?.error||"Não foi possível organizar as pastas.");return;}loadRoom();});
+    bridge.socket.emit(event,payload,response=>{if(!response?.success){status(response?.error||"Não foi possível organizar as pastas.");return;}if(event==="room:audio:folder:delete"&&data.activeFolderId===payload.folder_id)data.activeFolderId=null;loadRoom();});
   }
   function moveTrack(trackId,folderId){
     if(!data.isAdmin||!trackId)return;
