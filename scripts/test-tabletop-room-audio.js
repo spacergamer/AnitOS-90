@@ -16,7 +16,7 @@ assert.match(roomHtml,/id="roomAudioPanel"/,"Room owns the audio controls");
 assert.match(roomHtml,/roomPaneTabletop[\s\S]*?roomAudioPanel/,"audio panel is located below the Tabletop inside the Mesa tab");
 assert.match(roomHtml,/id="roomAudioToggleLibrary"/,"track list can be hidden and shown");
 assert.doesNotMatch(roomHtml,/roomAudioEnable|HABILITAR ÁUDIO/,"no manual audio enable button is shown");
-assert.match(roomHtml,/room-audio\.js/,"Room loads its audio client");
+assert.doesNotMatch(roomHtml,/room-audio\.js/,"Room does not load the Tabletop audio client during maintenance");
 assert.match(roomAudio,/room:audio:join/,"Room loads its campaign audio library and current playback state");
 assert.match(roomAudio,/unlocked:true/,"audio is enabled automatically when entering the Room");
 assert.match(roomAudio,/document.addEventListener\("pointerdown"/,"browser autoplay restrictions are retried on the first user interaction");
@@ -47,5 +47,6 @@ assert.match(foldersMigration,/folder_id text REFERENCES anitos_tabletop_audio_f
 assert.match(server,/s\.on\("room:audio:folder:create"[\s\S]*?!pl\.admin/,"folder creation is restricted to the Room Mestre");
 assert.match(server,/s\.on\("room:audio:folder:rename"[\s\S]*?!pl\.admin/,"folder renaming is restricted to the Room Mestre");
 assert.match(server,/s\.on\("room:audio:folder:delete"[\s\S]*?!pl\.admin/,"folder deletion is restricted to the Room Mestre");
-assert.match(server,/s\.on\("room:audio:track:move"[\s\S]*?!pl\.admin/,"moving tracks is restricted to the Room Mestre");
+assert.match(server,/event\.startsWith\("room:audio:"\)/,"all Room audio socket events are blocked during maintenance");
+assert.match(server,/requestPath\.startsWith\("\/api\/tabletop\/"\)/,"all Tabletop API endpoints are suspended");
 console.log("Tabletop-to-Room audio streaming regression tests passed.");
