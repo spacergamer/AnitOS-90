@@ -87,7 +87,7 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
   async function campaignAccess(campaignId,userId){
     const result=await db.query("SELECT c.id,c.owner_id,EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=c.id AND m.user_id=$2) AS is_member,c.tabletop_transmission_enabled FROM anitos_campaigns c WHERE c.id=$1 LIMIT 1",[campaignId,userId]);
     const campaign=result.rows[0];
-    return campaign&&(campaign.owner_id===userId||campaign.is_member)?campaign:null;
+    return campaign&&(campaign.owner_id===userId||(campaign.is_member&&campaign.tabletop_transmission_enabled!==false))?campaign:null;
   }
   async function campaignAudioAccess(campaignId,userId){
     const result=await db.query("SELECT c.id,c.owner_id,EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=c.id AND m.user_id=$2) AS is_member FROM anitos_campaigns c WHERE c.id=$1 LIMIT 1",[campaignId,userId]);
