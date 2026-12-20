@@ -373,7 +373,7 @@ function removeTabletopPresenceSocket(socket) {
 }
 
 io.on("connection",s=>{
- // Bloqueia eventos do Tabletop e áudio em todas as sockets, sem afetar Room/chat/dados.
+ // Bloqueia eventos interativos do Tabletop; o áudio compartilhado da Room permanece ativo.
  s.use((packet,next)=>{
   const event=String(packet?.[0]||"");
   if(event.startsWith("tabletop:")||event==="room:tabletop:transmission"){
