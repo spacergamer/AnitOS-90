@@ -237,10 +237,11 @@
           <strong>CÂMERA</strong>
           <label for="cameraPlayerSelect">Jogador</label>
           <select id="cameraPlayerSelect" disabled><option value="">Selecione um jogador</option></select>
-          <div id="cameraFixedPicker" class="camera-fixed-picker">
-            <button id="cameraPickFixedPoint" type="button" disabled>LOCALIZAR CÂMERA NO MAPA</button>
-            <output id="cameraFixedPoint" aria-live="polite">Posição fixa: não definida.</output>
+          <div class="camera-coordinate-grid">
+            <label for="cameraCoordinateX">COORDENADA X<input id="cameraCoordinateX" type="number" min="0" max="16384" step="1" value="0" disabled></label>
+            <label for="cameraCoordinateY">COORDENADA Y<input id="cameraCoordinateY" type="number" min="0" max="16384" step="1" value="0" disabled></label>
           </div>
+          <p class="hint">Informe o ponto central da visão em pixels do mapa. Não é necessário arrastar a câmera.</p>
           <label for="cameraModeSelect">Modo de visão</label>
           <select id="cameraModeSelect" disabled>
             <option value="free">Movimento livre</option>
@@ -252,7 +253,7 @@
           <label for="cameraZoomRange">Zoom da câmera do jogador</label>
           <input id="cameraZoomRange" type="range" min="25" max="400" step="5" value="100" disabled>
           <output id="cameraZoomValue" for="cameraZoomRange">100%</output>
-          <button id="saveCameraButton" type="button" disabled>APLICAR VISÃO AO JOGADOR</button>
+          <div class="camera-apply-actions"><button id="saveCameraButton" type="button" disabled>APLICAR AO JOGADOR</button><button id="applyCameraAllButton" type="button" disabled>APLICAR PARA TODOS JOGADORES</button></div>
           <p class="hint">O Mestre define a posição, o modo e o zoom da câmera de cada jogador. A câmera do Mestre permanece livre.</p>
         </section>
         <section class="inspector-section inspector-tab-panel tabletop-interaction-tools" id="inspectorPanelInteractions" role="tabpanel" aria-labelledby="inspectorTabInteractions" tabindex="0" data-inspector-panel="interactions" hidden>
