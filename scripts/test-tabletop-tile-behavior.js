@@ -112,6 +112,7 @@ assert.match(tabletop,/ctx\.fillStyle=map\.background_color\|\|"#fff";ctx\.fillR
 assert.match(routes,/WITH replaced AS \(DELETE FROM anitos_tabletop_map_objects WHERE map_id=\$2 AND asset_id IS NOT NULL[\s\S]*?INSERT INTO anitos_tabletop_map_objects/,"single placement atomically replaces intersecting tiles across layers");
 assert.match(routes,/WITH incoming\(id,map_id,layer_id,asset_id,x,y,width,height,rotation,z_index,created_by\)[\s\S]*?replaced AS \(DELETE FROM anitos_tabletop_map_objects AS old USING incoming AS next[\s\S]*?INSERT INTO anitos_tabletop_map_objects/,"brush atomically replaces intersecting tiles across layers");
 assert.match(routes,/O pincel não pode posicionar tiles sobrepostos/,"server rejects overlapping tiles within one brush batch");
+assert.match(routes,/cos\(radians\(old\.rotation\)\)[\s\S]*?cos\(radians\(next\.rotation\)\)/,"server overlap replacement accounts for rotated tile bounds");
 assert.doesNotMatch(html,/O tamanho padrão fica salvo neste tile e será usado ao posicioná-lo ou pintá-lo/,"obsolete tile size hint is removed");
 assert.doesNotMatch(html,/Informe o ponto central da visão em pixels do mapa/,"obsolete camera coordinate hint is removed");
 assert.doesNotMatch(html,/O Mestre define a posição, o modo e o zoom da câmera de cada jogador/,"obsolete camera policy hint is removed");
