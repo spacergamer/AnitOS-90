@@ -1856,6 +1856,15 @@
     return Boolean(object&&["ground","wall","door","window","decoration","custom"].includes(object.asset_category)&&object.metadata?.type!=="light"&&object.metadata?.type!=="text"&&object.object_type!=="light"&&object.object_type!=="text");
   }
   function layerIsLocked(layerId){return Boolean(state.map?.layers?.find(layer=>layer.id===layerId)?.locked);}
+  function tileObjectsOverlap(a,b){
+    if(!a?.asset_id||!b?.asset_id||a.metadata?.type==="light"||a.metadata?.type==="text"||b.metadata?.type==="light"||b.metadata?.type==="text")return false;
+    const bounds=object=>{
+      const angle=(Number(object.rotation)||0)*Math.PI/180,cos=Math.abs(Math.cos(angle)),sin=Math.abs(Math.sin(angle));
+      return {width:cos*Number(object.width)+sin*Number(object.height),height:sin*Number(object.width)+cos*Number(object.height)};
+    };
+    const aa=bounds(a),bb=bounds(b);
+    return Math.abs(Number(a.x)-Number(b.x))*2<aa.width+bb.width&&Math.abs(Number(a.y)-Number(b.y))*2<aa.height+bb.height;
+  }
   function layerFor(asset) {
     const layer=state.map.layers?.find(item=>item.category===asset.category)||state.map.layers?.[0];
     return layer&&!layer.locked?layer.id:null;
@@ -2132,6 +2141,7 @@
       const payload=await api("/api/tabletop/maps/"+encodeURIComponent(mapId)+"/objects",{method:"POST",body:JSON.stringify({asset_id:asset.id,layer_id:layerId,x:Math.round(x),y:Math.round(y),width,height,rotation:0})});
       const object=Object.assign({},payload.object,{asset_name:asset.name,asset_category:asset.category,asset_shape:asset.shape});
       if(state.map?.id===mapId){
+        state.map.objects=state.map.objects.filter(item=>item.id===object.id||!tileObjectsOverlap(item,object));
         if(!state.map.objects.some(item=>item.id===object.id))state.map.objects.push(object);
         if(options.select!==false){state.selectedObject=object;state.selectedAsset=null;renderLibrary();renderInspector();}
         if(options.render!==false)draw();
@@ -2149,7 +2159,7 @@
     return {x:Math.round(geometry.x),y:Math.round(geometry.y)};
   }
   function brushSpacingWorld(drag) {
-    const base=Math.max(16,Math.min(drag.width,drag.height)*(drag.spacing/100));
+    const base=Math.max(16,Math.max(drag.width,drag.height)*(drag.spacing/100));
     // Quando encaixado, a distância entre marcas também é múltipla da grade.
     return drag.gridStep>0?Math.max(drag.gridStep,Math.ceil(base/drag.gridStep)*drag.gridStep):base;
   }
@@ -2158,8 +2168,8 @@
     const position=brushPosition(point,drag);
     const key=position.x+":"+position.y;
     if(drag.lastKey===key)return;
-    const overlaps=drag.placements.some(item=>Math.abs(item.x-position.x)*2<Number(item.width)+drag.width&&Math.abs(item.y-position.y)*2<Number(item.height)+drag.height);
-    if(overlaps)return;
+    const candidate={asset_id:drag.asset.id,x:position.x,y:position.y,width:drag.width,height:drag.height,rotation:0};
+    if(drag.placements.some(item=>tileObjectsOverlap(Object.assign({asset_id:drag.asset.id},item),candidate)))return;
     drag.lastKey=key;
     drag.placements.push({x:position.x,y:position.y,width:drag.width,height:drag.height,rotation:0});
   }
@@ -2195,6 +2205,7 @@
     if(state.map?.id!==drag.mapId)return;
     if(!drag.layerId)return toast("Este mapa não possui uma camada disponível.");
     try {
+      const undoSnapshot=captureObjectsSnapshot();
       state.previewPlacements={asset:drag.asset,placements:drag.placements};draw();
       const result=await api("/api/tabletop/maps/"+encodeURIComponent(drag.mapId)+"/objects/batch",{
         method:"POST",
@@ -2202,9 +2213,10 @@
       });
       state.previewPlacements=null;
       if(state.map?.id===drag.mapId){
-        pushUndo({kind:"delete",mapId:drag.mapId,objectIds:(result.objects||[]).map(row=>row.id)});
+        pushUndo(undoSnapshot);
         for(const row of result.objects||[]){
           const object=Object.assign({},row,{asset_name:drag.asset.name,asset_category:drag.asset.category,asset_shape:drag.asset.shape});
+          state.map.objects=state.map.objects.filter(item=>item.id===object.id||!tileObjectsOverlap(item,object));
           if(!state.map.objects.some(item=>item.id===object.id))state.map.objects.push(object);
         }
         state.previewPlacements=null;draw();updateControls();
