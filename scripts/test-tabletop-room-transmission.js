@@ -13,8 +13,8 @@ assert.match(routes,/tabletop:transmission:changed/,"transmission changes broadc
 assert.match(routes,/transmissionEnabled:access\.tabletop_transmission_enabled!==false/,"Tabletop snapshot exposes transmission state");
 assert.match(auth,/c\.tabletop_transmission_enabled/,"campaign context exposes transmission state");
 assert.match(room,/src="\/img\/dvdlogo-01\.svg"/,"Room uses the original DVD logo asset");
-assert.match(roomClient,/function applyTabletopTransmission\(enabled\)/,"Room has a single transmission-state renderer");
-assert.match(roomClient,/frame\.removeAttribute\("src"\)/,"disabled transmission unloads the Tabletop iframe");
+assert.match(roomClient,/function applyTabletopTransmission\(_enabled\)/,"Room forces the maintenance renderer regardless of transmission state");
+assert.match(roomClient,/const maintenanceUrl="\/tabletop\.html\?maintenance=1&embed=1"/,"Room always loads the maintenance screen instead of the interactive Tabletop");
 assert.match(roomClient,/socket\.on\("tabletop:transmission:changed"/,"Room reacts to campaign transmission changes");
 assert.match(roomClient,/requestAnimationFrame\(animateDvd\)/,"CRT standby screen animates the DVD logo");
 assert.match(room,/src="\/room-client\.js"/,"Room loads its same-origin client script externally for CSP compatibility");
