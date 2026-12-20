@@ -89,6 +89,11 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
     const campaign=result.rows[0];
     return campaign&&(campaign.owner_id===userId||campaign.is_member)?campaign:null;
   }
+  async function campaignAudioAccess(campaignId,userId){
+    const result=await db.query("SELECT c.id,c.owner_id,EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=c.id AND m.user_id=$2) AS is_member FROM anitos_campaigns c WHERE c.id=$1 LIMIT 1",[campaignId,userId]);
+    const campaign=result.rows[0];
+    return campaign&&(campaign.owner_id===userId||campaign.is_member)?campaign:null;
+  }
   async function mapAccess(mapId,userId){
     const result=await db.query("SELECT m.*,c.owner_id FROM anitos_tabletop_maps m JOIN anitos_campaigns c ON c.id=m.campaign_id WHERE m.id=$1 LIMIT 1",[mapId]);
     const map=result.rows[0];
@@ -107,7 +112,7 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
   app.get("/api/campaigns/:campaignId/tabletop/audio",...auth,async(req,res)=>{
     try{
       const campaignId=String(req.params.campaignId||"");
-      const access=await campaignAccess(campaignId,req.user.id);
+      const access=await campaignAudioAccess(campaignId,req.user.id);
       if(!access)return fail(res,404,"Campanha não encontrada ou sem permissão.");
       const [tracks,folders]=await Promise.all([
         db.query("SELECT id,campaign_id,title,mime_type,file_size,duration_seconds,folder_id,created_by,created_at FROM anitos_tabletop_audio_tracks WHERE campaign_id=$1 ORDER BY created_at DESC",[campaignId]),
@@ -123,7 +128,7 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
   app.post("/api/campaigns/:campaignId/tabletop/audio/folders",...auth,async(req,res)=>{
     try{
       const campaignId=String(req.params.campaignId||"");
-      const access=await campaignAccess(campaignId,req.user.id);
+      const access=await campaignAudioAccess(campaignId,req.user.id);
       if(!access)return fail(res,404,"Campanha não encontrada ou sem permissão.");
       if(access.owner_id!==req.user.id)return fail(res,403,"Somente o proprietário da campanha pode organizar a biblioteca.");
       const name=cleanTitle(req.body?.name).slice(0,60);
@@ -144,7 +149,7 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
     let storagePath="";
     try{
       const campaignId=String(req.params.campaignId||"");
-      const access=await campaignAccess(campaignId,req.user.id);
+      const access=await campaignAudioAccess(campaignId,req.user.id);
       if(!access)return fail(res,404,"Campanha não encontrada ou sem permissão.");
       if(access.owner_id!==req.user.id)return fail(res,403,"Somente o proprietário da campanha pode importar trilhas.");
       const mime=String(req.body?.mime_type||"").toLowerCase();
@@ -183,7 +188,7 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
       const found=await db.query("SELECT t.*,c.owner_id FROM anitos_tabletop_audio_tracks t JOIN anitos_campaigns c ON c.id=t.campaign_id WHERE t.id=$1 LIMIT 1",[String(req.params.trackId||"")]);
       const track=found.rows[0];
       if(!track)return fail(res,404,"Trilha não encontrada.");
-      const access=await campaignAccess(track.campaign_id,req.user.id);
+      const access=await campaignAudioAccess(track.campaign_id,req.user.id);
       if(!access)return fail(res,404,"Trilha não encontrada ou sem permissão.");
       if(track.owner_id!==req.user.id)return fail(res,403,"Somente o proprietário da campanha pode excluir trilhas.");
       const active=await db.query("UPDATE anitos_tabletop_audio_playback SET track_id=NULL,is_playing=false,position_seconds=0,playback_started_at=NULL,updated_by=$2,updated_at=now() WHERE track_id=$1 RETURNING map_id,volume,repeat_enabled",[track.id,req.user.id]);
@@ -204,7 +209,7 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
     try{
       const found=await db.query("SELECT t.*,c.owner_id FROM anitos_tabletop_audio_tracks t JOIN anitos_campaigns c ON c.id=t.campaign_id WHERE t.id=$1 LIMIT 1",[String(req.params.trackId||"")]);
       const track=found.rows[0];
-      if(!track||!await campaignAccess(track.campaign_id,req.user.id))return fail(res,404,"Trilha não encontrada ou sem permissão.");
+      if(!track||!await campaignAudioAccess(track.campaign_id,req.user.id))return fail(res,404,"Trilha não encontrada ou sem permissão.");
 
       const config=storageConfig();
       if(!config)return fail(res,503,"O armazenamento de áudio não está configurado.");
