@@ -1,4 +1,5 @@
 "use strict";
+// The interactive subsystem is intentionally dormant; this suite validates its maintenance boundary.
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const server=fs.readFileSync("server.js","utf8");
