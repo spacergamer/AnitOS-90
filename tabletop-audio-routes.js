@@ -87,7 +87,7 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
   async function campaignAccess(campaignId,userId){
     const result=await db.query("SELECT c.id,c.owner_id,EXISTS(SELECT 1 FROM anitos_campaign_members m WHERE m.campaign_id=c.id AND m.user_id=$2) AS is_member,c.tabletop_transmission_enabled FROM anitos_campaigns c WHERE c.id=$1 LIMIT 1",[campaignId,userId]);
     const campaign=result.rows[0];
-    return campaign&&(campaign.owner_id===userId||(campaign.is_member&&campaign.tabletop_transmission_enabled!==false))?campaign:null;
+    return campaign&&(campaign.owner_id===userId||campaign.is_member)?campaign:null;
   }
   async function mapAccess(mapId,userId){
     const result=await db.query("SELECT m.*,c.owner_id FROM anitos_tabletop_maps m JOIN anitos_campaigns c ON c.id=m.campaign_id WHERE m.id=$1 LIMIT 1",[mapId]);
@@ -109,11 +109,34 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
       const campaignId=String(req.params.campaignId||"");
       const access=await campaignAccess(campaignId,req.user.id);
       if(!access)return fail(res,404,"Campanha não encontrada ou sem permissão.");
-      const tracks=await db.query("SELECT id,campaign_id,title,mime_type,file_size,duration_seconds,created_by,created_at FROM anitos_tabletop_audio_tracks WHERE campaign_id=$1 ORDER BY created_at DESC",[campaignId]);
-      return res.json({tracks:tracks.rows,isOwner:access.owner_id===req.user.id});
+      const [tracks,folders]=await Promise.all([
+        db.query("SELECT id,campaign_id,title,mime_type,file_size,duration_seconds,folder_id,created_by,created_at FROM anitos_tabletop_audio_tracks WHERE campaign_id=$1 ORDER BY created_at DESC",[campaignId]),
+        db.query("SELECT id,name,created_at FROM anitos_tabletop_audio_folders WHERE campaign_id=$1 ORDER BY name COLLATE \"C\" ASC",[campaignId])
+      ]);
+      return res.json({tracks:tracks.rows,folders:folders.rows,isOwner:access.owner_id===req.user.id});
     }catch(error){
       console.error("[tabletop-audio] Falha ao listar trilhas:",error.message);
       return fail(res,500,"Não foi possível carregar a biblioteca de áudio.");
+    }
+  });
+
+  app.post("/api/campaigns/:campaignId/tabletop/audio/folders",...auth,async(req,res)=>{
+    try{
+      const campaignId=String(req.params.campaignId||"");
+      const access=await campaignAccess(campaignId,req.user.id);
+      if(!access)return fail(res,404,"Campanha não encontrada ou sem permissão.");
+      if(access.owner_id!==req.user.id)return fail(res,403,"Somente o proprietário da campanha pode organizar a biblioteca.");
+      const name=cleanTitle(req.body?.name).slice(0,60);
+      if(!name)return fail(res,400,"Informe um nome para a categoria.");
+      const existing=await db.query("SELECT id,name,created_at FROM anitos_tabletop_audio_folders WHERE campaign_id=$1 AND lower(name)=lower($2) LIMIT 1",[campaignId,name]);
+      if(existing.rows[0])return res.json({folder:existing.rows[0],created:false});
+      const id=crypto.randomBytes(12).toString("hex");
+      const inserted=await db.query("INSERT INTO anitos_tabletop_audio_folders(id,campaign_id,name,created_by) VALUES($1,$2,$3,$4) RETURNING id,name,created_at",[id,campaignId,name,req.user.id]);
+      await emitLibraryChange(app,db,campaignId,null,"folder-created");
+      return res.status(201).json({folder:inserted.rows[0],created:true});
+    }catch(error){
+      console.error("[tabletop-audio] Falha ao criar categoria:",error.message);
+      return fail(res,500,"Não foi possível criar a categoria de áudio.");
     }
   });
 
@@ -132,13 +155,19 @@ function registerTabletopAudioRoutes(app,express,db,requireAuth){
       if(!buffer.length||buffer.length>MAX_TRACK_BYTES||!validAudioSignature(buffer,mime))return fail(res,400,"O arquivo não corresponde a um áudio válido do formato informado.");
       const title=cleanTitle(req.body?.title);
       if(title.length<1)return fail(res,400,"Informe o nome da trilha.");
+      const folderId=req.body?.folder_id===null||req.body?.folder_id===""?null:String(req.body?.folder_id||"");
+      if(folderId!==null){
+        if(!validId(folderId))return fail(res,400,"Categoria de áudio inválida.");
+        const folder=await db.query("SELECT id FROM anitos_tabletop_audio_folders WHERE id=$1 AND campaign_id=$2 LIMIT 1",[folderId,campaignId]);
+        if(!folder.rows[0])return fail(res,400,"A categoria selecionada não pertence a esta campanha.");
+      }
       const duration=bounded(req.body?.duration_seconds,0,86400,0);
       const id=crypto.randomUUID();
       storagePath=campaignId+"/"+id+"."+MIME_EXTENSIONS[mime];
       await uploadAudio(storagePath,buffer,mime);
       const inserted=await db.query(
-        "INSERT INTO anitos_tabletop_audio_tracks(id,campaign_id,title,mime_type,file_size,duration_seconds,storage_path,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,campaign_id,title,mime_type,file_size,duration_seconds,created_by,created_at",
-        [id,campaignId,title,mime,buffer.length,duration,storagePath,req.user.id]
+        "INSERT INTO anitos_tabletop_audio_tracks(id,campaign_id,title,mime_type,file_size,duration_seconds,storage_path,folder_id,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id,campaign_id,title,mime_type,file_size,duration_seconds,folder_id,created_by,created_at",
+        [id,campaignId,title,mime,buffer.length,duration,storagePath,folderId,req.user.id]
       );
       await emitLibraryChange(app,db,campaignId,id,"created");
       return res.status(201).json({track:inserted.rows[0]});
