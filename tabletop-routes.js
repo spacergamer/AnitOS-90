@@ -1373,7 +1373,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
         if(!["free","follow","fixed"].includes(mode))return sendError(res,400,"Modo de visão inválido.");
         const x=Number(req.body?.x),y=Number(req.body?.y),zoom=boundedNumber(req.body?.zoom,0.08,4,null);
         const targetTokenId=String(req.body?.target_token_id||"")||null;
-        if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>100000||Math.abs(y)>100000||zoom===null)return sendError(res,400,"Coordenadas X/Y ou zoom inválidos.");
+        if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0||x>Number(found.map.width)||y>Number(found.map.height)||zoom===null)return sendError(res,400,"Coordenadas X/Y devem ficar dentro dos limites do mapa.");
         const members=await db.query(
           "SELECT m.user_id FROM anitos_campaign_members m JOIN anitos_users u ON u.id=m.user_id WHERE m.campaign_id=$1 AND m.user_id<>$2 AND u.account_status='active' AND u.moderation_status='active' ORDER BY m.joined_at,m.user_id",
           [found.map.campaign_id,found.access.owner_id]
@@ -1383,14 +1383,19 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
           const token=targetTokenId?await readToken(targetTokenId):null;
           if(!token||token.map_id!==found.map.id||members.rows.some(member=>!tokenVisibleToUser(token,member.user_id,found.access.owner_id)))return sendError(res,400,"O personagem escolhido não está visível para todos os jogadores.");
         }
-        const cameras=[];
-        for(const member of members.rows){
-          const saved=await db.query(
-            "INSERT INTO anitos_tabletop_cameras(id,map_id,user_id,x,y,zoom,target_token_id,camera_mode) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(map_id,user_id) DO UPDATE SET x=EXCLUDED.x,y=EXCLUDED.y,zoom=EXCLUDED.zoom,target_token_id=EXCLUDED.target_token_id,camera_mode=EXCLUDED.camera_mode,updated_at=now() RETURNING *",
-            [crypto.randomUUID(),found.map.id,member.user_id,x,y,zoom,mode==="follow"?targetTokenId:null,mode]
-          );
-          cameras.push(saved.rows[0]);
-        }
+        const cameras=[],client=await db.connect();
+        try{
+          await client.query("BEGIN");
+          for(const member of members.rows){
+            const saved=await client.query(
+              "INSERT INTO anitos_tabletop_cameras(id,map_id,user_id,x,y,zoom,target_token_id,camera_mode) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(map_id,user_id) DO UPDATE SET x=EXCLUDED.x,y=EXCLUDED.y,zoom=EXCLUDED.zoom,target_token_id=EXCLUDED.target_token_id,camera_mode=EXCLUDED.camera_mode,updated_at=now() RETURNING *",
+              [crypto.randomUUID(),found.map.id,member.user_id,x,y,zoom,mode==="follow"?targetTokenId:null,mode]
+            );
+            cameras.push(saved.rows[0]);
+          }
+          await client.query("COMMIT");
+        }catch(error){await client.query("ROLLBACK");throw error;}
+        finally{client.release();}
         const io=app.get("io");if(io)for(const camera of cameras)io.to(tabletopRoom(found.map.id)).emit("tabletop:camera:policy",{user_id:camera.user_id,camera});
         return res.json({cameras,applied_count:cameras.length});
       }
@@ -1406,7 +1411,7 @@ function registerTabletopRoutes(app, express, db, requireAuth) {
           if(!token||token.map_id!==found.map.id||!tokenVisibleToUser(token,targetUserId,found.access.owner_id))return sendError(res,400,"O personagem escolhido não está visível para o jogador selecionado.");
           x=Number(token.x);y=Number(token.y);
         }else if(mode==="free")targetTokenId=null;
-        if(!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>100000||Math.abs(y)>100000||zoom===null)return sendError(res,400,"Posição ou zoom da câmera inválido.");
+        if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0||x>Number(found.map.width)||y>Number(found.map.height)||zoom===null)return sendError(res,400,"Posição X/Y deve ficar dentro dos limites do mapa.");
         const saved=await db.query(
           "INSERT INTO anitos_tabletop_cameras(id,map_id,user_id,x,y,zoom,target_token_id,camera_mode) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(map_id,user_id) DO UPDATE SET x=EXCLUDED.x,y=EXCLUDED.y,zoom=EXCLUDED.zoom,target_token_id=EXCLUDED.target_token_id,camera_mode=EXCLUDED.camera_mode,updated_at=now() RETURNING *",
           [crypto.randomUUID(),found.map.id,targetUserId,x,y,zoom,targetTokenId,mode]
