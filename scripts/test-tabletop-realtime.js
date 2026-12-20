@@ -15,7 +15,7 @@ async function main(){
       if(q.startsWith("SELECT m.*,c.owner_id FROM anitos_tabletop_maps"))return {rows:[map]};
       if(q.startsWith("SELECT id,category FROM anitos_tabletop_assets"))return {rows:[{id:"asset-1",category:"ground"}]};
       if(q.startsWith("SELECT id,category,locked FROM anitos_tabletop_layers"))return {rows:[{id:"layer-1",category:"ground",locked:false}]};
-      if(q.startsWith("WITH replaced AS (DELETE FROM anitos_tabletop_map_objects")||q.startsWith("INSERT INTO anitos_tabletop_map_objects"))return {rows:[object]};
+      if(q.startsWith("WITH replaced AS (DELETE FROM anitos_tabletop_map_objects")||q.startsWith("WITH incoming(id,map_id,layer_id,asset_id,x,y,width,height,rotation,z_index,created_by) AS (VALUES ")||q.startsWith("INSERT INTO anitos_tabletop_map_objects"))return {rows:[object]};
       if(q.startsWith("SELECT o.*,m.campaign_id,m.grid_size,m.width AS map_width,m.height AS map_height,c.owner_id,a.category AS asset_category"))return {rows:[Object.assign({},object,{revision:1,asset_name:"Ground",asset_shape:"square"})]};
       if(q.startsWith("UPDATE anitos_tabletop_map_objects SET")){object.x=150;object.revision=2;return {rows:[Object.assign({},object)]};}
       if(q.startsWith("SELECT o.id,o.map_id,m.campaign_id FROM anitos_tabletop_map_objects"))return {rows:[{id:object.id,map_id:object.map_id,campaign_id:object.campaign_id}]};
