@@ -15,11 +15,13 @@ assert.match(save,/zoom,targetTokenId/,"o salvamento deve preservar zoom e alvo 
 
 assert.match(source,/function copyCameraCursorCoordinates\(\)/,"Ctrl+' deve copiar as coordenadas do cursor.");
 assert.match(source,/function pasteCameraCursorCoordinates\(\)/,"Ctrl+/ deve preencher as coordenadas da câmera.");
-assert.match(source,/state\.cursorWorldPoint=\{x:point\.x,y:point\.y\}/,"a captura deve usar coordenadas reais do mapa, sem conversão visual.");
+assert.match(source,/x:Math\.round\(x-width\/2\),y:Math\.round\(height\/2-y\)/,"a captura deve usar a mesma origem central e o eixo Y exibidos no HUD.");
+assert.match(source,/const worldX=point\.x\+Number\(state\.map\.width\)\/2,worldY=Number\(state\.map\.height\)\/2-point\.y/,"o preenchimento da câmera deve converter as coordenadas do HUD para coordenadas internas do mapa.");
+assert.match(source,/point\.mapId!==state\.map\.id/,"coordenadas copiadas de outro mapa não podem ser reutilizadas.");
 assert.match(source,/event\.code==="Quote"/,"o atalho de cópia deve reconhecer a tecla de apóstrofo.");
 assert.match(source,/event\.code==="Slash"/,"o atalho de preenchimento deve reconhecer a tecla de barra.");
-assert.match(source,/\$\("cameraCoordinateX"\)\.value=String\(point\.x\)/,"o preenchimento deve atualizar X.");
-assert.match(source,/\$\("cameraCoordinateY"\)\.value=String\(point\.y\)/,"o preenchimento deve atualizar Y.");
+assert.match(source,/\$\("cameraCoordinateX"\)\.value=String\(worldX\)/,"o preenchimento deve converter e atualizar X.");
+assert.match(source,/\$\("cameraCoordinateY"\)\.value=String\(worldY\)/,"o preenchimento deve converter e atualizar Y.");
 const pasteMatch=source.match(/function pasteCameraCursorCoordinates\(\)\{([\s\S]*?)\n  \}/);
 assert.ok(pasteMatch,"a rotina de preenchimento deve estar delimitada.");
 assert.doesNotMatch(pasteMatch[1],/saveCameraMode\(/,"preencher coordenadas não deve aplicar/salvar a câmera automaticamente.");
