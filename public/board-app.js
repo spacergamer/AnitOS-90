@@ -2128,6 +2128,12 @@
             return payload;
         }
 
+        function setAudioCategoryStatus(category, message) {
+            audioCategoryStatus[category] = message;
+            const element = document.getElementById('audio-library-status-' + category);
+            if (element) element.textContent = message;
+        }
+
         async function loadCampaignAudioLibrary() {
             if (!remoteCampaignId || !remoteCampaignReady) return;
             const base = '/api/campaigns/' + encodeURIComponent(remoteCampaignId) + '/tabletop/audio';
@@ -2145,7 +2151,7 @@
                     if (folder) folders.push(folder);
                 }
                 audioCategoryFolders[category] = folder?.id || null;
-                audioCategories[category] = (library.tracks || []).filter(track => track.folder_id === audioCategoryFolders[category]);
+                audioCategories[category] = (library.tracks || []).filter(track => track.folder_id === audioCategoryFolders[category]).sort((a, b) => Date.parse(a.created_at || 0) - Date.parse(b.created_at || 0));
                 currentAudioIndex[category] = Math.min(currentAudioIndex[category], Math.max(0, audioCategories[category].length - 1));
             }
         }
@@ -2179,7 +2185,7 @@
             const files = Array.from(e.target.files || []);
             if (!files.length) return;
             if (!remoteCampaignReady || !remoteCampaignId) {
-                audioCategoryStatus[category] = 'A campanha ainda não está pronta para receber trilhas.';
+                setAudioCategoryStatus(category, 'A campanha ainda não está pronta para receber trilhas.');
                 renderTab();
                 return;
             }
@@ -2193,10 +2199,10 @@
                     const mime = audioMimeByExtension[extension] || file.type;
                     if (!audioMimeTypes.has(mime)) continue;
                     if (file.size < 1 || file.size > 20 * 1024 * 1024) {
-                        audioCategoryStatus[category] = file.name + ': arquivo acima do limite de 20 MB ou vazio.';
+                        setAudioCategoryStatus(category, file.name + ': arquivo acima do limite de 20 MB ou vazio.');
                         continue;
                     }
-                    audioCategoryStatus[category] = 'Importando ' + file.name + '... (' + (uploaded + 1) + '/' + files.length + ')';
+                    setAudioCategoryStatus(category, 'Importando ' + file.name + '... (' + (uploaded + 1) + '/' + files.length + ')');
                     const [base64, duration] = await Promise.all([readAudioBase64(file), readAudioDuration(file)]);
                     await audioApi('/api/campaigns/' + encodeURIComponent(remoteCampaignId) + '/tabletop/audio', {
                         method: 'POST',
@@ -2212,9 +2218,9 @@
                     uploaded++;
                 }
                 await loadCampaignAudioLibrary();
-                audioCategoryStatus[category] = uploaded ? uploaded + ' trilha(s) salva(s) na campanha.' : 'Nenhum arquivo de áudio válido foi importado.';
+                setAudioCategoryStatus(category, uploaded ? uploaded + ' trilha(s) salva(s) na campanha.' : 'Nenhum arquivo de áudio válido foi importado.');
             } catch (error) {
-                audioCategoryStatus[category] = error.message || 'Falha ao importar as trilhas.';
+                setAudioCategoryStatus(category, error.message || 'Falha ao importar as trilhas.');
                 try { await loadCampaignAudioLibrary(); } catch {}
             }
             renderTab();
@@ -2243,7 +2249,7 @@
             if (trackEl) trackEl.innerText = track.title || 'Trilha sem nome';
             const playPromise = player.play();
             if (playPromise?.catch) playPromise.catch(error => {
-                audioCategoryStatus[category] = 'O navegador bloqueou a reprodução. Clique em Tocar novamente.';
+                setAudioCategoryStatus(category, 'O navegador bloqueou a reprodução. Clique em Tocar novamente.');
                 console.warn('[ANITOPEBOARD] Reprodução de áudio bloqueada:', error);
             });
         }
@@ -2261,16 +2267,16 @@
             player.load();
             audioCategories[category] = [];
             currentAudioIndex[category] = 0;
-            audioCategoryStatus[category] = 'Excluindo fila...';
+            setAudioCategoryStatus(category, 'Excluindo fila...');
             renderTab();
             try {
                 for (const track of tracks) {
                     if (track.id) await audioApi('/api/tabletop/audio/' + encodeURIComponent(track.id), { method: 'DELETE' });
                 }
                 await loadCampaignAudioLibrary();
-                audioCategoryStatus[category] = 'Fila excluída da biblioteca da campanha.';
+                setAudioCategoryStatus(category, 'Fila excluída da biblioteca da campanha.');
             } catch (error) {
-                audioCategoryStatus[category] = error.message || 'Não foi possível excluir toda a fila.';
+                setAudioCategoryStatus(category, error.message || 'Não foi possível excluir toda a fila.');
                 try { await loadCampaignAudioLibrary(); } catch {}
             }
             renderTab();
@@ -2406,7 +2412,12 @@
                     appData.shops = Array.isArray(appData.shops) ? appData.shops : [];
                     remoteCampaignReady = true;
                 }
-                await loadCampaignAudioLibrary();
+                try {
+                    await loadCampaignAudioLibrary();
+                } catch (audioError) {
+                    Object.keys(audioCategoryStatus).forEach(category => { audioCategoryStatus[category] = 'Biblioteca de áudio indisponível: ' + (audioError.message || 'tente novamente.'); });
+                    console.warn('[ANITOPEBOARD] Não foi possível carregar a biblioteca de áudio:', audioError);
+                }
                 const status = document.createElement('button');
                 status.id = 'remote-save-status';
                 status.type = 'button';
