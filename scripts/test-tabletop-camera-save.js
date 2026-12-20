@@ -24,6 +24,8 @@ assert.match(source,/cameraCursorHidden:false/,"a mira da câmera deve iniciar v
 assert.match(source,/state\.cameraCursorHidden\)\{marker\.hidden=true;return;/,"a mira deve respeitar o estado de visibilidade.");
 assert.match(source,/ctrlShiftPressed&&!event\.repeat&&!typing/,"Ctrl+Shift deve alternar a mira sem repetir enquanto as teclas ficam pressionadas.");
 assert.match(source,/state\.cameraCursorHidden=!state\.cameraCursorHidden/,"o atalho deve alternar a visibilidade da mira.");
+assert.match(source,/document\.addEventListener\("keydown",event=>\{\s*if\(event\.ctrlKey&&event\.shiftKey&&!cameraCursorShortcutLatched\)/,"Ctrl+Shift deve ser capturado na fase de captura.");
+assert.match(source,/document\.addEventListener\("keyup",event=>\{\s*if\(!event\.ctrlKey\|\|!event\.shiftKey\)cameraCursorShortcutLatched=false/,"a trava deve ser liberada ao soltar um modificador.");
 assert.match(source,/\$\("cameraCoordinateX"\)\.value=String\(worldX\)/,"o preenchimento deve converter e atualizar X.");
 assert.match(source,/\$\("cameraCoordinateY"\)\.value=String\(worldY\)/,"o preenchimento deve converter e atualizar Y.");
 const pasteMatch=source.match(/function pasteCameraCursorCoordinates\(\)\{([\s\S]*?)\n  \}/);
