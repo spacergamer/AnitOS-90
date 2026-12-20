@@ -20,5 +20,7 @@ assert.match(source,/event\.code==="Quote"/,"o atalho de cópia deve reconhecer 
 assert.match(source,/event\.code==="Slash"/,"o atalho de preenchimento deve reconhecer a tecla de barra.");
 assert.match(source,/\$\("cameraCoordinateX"\)\.value=String\(point\.x\)/,"o preenchimento deve atualizar X.");
 assert.match(source,/\$\("cameraCoordinateY"\)\.value=String\(point\.y\)/,"o preenchimento deve atualizar Y.");
-assert.doesNotMatch(source.match(/function pasteCameraCursorCoordinates\\(\\)\\{([\\s\\S]*?)\\n  \\}/)?.[1]||"",/saveCameraMode\(/,"preencher coordenadas não deve aplicar/salvar a câmera automaticamente.");
+const pasteMatch=source.match(/function pasteCameraCursorCoordinates\(\)\{([\s\S]*?)\n  \}/);
+assert.ok(pasteMatch,"a rotina de preenchimento deve estar delimitada.");
+assert.doesNotMatch(pasteMatch[1],/saveCameraMode\(/,"preencher coordenadas não deve aplicar/salvar a câmera automaticamente.");
 console.log("Tabletop camera save regression tests passed.");
