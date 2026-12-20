@@ -18,16 +18,17 @@ body::before,body::after{content:"";position:fixed;inset:0;pointer-events:none}
 body::before{z-index:10000;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.25) 50%);background-size:100% 4px;animation:scroll-lines 8s linear infinite}
 body::after{z-index:9999;background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.25) 50%);background-size:100% 4px}
 @keyframes scroll-lines{0%{background-position:0 0}100%{background-position:0 100%}}
-#crtScreen{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;overflow:hidden;isolation:isolate}
+@keyframes crt-flicker{0%,18%,20%,52%,54%,100%{opacity:1;filter:brightness(1)}19%,53%{opacity:.82;filter:brightness(.72)}51%{opacity:.94;filter:brightness(.88)}51.5%{opacity:.78;filter:brightness(.62)}}
+#crtScreen{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;overflow:hidden;isolation:isolate;animation:crt-flicker 4.8s infinite}
 .maintenance-title{position:absolute;z-index:1;top:5.5vh;left:4vw;right:4vw;margin:0;text-align:center;color:#fff;font:400 clamp(42px,7vw,88px)/.9 'VT323',monospace;letter-spacing:.025em;text-shadow:2px 2px 0 #555,4px 4px 0 #171717}
 #dvdLogo{position:absolute;z-index:1;display:block;width:clamp(110px,16vw,210px);height:auto;left:0;top:0;will-change:transform;filter:saturate(1.25)}
 @media(max-width:520px){.maintenance-title{top:6vh;font-size:clamp(38px,11vw,58px)}#dvdLogo{width:clamp(90px,27vw,135px)}}
-@media(prefers-reduced-motion:reduce){#dvdLogo{will-change:auto}}
+@media(prefers-reduced-motion:reduce){#dvdLogo{will-change:auto}#crtScreen{animation:none}}
 </style>
 </head>
 <body>
 <main id="crtScreen" aria-label="Tabletop em desenvolvimento">
-<h1 class="maintenance-title">Em dev...</h1>
+<h1 class="maintenance-title">Em breve...</h1>
 <img id="dvdLogo" src="/img/dvdlogo-01.svg" alt="DVD">
 </main>
 <script src="/tabletop-maintenance.js" defer></script>
