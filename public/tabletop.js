@@ -640,6 +640,15 @@
     });
   }
 
+  function normalizeCharacterToken(token) {
+    const sprite=state.sprites.find(item=>item.id===token.sprite_id);
+    const assetId=token.asset_id||sprite?.asset_id||null;
+    return Object.assign({},token,{
+      asset_id:assetId,
+      can_control:state.canEdit||token.assigned_player_id===state.userId,
+      file_url:token.file_url||sprite?.file_url||(assetId?"/api/tabletop/assets/"+assetId+"/file":null)
+    });
+  }
   async function loadMapCharacters(mapId,options={}) {
     const loadRevision=++state.tokenLoadRevision;
     const mutationRevision=state.tokenMutationRevision;
@@ -652,7 +661,7 @@
       if(state.tokenMutationRevision!==mutationRevision)return loadMapCharacters(mapId,options);
       state.sprites=(Array.isArray(payload.sprites)?payload.sprites:state.sprites).map(sprite=>Object.assign({},sprite,{file_url:sprite.file_url||("/api/tabletop/assets/"+sprite.asset_id+"/file")}));
       const previousTokenId=state.selectedToken?.id;
-      state.tokens=(payload.tokens||[]).map(token=>Object.assign({},token,{file_url:token.file_url||("/api/tabletop/assets/"+token.asset_id+"/file")}));
+      state.tokens=(payload.tokens||[]).map(normalizeCharacterToken);
       state.selectedToken=state.tokens.find(token=>token.id===previousTokenId)||null;
       if(!state.tokens.some(token=>token.id===state.gameSelectedTokenId))state.gameSelectedTokenId=null;
       state.characters=payload.characters||[];
@@ -2996,7 +3005,7 @@
       if(!state.map||token.map_id!==state.map.id)return;
       state.tokenMutationRevision++;
       const existing=state.tokens.find(item=>item.id===token.id);
-      const normalized=Object.assign({},token,{can_control:state.canEdit||token.assigned_player_id===state.userId,file_url:"/api/tabletop/assets/"+token.asset_id+"/file"});
+      const normalized=normalizeCharacterToken(token);
       if(existing)Object.assign(existing,normalized);
       else state.tokens.push(normalized);
       if(state.selectedToken?.id===token.id)state.selectedToken=existing||normalized;
@@ -3012,14 +3021,14 @@
         const start={x:Number(existing.x),y:Number(existing.y)};
         const target={x:Number(token.x),y:Number(token.y)};
         const shouldAnimate=Math.hypot(target.x-start.x,target.y-start.y)>1;
-        Object.assign(existing,token,{can_control:state.canEdit||token.assigned_player_id===state.userId});
+        Object.assign(existing,normalizeCharacterToken(token));
         if(shouldAnimate){
           existing.x=start.x;existing.y=start.y;
           remoteAnimation=true;
           animateTokenPosition(existing,target.x,target.y).then(draw);
         }
         if(state.selectedToken?.id===token.id)state.selectedToken=existing;
-      }else state.tokens.push(Object.assign({},token,{can_control:state.canEdit||token.assigned_player_id===state.userId}));
+      }else state.tokens.push(normalizeCharacterToken(token));
       if(gameMode&&!state.canEdit&&token.assigned_player_id===state.userId&&token.character_id){
         state.gameSelectedTokenId=token.id;
         if(!state.animatingTokenIds.has(token.id)&&!remoteAnimation)setCameraCenter(token.x,token.y,state.zoom);
