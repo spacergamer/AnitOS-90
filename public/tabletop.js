@@ -2186,7 +2186,7 @@
     }
   }
   function beginBrush(point) {
-    const width=Number($("brushWidth").value),height=Number($("brushHeight").value),spacing=Number($("brushSpacing").value);
+    const width=Number($("brushWidth").value),height=Number($("brushHeight").value),spacing=100;
     const minimumWidth=state.selectedAsset?.category==="door"?8:16;
     if(!state.selectedAsset||state.selectedAsset.category==="background"||!Number.isFinite(width)||!Number.isFinite(height)||width<minimumWidth||height<16||width>4096||height>4096||spacing!==100)return toast("Confira a imagem, as dimensões e o espaçamento do pincel.");
     // Dimensões maiores que o mapa são reduzidas pela geometria do tile;
