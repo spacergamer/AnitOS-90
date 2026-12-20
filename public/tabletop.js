@@ -5,7 +5,7 @@
   const embeddedMode = params.get("embed") === "1";
   let gameMode = params.get("mode") === "game";
   const $ = id => document.getElementById(id);
-  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],redoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,cameraFixedPoint:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,mapRoomRevision:0,mapRoomJoinedId:null,mapRoomJoinedSocketId:null,presenceParticipants:[],transmitting:false,roomActive:false,localModeReady:false,localSnapshotRestored:false,localDirty:false,mapMutationPending:false,mapRefreshPending:false,localAudio:[],localInteractions:{containers:[],groundItems:[],events:[],items:[],characters:[],inventory:[],currentContainer:null,isOwner:false}};
+  const state = {maps:[],assets:[],sprites:[],tokens:[],characters:[],players:[],addingToken:false,characterTheaterOpen:false,camera:null,cameraPolicies:[],userId:null,cameraMode:"free",selectedSprite:null,selectedToken:null,activeTool:"select",previewPlacements:null,pendingLightPlacement:false,campaignTitle:"",canEdit:false,map:null,selectedAsset:null,selectedObject:null,selectedObjectIds:new Set(),clipboard:[],undoStack:[],redoStack:[],images:new Map(),zoom:1,panX:0,panY:0,pointer:null,pendingFile:null,readOnly:true,cameraTimer:null,cameraFollowFrame:null,cameraFollowTokenId:null,cameraFollowMotion:null,gameSelectedTokenId:null,animatingTokenIds:new Set(),tokenAnimationRuns:new Map(),tokenAnimationSequence:0,tokenLoadRevision:0,tokenMutationRevision:0,brushEnabled:false,eraserEnabled:false,eraserPending:new Set(),brushWidth:null,brushHeight:null,brushSpacing:100,brushSnapToGrid:false,mapPointPicker:null,cameraFixedPoint:null,cursorWorldPoint:null,cursorInsideViewport:false,cameraCoordinateClipboard:null,hoveredObjectId:null,realtimeConnected:false,realtimeRecovering:false,realtimeRecoveryRevision:0,mapRoomRevision:0,mapRoomJoinedId:null,mapRoomJoinedSocketId:null,presenceParticipants:[],transmitting:false,roomActive:false,localModeReady:false,localSnapshotRestored:false,localDirty:false,mapMutationPending:false,mapRefreshPending:false,localAudio:[],localInteractions:{containers:[],groundItems:[],events:[],items:[],characters:[],inventory:[],currentContainer:null,isOwner:false}};
   let restoredLocalSnapshot=null;
   const canvas = $("mapCanvas"), mainCtx = canvas.getContext("2d");
   let ctx = mainCtx;
@@ -2338,6 +2338,7 @@
   function pointerMove(event) {
     if(!state.map)return;
     const point=screenToWorld(event.clientX,event.clientY);
+    state.cursorWorldPoint={x:point.x,y:point.y};state.cursorInsideViewport=true;
     state.cursorMapPoint={x:point.x-Number(state.map.width)/2,y:Number(state.map.height)/2-point.y};
     const cursorPosition=$("cursorPosition");if(cursorPosition)cursorPosition.textContent="X: "+Math.round(state.cursorMapPoint.x)+"  -  Y: "+Math.round(state.cursorMapPoint.y);
     if(!state.pointer){
@@ -2803,10 +2804,39 @@
   $("redoButton").addEventListener("click",redoEdit);
   $("deleteObject").addEventListener("click",deleteSelectedObject);
   $("editTextObject").addEventListener("click",editSelectedText);
+  function copyCameraCursorCoordinates(){
+    if(!state.map||!state.cursorInsideViewport||!state.cursorWorldPoint)return toast("Posicione o cursor sobre o mapa antes de copiar as coordenadas.");
+    const point=state.cursorWorldPoint,x=Number(point.x),y=Number(point.y);
+    if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0||x>Number(state.map.width)||y>Number(state.map.height))return toast("O cursor precisa estar dentro dos limites do mapa.");
+    state.cameraCoordinateClipboard={x:Math.round(x),y:Math.round(y)};
+    const text=state.cameraCoordinateClipboard.x+", "+state.cameraCoordinateClipboard.y;
+    if(navigator.clipboard?.writeText)void navigator.clipboard.writeText(text).catch(()=>{});
+    toast("Coordenadas copiadas: X "+state.cameraCoordinateClipboard.x+" / Y "+state.cameraCoordinateClipboard.y+".");
+  }
+  function pasteCameraCursorCoordinates(){
+    const point=state.cameraCoordinateClipboard;
+    if(!state.map)return toast("Abra um mapa antes de preencher a câmera.");
+    if(!point)return toast("Copie primeiro as coordenadas com Ctrl + '.");
+    if(!$("cameraPlayerSelect").value)return toast("Selecione o jogador cuja câmera será configurada.");
+    $("cameraCoordinateX").value=String(point.x);
+    $("cameraCoordinateY").value=String(point.y);
+    state.cameraFixedPoint={x:point.x,y:point.y};
+    updateCameraPointPreview();
+    toast("Coordenadas preenchidas na câmera do jogador selecionado.");
+  }
   document.addEventListener("keydown",event=>{
     const target=event.target,typing=target&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
-    if(typing)return;
     const mod=event.ctrlKey||event.metaKey,key=event.key.toLowerCase();
+    const cameraShortcutTarget=["cameraCoordinateX","cameraCoordinateY","cameraPlayerSelect","cameraModeSelect","cameraFollowSelect"].includes(target?.id);
+    if(mod&&(key==="'"||event.code==="Quote")){
+      if(typing&&!cameraShortcutTarget)return;
+      event.preventDefault();copyCameraCursorCoordinates();return;
+    }
+    if(mod&&(key==="/"||event.code==="Slash")){
+      if(typing&&!cameraShortcutTarget)return;
+      event.preventDefault();pasteCameraCursorCoordinates();return;
+    }
+    if(typing)return;
     if(mod&&key==="z"&&event.shiftKey){event.preventDefault();redoEdit();}
     else if(mod&&key==="z"){event.preventDefault();undoEdit();}
     else if(mod&&key==="y"){event.preventDefault();redoEdit();}
@@ -2993,7 +3023,7 @@
   viewport.addEventListener("contextmenu",event=>event.preventDefault());
   viewport.addEventListener("pointerdown",pointerDown);
   viewport.addEventListener("pointermove",pointerMove);
-  viewport.addEventListener("pointerleave",()=>{if(state.hoveredObjectId){state.hoveredObjectId=null;draw();}});
+  viewport.addEventListener("pointerleave",()=>{state.cursorInsideViewport=false;if(state.hoveredObjectId){state.hoveredObjectId=null;draw();}});
   viewport.addEventListener("pointerup",pointerUp);
   viewport.addEventListener("pointercancel",event=>{
     const drag=state.pointer;if(!drag||drag.id!==event.pointerId)return;
