@@ -90,15 +90,24 @@ function animateDvd(timestamp){
  logo.style.transform="translate("+dvdX+"px,"+dvdY+"px)";
  dvdAnimationFrame=requestAnimationFrame(animateDvd)
 }
+function startDvdAnimation(){
+ const screen=$("tabletopOffScreen"),logo=$("tabletopDvdLogo");
+ if(!screen||!logo||screen.hidden)return;
+ if(logo.complete&&logo.naturalWidth){if(dvdAnimationFrame===null)dvdAnimationFrame=requestAnimationFrame(animateDvd);return}
+ if(logo.dataset.animationPending==="true")return;
+ logo.dataset.animationPending="true";
+ logo.addEventListener("load",()=>{delete logo.dataset.animationPending;if(!screen.hidden&&dvdAnimationFrame===null)dvdAnimationFrame=requestAnimationFrame(animateDvd)},{once:true});
+}
 function applyTabletopTransmission(_enabled){
  const tab=$("roomTabTabletop"),screen=$("tabletopOffScreen"),frame=$("tabletopFrame");
- if(!tab||!frame)return;
+ if(!tab||!frame||!screen)return;
  tab.hidden=false;
  $("roomTabs").classList.add("has-tabletop");
- if(screen)screen.hidden=true;
+ screen.hidden=false;
+ frame.hidden=true;
+ frame.removeAttribute("src");
  stopDvdAnimation();dvdLastFrame=0;
- const maintenanceUrl="/tabletop.html?maintenance=1&embed=1";
- if(frame.getAttribute("src")!==maintenanceUrl)frame.setAttribute("src",maintenanceUrl);
+ startDvdAnimation();
 }
 async function refreshCampaignSheet(){
  if(!campaignId||campaignSheetRefreshInFlight)return;campaignSheetRefreshInFlight=true;try{const response=await fetch("/api/campaigns/"+encodeURIComponent(campaignId)+"/characters",{credentials:"same-origin"});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Não foi possível carregar sua ficha.");const characters=Array.isArray(payload.characters)?payload.characters:[];const isCampaignOwner=campaignInfo?.is_owner===true;const visibleCharacters=isCampaignOwner?characters.filter(character=>character.assigned_player_id===campaignUser.id):characters;$("campaignSheetData").replaceChildren();if(!visibleCharacters.length)$("campaignSheetStatus").textContent=isCampaignOwner?"Nenhuma ficha foi atribuída à sua conta nesta campanha. Atribua uma ficha a você pelo menu da campanha.":"Nenhuma ficha foi atribuída a esta conta nesta campanha.";else{for(const character of visibleCharacters){$("campaignSheetData").append(renderSheetValue(character.data,character.name))}$("campaignSheetStatus").textContent=visibleCharacters.length+" ficha(s) vinculada(s) · somente leitura · verificado "+new Date().toLocaleTimeString("pt-BR")}}catch(error){$("campaignSheetStatus").textContent=error.message}finally{campaignSheetRefreshInFlight=false}
