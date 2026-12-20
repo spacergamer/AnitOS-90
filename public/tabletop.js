@@ -662,6 +662,12 @@
       state.sprites=(Array.isArray(payload.sprites)?payload.sprites:state.sprites).map(sprite=>Object.assign({},sprite,{file_url:sprite.file_url||("/api/tabletop/assets/"+sprite.asset_id+"/file")}));
       const previousTokenId=state.selectedToken?.id;
       state.tokens=(payload.tokens||[]).map(normalizeCharacterToken);
+      state.tokens.forEach(token=>{
+        if(token.asset_id&&token.file_url){
+          ensureImage({id:token.asset_id,file_url:token.file_url,name:token.sprite_name||token.display_name})
+            .then(draw).catch(()=>{});
+        }
+      });
       state.selectedToken=state.tokens.find(token=>token.id===previousTokenId)||null;
       if(!state.tokens.some(token=>token.id===state.gameSelectedTokenId))state.gameSelectedTokenId=null;
       state.characters=payload.characters||[];
@@ -3029,6 +3035,10 @@
         }
         if(state.selectedToken?.id===token.id)state.selectedToken=existing;
       }else state.tokens.push(normalizeCharacterToken(token));
+      if(token.asset_id&&token.file_url){
+        ensureImage({id:token.asset_id,file_url:token.file_url,name:token.sprite_name||token.display_name})
+          .then(draw).catch(()=>{});
+      }
       if(gameMode&&!state.canEdit&&token.assigned_player_id===state.userId&&token.character_id){
         state.gameSelectedTokenId=token.id;
         if(!state.animatingTokenIds.has(token.id)&&!remoteAnimation)setCameraCenter(token.x,token.y,state.zoom);
