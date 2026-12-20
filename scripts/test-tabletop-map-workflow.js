@@ -7,6 +7,9 @@ const routes=fs.readFileSync("tabletop-routes.js","utf8");
 
 assert.match(html,/id="newMapDialog"/,"the new map form remains available as a modal");
 assert.match(css,/\.dialog-window:after/,"the new map modal receives its own CRT scanline treatment");
+assert.match(css,/\.anitope-crt-disabled \.dialog-window:after/,"modal scanlines respect the user CRT preference");
+assert.match(js,/if\(!state\.transmitting&&!options\.forceServer\)/,"manual save remains local while transmission is disabled");
+assert.match(js,/saveLocalSnapshot\(\{silent:true,forceServer:true\}\)/,"turning transmission on uploads the pending local snapshot before enabling it");
 assert.match(js,/state\.mapMutationPending=true;[\s\S]*?CRIANDO MAPA/,"map creation is guarded and reports progress");
 assert.match(js,/if\(!state\.maps\.some\(map=>map\.id===payload\.map\.id\)\)state\.maps\.push\(payload\.map\)/,"newly created maps enter the current client state directly");
 assert.match(js,/selectMap\(payload\.map\.id\)/,"the newly created map is selected without a full campaign reload");
