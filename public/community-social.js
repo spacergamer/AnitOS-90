@@ -184,8 +184,8 @@
   const react=document.createElement("button");react.type="button";react.dataset.action="react";react.textContent="Reagir";react.addEventListener("click",()=>openCommunityPostReactionPicker(card,react,post.id));
   actions.append(reply,ownReaction,react);
   if(reactionBar.childElementCount)card.append(reactionBar);
-  if(post.user_id===window.communityCurrentUserId){
-   if(!post.poll)actions.append(button("Editar",()=>openPostEditor(post)));
+  if(post.user_id===window.communityCurrentUserId&&!post.poll)actions.append(button("Editar",()=>openPostEditor(post)));
+  if(post.user_id===window.communityCurrentUserId||post.can_delete===true){
    actions.append(button("Excluir",async()=>{if(!confirm("Excluir esta publicação?"))return;try{await api("/api/posts/"+encodeURIComponent(post.id),{method:"DELETE"});await loadPosts();}catch(error){notice(error.message);}}));
   }
   card.append(actions);return card;
