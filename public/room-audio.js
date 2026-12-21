@@ -4,7 +4,7 @@
   if(!bridge)return;
   const $=id=>document.getElementById(id);
   const audio=$("roomAudioPlayer");
-  const diceRollSfx=new Audio("/img/diceRoll.mp3");diceRollSfx.preload="auto";diceRollSfx.volume=.85;
+  const diceRollSfx=new Audio("/img/diceRoll.mp3");diceRollSfx.preload="auto";diceRollSfx.volume=.85;diceRollSfx.loop=false;
   let diceRollQueue=0,diceRollPlaying=false,diceRollUnlocked=false;
   const data={tracks:[],folders:[],playback:null,selectedTrackId:null,isAdmin:false,unlocked:true,clockOffset:0,seeking:false,libraryVisible:true,activeFolderId:null};
   function status(message){$("roomAudioStatus").textContent=message;}
@@ -162,7 +162,7 @@
   }
   $("roomAudioCreateFolder").addEventListener("click",()=>{if(!data.isAdmin)return;const value=prompt("Nome da nova pasta:");if(value?.trim())folderAction("room:audio:folder:create",{name:value});});
   $("roomAudioToggleLibrary").addEventListener("click",()=>{data.libraryVisible=!data.libraryVisible;render();});
-  window.addEventListener("anitope:dice-roll",()=>{diceRollQueue++;playNextDiceRoll();});
+  window.addEventListener("anitope:dice-roll",event=>{const count=Math.max(1,Math.min(100,Math.floor(Number(event.detail?.count)||1)));for(let i=0;i<count;i++)setTimeout(()=>{diceRollQueue++;playNextDiceRoll();},i*30);});
   document.addEventListener("pointerdown",()=>{if(!diceRollUnlocked){diceRollUnlocked=true;playNextDiceRoll();}if(data.unlocked||!data.playback?.is_playing)return;data.unlocked=true;const promise=audio.play();if(promise?.catch)promise.catch(()=>{data.unlocked=false;});},{passive:true});
   $("roomAudioPlayPause").addEventListener("click",()=>{if(!data.isAdmin)return;data.unlocked=true;const playing=data.playback?.is_playing&&data.playback?.track_id===data.selectedTrackId;send({track_id:data.selectedTrackId,is_playing:!playing,position_seconds:playing?position(data.playback):(data.playback?.track_id===data.selectedTrackId?position(data.playback):0)});});
   $("roomAudioStop").addEventListener("click",()=>{if(data.isAdmin)send({is_playing:false,position_seconds:0});});
