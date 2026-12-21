@@ -20,7 +20,7 @@
     const active=trackById(data.playback?.track_id),selected=trackById(data.selectedTrackId);
     const title=active?.title||data.playback?.track_title||selected?.title||"nenhuma";
     const nowPlaying=$("roomAudioNowPlaying"),meta=$("roomAudioPlayerMeta");
-    $("roomAudioPreview").textContent="TRILHA: "+title;
+    const preview=$("roomAudioPreview");if(preview)preview.textContent="TRILHA: "+title;
     if(nowPlaying)nowPlaying.textContent=title==="nenhuma"?"Nenhuma faixa selecionada":title;
     if(meta){
       const track=active||selected;
@@ -110,7 +110,7 @@
     if(!playback)return;
     if(playback.server_now)data.clockOffset=Date.parse(playback.server_now)-Date.now();
     const previous=data.playback?.track_id;data.playback=playback;
-    if(playback.track_id){data.selectedTrackId=playback.track_id;if(previous!==playback.track_id&&fromSocket)status("O Mestre iniciou: "+(trackById(playback.track_id)?.title||playback.track_title||"trilha"));}
+    if(playback.track_id){data.selectedTrackId=playback.track_id;}
     else if(!data.isAdmin)data.selectedTrackId=null;
     setSource(playback);
     audio.loop=Boolean(playback.repeat_enabled);
