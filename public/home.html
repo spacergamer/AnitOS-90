@@ -606,8 +606,8 @@ button:disabled{opacity:.6;cursor:wait}
           <div class="summary-counters">
             <div><strong>correspondência</strong><span id="summaryMailUnreadCount">0</span></div>
             <div><strong>postagens</strong><span id="summaryPostCount">0</span></div>
-            <div><strong>mesas</strong><span>—</span></div>
-            <div><strong>mensagens</strong><span>—</span></div>
+            <div><strong>mesas</strong><span id="summaryCampaignCount">0</span></div>
+            <div><strong>mensagens</strong><span id="summaryMessengerCount">0</span></div>
           </div>
           <div class="summary-details">
             <p><strong>Membro desde:</strong> <span id="memberSince">carregando...</span></p>
@@ -875,10 +875,12 @@ function addDemoFriendRequest(){
   showDemoNotice("FRIEND7: lista de amigos e pedidos atualizada com dados reais.");
 }
 function renderCampaignList(campaigns){
-  const all=[...demoCampaigns,...campaigns];$("campaignCount").textContent="("+all.length+")";
+  const realCampaigns=Array.isArray(campaigns)?campaigns:[];
+  const all=[...demoCampaigns,...realCampaigns];$("campaignCount").textContent="("+all.length+")";
+  const summaryCount=$("summaryCampaignCount");if(summaryCount)summaryCount.textContent=String(realCampaigns.length);
   const list=$("campaignList");list.replaceChildren();
   if(!all.length){const p=document.createElement("p");p.className="empty-state";p.textContent="Você ainda não participa de campanhas.";list.append(p);return;}
-  all.slice(0,4).forEach(campaign=>{const item=document.createElement("div");item.className="campaign-item";const link=document.createElement("a");link.href=campaign.demo?"#":"/home";link.textContent=campaign.title||"Campanha";if(campaign.demo)link.addEventListener("click",e=>e.preventDefault());const meta=document.createElement("small");meta.textContent=campaign.demo?"Demonstração local · Mestre":campaign.is_owner?"Você é o Mestre":"Participante";item.append(link,meta);list.append(item);});
+  all.slice(0,4).forEach(campaign=>{const item=document.createElement("div");item.className="campaign-item";const link=document.createElement("a");link.href=campaign.demo?"#":(campaign.is_owner?"/anitopeboard/?campaign=":"/room.html?campaign=")+encodeURIComponent(campaign.id);link.textContent=campaign.title||"Campanha";if(campaign.demo)link.addEventListener("click",e=>e.preventDefault());const meta=document.createElement("small");meta.textContent=campaign.demo?"Demonstração local · Mestre":campaign.is_owner?"Você é o Mestre":"Participante";item.append(link,meta);list.append(item);});
 }
 function addDemoCampaign(){
   if(!demoCampaigns.length)demoCampaigns.push({title:"Projeto Anitope — Campanha de Teste",is_owner:true,demo:true});
@@ -996,7 +998,7 @@ function renderPosts(posts,ownOnly=false){
     const makeControl=(label,action,titleText)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.action=action;b.title=titleText;b.setAttribute("aria-label",titleText);controls.append(b);return b;};
     if(post.user_id===currentUser?.id&&!post.poll)makeControl("−","edit","Editar postagem");
     makeControl("+","expand","Expandir ou recolher respostas");
-    if(post.user_id===currentUser?.id)makeControl("×","delete","Excluir postagem");
+    if(post.user_id===currentUser?.id||post.can_delete===true)makeControl("×","delete","Excluir postagem");
     titlebar.append(title,controls);
     const body=document.createElement("div");body.className="post-card-body";
     const head=document.createElement("div");head.className="post-card-head";
@@ -1039,6 +1041,13 @@ function openPostReactionPicker(card,button,postId){
   const close=e=>{if(!picker.contains(e.target)&&e.target!==button){picker.remove();document.removeEventListener("pointerdown",close);}};
   setTimeout(()=>document.addEventListener("pointerdown",close),0);
 }
+async function loadMessengerUnreadCount(){
+ const target=$("summaryMessengerCount");if(!target)return;
+ try{const result=await api("/api/messenger/unread-count",{cache:"no-store"});target.textContent=String(Number(result.unreadCount)||0);}
+ catch{target.textContent="—";}
+}
+window.addEventListener("anitope:messenger-unread-updated",()=>void loadMessengerUnreadCount());
+window.addEventListener("focus",()=>void loadMessengerUnreadCount());
 async function loadMonthlySummary(){
  try{
   const summary=await api("/api/profile/monthly-summary",{cache:"no-store"});
@@ -1858,7 +1867,7 @@ async function loadOwnCampaigns(){
   }
 }
 loadOwnCampaigns();
-(async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;renderDemoFriends();loadMonthlySummary();pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\/profiles\/([^/]+)\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");if(requestedView==="mail"){location.replace("/mailbox");return;}if(requestedView==="edit"){openProfileEditor();}else{showDashboardView(requestedView==="profile"?"about":requestedView==="posts"?"posts":requestedView==="friends"?"friends":"home");}}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
+(async function bootBlog(){try{const result=await loadAuthenticatedUser();currentUser=result.user;renderDemoFriends();loadMonthlySummary();loadMessengerUnreadCount();if(!window.messengerUnreadCounterTimer)window.messengerUnreadCounterTimer=setInterval(loadMessengerUnreadCount,60000);pendingProfilePhoto=currentUser?.profilePhoto||null;pendingProfileBanner=currentUser?.profileBanner||null;setProfilePreview();$("postComposerAvatar").src=postAvatar(currentUser?.profilePhoto,shortUserName(currentUser));$("postComposerPrompt").textContent="O que você está pensando, "+shortUserName(currentUser)+"?";loadPosts();const params=new URLSearchParams(location.search),profilePath=location.pathname.match(/^\/profiles\/([^/]+)\/?$/),username=profilePath?decodeURIComponent(profilePath[1]):params.get("user");if(username){await loadPublicProfilePage(username);}else{profileViewUser=null;document.querySelectorAll(".profile-menu-section").forEach(section=>section.hidden=false);document.querySelectorAll("[data-panel-nav]").forEach(button=>button.hidden=false);$("openProfileEditor").hidden=false;const requestedView=params.get("view");if(requestedView==="mail"){location.replace("/mailbox");return;}if(requestedView==="edit"){openProfileEditor();}else{showDashboardView(requestedView==="profile"?"about":requestedView==="posts"?"posts":requestedView==="friends"?"friends":"home");}}}catch(error){const notice=$("dashboardNotice");if(new URLSearchParams(location.search).has("user")){notice.textContent="Não foi possível carregar este perfil: "+error.message;}else{notice.textContent=error.status===401?"Sua sessão não foi aceita pelo servidor (HTTP 401). Acesse /login.html e entre novamente.":error.status?"Falha ao confirmar sua sessão (HTTP "+error.status+"): "+error.message:"Não foi possível alcançar o servidor para confirmar sua sessão: "+error.message; }notice.classList.add("visible");}})();
 </script>
   <script src="/moderation.js" defer></script>
   <script src="/global-nav.js" defer></script>\n<nav class="mobile-app-nav" aria-label="Navegação mobile">

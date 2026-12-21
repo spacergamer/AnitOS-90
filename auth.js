@@ -334,6 +334,10 @@ async function initializeAuthSchema(db) {
     await applyLegacyAuthSchema(db);
     await db.query("INSERT INTO anitos_schema_migrations(version) VALUES($1) ON CONFLICT DO NOTHING",["0001_legacy_schema"]);
   }
+  await db.query(`CREATE TABLE IF NOT EXISTS anitos_chat_user_read_state(
+    user_id text PRIMARY KEY REFERENCES anitos_users(id) ON DELETE CASCADE,
+    last_read_at timestamptz NOT NULL DEFAULT now()
+  )`);
   // Board character identity is scoped to a chapter. Keep legacy rows with a NULL
   // source_chapter_id so their existing assignments can be adopted on the next sync.
   await db.query("ALTER TABLE anitos_characters ADD COLUMN IF NOT EXISTS source_key text");
@@ -1590,6 +1594,32 @@ function registerAuthRoutes(app, express, db) {
     return next();
   });
 
+  app.get("/api/messenger/unread-count",requireAuth,async(req,res)=>{
+    try{
+      await db.query("INSERT INTO anitos_chat_user_read_state(user_id) VALUES($1) ON CONFLICT(user_id) DO NOTHING",[req.user.id]);
+      const cursor=await db.query("SELECT last_read_at FROM anitos_chat_user_read_state WHERE user_id=$1",[req.user.id]);
+      const lastReadAt=cursor.rows[0]?.last_read_at||new Date(0).toISOString();
+      const result=await db.query(
+        "SELECT ("+
+        "(SELECT count(*) FROM anitos_chat_messages WHERE recipient_id=$1 AND created_at>$2) + "+
+        "(SELECT count(*) FROM anitos_chat_group_messages gm JOIN anitos_chat_group_members member ON member.group_id=gm.group_id AND member.user_id=$1 AND member.joined_at<=gm.created_at WHERE gm.sender_id<>$1 AND gm.created_at>$2) + "+
+        "(SELECT count(*) FROM anitos_chat_global_messages WHERE sender_id<>$1 AND created_at>$2)"+
+        ")::int AS unread_count",
+        [req.user.id,lastReadAt]
+      );
+      return res.json({unreadCount:Number(result.rows[0]?.unread_count||0)});
+    }catch(err){console.error("[messenger] Falha ao contar mensagens novas:",err.message);return sendError(res,500,"Não foi possível carregar o contador de mensagens.");}
+  });
+  app.post("/api/messenger/read",requireAuth,async(req,res)=>{
+    try{
+      const result=await db.query(
+        "INSERT INTO anitos_chat_user_read_state(user_id,last_read_at) VALUES($1,now()) ON CONFLICT(user_id) DO UPDATE SET last_read_at=now() RETURNING last_read_at",
+        [req.user.id]
+      );
+      return res.json({readAt:result.rows[0]?.last_read_at||null});
+    }catch(err){console.error("[messenger] Falha ao atualizar leitura:",err.message);return sendError(res,500,"Não foi possível atualizar o estado de leitura.");}
+  });
+
   // ANITOPE MSN: o servidor recebe e armazena somente envelopes cifrados.
   app.get("/api/chat/keys/me",requireAuth,async(req,res)=>{
     try{
@@ -2681,14 +2711,15 @@ function registerAuthRoutes(app, express, db) {
       if(!await canViewProfile(target.id,req.user.id))return sendError(res,404,"Perfil não encontrado.");
       if(await blockedBetween(req.user.id,target.id))return sendError(res,403,"Este perfil não está disponível.");
       const result=await db.query(
-        "SELECT p.id,p.subject,p.content,p.created_at,p.visibility,p.edited_at,p.user_id,"+
+        "SELECT p.id,p.subject,p.content,p.created_at,p.visibility,p.edited_at,p.user_id,p.community_id,"+
         "coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,"+
         "split_part(coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário'),' ',1) AS short_name,"+
-        "u.username,u.profile_photo_url,(SELECT count(*)::int FROM anitos_post_replies r WHERE r.post_id=p.id) AS reply_count,"+
+        "u.username,u.profile_photo_url,(p.user_id=$2 OR $3::boolean OR (p.community_id IS NOT NULL AND (c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members moderator WHERE moderator.community_id=p.community_id AND moderator.user_id=$2 AND moderator.role='moderator')))) AS can_delete,"+
+        "(SELECT count(*)::int FROM anitos_post_replies r WHERE r.post_id=p.id) AS reply_count,"+
         "(SELECT count(*)::int FROM anitos_post_reactions x WHERE x.post_id=p.id) AS reaction_count "+
         "FROM anitos_posts p JOIN anitos_users u ON u.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id "+
         "WHERE p.user_id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.user_id=$2 OR COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='public' OR (COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='friends' AND EXISTS(SELECT 1 FROM friendships pf WHERE pf.status='accepted' AND ((pf.user_id_1=p.user_id AND pf.user_id_2=$2) OR (pf.user_id_2=p.user_id AND pf.user_id_1=$2))))) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members cm WHERE cm.community_id=c.id AND cm.user_id=$2)) AND u.account_status='active' AND (u.moderation_status='active' OR (u.moderation_status='suspended' AND u.suspended_until IS NOT NULL AND u.suspended_until<=now())) ORDER BY p.created_at DESC LIMIT 100",
-        [target.id,req.user.id]
+        [target.id,req.user.id,Boolean(req.user.dev)]
       );
       res.json({posts:result.rows.map(post=>({...post,content:sanitizeProfileBiography(post.content)}))});
     }catch(err){console.error("[social] Falha ao listar postagens do perfil:",err.message);sendError(res,500,"Não foi possível carregar as postagens deste perfil.");}
@@ -2701,9 +2732,9 @@ function registerAuthRoutes(app, express, db) {
         const access=await db.query("SELECT c.id FROM anitos_communities c WHERE c.id=$1 AND (c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members m WHERE m.community_id=c.id AND m.user_id=$2))",[communityId,req.user.id]);
         if(!access.rows[0])return sendError(res,404,"Comunidade não encontrada ou privada.");
       }
-      const params=[req.user.id];
+      const params=[req.user.id,communityId||null,Boolean(req.user.dev)];
       let postFilter=req.query.scope==="own"?"p.user_id=$1":"(p.visibility='public' OR p.user_id=$1) AND (p.user_id=$1 OR COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='public' OR (COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='friends' AND EXISTS(SELECT 1 FROM friendships pf WHERE pf.status='accepted' AND ((pf.user_id_1=p.user_id AND pf.user_id_2=$1) OR (pf.user_id_2=p.user_id AND pf.user_id_1=$1)))))";
-      if(communityId){params.push(communityId);postFilter+=" AND p.community_id=$2";}
+      if(communityId){postFilter+=" AND p.community_id=$2";}
       else postFilter+=" AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members cm WHERE cm.community_id=c.id AND cm.user_id=$1))";
       const result = await db.query(
         `SELECT p.id,p.subject,p.content,p.created_at,p.visibility,p.edited_at,p.user_id,p.community_id,
@@ -2711,6 +2742,7 @@ function registerAuthRoutes(app, express, db) {
           coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,
           split_part(coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário'),' ',1) AS short_name,
           u.username,u.profile_photo_url,
+          (p.user_id=$1 OR $3::boolean OR (p.community_id IS NOT NULL AND (c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members moderator WHERE moderator.community_id=p.community_id AND moderator.user_id=$1 AND moderator.role='moderator')))) AS can_delete,
           (SELECT count(*)::int FROM anitos_post_replies r WHERE r.post_id=p.id) AS reply_count,
           (SELECT count(*)::int FROM anitos_post_reactions x WHERE x.post_id=p.id) AS reaction_count,
            coalesce((SELECT json_agg(json_build_object('reaction',g.reaction,'count',g.total) ORDER BY g.reaction) FROM (SELECT reaction,count(*)::int AS total FROM anitos_post_reactions WHERE post_id=p.id GROUP BY reaction) g),'[]'::json) AS reaction_summary,
@@ -2831,8 +2863,11 @@ function registerAuthRoutes(app, express, db) {
 
   app.delete("/api/posts/:id", requireAuth, async (req,res) => {
     try{
-      const result=await db.query("DELETE FROM anitos_posts WHERE id=$1 AND user_id=$2 RETURNING id",[req.params.id,req.user.id]);
-      if(!result.rows[0])return sendError(res,404,"Postagem não encontrada ou você não é o autor.");
+      const result=await db.query(
+        "DELETE FROM anitos_posts p WHERE p.id=$1 AND (p.user_id=$2 OR $3::boolean OR EXISTS(SELECT 1 FROM anitos_communities c WHERE c.id=p.community_id AND (c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members moderator WHERE moderator.community_id=c.id AND moderator.user_id=$2 AND moderator.role='moderator')))) RETURNING p.id",
+        [req.params.id,req.user.id,Boolean(req.user.dev)]
+      );
+      if(!result.rows[0])return sendError(res,404,"Postagem não encontrada ou você não tem permissão para excluí-la.");
       res.json({ok:true});
     }catch(err){console.error("[posts] Falha ao excluir:",err.message);sendError(res,500,"Não foi possível excluir a postagem.");}
   });

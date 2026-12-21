@@ -1339,7 +1339,7 @@ function setupMessengerWindow(){
  if(!shell||!bar)return;
  const desktop=()=>window.matchMedia("(min-width: 761px)").matches;
  let drag=null;
- function show(){shell.hidden=false;restore.classList.remove("is-visible");restore.setAttribute("aria-hidden","true");shell.classList.remove("is-minimized");if(!desktop())setMobileChatView("list");void initializePrivateMessaging();}
+ function show(){shell.hidden=false;restore.classList.remove("is-visible");restore.setAttribute("aria-hidden","true");shell.classList.remove("is-minimized");if(!desktop())setMobileChatView("list");void initializePrivateMessaging();void api("/api/messenger/read",{method:"POST",body:"{}"}).then(()=>window.dispatchEvent(new Event("anitope:messenger-unread-updated"))).catch(()=>{});}
  function hide(){shell.hidden=true;shell.classList.remove("is-maximized","is-minimized");restore.classList.remove("is-visible");restore.setAttribute("aria-hidden","true");drag=null;}
  function minimize(){shell.hidden=true;shell.classList.add("is-minimized");restore.classList.add("is-visible");restore.setAttribute("aria-hidden","false");drag=null;}
  function toggleMaximize(){
@@ -1416,8 +1416,8 @@ async function start(){
   const auth=await api("/api/auth/me");me=auth.user;
   if(typeof window.io==="function"){
    messengerSocket=window.io({withCredentials:true,transports:["websocket","polling"]});
-   messengerSocket.on("chat:private:new",event=>{if(active&&[me.id,active.id].includes(event.senderId)&&[me.id,active.id].includes(event.recipientId))void refreshMessages();});
-   messengerSocket.on("chat:group:new",event=>{if(activeGroup&&activeGroup.id===event.groupId)void refreshGroupMessages();});
+   messengerSocket.on("chat:private:new",event=>{if(event.recipientId===me.id)window.dispatchEvent(new Event("anitope:messenger-unread-updated"));if(active&&[me.id,active.id].includes(event.senderId)&&[me.id,active.id].includes(event.recipientId))void refreshMessages();});
+   messengerSocket.on("chat:group:new",event=>{window.dispatchEvent(new Event("anitope:messenger-unread-updated"));if(activeGroup&&activeGroup.id===event.groupId)void refreshGroupMessages();});
    messengerSocket.on("connect_error",()=>{$("connectionStatus").textContent="Sincronização em reconexão";});
    messengerSocket.on("connect",()=>{$("connectionStatus").textContent="Conectado ao ANITOPE NETWORK";if(active)void refreshMessages();else if(activeGroup)void refreshGroupMessages();});
   }
