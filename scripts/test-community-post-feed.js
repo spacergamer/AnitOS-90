@@ -33,6 +33,8 @@ assert.match(home, /community\.textContent="em "\+post\.community_name/, "commun
 
 const feedRoute = auth.slice(auth.indexOf('app.get("/api/posts"'), auth.indexOf('app.post("/api/posts"'));
 assert.match(feedRoute, /c\.name AS community_name,c\.visibility AS community_visibility/, "feed API must return community attribution metadata");
+const profilePostsRoute=auth.slice(auth.indexOf('app.get("/api/public-profile/:username/posts"'),auth.indexOf('app.get("/api/posts"'));
+assert.match(profilePostsRoute,/AS can_delete/,"public profile posts must expose DEV and community moderator delete permissions");
 assert.match(feedRoute, /p\.visibility='public' OR p\.user_id=\$1/, "feed must retain public-post visibility and the author's own posts");
 assert.match(feedRoute, /p\.community_id IS NULL OR c\.visibility='public' OR c\.owner_id=\$1 OR EXISTS\(SELECT 1 FROM anitos_community_members/, "general feed must include public communities and restrict private/secret communities to their owner or members");
 assert.match(feedRoute, /c\.visibility='public' OR c\.owner_id=\$2 OR EXISTS\(SELECT 1 FROM anitos_community_members/, "community-scoped feed must enforce the same community access boundary");
