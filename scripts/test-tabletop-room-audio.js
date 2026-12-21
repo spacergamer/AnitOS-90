@@ -4,6 +4,7 @@ const tabletopAudio=fs.readFileSync("public/tabletop-audio.js","utf8");
 const tabletopHtml=fs.readFileSync("public/tabletop.html","utf8");
 const roomHtml=fs.readFileSync("public/room.html","utf8");
 const roomAudio=fs.readFileSync("public/room-audio.js","utf8");
+const roomClient=fs.readFileSync("public/room-client.js","utf8");
 const server=fs.readFileSync("server.js","utf8");
 const routes=fs.readFileSync("tabletop-audio-routes.js","utf8");
 const migration=fs.readFileSync("migrations/20261215000100_tabletop_room_audio_playback.sql","utf8");
@@ -18,6 +19,10 @@ assert.match(roomHtml,/id="roomAudioToggleLibrary"/,"track list can be hidden an
 assert.doesNotMatch(roomHtml,/roomAudioEnable|HABILITAR ÁUDIO/,"no manual audio enable button is shown");
 assert.match(roomHtml,/src="\/room-audio\.js" defer/,"Room restores the shared audio client while keeping the map editor offline");
 assert.match(roomAudio,/room:audio:join/,"Room loads its campaign audio library and current playback state");
+assert.match(roomClient,/anitope:dice-roll/,"Every dice:rolled event in an active Room triggers the dice sound effect");
+assert.match(roomAudio,/new Audio\("\/img\/diceRoll\.mp3"\)/,"Room plays the dedicated dice-roll sound without reusing the music player");
+assert.match(roomAudio,/diceRollQueue/,"Rapid dice rolls queue their sound effects instead of overlapping");
+assert.match(roomAudio,/diceRollPlaying \? \.18 : 1/,"Room music is ducked during the dice effect and restored afterward");
 assert.match(roomAudio,/unlocked:true/,"audio is enabled automatically when entering the Room");
 assert.match(roomAudio,/document.addEventListener\("pointerdown"/,"browser autoplay restrictions are retried on the first user interaction");
 assert.match(roomAudio,/room:audio:control/,"Room sends playback controls through its authenticated socket");
