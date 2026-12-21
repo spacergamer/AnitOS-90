@@ -418,13 +418,26 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
   #friendList.friend-list-grid>.friend-list-card:nth-child(n+5){display:none}
 }
 </style>
+<style id="mobile-profile-layout-fix">
+@media(max-width:760px){
+  .dashboard-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-areas:none!important;gap:10px!important;align-items:start}
+  .dashboard-grid>.profile-sidebar,.dashboard-grid>.dashboard-main,.dashboard-grid>.social-side-stack{display:contents!important}
+  .dashboard-grid>*{min-width:0!important;max-width:100%}
+  .dashboard-grid .orkut-box,.dashboard-grid .profile-panel,.dashboard-grid .summary-panel,.dashboard-grid .dashboard-widget{grid-column:1!important;width:100%;min-width:0;max-width:100%;margin:0}
+  .profile-banner-panel .profile-cover{max-width:100%}
+  .profile-identity,.profile-field-row,.post-composer,.post-composer-form{min-width:0;max-width:100%}
+  .post-composer-form{flex-wrap:wrap}
+  .post-composer-input{min-width:0;width:100%}
+  .profile-editor-modal,.post-modal{max-width:calc(100vw - 16px)}
+}
+</style>
 </head>
 <body>
 <header class="site-window">
   <div class="site-header">
     <a class="brand-home-link" href="/home" aria-label="Ir para Início"><img class="brand-logo" src="/anitopeboard/img/as.png" alt="Anitope Science"></a>
     <div class="brand-copy"><a class="brand-home-link brand-title-home-link" href="/home" aria-label="Ir para Início"><img class="brand-title-logo" src="/img/ANET_LOGO.png" alt="Anitope Network"></a><div class="brand-subtitle">A Ciência Salvando Vidas desde 1972.</div></div>
-    <div class="mobile-header-actions" aria-label="Atalhos"><a href="/chat" aria-label="Abrir bate-papo" title="Bate-papo"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg></a><a href="/search" aria-label="Pesquisar" title="Pesquisar"><svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg></a></div>
+    <div class="mobile-header-actions" aria-label="Atalhos"><a href="/chat" aria-label="Abrir bate-papo" title="Bate-papo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg></a><a href="/search" aria-label="Pesquisar" title="Pesquisar"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg></a></div>
   </div>
   <nav class="site-nav" aria-label="Navegação principal">
     <div class="site-nav-group site-nav-left">
