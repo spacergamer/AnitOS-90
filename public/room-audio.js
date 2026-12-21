@@ -17,12 +17,12 @@
     return value;
   }
   function formatTime(seconds){const n=Math.max(0,Math.floor(seconds));return Math.floor(n/60)+":"+String(n%60).padStart(2,"0");}
-  function setVolume(){const base=Math.max(0,Math.min(1,Number($("roomAudioMasterVolume").value)/100));audio.volume=base*(diceRollPlaying?.18:1);}
+  function setVolume(){const base=Math.max(0,Math.min(1,Number($("roomAudioMasterVolume").value)/100));audio.volume=base*(diceRollPlaying ? .18 : 1);}
   function playNextDiceRoll(){
     if(diceRollPlaying||!diceRollQueue||!diceRollUnlocked)return;
     diceRollQueue--;diceRollPlaying=true;setVolume();
     diceRollSfx.currentTime=0;
-    diceRollSfx.onended=()=>{diceRollPlaying=false;setVolume();playNextDiceRoll();};
+    diceRollSfx.onended=()=>{diceRollPlaying=false;if(diceRollQueue){playNextDiceRoll();return;}setVolume();};
     const promise=diceRollSfx.play();
     if(promise?.catch)promise.catch(()=>{diceRollSfx.onended=null;diceRollPlaying=false;diceRollQueue++;diceRollUnlocked=false;setVolume();});
   }
