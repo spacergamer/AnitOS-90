@@ -2711,14 +2711,15 @@ function registerAuthRoutes(app, express, db) {
       if(!await canViewProfile(target.id,req.user.id))return sendError(res,404,"Perfil não encontrado.");
       if(await blockedBetween(req.user.id,target.id))return sendError(res,403,"Este perfil não está disponível.");
       const result=await db.query(
-        "SELECT p.id,p.subject,p.content,p.created_at,p.visibility,p.edited_at,p.user_id,"+
+        "SELECT p.id,p.subject,p.content,p.created_at,p.visibility,p.edited_at,p.user_id,p.community_id,"+
         "coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário') AS display_name,"+
         "split_part(coalesce(nullif(trim(u.display_name),''),u.employee_name,u.username,'Usuário'),' ',1) AS short_name,"+
-        "u.username,u.profile_photo_url,(SELECT count(*)::int FROM anitos_post_replies r WHERE r.post_id=p.id) AS reply_count,"+
+        "u.username,u.profile_photo_url,(p.user_id=$2 OR $3::boolean OR (p.community_id IS NOT NULL AND (c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members moderator WHERE moderator.community_id=p.community_id AND moderator.user_id=$2 AND moderator.role='moderator')))) AS can_delete,"+
+        "(SELECT count(*)::int FROM anitos_post_replies r WHERE r.post_id=p.id) AS reply_count,"+
         "(SELECT count(*)::int FROM anitos_post_reactions x WHERE x.post_id=p.id) AS reaction_count "+
         "FROM anitos_posts p JOIN anitos_users u ON u.id=p.user_id LEFT JOIN anitos_communities c ON c.id=p.community_id "+
         "WHERE p.user_id=$1 AND (p.visibility='public' OR p.user_id=$2) AND (p.user_id=$2 OR COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='public' OR (COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='friends' AND EXISTS(SELECT 1 FROM friendships pf WHERE pf.status='accepted' AND ((pf.user_id_1=p.user_id AND pf.user_id_2=$2) OR (pf.user_id_2=p.user_id AND pf.user_id_1=$2))))) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM anitos_community_members cm WHERE cm.community_id=c.id AND cm.user_id=$2)) AND u.account_status='active' AND (u.moderation_status='active' OR (u.moderation_status='suspended' AND u.suspended_until IS NOT NULL AND u.suspended_until<=now())) ORDER BY p.created_at DESC LIMIT 100",
-        [target.id,req.user.id]
+        [target.id,req.user.id,Boolean(req.user.dev)]
       );
       res.json({posts:result.rows.map(post=>({...post,content:sanitizeProfileBiography(post.content)}))});
     }catch(err){console.error("[social] Falha ao listar postagens do perfil:",err.message);sendError(res,500,"Não foi possível carregar as postagens deste perfil.");}
