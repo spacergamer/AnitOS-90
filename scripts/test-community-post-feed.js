@@ -32,6 +32,7 @@ assert.match(home, /community\.href="\/community\/".*post\.community_id/, "commu
 assert.match(home, /community\.textContent="em "\+post\.community_name/, "community attribution must display the community name");
 
 const feedRoute = auth.slice(auth.indexOf('app.get("/api/posts"'), auth.indexOf('app.post("/api/posts"'));
+assert.match(feedRoute, /\(\$2::text IS NULL\)/, "general feed must explicitly type the nullable community parameter to avoid PostgreSQL parameter inference failure");
 assert.match(feedRoute, /c\.name AS community_name,c\.visibility AS community_visibility/, "feed API must return community attribution metadata");
 const profilePostsRoute=auth.slice(auth.indexOf('app.get("/api/public-profile/:username/posts"'),auth.indexOf('app.get("/api/posts"'));
 assert.match(profilePostsRoute,/AS can_delete/,"public profile posts must expose DEV and community moderator delete permissions");
