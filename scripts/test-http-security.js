@@ -51,7 +51,7 @@ assert.match(normalPolicy, /base-uri 'self'/);
 assert.match(normalPolicy, /frame-src 'self' https:\/\/www\.youtube-nocookie\.com/);
 assert.match(tabletopPolicy, /frame-ancestors 'self'/);
 assert.doesNotMatch(tabletopPolicy, /frame-ancestors 'none'/);
-assert.equal(SCRIPT_HASHES.length, 49);
+assert.equal(SCRIPT_HASHES.length, 50);
 
 async function main() {
   const app = express();
