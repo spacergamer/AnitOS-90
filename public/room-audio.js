@@ -5,7 +5,9 @@
   const $=id=>document.getElementById(id);
   const audio=$("roomAudioPlayer");
   const diceRollSfx=new Audio("/img/diceRoll.mp3");diceRollSfx.preload="auto";diceRollSfx.volume=.85;diceRollSfx.loop=false;
-  let diceRollQueue=0,diceRollPlaying=false,diceRollUnlocked=false;
+  const diceRollSegments=[[0,1],[1,2],[3,4]];
+  const diceRollQueue=[];
+  let diceRollPlaying=false,diceRollUnlocked=false,diceRollNextVariant=0,diceRollTimer=null;
   const data={tracks:[],folders:[],playback:null,selectedTrackId:null,isAdmin:false,unlocked:true,clockOffset:0,seeking:false,libraryVisible:true,activeFolderId:null};
   function status(message){$("roomAudioStatus").textContent=message;}
   function trackById(id){return data.tracks.find(track=>track.id===id)||null;}
@@ -19,12 +21,14 @@
   function formatTime(seconds){const n=Math.max(0,Math.floor(seconds));return Math.floor(n/60)+":"+String(n%60).padStart(2,"0");}
   function setVolume(){const base=Math.max(0,Math.min(1,Number($("roomAudioMasterVolume").value)/100));audio.volume=base*(diceRollPlaying ? .18 : 1);}
   function playNextDiceRoll(){
-    if(diceRollPlaying||!diceRollQueue||!diceRollUnlocked)return;
-    diceRollQueue--;diceRollPlaying=true;setVolume();
-    diceRollSfx.currentTime=0;
-    diceRollSfx.onended=()=>{diceRollPlaying=false;if(diceRollQueue){playNextDiceRoll();return;}setVolume();};
+    if(diceRollPlaying||!diceRollQueue.length||!diceRollUnlocked)return;
+    const segment=diceRollQueue.shift(),[start,end]=diceRollSegments[segment];
+    diceRollPlaying=true;setVolume();
+    diceRollSfx.pause();diceRollSfx.currentTime=start;
+    const finish=()=>{if(!diceRollPlaying)return;if(diceRollTimer)clearTimeout(diceRollTimer);diceRollTimer=null;diceRollSfx.pause();diceRollSfx.currentTime=end;diceRollPlaying=false;setVolume();playNextDiceRoll();};
+    diceRollTimer=setTimeout(finish,(end-start)*1000);
     const promise=diceRollSfx.play();
-    if(promise?.catch)promise.catch(()=>{diceRollSfx.onended=null;diceRollPlaying=false;diceRollQueue++;diceRollUnlocked=false;setVolume();});
+    if(promise?.catch)promise.catch(()=>{if(diceRollTimer)clearTimeout(diceRollTimer);diceRollTimer=null;diceRollPlaying=false;diceRollQueue.unshift(segment);diceRollUnlocked=false;setVolume();});
   }
   function setPreview(){
     const active=trackById(data.playback?.track_id),selected=trackById(data.selectedTrackId);
@@ -162,7 +166,7 @@
   }
   $("roomAudioCreateFolder").addEventListener("click",()=>{if(!data.isAdmin)return;const value=prompt("Nome da nova pasta:");if(value?.trim())folderAction("room:audio:folder:create",{name:value});});
   $("roomAudioToggleLibrary").addEventListener("click",()=>{data.libraryVisible=!data.libraryVisible;render();});
-  window.addEventListener("anitope:dice-roll",event=>{const count=Math.max(1,Math.min(100,Math.floor(Number(event.detail?.count)||1)));for(let i=0;i<count;i++)setTimeout(()=>{diceRollQueue++;playNextDiceRoll();},i*30);});
+  window.addEventListener("anitope:dice-roll",event=>{const count=Math.max(1,Math.min(100,Math.floor(Number(event.detail?.count)||1)));for(let i=0;i<count;i++)setTimeout(()=>{diceRollQueue.push(diceRollNextVariant);diceRollNextVariant=(diceRollNextVariant+1)%diceRollSegments.length;playNextDiceRoll();},i*30);});
   document.addEventListener("pointerdown",()=>{if(!diceRollUnlocked){diceRollUnlocked=true;playNextDiceRoll();}if(data.unlocked||!data.playback?.is_playing)return;data.unlocked=true;const promise=audio.play();if(promise?.catch)promise.catch(()=>{data.unlocked=false;});},{passive:true});
   $("roomAudioPlayPause").addEventListener("click",()=>{if(!data.isAdmin)return;data.unlocked=true;const playing=data.playback?.is_playing&&data.playback?.track_id===data.selectedTrackId;send({track_id:data.selectedTrackId,is_playing:!playing,position_seconds:playing?position(data.playback):(data.playback?.track_id===data.selectedTrackId?position(data.playback):0)});});
   $("roomAudioStop").addEventListener("click",()=>{if(data.isAdmin)send({is_playing:false,position_seconds:0});});
