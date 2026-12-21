@@ -1339,7 +1339,7 @@ function setupMessengerWindow(){
  if(!shell||!bar)return;
  const desktop=()=>window.matchMedia("(min-width: 761px)").matches;
  let drag=null;
- function show(){shell.hidden=false;restore.classList.remove("is-visible");restore.setAttribute("aria-hidden","true");shell.classList.remove("is-minimized");if(!desktop())setMobileChatView("list");void api("/api/messenger/read",{method:"POST",body:"{}"}).then(()=>window.dispatchEvent(new Event("anitope:messenger-unread-updated"))).catch(()=>{});void initializePrivateMessaging();}
+ function show(){shell.hidden=false;restore.classList.remove("is-visible");restore.setAttribute("aria-hidden","true");shell.classList.remove("is-minimized");if(!desktop())setMobileChatView("list");void initializePrivateMessaging();void api("/api/messenger/read",{method:"POST",body:"{}"}).then(()=>window.dispatchEvent(new Event("anitope:messenger-unread-updated"))).catch(()=>{});}
  function hide(){shell.hidden=true;shell.classList.remove("is-maximized","is-minimized");restore.classList.remove("is-visible");restore.setAttribute("aria-hidden","true");drag=null;}
  function minimize(){shell.hidden=true;shell.classList.add("is-minimized");restore.classList.add("is-visible");restore.setAttribute("aria-hidden","false");drag=null;}
  function toggleMaximize(){
