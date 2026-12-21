@@ -23,6 +23,9 @@ assert.match(roomClient,/anitope:dice-roll/,"Every dice:rolled event in an activ
 assert.match(roomAudio,/new Audio\("\/img\/diceRoll\.mp3"\)/,"Room plays the dedicated dice-roll sound without reusing the music player");
 assert.match(roomAudio,/diceRollQueue/,"Rapid dice rolls queue their sound effects instead of overlapping");
 assert.match(roomAudio,/i\*30/,"multiple dice schedule their sound effects 30 ms apart");
+assert.match(roomAudio,/diceRollSegments=\[\[0,1\],\[1,2\],\[3,4\]\]/,"dice rolls use the three distinct clips embedded in diceRoll.mp3");
+assert.match(roomAudio,/diceRollQueue\.push\(diceRollNextVariant\)/,"each die queues the next sound variation");
+assert.match(roomAudio,/diceRollNextVariant=\(diceRollNextVariant\+1\)%diceRollSegments\.length/,"the three sound variations rotate without replaying the full audio file");
 assert.match(roomAudio,/diceRollSfx\.loop=false/,"each dice-roll sound plays once without repeating");
 assert.match(roomClient,/new CustomEvent\("anitope:dice-roll",\{detail:\{count:/,"the Room passes the number of dice in each roll to the sound queue");
 assert.match(roomAudio,/diceRollPlaying \? \.18 : 1/,"Room music is ducked during the dice effect and restored afterward");
