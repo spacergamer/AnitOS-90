@@ -163,14 +163,14 @@ button:disabled{color:#777;cursor:default;text-shadow:1px 1px #fff}
 @media(max-width:700px){.room-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:9px}.room-tab{min-width:0;margin:0;padding:7px 4px;font-size:19px}.room-tab.active{top:1px}}
 #roomTabTabletop[hidden]{display:none!important}
 @keyframes room-crt-flicker{0%,18%,20%,52%,54%,100%{opacity:0}19%,53%{opacity:.12}51%{opacity:.04}51.5%{opacity:.18}}
-.tabletop-off-screen{height:min(78vh,900px);min-height:560px;position:relative;overflow:hidden;background:transparent;border:0;box-shadow:none;isolation:isolate}
+.tabletop-off-screen{height:min(78vh,900px);min-height:560px;position:relative;overflow:hidden;background:#000;border:0;box-shadow:none;isolation:isolate}
 .tabletop-off-screen[hidden]{display:none!important}
 .tabletop-off-screen:before{content:"";position:absolute;inset:0;pointer-events:none;background:#000;opacity:0;z-index:2;animation:room-crt-flicker 4.8s infinite}
 .tabletop-off-screen:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(to bottom,transparent 0 2px,rgba(0,0,0,.035) 3px 4px);z-index:3}
 .tabletop-off-screen img{position:absolute;width:clamp(110px,18vw,187px);height:auto;left:0;top:0;filter:hue-rotate(var(--dvd-hue,0deg)) saturate(1.2);will-change:transform}
 @media(max-width:700px){.tabletop-off-screen{height:72vh;min-height:480px}}
 @media(prefers-reduced-motion:reduce){.tabletop-off-screen:before{animation:none}.tabletop-off-screen img{will-change:auto}}
-.tabletop-room-panel{padding:0!important;overflow:hidden;background:transparent!important;border:0!important;box-shadow:none!important}
+.tabletop-room-panel{padding:0!important;overflow:hidden;background:#000!important;border:0!important;box-shadow:none!important}
 .tabletop-room-frame{display:block;width:100%;height:min(78vh,900px);min-height:560px;border:0;background:#008080}
 .tabletop-room-frame[hidden]{display:none!important}
 @media(max-width:700px){.room-tabs.has-tabletop{grid-template-columns:repeat(4,minmax(0,1fr))}.tabletop-room-frame{height:72vh;min-height:480px}}
@@ -436,6 +436,6 @@ body.session-active .hero{display:none}
   </section>
  </div>
  <audio id="roomAudioPlayer" preload="metadata"></audio>
- <p class="tiny room-audio-footnote">A reprodução é sincronizada automaticamente com os participantes da Room.</p>
+ 
 </section></div></section><div id="rollFocusOverlay" aria-live="polite" aria-atomic="true"><div class="roll-focus-window"><div class="roll-focus-title">AnitOS RGN System '91 − ROLAGEM</div><div id="rollFocusSubtitle" class="roll-focus-subtitle"></div><div id="rollFocusResults" class="roll-focus-results"></div><div id="rollFocusStatus" class="roll-focus-status">Calculando resultado...</div></div></div><footer class="foot"><div class="foot-main"><div>AnitOS RGN System '91</div><span>Versão 1.1 - Sistema de sessões</span></div><div class="copyright">Todos os direitos reservados - Anitope Science © 1990</div></footer></main>
 <script src="/socket.io/socket.io.js"></script><script src="/room-client.js" defer></script><script src="/room-audio.js" defer></script></body></html>
