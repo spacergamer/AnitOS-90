@@ -22,6 +22,9 @@ assert.match(roomAudio,/room:audio:join/,"Room loads its campaign audio library 
 assert.match(roomClient,/anitope:dice-roll/,"Every dice:rolled event in an active Room triggers the dice sound effect");
 assert.match(roomAudio,/new Audio\("\/img\/diceRoll\.mp3"\)/,"Room plays the dedicated dice-roll sound without reusing the music player");
 assert.match(roomAudio,/diceRollQueue/,"Rapid dice rolls queue their sound effects instead of overlapping");
+assert.match(roomAudio,/i\*30/,"multiple dice schedule their sound effects 30 ms apart");
+assert.match(roomAudio,/diceRollSfx\.loop=false/,"each dice-roll sound plays once without repeating");
+assert.match(roomClient,/new CustomEvent\("anitope:dice-roll",\{detail:\{count:/,"the Room passes the number of dice in each roll to the sound queue");
 assert.match(roomAudio,/diceRollPlaying \? \.18 : 1/,"Room music is ducked during the dice effect and restored afterward");
 assert.match(roomAudio,/unlocked:true/,"audio is enabled automatically when entering the Room");
 assert.match(roomAudio,/document.addEventListener\("pointerdown"/,"browser autoplay restrictions are retried on the first user interaction");
