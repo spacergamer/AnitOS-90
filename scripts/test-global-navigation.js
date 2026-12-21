@@ -15,7 +15,7 @@ const helpScript = fs.readFileSync("public/help.js", "utf8");
 const pages = ["home", "mail", "friends", "community", "profiles", "campaigns"];
 const mobilePages = [...pages, "about", "privacy", "terms", "help", "support", "settings"];
 
-assert.ok(helpPage.includes("<title>Ajuda</title>"));
+assert.ok(helpPage.includes("<title>Ajuda | Anitope Network</title>"));
 assert.match(helpPage, /<script src="\/help\.js" defer><\/script>/, "Help interactions must load from an external CSP-compatible script");
 assert.doesNotMatch(helpPage, /<script>\s*[\s\S]*?<\/script>/, "Help page must not contain inline JavaScript");
 assert.ok(!helpPage.includes('<h1 class="page-heading">Central de Ajuda</h1>'), "Help page must not show a duplicate page heading");
