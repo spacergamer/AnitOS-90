@@ -198,3 +198,12 @@ a:hover{text-decoration:underline}
 .privacy-mention-card p{margin:0;font-size:18px;overflow-wrap:anywhere}
 .privacy-mention-card time{font-size:16px;color:#555}
 .privacy-mention-card .win-button{justify-self:start;font-size:17px;padding:3px 9px}
+
+
+/* Ícones do cabeçalho e ação de saída na área Conta. */
+@media(max-width:760px){
+ .mobile-header-actions a,.mobile-header-actions button{width:28px;height:32px;flex:0 0 28px;padding:0;display:grid;place-items:center;background:transparent;border:0;color:#fff}
+ .mobile-header-actions svg{display:block;width:21px;height:21px;max-width:21px;max-height:21px}
+}
+.account-logout-section #accountLogoutButton{min-width:110px}
+@media(max-width:760px){.account-logout-section #accountLogoutButton{width:100%}}
