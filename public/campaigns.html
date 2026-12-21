@@ -42,7 +42,7 @@ button:hover{background:#dedede}button:disabled{opacity:.6;cursor:wait}
 .filter-tab[aria-pressed="true"]{background:#000080;color:#fff;border-style:inset}
 .campaign-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px}
 .campaign-card{min-width:0;padding:12px;background:#fff;border:2px inset #888}
-.campaign-card h2{overflow-wrap:anywhere}.campaign-meta{margin:5px 0;color:#444;font-size:19px}
+.campaign-card h2{overflow-wrap:anywhere}.campaign-card h2 a{color:inherit}.campaign-meta{margin:5px 0;color:#444;font-size:19px}
 .campaign-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
 .campaign-actions a,.campaign-actions button{display:inline-block;padding:6px 10px;background:var(--win);border:2px outset #fff;border-right-color:#000;border-bottom-color:#000;color:#111;font:20px 'VT323',monospace;cursor:pointer}
 .code{display:inline-block;padding:3px 8px;background:#111;color:var(--cyan);letter-spacing:2px;font-size:25px}
@@ -627,7 +627,7 @@ function renderCampaigns(){
 }
 function campaignCard(campaign){
  const card=document.createElement("article");card.className="campaign-card";
- const title=document.createElement("h2");title.textContent=campaign.title||"Campanha";
+ const title=document.createElement("h2");const titleLink=document.createElement("a");titleLink.href=(campaign.is_owner?"/anitopeboard/?campaign=":"/room.html?campaign=")+encodeURIComponent(campaign.id);titleLink.textContent=campaign.title||"Campanha";title.append(titleLink);
  const role=document.createElement("p");role.className="campaign-meta";role.textContent=campaign.is_owner?"Você é o Mestre":"Você participa como Jogador";
  card.append(title,role);
  if(campaign.is_owner&&campaign.join_code){
@@ -660,7 +660,6 @@ function campaignCard(campaign){
  card.append(actions);
  const meta=document.createElement("p");meta.className="campaign-meta";meta.textContent="Atualizada em "+(campaign.updated_at?new Date(campaign.updated_at).toLocaleDateString("pt-BR"):"data não disponível");
  card.append(meta);
- const id=document.createElement("p");id.className="campaign-meta";id.textContent="ID: "+String(campaign.id||"");card.append(id);
  return card;
 }
 async function loadCampaigns(){
