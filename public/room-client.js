@@ -372,7 +372,7 @@ socket.on("room:tabletop:transmission",payload=>{
  room.tabletopTransmitting=Boolean(payload.enabled);syncTabletopFrame();
 });
 socket.on("dice:rolled",r=>{
- if(room){window.dispatchEvent(new Event("anitope:dice-roll"));showRollFocus(r);addRoll(r,true);const ds=Array.isArray(r.dice)?r.dice:[{sides:r.sides,total:r.total}];msg("roomMsg",r.playerName+" rolou "+ds.map(d=>"D"+d.sides+": "+d.total).join(" | "))}
+ if(room){const rolledDice=Array.isArray(r.dice)?r.dice.length:1;window.dispatchEvent(new CustomEvent("anitope:dice-roll",{detail:{count:Math.max(1,rolledDice)}}));showRollFocus(r);addRoll(r,true);const ds=Array.isArray(r.dice)?r.dice:[{sides:r.sides,total:r.total}];msg("roomMsg",r.playerName+" rolou "+ds.map(d=>"D"+d.sides+": "+d.total).join(" | "))}
 });
 socket.on("chat:message",m=>{if(room)addChatMessage(m,true)});
 socket.on("room:banned",m=>{saveToken("");room=null;playerId=null;returnToLobby(m)});
