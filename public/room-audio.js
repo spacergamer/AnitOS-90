@@ -132,7 +132,7 @@
       if(!response?.success){status(response?.error||"Áudio indisponível nesta Room.");return;}
       data.tracks=response.tracks||[];data.folders=response.folders||[];data.isAdmin=Boolean(response.isAdmin);
       sync(response.playback,false);render();
-      status(data.isAdmin?"Mestre: selecione uma trilha para transmitir.":"Áudio sincronizado com a Room.");
+      if(!data.isAdmin)status("Áudio sincronizado com a Room.");else status("");
     });
   }
   function send(overrides={}){
