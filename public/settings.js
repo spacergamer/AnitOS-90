@@ -330,3 +330,15 @@
  window.addEventListener("beforeunload",event=>{if(dirty){event.preventDefault();event.returnValue="";}});
  void load();
 })();
+
+const accountLogoutButton=document.getElementById("accountLogoutButton");
+if(accountLogoutButton){
+ accountLogoutButton.addEventListener("click",async()=>{
+  if(accountLogoutButton.disabled)return;
+  accountLogoutButton.disabled=true;
+  accountLogoutButton.textContent="Saindo...";
+  try{await request("/api/auth/logout",{method:"POST",body:"{}"});}
+  catch(error){accountLogoutButton.disabled=false;accountLogoutButton.textContent="Sair";return;}
+  window.location.replace("/login.html");
+ });
+}
