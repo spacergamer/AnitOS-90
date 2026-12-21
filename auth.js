@@ -2735,7 +2735,7 @@ function registerAuthRoutes(app, express, db) {
       const params=[req.user.id,communityId||null,Boolean(req.user.dev)];
       let postFilter=req.query.scope==="own"?"p.user_id=$1":"(p.visibility='public' OR p.user_id=$1) AND (p.user_id=$1 OR COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='public' OR (COALESCE((SELECT s.preferences->'privacy'->>'postsVisibility' FROM anitos_user_settings s WHERE s.user_id=p.user_id),'public')='friends' AND EXISTS(SELECT 1 FROM friendships pf WHERE pf.status='accepted' AND ((pf.user_id_1=p.user_id AND pf.user_id_2=$1) OR (pf.user_id_2=p.user_id AND pf.user_id_1=$1)))))";
       if(communityId){postFilter+=" AND p.community_id=$2";}
-      else postFilter+=" AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members cm WHERE cm.community_id=c.id AND cm.user_id=$1))";
+      else postFilter+=" AND ($2::text IS NULL) AND (p.community_id IS NULL OR c.visibility='public' OR c.owner_id=$1 OR EXISTS(SELECT 1 FROM anitos_community_members cm WHERE cm.community_id=c.id AND cm.user_id=$1))";
       const result = await db.query(
         `SELECT p.id,p.subject,p.content,p.created_at,p.visibility,p.edited_at,p.user_id,p.community_id,
           c.name AS community_name,c.visibility AS community_visibility,
