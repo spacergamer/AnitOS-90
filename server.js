@@ -70,8 +70,13 @@ app.use(async(req,res,next)=>{
 // Suspensão global do subsistema Tabletop: mantém o restante da plataforma ativo.
 app.use((req,res,next)=>{
  const requestPath=req.path||"";
+ const campaignAudioPath=/^\/api\/campaigns\/[^/]+\/tabletop\/audio(?:\/folders)?$/.test(requestPath);
+ const trackAudioMatch=requestPath.match(/^\/api\/tabletop\/audio\/[a-zA-Z0-9_-]{1,100}(\/stream)?$/);
+ const allowedCampaignAudio=campaignAudioPath&&((requestPath.endsWith("/folders")&&req.method==="POST")||(!requestPath.endsWith("/folders")&&["GET","POST"].includes(req.method)));
+ const allowedTrackAudio=Boolean(trackAudioMatch)&&((trackAudioMatch[1]==="/stream"&&req.method==="GET")||(!trackAudioMatch[1]&&req.method==="DELETE"));
+ const audioApiAllowed=allowedCampaignAudio||allowedTrackAudio;
  const tabletopApi=requestPath==="/api/tabletop"||requestPath.startsWith("/api/tabletop/")||/^\/api\/campaigns\/[^/]+\/tabletop(?:\/|$)/.test(requestPath);
- if(!tabletopApi)return next();
+ if(!tabletopApi||audioApiAllowed)return next();
  res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, private");
  return res.status(503).json({error:"Tabletop está em desenvolvimento e temporariamente indisponível."});
 });
@@ -368,10 +373,10 @@ function removeTabletopPresenceSocket(socket) {
 }
 
 io.on("connection",s=>{
- // Bloqueia eventos do Tabletop e áudio em todas as sockets, sem afetar Room/chat/dados.
+ // Bloqueia eventos interativos do Tabletop; o áudio compartilhado da Room permanece ativo.
  s.use((packet,next)=>{
   const event=String(packet?.[0]||"");
-  if(event.startsWith("tabletop:")||event==="room:tabletop:transmission"||event.startsWith("room:audio:")){
+  if(event.startsWith("tabletop:")||event==="room:tabletop:transmission"){
    const ack=packet.slice(1).find(value=>typeof value==="function");
    if(ack)ack({success:false,error:"Tabletop está em desenvolvimento e temporariamente indisponível."});
    return;
