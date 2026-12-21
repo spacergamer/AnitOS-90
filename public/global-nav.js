@@ -2,6 +2,28 @@
 const routes={friends:"/friends",community:"/community",campaigns:"/campaigns"};
 let extensionPromise=null;
 function addNavigationControls(){
+ let controlStyles=document.getElementById("anitope-global-header-control-styles");
+ if(!controlStyles){
+  controlStyles=document.createElement("style");
+  controlStyles.id="anitope-global-header-control-styles";
+  controlStyles.textContent=`
+   @media(max-width:760px){
+    .mobile-header-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:9px!important;flex:0 0 auto!important;margin-left:auto!important}
+    .mobile-header-actions a,.mobile-header-actions button{
+     display:grid!important;place-items:center!important;width:28px!important;height:32px!important;flex:0 0 28px!important;
+     padding:0!important;margin:0!important;color:#fff!important;text-decoration:none!important;
+     background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+     outline-offset:2px;cursor:pointer!important;font:inherit!important;line-height:1!important;
+    }
+    .mobile-header-actions a:hover,.mobile-header-actions a:active,
+    .mobile-header-actions button:hover,.mobile-header-actions button:active{
+     color:#fff!important;background:transparent!important;border:0!important;box-shadow:none!important;
+    }
+    .mobile-header-actions svg{display:block!important;width:23px!important;height:23px!important;fill:none!important;stroke:currentColor!important;stroke-width:2!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+   }
+  `;
+  document.head.append(controlStyles);
+ }
  const header=document.querySelector(".site-header");
  if(header){
   let actions=header.querySelector(".mobile-header-actions");
@@ -22,6 +44,12 @@ function addNavigationControls(){
    chatButton.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>';
    chatButton.removeAttribute("style");
   }
+ }
+ const searchLink=document.querySelector('.mobile-header-actions a[href="/search"]');
+ if(searchLink){
+  searchLink.setAttribute("aria-label","Pesquisar");
+  searchLink.title="Pesquisar";
+  searchLink.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>';
  }
  const nav=document.querySelector(".site-nav .site-nav-left,.site-nav .site-nav-group");
  if(nav&&!nav.querySelector('a[href="/chat"]')){
