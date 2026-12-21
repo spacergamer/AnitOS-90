@@ -10,7 +10,7 @@ const migration=fs.readFileSync("migrations/0012_support_requests.sql","utf8");
 const privacy=fs.readFileSync("public/privacy.html","utf8");
 const help=fs.readFileSync("public/help.js","utf8");
 
-assert.match(page,/<title>Suporte — Anitope Network<\/title>/);
+assert.match(page,/<title>Suporte | Anitope Network<\/title>/);
 for(const id of ["supportName","supportEmail","supportSubject","supportMessage","supportWebsite","supportSubmit","supportFeedback"])assert.ok(page.includes('id="'+id+'"'),"Formulário deve conter "+id);
 assert.doesNotMatch(page,/<h1 class="page-heading">Suporte<\/h1>/,"Support must not repeat the page title above the window");
 assert.ok(page.includes('<div class="support-window-title" id="support-title">Suporte</div>'),"Support window title must be Suporte");
