@@ -720,25 +720,6 @@ main{width:100%;max-width:100%;padding:0 10px 14px}
 .mobile-app-nav{z-index:10000!important}
 </style>
 <link rel="stylesheet" href="/community-refresh.css">
-<style id="community-mobile-tip-category-layout">
-@media(max-width:760px){
-  #communityExploreSidebar{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
-  #communityExploreSidebar>.orkut-box{min-width:0;width:100%;margin:0}
-  #communityExploreSidebar .orkut-box-title{overflow-wrap:anywhere}
-  #communityExploreSidebar .orkut-box-content{height:calc(100% - 30px);min-width:0;padding:7px}
-  #communityExploreSidebar .category-filter{max-height:210px;overflow-y:auto}
-  #communityExploreSidebar .category-filter a{padding:5px 6px;font-size:18px}
-  #communityExploreSidebar .community-tip{font-size:18px;line-height:1.15}
-  #communityExploreSidebar #showCreate{width:100%;padding:5px 4px;font-size:18px}
-}
-@media(max-width:380px){
-  #communityExploreSidebar{gap:5px}
-  #communityExploreSidebar .orkut-box-content{padding:5px}
-  #communityExploreSidebar .orkut-box-title{font-size:19px;padding:4px}
-  #communityExploreSidebar .category-filter a{font-size:16px}
-  #communityExploreSidebar .community-tip{font-size:16px}
-}
-</style>
 </head>
 <body>
 <header class="site-window">
@@ -1171,3 +1152,72 @@ renderCategories();loadCommunities();
 <script src="/global-nav.js" defer></script>
 </body>
 </html>
+
+<style id="community-mobile-tip-category-layout-fix">
+@media(max-width:760px){
+  /* O contêiner lateral ocupava duas colunas e reduzia cada painel à metade da metade. */
+  .community-sidebar{
+    display:block!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    grid-column:1 / -1!important;
+    width:100%!important;
+    min-width:0!important;
+  }
+  #communityExploreSidebar{
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:9px!important;
+    align-items:stretch!important;
+    width:100%!important;
+    min-width:0!important;
+  }
+  #communityExploreSidebar>section.orkut-box{
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    margin:0!important;
+    align-self:stretch!important;
+  }
+  #communityExploreSidebar .orkut-box-title{
+    min-width:0;
+    overflow-wrap:anywhere;
+  }
+  #communityExploreSidebar .orkut-box-content{
+    height:auto!important;
+    min-height:0!important;
+    min-width:0!important;
+    padding:7px!important;
+  }
+  #communityExploreSidebar .category-filter{
+    max-height:190px;
+    overflow-y:auto;
+    min-width:0;
+  }
+  #communityExploreSidebar .category-filter a{
+    padding:5px 6px;
+    font-size:18px;
+    overflow-wrap:anywhere;
+  }
+  #communityExploreSidebar .community-tip{
+    margin:0 0 8px;
+    font-size:18px;
+    line-height:1.2;
+    overflow-wrap:anywhere;
+  }
+  #communityExploreSidebar #showCreate{
+    width:100%;
+    max-width:100%;
+    padding:5px 4px;
+    font-size:18px;
+    white-space:normal;
+  }
+}
+@media(max-width:380px){
+  #communityExploreSidebar{gap:5px!important}
+  #communityExploreSidebar .orkut-box-content{padding:5px!important}
+  #communityExploreSidebar .orkut-box-title{font-size:19px;padding:4px}
+  #communityExploreSidebar .category-filter a,
+  #communityExploreSidebar .community-tip{font-size:16px}
+}
+</style>
