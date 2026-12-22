@@ -36,43 +36,6 @@ let campaignUser=null,campaignInfo=null;
 try{resumeToken=localStorage.getItem("anitos.resumeToken")||""}catch{}
 function msg(id,t){$(id).textContent=t||""}
 
-const roomSkillShop = {
-            fisico: [
-                { nome: 'Servente', req: { s: 1000, o: 0, c: 0, p: 0 } }, { nome: 'Pulo duplo?', req: { s: 1000, o: 0, c: 0, p: 0 } },
-                { nome: 'Casca Grossa', req: { s: 2000, o: 0, c: 0, p: 0 } }, { nome: 'Esquentadinho', req: { s: 2500, o: 0, c: 0, p: 0 } },
-                { nome: 'Equilibrista', req: { s: 0, o: 1000, c: 2000, p: 0 } }, { nome: 'Parkour!', req: { s: 3000, o: 1000, c: 0, p: 0 } },
-                { nome: 'Maromba', req: { s: 4500, o: 0, c: 0, p: 0 } }, { nome: 'Try Harder', req: { s: 2000, o: 5000, c: 0, p: 0 } },
-                { nome: 'Sobrevivente Final', req: { s: 6000, o: 0, c: 0, p: 0 } }, { nome: "You Can't See Me!", req: { s: 0, o: 0, c: -8000, p: 0 } },
-                { nome: 'Antivirus', req: { s: 6000, o: 0, c: 0, p: 0 } }, { nome: 'Radiofóbio', req: { s: 7500, o: 0, c: 0, p: 0 } }
-            ],
-            tecnica: [
-                { nome: 'Piloto', req: { s: 0, o: 1200, c: 0, p: 0 } }, { nome: 'Pistoleiro', req: { s: 0, o: 3000, c: 0, p: 0 } },
-                { nome: 'Ladino', req: { s: 1000, o: 3000, c: 0, p: 0 } }, { nome: 'Medicina', req: { s: 0, o: 3000, c: 0, p: 500 } },
-                { nome: 'Químico', req: { s: 0, o: 3000, c: 0, p: 3000 } }, { nome: 'Armeiro', req: { s: 0, o: 3500, c: 0, p: 500 } },
-                { nome: 'Engenheiro', req: { s: 0, o: 3500, c: 0, p: 1000 } }, { nome: 'Mecânico', req: { s: 1000, o: 3500, c: 0, p: 0 } },
-                { nome: 'Psicólogo', req: { s: 0, o: 1500, c: 2500, p: 5000 } }, { nome: 'Mafioso', req: { s: 0, o: 5000, c: 1500, p: 500 } },
-                { nome: 'Hacker', req: { s: 0, o: 4000, c: 0, p: 5000 } }, { nome: 'Detetive', req: { s: 0, o: 5000, c: 500, p: 1500 } }
-            ],
-            social: [
-                { nome: 'Análise', req: { s: 0, o: 0, c: 1500, p: 500 } }, { nome: 'Extroverso', req: { s: 0, o: 0, c: 2500, p: 0 } },
-                { nome: 'Ambiverso', req: { s: 0, o: 0, c: 2500, p: 2500 } }, { nome: 'Líder Nato', req: { s: 0, o: 0, c: 3500, p: 500 } },
-                { nome: 'Olhar de Sargento', req: { s: 0, o: 0, c: 3000, p: 0 } }, { nome: 'Diplomata', req: { s: 0, o: 0, c: 3000, p: 3500 } },
-                { nome: 'Sensual', req: { s: 0, o: 0, c: 2500, p: 2500 } }, { nome: 'Persuasivo', req: { s: 0, o: 0, c: 3000, p: 3500 } },
-                { nome: 'Ousado', req: { s: 0, o: 0, c: 4000, p: 4000 } }, { nome: 'Manipulador', req: { s: 0, o: 0, c: 3500, p: 3500 } },
-                { nome: 'Moralista', req: { s: 0, o: 100, c: 2500, p: 4000 } }, { nome: 'Sortudo', req: { s: 0, o: 5000, c: 5000, p: 5000 } }
-            ],
-            mental: [
-                { nome: 'Sagaz', req: { s: 0, o: 0, c: 500, p: 1500 } }, { nome: 'Foca na Foca', req: { s: 0, o: 0, c: 0, p: 3500 } },
-                { nome: 'NERD', req: { s: 0, o: 0, c: 0, p: 999 } }, { nome: 'Olho de Escopeta', req: { s: 0, o: 500, c: 0, p: 1500 } },
-                { nome: 'Pensa Rápido!', req: { s: 0, o: 1000, c: 0, p: 3000 } }, { nome: 'Ágil na Queimada', req: { s: 2500, o: 0, c: 0, p: 3000 } },
-                { nome: 'CDF', req: { s: 0, o: 1400, c: 1500, p: 3000 } }, { nome: 'Veterano', req: { s: 0, o: 0, c: 500, p: 6500 } },
-                { nome: 'Memória de Elefante', req: { s: 0, o: 0, c: 0, p: 5000 } }, { nome: 'Frio é Psicólogico', req: { s: 4000, o: 0, c: 0, p: 4000 } },
-                { nome: 'Homem Mosca', req: { s: 1000, o: 0, c: 0, p: 7500 } }, { nome: 'Jogada Desiciva', req: { s: 0, o: 0, c: 1000, p: 9000 } }
-            ]
-        };
-function roomNumber(value){const n=Number(value);return Number.isFinite(n)?n:0}
-function roomText(value){return value===undefined||value===null||value===""?"—":typeof value==="object"?Array.isArray(value)?value.join(", "):Object.entries(value).map(([k,v])=>k+": "+String(v??"—")).join("\n"):String(value)}
-function roomSkillCost(req,skillName){const parts=[["S",req.s],["O",req.o],["C",req.c],["P",req.p]].filter(([,v])=>Number(v)!==0).map(([k,v])=>k+v);if(skillName==="NERD")parts.unshift("C0");return parts.join(" · ")||"Sem custo"}
 function renderSheetValue(value,fallbackName,characterId){
  const data=value&&typeof value==="object"&&!Array.isArray(value)?value:{},summary=data.resumo&&typeof data.resumo==="object"?data.resumo:data,status=data.status&&typeof data.status==="object"?data.status:data,inventory=data.inv&&typeof data.inv==="object"?data.inv:data,skills=data.skills&&typeof data.skills==="object"?data.skills:{};
  const pick=(group,key)=>group?.[key]!==undefined&&group?.[key]!==null?group[key]:data[key];
@@ -138,29 +101,11 @@ async function refreshCampaignSheet(){
  if(!campaignId||campaignSheetRefreshInFlight)return;campaignSheetRefreshInFlight=true;try{const response=await fetch("/api/campaigns/"+encodeURIComponent(campaignId)+"/characters",{credentials:"same-origin"});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Não foi possível carregar sua ficha.");const characters=Array.isArray(payload.characters)?payload.characters:[];const isCampaignOwner=campaignInfo?.is_owner===true;const visibleCharacters=isCampaignOwner?characters.filter(character=>character.assigned_player_id===campaignUser.id):characters;$("campaignSheetData").replaceChildren();if(!visibleCharacters.length)$("campaignSheetStatus").textContent=isCampaignOwner?"Nenhuma ficha foi atribuída à sua conta nesta campanha. Atribua uma ficha a você pelo menu da campanha.":"Nenhuma ficha foi atribuída a esta conta nesta campanha.";else{for(const character of visibleCharacters){$("campaignSheetData").append(renderSheetValue(character.data,character.name,character.id))}$("campaignSheetStatus").textContent=visibleCharacters.length+" ficha(s) vinculada(s) · verificado "+new Date().toLocaleTimeString("pt-BR")}}catch(error){$("campaignSheetStatus").textContent=error.message}finally{campaignSheetRefreshInFlight=false}
 }
 
-let roomSkillPurchaseBusy=false;
-async function refreshRoomSkillPath(){
- if(!campaignId)return;if(!campaignUser?.id){$("roomSkillPathStatus").textContent="Validando sua conta e a campanha...";return;}$("roomSkillPathStatus").textContent="Atualizando fichas e pontos...";
- try{const response=await fetch("/api/campaigns/"+encodeURIComponent(campaignId)+"/characters",{credentials:"same-origin"}),payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Não foi possível carregar as fichas.");
- const owned=(payload.characters||[]).filter(character=>character.assigned_player_id===campaignUser?.id);const host=$("roomSkillPathData");host.replaceChildren();
- if(!owned.length){$("roomSkillPathStatus").textContent="Nenhuma ficha atribuída à sua conta nesta campanha.";return}
- owned.forEach(character=>{const skills=character.data?.skills&&typeof character.data.skills==="object"?character.data.skills:{},card=document.createElement("section");card.className="sheet-card";const title=document.createElement("h3");title.className="sheet-name";title.textContent=character.data?.nome||character.name||"Personagem";card.append(title);
- const points=document.createElement("div");points.className="sheet-skill-points";["s","o","c","p"].forEach(key=>{const item=document.createElement("span");item.textContent=key.toUpperCase()+": "+roomText(skills[key]);points.append(item)});card.append(points);
- const shop=document.createElement("div");shop.className="sheet-skill-path";
- Object.entries(roomSkillShop).forEach(([category,list])=>{const group=document.createElement("section");group.className="sheet-skill-category";const heading=document.createElement("h3");heading.textContent=category.toUpperCase();group.append(heading);const grid=document.createElement("div");grid.className="sheet-skill-grid";
- list.forEach(skill=>{const item=document.createElement("div");item.className="sheet-skill-card";const name=document.createElement("strong");name.textContent=skill.nome;const cost=document.createElement("span");cost.className="sheet-skill-cost";cost.textContent="REQ.: "+roomSkillCost(skill.req,skill.nome);const current={s:roomNumber(skills.s),o:roomNumber(skills.o),c:roomNumber(skills.c),p:roomNumber(skills.p)};const aprSlots=String(skills.apr||"").split("\n").filter(slot=>slot.trim()).length;let canBuy=aprSlots<10&&current.s>=skill.req.s&&current.o>=skill.req.o&&current.c>=skill.req.c&&current.p>=skill.req.p;if(skill.nome==="NERD")canBuy=canBuy&&current.c===0;if(skill.nome==="You Can't See Me!")canBuy=canBuy&&current.c===-8000;const btn=document.createElement("button");btn.type="button";btn.textContent="COMPRAR";btn.disabled=!canBuy||roomSkillPurchaseBusy;btn.addEventListener("click",()=>purchaseRoomSkill(character.id,skill.nome));item.append(name,cost,btn);grid.append(item)});group.append(grid);shop.append(group)});card.append(shop);host.append(card)});
- $("roomSkillPathStatus").textContent="Selecione uma habilidade. A compra será salva na ficha atribuída à sua conta.";
- }catch(error){$("roomSkillPathStatus").textContent=error.message||"Não foi possível carregar o Skill Path."}
-}
-async function purchaseRoomSkill(characterId,skillName){
- if(roomSkillPurchaseBusy)return;roomSkillPurchaseBusy=true;let purchased=false;$("roomSkillPathStatus").textContent="Validando compra no servidor...";
- try{const response=await fetch("/api/characters/"+encodeURIComponent(characterId)+"/skills/purchase",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({skillName})}),payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Não foi possível comprar a habilidade.");purchased=true;$("roomSkillPathStatus").textContent=skillName+" comprada e adicionada a APR.";await refreshCampaignSheet()}catch(error){$("roomSkillPathStatus").textContent=error.message||"Falha ao comprar habilidade."}finally{roomSkillPurchaseBusy=false;if(purchased&&document.getElementById("roomPaneSkillPath")&&!document.getElementById("roomPaneSkillPath").classList.contains("hidden"))await refreshRoomSkillPath()}
-}
 function activateRoomTab(tabName){
- const allowed=new Set(["data","sheet","skillpath","chat","tabletop"]);if(!allowed.has(tabName))return;
+ const allowed=new Set(["data","sheet","chat","tabletop"]);if(!allowed.has(tabName))return;
  document.querySelectorAll("[data-room-tab]").forEach(button=>{const active=button.dataset.roomTab===tabName;button.classList.toggle("active",active);button.setAttribute("aria-selected",String(active));button.tabIndex=active?0:-1});
  document.querySelectorAll(".room-tab-pane").forEach(pane=>pane.classList.toggle("hidden",pane.id!=="roomPane"+tabName.charAt(0).toUpperCase()+tabName.slice(1)));
- if(tabName==="sheet"&&room)refreshCampaignSheet();if(tabName==="skillpath"&&room)refreshRoomSkillPath();
+ if(tabName==="sheet"&&room)refreshCampaignSheet();
 }
 $("roomTabs").addEventListener("click",event=>{const button=event.target.closest("[data-room-tab]");if(button)activateRoomTab(button.dataset.roomTab)});
 $("roomTabs").addEventListener("keydown",event=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;const tabs=Array.from(document.querySelectorAll("[data-room-tab]")).filter(button=>!button.hidden);const current=tabs.indexOf(document.activeElement);let next=current;if(event.key==="ArrowLeft")next=(current-1+tabs.length)%tabs.length;else if(event.key==="ArrowRight")next=(current+1)%tabs.length;else if(event.key==="Home")next=0;else next=tabs.length-1;event.preventDefault();tabs[next].focus();activateRoomTab(tabs[next].dataset.roomTab)});
@@ -168,7 +113,7 @@ activateRoomTab(new URLSearchParams(location.search).get("tab")==="sheet"?"sheet
 socket.on("tabletop:transmission:changed",payload=>{if(payload?.campaign_id!==campaignId||typeof payload.enabled!=="boolean")return;campaignInfo=Object.assign({},campaignInfo,{tabletop_transmission_enabled:payload.enabled});applyTabletopTransmission(payload.enabled)});
  async function initializeCampaignContext(){
  if(!campaignId)return;$("campaignSheetPanel").classList.remove("hidden");$("campaignSheetStatus").textContent="Validando acesso à campanha...";
- try{const [mr,cr]=await Promise.all([fetch("/api/auth/me",{credentials:"same-origin"}),fetch("/api/campaigns/"+encodeURIComponent(campaignId),{credentials:"same-origin"})]);const me=await mr.json().catch(()=>({})),camp=await cr.json().catch(()=>({}));if(!mr.ok||!camp.campaign)throw new Error(camp.error||me.error||"Acesso à campanha negado.");campaignUser=me.user;campaignInfo=camp.campaign;if(document.getElementById("roomPaneSkillPath")&&!document.getElementById("roomPaneSkillPath").classList.contains("hidden"))refreshRoomSkillPath();socket.emit("tabletop:campaign:join",{campaignId},result=>{if(!result?.success)console.warn("[room] Não foi possível acompanhar o estado da transmissão:",result?.error||"falha de conexão")});$("tabletopFrame").onload=syncTabletopFrame;applyTabletopTransmission(campaignInfo.tabletop_transmission_enabled!==false);if(tabletopTransmissionEnabled&&new URLSearchParams(location.search).get("tab")==="tabletop")activateRoomTab("tabletop");const campaignCaption=document.querySelector(".hero .muted");if(campaignCaption)campaignCaption.textContent="CAMPANHA: "+campaignInfo.title+" · crie uma sala ou entre com o código compartilhado.";$("roomName").value=campaignInfo.title+" − Sala";$("adminName").value=campaignUser.displayName||"Mestre";$("playerName").value=campaignUser.displayName||"Jogador";await refreshCampaignSheet();setInterval(()=>{if(room&&$("roomTabSheet").classList.contains("active"))refreshCampaignSheet()},5000)}catch(error){$("lobbyMsg").textContent=error.message+" Retornando ao menu.";setTimeout(()=>window.location.replace("/home?reason=select-campaign"),1000)}
+ try{const [mr,cr]=await Promise.all([fetch("/api/auth/me",{credentials:"same-origin"}),fetch("/api/campaigns/"+encodeURIComponent(campaignId),{credentials:"same-origin"})]);const me=await mr.json().catch(()=>({})),camp=await cr.json().catch(()=>({}));if(!mr.ok||!camp.campaign)throw new Error(camp.error||me.error||"Acesso à campanha negado.");campaignUser=me.user;campaignInfo=camp.campaign;socket.emit("tabletop:campaign:join",{campaignId},result=>{if(!result?.success)console.warn("[room] Não foi possível acompanhar o estado da transmissão:",result?.error||"falha de conexão")});$("tabletopFrame").onload=syncTabletopFrame;applyTabletopTransmission(campaignInfo.tabletop_transmission_enabled!==false);if(tabletopTransmissionEnabled&&new URLSearchParams(location.search).get("tab")==="tabletop")activateRoomTab("tabletop");const campaignCaption=document.querySelector(".hero .muted");if(campaignCaption)campaignCaption.textContent="CAMPANHA: "+campaignInfo.title+" · crie uma sala ou entre com o código compartilhado.";$("roomName").value=campaignInfo.title+" − Sala";$("adminName").value=campaignUser.displayName||"Mestre";$("playerName").value=campaignUser.displayName||"Jogador";await refreshCampaignSheet();setInterval(()=>{if(room&&$("roomTabSheet").classList.contains("active"))refreshCampaignSheet()},5000)}catch(error){$("lobbyMsg").textContent=error.message+" Retornando ao menu.";setTimeout(()=>window.location.replace("/home?reason=select-campaign"),1000)}
 }
 
 function renderStatus(){
