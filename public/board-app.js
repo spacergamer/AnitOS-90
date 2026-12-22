@@ -131,6 +131,7 @@
                 if (item.resumo) {
                     item.resumo = Object.assign({ hp: 100, hpMax: 100, sta: 50, staMax: 50, atk: 10, def: 10, agi: 10, iq: 100, extraAtk: 0, extraDef: 0 }, item.resumo);
                     item.inv = Object.assign({ cabeca: '', torso: '', pernas: '', maoe: '', maod: '', itens: '', peso: 0, amizade: '', dinheiro: 0 }, item.inv);
+                    item.atributos = Object.assign({}, item.atributos || {});
                     return item;
                 }
                 const normalized = {
@@ -169,7 +170,8 @@
                         amizade: item.amizade || '',
                         dinheiro: item.dinheiro !== undefined && item.dinheiro !== '' ? Number(item.dinheiro) : 0
                     },
-                    skills: { s: 0, o: 0, c: 0, p: 0, nat: '', apr: '', apd: '' }
+                    skills: { s: 0, o: 0, c: 0, p: 0, nat: '', apr: '', apd: '' },
+                    atributos: Object.assign({}, item.atributos || {})
                 };
                 if (item.obs !== undefined) normalized.obs = item.obs;
                 if (item.visible !== undefined) normalized.visible = Boolean(item.visible);
@@ -1024,6 +1026,23 @@
             }
         }
 
+const BOARD_SYSTEM_ATTRIBUTES = {
+ 'GLOBAL':['ATAQUE','DEFESA','AGILIDADE','INTELIGÊNCIA'],
+ 'STATUS':['NEUROPSICOLOGIA','OXIGÊNIO','TEMPERATURA','STAMINA'],
+ 'LUTA':['FORÇA','PRECISÃO'],
+ 'RESISTÊNCIA':['IMUNIDADE','REFLEXO'],
+ 'ACROBACIA':['EQUILÍBRIO','PARKOUR'],
+ 'SOCIAL':['CARISMA','PERSUASÃO'],
+ 'SENTIDOS':['FURTIVIDADE','PERCEPÇÃO'],
+ 'TÉCNICA':['PILOTAGEM','MEDICINA','COZINHAR','QUÍMICA','ENGENHARIA','MECÂNICA','PSICOLOGIA','HACKING','INVESTIGAR'],
+ 'AUXILIARES':['CORAGEM','SORTE']
+};
+function updateBoardAttribute(charIndex,attribute,value){
+ const character=appData.snapshots[activeChap]?.[charIndex];if(!character)return;
+ if(!character.atributos||typeof character.atributos!=="object")character.atributos={};
+ character.atributos[attribute]=value;saveData();
+}
+
         function renderTab() {
             const container = document.getElementById('tab-content');
             if (activeTab === 'extras') return renderExtras(container);
@@ -1061,7 +1080,19 @@
                             </div>
                             <hr style="margin:5px 0; border:1px solid var(--win-border-dark);">`;
 
-                if (activeTab === 'resumo') {
+                if (activeTab === 'atributos') {
+                    c.atributos = c.atributos && typeof c.atributos === 'object' ? c.atributos : {};
+                    html += '<div class="section-title">ATRIBUTOS DO PERSONAGEM</div><div class="status-grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;">';
+                    Object.entries(BOARD_SYSTEM_ATTRIBUTES).forEach(([category, attributes]) => {
+                        html += '<div class="status-block"><strong>' + escapeHtml(category) + '</strong>';
+                        attributes.forEach(attribute => {
+                            html += '<label style="display:block;margin-top:7px;font-size:13px;">' + escapeHtml(attribute) + '</label><input type="text" value="' + escapeHtml(c.atributos[attribute] ?? '') + '" placeholder="Número ou dado" oninput="updateBoardAttribute(' + i + ', ' + JSON.stringify(attribute) + ', this.value)">';
+                        });
+                        html += '</div>';
+                    });
+                    html += '</div>';
+                }
+                else if (activeTab === 'resumo') {
                     html += `
                         <div style="margin-top:8px; display:flex; gap:12px; flex-wrap:wrap;">
                             <div style="flex:1 1 220px; display:grid; gap:8px;">
