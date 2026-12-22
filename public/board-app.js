@@ -890,7 +890,7 @@
                 }
                 tabEl.classList.toggle('active', tabName === activeTab);
             });
-            const hideCombatPanel = activeTab === 'skill-table' || activeTab === 'skill-path' || activeTab === 'salvar' ||
+            const hideCombatPanel = activeTab === 'skill-table' || activeTab === 'skill-path' || activeTab === 'atributos' || activeTab === 'salvar' ||
                 (activeTab === 'extras' && activeExtraTab !== 'amigos' && activeExtraTab !== 'inimigos');
             document.getElementById('combat-panel').style.display = hideCombatPanel ? 'none' : 'flex';
         }
