@@ -35,6 +35,12 @@ window.ANITOPE_ROOM={socket,getState:()=>({room,playerId,campaignId})};
 let campaignUser=null,campaignInfo=null;
 try{resumeToken=localStorage.getItem("anitos.resumeToken")||""}catch{}
 function msg(id,t){$(id).textContent=t||""}
+function roomText(value){
+ if(value===undefined||value===null||value==="")return "—";
+ if(Array.isArray(value))return value.map(item=>item===undefined||item===null?"":String(item)).filter(Boolean).join(", ")||"—";
+ if(typeof value==="object")return JSON.stringify(value);
+ return String(value);
+}
 
 const ROOM_SYSTEM_ATTRIBUTES={
 'GLOBAL':['ATAQUE','DEFESA','AGILIDADE','INTELIGÊNCIA'],'STATUS':['NEUROPSICOLOGIA','OXIGÊNIO','TEMPERATURA','STAMINA'],'LUTA':['FORÇA','PRECISÃO'],'RESISTÊNCIA':['IMUNIDADE','REFLEXO'],'ACROBACIA':['EQUILÍBRIO','PARKOUR'],'SOCIAL':['CARISMA','PERSUASÃO'],'SENTIDOS':['FURTIVIDADE','PERCEPÇÃO'],'TÉCNICA':['PILOTAGEM','MEDICINA','COZINHAR','QUÍMICA','ENGENHARIA','MECÂNICA','PSICOLOGIA','HACKING','INVESTIGAR'],'AUXILIARES':['CORAGEM','SORTE']};
@@ -119,7 +125,7 @@ function applyTabletopTransmission(_enabled){
  startDvdAnimation();
 }
 async function refreshCampaignSheet(){
- if(!campaignId||campaignSheetRefreshInFlight)return;campaignSheetRefreshInFlight=true;try{const response=await fetch("/api/campaigns/"+encodeURIComponent(campaignId)+"/characters",{credentials:"same-origin"});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Não foi possível carregar sua ficha.");const characters=Array.isArray(payload.characters)?payload.characters:[];const visibleCharacters=characters;$("campaignSheetData").replaceChildren();if(!visibleCharacters.length)$("campaignSheetStatus").textContent=isCampaignOwner?"Nenhuma ficha foi atribuída à sua conta nesta campanha. Atribua uma ficha a você pelo menu da campanha.":"Nenhuma ficha foi atribuída a esta conta nesta campanha.";else{for(const character of visibleCharacters){$("campaignSheetData").append(renderSheetValue(character.data,character.name,character.id))}$("campaignSheetStatus").textContent=visibleCharacters.length+" ficha(s) vinculada(s) · verificado "+new Date().toLocaleTimeString("pt-BR")}renderRoomSystemCatalog($("roomSystemCatalogSearch")?.value||"")}catch(error){$("campaignSheetStatus").textContent=error.message}finally{campaignSheetRefreshInFlight=false}
+ if(!campaignId||campaignSheetRefreshInFlight)return;campaignSheetRefreshInFlight=true;try{const response=await fetch("/api/campaigns/"+encodeURIComponent(campaignId)+"/characters",{credentials:"same-origin"});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Não foi possível carregar sua ficha.");const characters=Array.isArray(payload.characters)?payload.characters:[];const visibleCharacters=characters;$("campaignSheetData").replaceChildren();if(!visibleCharacters.length)$("campaignSheetStatus").textContent="Nenhuma ficha vinculada a esta conta nesta campanha.";else{for(const character of visibleCharacters){$("campaignSheetData").append(renderSheetValue(character.data,character.name,character.id))}$("campaignSheetStatus").textContent=visibleCharacters.length+" ficha(s) vinculada(s) · verificado "+new Date().toLocaleTimeString("pt-BR")}renderRoomSystemCatalog($("roomSystemCatalogSearch")?.value||"")}catch(error){$("campaignSheetStatus").textContent=error.message}finally{campaignSheetRefreshInFlight=false}
 }
 
 function activateRoomTab(tabName){
