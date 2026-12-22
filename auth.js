@@ -3571,8 +3571,12 @@ function registerAuthRoutes(app, express, db) {
     let client;let ownsClient=false;
     try{
       client=typeof db.connect==="function"?await db.connect():db;ownsClient=client!==db;if(ownsClient)await client.query("BEGIN");
-      const found=await client.query("SELECT id,name,data FROM anitos_characters WHERE id=$1 AND assigned_player_id=$2 FOR UPDATE",[req.params.id,req.user.id]);
-      const character=found.rows[0];if(!character){if(ownsClient)await client.query("ROLLBACK");return sendError(res,404,"Ficha não encontrada ou não atribuída à sua conta.");}
+      const preliminary=await client.query("SELECT id,campaign_id,owner_id,source_chapter_id,source_key FROM anitos_characters WHERE id=$1 AND assigned_player_id=$2",[req.params.id,req.user.id]);
+      const reference=preliminary.rows[0];if(!reference){if(ownsClient)await client.query("ROLLBACK");return sendError(res,404,"Ficha não encontrada ou não atribuída à sua conta.");}
+      const campaignResult=await client.query("SELECT id,data FROM anitos_campaigns WHERE id=$1 AND owner_id=$2 FOR UPDATE",[reference.campaign_id,reference.owner_id]);
+      const campaign=campaignResult.rows[0];if(!campaign){if(ownsClient)await client.query("ROLLBACK");return sendError(res,404,"Campanha da ficha não encontrada.");}
+      const found=await client.query("SELECT id,name,data,source_chapter_id,source_key FROM anitos_characters WHERE id=$1 AND assigned_player_id=$2 FOR UPDATE",[req.params.id,req.user.id]);
+      const character=found.rows[0];if(!character){if(ownsClient)await client.query("ROLLBACK");return sendError(res,409,"A atribuição desta ficha mudou. Atualize e tente novamente.");}
       const data=character.data&&typeof character.data==="object"?character.data:{},skills=data.skills&&typeof data.skills==="object"&&!Array.isArray(data.skills)?data.skills:null;
       if(!skills){if(ownsClient)await client.query("ROLLBACK");return sendError(res,400,"Esta ficha não possui uma Skill Table válida.");}
       const values=["s","o","c","p"].map(key=>Number(skills[key]));if(values.some(value=>!Number.isFinite(value))){if(ownsClient)await client.query("ROLLBACK");return sendError(res,400,"Os pontos da Skill Table estão inválidos.");}
@@ -3583,6 +3587,14 @@ function registerAuthRoutes(app, express, db) {
       slots[free]=req.body.skillName.toUpperCase();skills.s=values[0]-rs;skills.o=values[1]-ro;skills.c=req.body.skillName==="You Can't See Me!"?0:values[2]-rc;skills.p=values[3]-rp;skills.apr=slots.join("\n");
       const updated=await client.query("UPDATE anitos_characters SET data=$1::jsonb,updated_at=now() WHERE id=$2 AND assigned_player_id=$3 RETURNING id,name,data,assigned_player_id,updated_at",[JSON.stringify(data),req.params.id,req.user.id]);
       if(!updated.rows[0]){if(ownsClient)await client.query("ROLLBACK");return sendError(res,409,"A ficha mudou durante a compra. Atualize e tente novamente.");}
+      const campaignData=campaign.data&&typeof campaign.data==="object"?campaign.data:{};
+      const snapshots=campaignData.snapshots&&typeof campaignData.snapshots==="object"?campaignData.snapshots:{};
+      const chapterId=String(character.source_chapter_id||"");
+      const sourceKey=String(character.source_key||"");
+      if(chapterId&&sourceKey&&Array.isArray(snapshots[chapterId])){
+        const boardCharacter=snapshots[chapterId].find(item=>item&&String(item.id||"")===sourceKey);
+        if(boardCharacter){boardCharacter.skills=JSON.parse(JSON.stringify(skills));await client.query("UPDATE anitos_campaigns SET data=$1::jsonb,updated_at=now() WHERE id=$2 AND owner_id=$3",[JSON.stringify(campaignData),campaign.id,reference.owner_id]);}
+      }
       if(ownsClient)await client.query("COMMIT");res.json({character:updated.rows[0],purchased:req.body.skillName});
     }catch(err){if(ownsClient&&client)await client.query("ROLLBACK").catch(()=>{});console.error("[characters] Falha ao comprar habilidade:",err.message);sendError(res,500,"Não foi possível concluir a compra da habilidade.");}
     finally{if(ownsClient&&client)client.release();}
