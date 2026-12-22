@@ -3559,6 +3559,47 @@ function registerAuthRoutes(app, express, db) {
     }
   });
 
+  app.post("/api/characters/:id/skills/purchase", requireAuth, async (req, res) => {
+    if (!hasOnlyKeys(req.body, ["skillName"]) || typeof req.body.skillName !== "string" || req.body.skillName.length > 100) return sendError(res, 400, "A habilidade selecionada é inválida.");
+    const catalog = {
+      "Servente":[1000,0,0,0],"Pulo duplo?":[1000,0,0,0],"Casca Grossa":[2000,0,0,0],"Esquentadinho":[2500,0,0,0],"Equilibrista":[0,1000,2000,0],"Parkour!":[3000,1000,0,0],"Maromba":[4500,0,0,0],"Try Harder":[2000,5000,0,0],"Sobrevivente Final":[6000,0,0,0],"You Can't See Me!":[0,0,-8000,0],"Antivirus":[6000,0,0,0],"Radiofóbio":[7500,0,0,0],
+      "Piloto":[0,1200,0,0],"Pistoleiro":[0,3000,0,0],"Ladino":[1000,3000,0,0],"Medicina":[0,3000,0,500],"Químico":[0,3000,0,3000],"Armeiro":[0,3500,0,500],"Engenheiro":[0,3500,0,1000],"Mecânico":[1000,3500,0,0],"Psicólogo":[0,1500,2500,5000],"Mafioso":[0,5000,1500,500],"Hacker":[0,4000,0,5000],"Detetive":[0,5000,500,1500],
+      "Análise":[0,0,1500,500],"Extroverso":[0,0,2500,0],"Ambiverso":[0,0,2500,2500],"Líder Nato":[0,0,3500,500],"Olhar de Sargento":[0,0,3000,0],"Diplomata":[0,0,3000,3500],"Sensual":[0,0,2500,2500],"Persuasivo":[0,0,3000,3500],"Ousado":[0,0,4000,4000],"Manipulador":[0,0,3500,3500],"Moralista":[0,100,2500,4000],"Sortudo":[0,5000,5000,5000],
+      "Sagaz":[0,0,500,1500],"Foca na Foca":[0,0,0,3500],"NERD":[0,0,0,999],"Olho de Escopeta":[0,500,0,1500],"Pensa Rápido!":[0,1000,0,3000],"Ágil na Queimada":[2500,0,0,3000],"CDF":[0,1400,1500,3000],"Veterano":[0,0,500,6500],"Memória de Elefante":[0,0,0,5000],"Frio é Psicólogico":[4000,0,0,4000],"Homem Mosca":[1000,0,0,7500],"Jogada Desiciva":[0,0,1000,9000]
+    };
+    const cost=catalog[req.body.skillName];if(!cost)return sendError(res,400,"Esta habilidade não existe no Skill Path.");
+    let client;let ownsClient=false;
+    try{
+      client=typeof db.connect==="function"?await db.connect():db;ownsClient=client!==db;if(ownsClient)await client.query("BEGIN");
+      const preliminary=await client.query("SELECT id,campaign_id,owner_id,source_chapter_id,source_key FROM anitos_characters WHERE id=$1 AND assigned_player_id=$2",[req.params.id,req.user.id]);
+      const reference=preliminary.rows[0];if(!reference){if(ownsClient)await client.query("ROLLBACK");return sendError(res,404,"Ficha não encontrada ou não atribuída à sua conta.");}
+      const campaignResult=await client.query("SELECT id,data FROM anitos_campaigns WHERE id=$1 AND owner_id=$2 FOR UPDATE",[reference.campaign_id,reference.owner_id]);
+      const campaign=campaignResult.rows[0];if(!campaign){if(ownsClient)await client.query("ROLLBACK");return sendError(res,404,"Campanha da ficha não encontrada.");}
+      const found=await client.query("SELECT id,name,data,source_chapter_id,source_key FROM anitos_characters WHERE id=$1 AND assigned_player_id=$2 FOR UPDATE",[req.params.id,req.user.id]);
+      const character=found.rows[0];if(!character){if(ownsClient)await client.query("ROLLBACK");return sendError(res,409,"A atribuição desta ficha mudou. Atualize e tente novamente.");}
+      const data=character.data&&typeof character.data==="object"?character.data:{},skills=data.skills&&typeof data.skills==="object"&&!Array.isArray(data.skills)?data.skills:null;
+      if(!skills){if(ownsClient)await client.query("ROLLBACK");return sendError(res,400,"Esta ficha não possui uma Skill Table válida.");}
+      const values=["s","o","c","p"].map(key=>Number(skills[key]));if(values.some(value=>!Number.isFinite(value))){if(ownsClient)await client.query("ROLLBACK");return sendError(res,400,"Os pontos da Skill Table estão inválidos.");}
+      if(req.body.skillName==="NERD"&&values[2]!==0){if(ownsClient)await client.query("ROLLBACK");return sendError(res,409,"NERD só pode ser comprada quando C estiver exatamente em 0.");}
+      if(req.body.skillName==="You Can't See Me!"&&values[2]!==-8000){if(ownsClient)await client.query("ROLLBACK");return sendError(res,409,"You Can't See Me! só pode ser comprada quando C estiver exatamente em -8000.");}
+      const [rs,ro,rc,rp]=cost;if(values[0]<rs||values[1]<ro||values[2]<rc||values[3]<rp){if(ownsClient)await client.query("ROLLBACK");return sendError(res,409,"XP insuficiente para comprar esta habilidade.");}
+      const slots=String(skills.apr||"").split("\n");while(slots.length<10)slots.push("");const free=slots.findIndex(slot=>!String(slot).trim());if(free<0){if(ownsClient)await client.query("ROLLBACK");return sendError(res,409,"APR está cheia. Libere um dos dez espaços antes de comprar.");}
+      slots[free]=req.body.skillName.toUpperCase();skills.s=values[0]-rs;skills.o=values[1]-ro;skills.c=req.body.skillName==="You Can't See Me!"?0:values[2]-rc;skills.p=values[3]-rp;skills.apr=slots.join("\n");
+      const updated=await client.query("UPDATE anitos_characters SET data=$1::jsonb,updated_at=now() WHERE id=$2 AND assigned_player_id=$3 RETURNING id,name,data,assigned_player_id,updated_at",[JSON.stringify(data),req.params.id,req.user.id]);
+      if(!updated.rows[0]){if(ownsClient)await client.query("ROLLBACK");return sendError(res,409,"A ficha mudou durante a compra. Atualize e tente novamente.");}
+      const campaignData=campaign.data&&typeof campaign.data==="object"?campaign.data:{};
+      const snapshots=campaignData.snapshots&&typeof campaignData.snapshots==="object"?campaignData.snapshots:{};
+      const chapterId=String(character.source_chapter_id||"");
+      const sourceKey=String(character.source_key||"");
+      if(chapterId&&sourceKey&&Array.isArray(snapshots[chapterId])){
+        const boardCharacter=snapshots[chapterId].find(item=>item&&String(item.id||"")===sourceKey);
+        if(boardCharacter){boardCharacter.skills=JSON.parse(JSON.stringify(skills));await client.query("UPDATE anitos_campaigns SET data=$1::jsonb,updated_at=now() WHERE id=$2 AND owner_id=$3",[JSON.stringify(campaignData),campaign.id,reference.owner_id]);}
+      }
+      if(ownsClient)await client.query("COMMIT");res.json({character:updated.rows[0],purchased:req.body.skillName});
+    }catch(err){if(ownsClient&&client)await client.query("ROLLBACK").catch(()=>{});console.error("[characters] Falha ao comprar habilidade:",err.message);sendError(res,500,"Não foi possível concluir a compra da habilidade.");}
+    finally{if(ownsClient&&client)client.release();}
+  });
+
   const communityCategories=["Fórum e discussão","Artes e designs","Mesas online","Criação de mapas","Roleplay","Fã-clube","Amizade","Dicas e suporte"];
   const communityDescriptionOptions={
     allowedTags:["p","div","br","strong","b","em","i","u","s","strike","ul","ol","li","blockquote","h1","h2","h3","span","img","audio","iframe"],
