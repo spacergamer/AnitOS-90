@@ -35,42 +35,66 @@ window.ANITOPE_ROOM={socket,getState:()=>({room,playerId,campaignId})};
 let campaignUser=null,campaignInfo=null;
 try{resumeToken=localStorage.getItem("anitos.resumeToken")||""}catch{}
 function msg(id,t){$(id).textContent=t||""}
-function renderSheetValue(value, fallbackName){
-  const data=value&&typeof value==="object"&&!Array.isArray(value)?value:{};
-  const summary=data.resumo&&typeof data.resumo==="object"?data.resumo:data;
-  const status=data.status&&typeof data.status==="object"?data.status:data;
-  const inventory=data.inv&&typeof data.inv==="object"?data.inv:data;
-  const skills=data.skills&&typeof data.skills==="object"?data.skills:data;
-  const pick=(group,key)=>group[key]!==undefined&&group[key]!==null?group[key]:(data[key]!==undefined&&data[key]!==null?data[key]:undefined);
-  const has=(group,key)=>pick(group,key)!==undefined&&pick(group,key)!=="";
-  const display=(v)=>v===undefined||v===null||v===""?"−":typeof v==="object"?Array.isArray(v)?v.map(x=>typeof x==="object"?JSON.stringify(x):String(x)).join(", "):Object.entries(v).map(([k,x])=>k+": "+(x==null?"−":String(x))).join("\n"):String(v);
-  const root=document.createElement("article");root.className="sheet-card";
-  const accent=typeof data.color==="string"&&/^#[0-9a-f]{6}$/i.test(data.color)?data.color:"#000080";root.style.setProperty("--sheet-accent",accent);
-  const header=document.createElement("header");header.className="sheet-header";
-  const identity=document.createElement("div");
-  const title=document.createElement("div");title.className="sheet-name";title.textContent=String(data.nome||data.name||fallbackName||"Personagem");
-  identity.append(title);
-  const summaryValue=data.resumo&&typeof data.resumo!=="object"?data.resumo:undefined;
-  if(summaryValue!==undefined&&summaryValue!==""){const p=document.createElement("div");p.className="sheet-summary";p.textContent=display(summaryValue);identity.append(p)}
-  const id=document.createElement("div");id.className="sheet-field";const idLabel=document.createElement("strong");idLabel.textContent="Ficha";const idValue=document.createElement("span");idValue.textContent=String(data.id||"ANITOPE");id.append(idLabel,idValue);
-  header.append(identity,id);root.append(header);
-  const makeSection=(label)=>{const section=document.createElement("section");section.className="sheet-section";const heading=document.createElement("div");heading.className="sheet-section-title";heading.textContent=label;section.append(heading);root.append(section);return section};
-  const addField=(parent,label,val)=>{if(val===undefined||val===null||val==="")return;const field=document.createElement("div");field.className="sheet-field";const strong=document.createElement("strong");strong.textContent=label;const span=document.createElement("span");span.textContent=display(val);field.append(strong,span);parent.append(field)};
-  const statDefs=[["HP","hp","hpMax",summary],["STA","sta","staMax",summary],["NEU","neu","neuMax",status],["O₂","o2","o2Max",status],["ATK","atk",null,summary],["DEF","def",null,summary],["AGI","agi",null,summary],["IQ","iq",null,summary]];
-  const stats=statDefs.filter(([label,key,maxKey,group])=>has(group,key));
-  if(stats.length){const section=makeSection("STATUS VITAL");const grid=document.createElement("div");grid.className="sheet-stats";for(const [label,key,maxKey,group] of stats){const card=document.createElement("div");card.className="sheet-stat";const l=document.createElement("div");l.className="sheet-stat-label";l.textContent=label;const v=document.createElement("div");v.className="sheet-stat-value";v.textContent=display(pick(group,key));if(maxKey&&has(group,maxKey)){const max=document.createElement("small");max.textContent=" / "+display(pick(group,maxKey));v.append(max)}card.append(l,v);grid.append(card)}section.append(grid)}
-  const conditionDefs=[["Condição","cond",status],["Temperatura","temp",status]];
-  if(conditionDefs.some(([label,key,group])=>has(group,key))){const section=makeSection("CONDIÇÃO");const grid=document.createElement("div");grid.className="sheet-fields";conditionDefs.forEach(([label,key,group])=>addField(grid,label,pick(group,key)));section.append(grid)}
-  const inventoryDefs=[["Cabeça","cabeca"],["Torso","torso"],["Pernas","pernas"],["Mão esquerda","maoe"],["Mão direita","maod"],["Peso","peso"],["Itens","itens"],["Amizade","amizade"],["Dinheiro","dinheiro"]];
-  if(inventoryDefs.some(([label,key])=>has(inventory,key))){const section=makeSection("INVENTÁRIO");const grid=document.createElement("div");grid.className="sheet-fields";inventoryDefs.forEach(([label,key])=>addField(grid,label,pick(inventory,key)));section.append(grid)}
-  const skillDefs=[["S","s"],["O","o"],["C","c"],["P","p"],["Naturais","nat"],["Aprendendo","apr"],["Aprendidas","apd"]];
-  if(skillDefs.some(([label,key])=>has(skills,key)||has(data,key))){const section=makeSection("HABILIDADES");const grid=document.createElement("div");grid.className="sheet-fields";skillDefs.forEach(([label,key])=>addField(grid,label,pick(skills,key)));section.append(grid)}
-  const known=new Set(["id","nome","name","color","classFont","resumo","hp","hpMax","iq","agi","atk","def","sta","staMax","skills","s","o","c","p","apd","apr","nat","status","o2","neu","cond","temp","o2Max","neuMax","inv","maod","maoe","peso","itens","torso","cabeca","pernas","amizade","dinheiro"]);
-  const extras=Object.entries(data).filter(([key,val])=>!known.has(key)&&val!==undefined&&val!==null&&val!=="");
-  if(extras.length){const section=makeSection("OUTRAS INFORMAÇÕES");const grid=document.createElement("div");grid.className="sheet-fields";extras.forEach(([key,val])=>addField(grid,key,val));section.append(grid)}
-  if(root.children.length===1){const empty=document.createElement("p");empty.className="sheet-empty";empty.textContent="Esta ficha ainda não possui atributos preenchidos.";root.append(empty)}
-  return root;
- }
+
+const roomSkillShop = {
+            fisico: [
+                { nome: 'Servente', req: { s: 1000, o: 0, c: 0, p: 0 } }, { nome: 'Pulo duplo?', req: { s: 1000, o: 0, c: 0, p: 0 } },
+                { nome: 'Casca Grossa', req: { s: 2000, o: 0, c: 0, p: 0 } }, { nome: 'Esquentadinho', req: { s: 2500, o: 0, c: 0, p: 0 } },
+                { nome: 'Equilibrista', req: { s: 0, o: 1000, c: 2000, p: 0 } }, { nome: 'Parkour!', req: { s: 3000, o: 1000, c: 0, p: 0 } },
+                { nome: 'Maromba', req: { s: 4500, o: 0, c: 0, p: 0 } }, { nome: 'Try Harder', req: { s: 2000, o: 5000, c: 0, p: 0 } },
+                { nome: 'Sobrevivente Final', req: { s: 6000, o: 0, c: 0, p: 0 } }, { nome: "You Can't See Me!", req: { s: 0, o: 0, c: -8000, p: 0 } },
+                { nome: 'Antivirus', req: { s: 6000, o: 0, c: 0, p: 0 } }, { nome: 'Radiofóbio', req: { s: 7500, o: 0, c: 0, p: 0 } }
+            ],
+            tecnica: [
+                { nome: 'Piloto', req: { s: 0, o: 1200, c: 0, p: 0 } }, { nome: 'Pistoleiro', req: { s: 0, o: 3000, c: 0, p: 0 } },
+                { nome: 'Ladino', req: { s: 1000, o: 3000, c: 0, p: 0 } }, { nome: 'Medicina', req: { s: 0, o: 3000, c: 0, p: 500 } },
+                { nome: 'Químico', req: { s: 0, o: 3000, c: 0, p: 3000 } }, { nome: 'Armeiro', req: { s: 0, o: 3500, c: 0, p: 500 } },
+                { nome: 'Engenheiro', req: { s: 0, o: 3500, c: 0, p: 1000 } }, { nome: 'Mecânico', req: { s: 1000, o: 3500, c: 0, p: 0 } },
+                { nome: 'Psicólogo', req: { s: 0, o: 1500, c: 2500, p: 5000 } }, { nome: 'Mafioso', req: { s: 0, o: 5000, c: 1500, p: 500 } },
+                { nome: 'Hacker', req: { s: 0, o: 4000, c: 0, p: 5000 } }, { nome: 'Detetive', req: { s: 0, o: 5000, c: 500, p: 1500 } }
+            ],
+            social: [
+                { nome: 'Análise', req: { s: 0, o: 0, c: 1500, p: 500 } }, { nome: 'Extroverso', req: { s: 0, o: 0, c: 2500, p: 0 } },
+                { nome: 'Ambiverso', req: { s: 0, o: 0, c: 2500, p: 2500 } }, { nome: 'Líder Nato', req: { s: 0, o: 0, c: 3500, p: 500 } },
+                { nome: 'Olhar de Sargento', req: { s: 0, o: 0, c: 3000, p: 0 } }, { nome: 'Diplomata', req: { s: 0, o: 0, c: 3000, p: 3500 } },
+                { nome: 'Sensual', req: { s: 0, o: 0, c: 2500, p: 2500 } }, { nome: 'Persuasivo', req: { s: 0, o: 0, c: 3000, p: 3500 } },
+                { nome: 'Ousado', req: { s: 0, o: 0, c: 4000, p: 4000 } }, { nome: 'Manipulador', req: { s: 0, o: 0, c: 3500, p: 3500 } },
+                { nome: 'Moralista', req: { s: 0, o: 100, c: 2500, p: 4000 } }, { nome: 'Sortudo', req: { s: 0, o: 5000, c: 5000, p: 5000 } }
+            ],
+            mental: [
+                { nome: 'Sagaz', req: { s: 0, o: 0, c: 500, p: 1500 } }, { nome: 'Foca na Foca', req: { s: 0, o: 0, c: 0, p: 3500 } },
+                { nome: 'NERD', req: { s: 0, o: 0, c: 0, p: 999 } }, { nome: 'Olho de Escopeta', req: { s: 0, o: 500, c: 0, p: 1500 } },
+                { nome: 'Pensa Rápido!', req: { s: 0, o: 1000, c: 0, p: 3000 } }, { nome: 'Ágil na Queimada', req: { s: 2500, o: 0, c: 0, p: 3000 } },
+                { nome: 'CDF', req: { s: 0, o: 1400, c: 1500, p: 3000 } }, { nome: 'Veterano', req: { s: 0, o: 0, c: 500, p: 6500 } },
+                { nome: 'Memória de Elefante', req: { s: 0, o: 0, c: 0, p: 5000 } }, { nome: 'Frio é Psicólogico', req: { s: 4000, o: 0, c: 0, p: 4000 } },
+                { nome: 'Homem Mosca', req: { s: 1000, o: 0, c: 0, p: 7500 } }, { nome: 'Jogada Desiciva', req: { s: 0, o: 0, c: 1000, p: 9000 } }
+            ]
+        };
+function roomNumber(value){const n=Number(value);return Number.isFinite(n)?n:0}
+function roomText(value){return value===undefined||value===null||value===""?"—":typeof value==="object"?Array.isArray(value)?value.join(", "):Object.entries(value).map(([k,v])=>k+": "+String(v??"—")).join("\n"):String(value)}
+function roomSkillCost(req){return [["S",req.s],["O",req.o],["C",req.c],["P",req.p]].filter(([,v])=>Number(v)!==0).map(([k,v])=>k+v).join(" · ")||"Sem custo"}
+function renderSheetValue(value,fallbackName,characterId){
+ const data=value&&typeof value==="object"&&!Array.isArray(value)?value:{},summary=data.resumo&&typeof data.resumo==="object"?data.resumo:data,status=data.status&&typeof data.status==="object"?data.status:data,inventory=data.inv&&typeof data.inv==="object"?data.inv:data,skills=data.skills&&typeof data.skills==="object"?data.skills:{};
+ const pick=(group,key)=>group?.[key]!==undefined&&group?.[key]!==null?group[key]:data[key];
+ const root=document.createElement("article");root.className="sheet-card";root.dataset.characterId=characterId||"";
+ const header=document.createElement("header");header.className="sheet-header";const fontClass=typeof data.classFont==="string"&&/^char-[a-z0-9-]{1,40}$/i.test(data.classFont)?data.classFont:"char-Custom";
+ const title=document.createElement("div");title.className="sheet-name "+fontClass;title.textContent=String(data.nome||data.name||fallbackName||"Personagem");
+ const id=document.createElement("div");id.className="sheet-id "+fontClass;id.textContent=String(data.id||"ANITOPE");header.append(title,id);root.append(header);
+ const section=name=>{const el=document.createElement("section");el.className="sheet-section";const heading=document.createElement("div");heading.className="sheet-section-title";heading.textContent=name;el.append(heading);root.append(el);return el};
+ const line=(parent,label,val)=>{if(val===undefined||val===null||val==="")return;const item=document.createElement("div");item.className="sheet-summary-line";const strong=document.createElement("strong");strong.textContent=label+":";const span=document.createElement("span");span.textContent=roomText(val);item.append(strong,span);parent.append(item)};
+ const summarySection=section("RESUMO"),summaryGrid=document.createElement("div");summaryGrid.className="sheet-summary-grid";
+ const atk=pick(summary,"atk"),def=pick(summary,"def"),extraAtk=pick(summary,"extraAtk"),extraDef=pick(summary,"extraDef");
+ [["HP",pick(summary,"hp")!==undefined?roomText(pick(summary,"hp"))+"/"+roomText(pick(summary,"hpMax")):undefined],["ATK",atk!==undefined?roomText(atk)+(roomNumber(extraAtk)!==0?" (+ "+roomText(extraAtk)+")":""):undefined],["IQ",pick(summary,"iq")],["STA",pick(summary,"sta")!==undefined?roomText(pick(summary,"sta"))+"/"+roomText(pick(summary,"staMax")):undefined],["DEF",def!==undefined?roomText(def)+(roomNumber(extraDef)!==0?" (+ "+roomText(extraDef)+")":""):undefined],["AGI",pick(summary,"agi")]].forEach(([label,val])=>line(summaryGrid,label,val));summarySection.append(summaryGrid);
+ const statusSection=section("STATUS"),statusLine=document.createElement("div");statusLine.className="sheet-status-line";
+ [["COND.",pick(status,"cond")],["NEU",pick(status,"neu")!==undefined?roomText(pick(status,"neu"))+"/"+roomText(pick(status,"neuMax")):undefined],["TEMP",pick(status,"temp")],["O₂",pick(status,"o2")!==undefined?roomText(pick(status,"o2"))+"/"+roomText(pick(status,"o2Max")):undefined]].forEach(([label,val])=>{if(val===undefined||val===null||val==="")return;const item=document.createElement("span");item.textContent=label+": "+roomText(val);statusLine.append(item)});statusSection.append(statusLine);
+ const invSection=section("INVENTÁRIO"),invGrid=document.createElement("div");invGrid.className="sheet-inventory-grid";
+ [["CABEÇA","cabeca"],["MÃO E.","maoe"],["TORSO","torso"],["MÃO D.","maod"],["PERNAS","pernas"],["PESO","peso"]].forEach(([label,key])=>{const val=pick(inventory,key);if(val===undefined||val===null||val==="")return;const item=document.createElement("div");item.className="sheet-inventory-item";const strong=document.createElement("strong");strong.textContent=label+":";const span=document.createElement("span");span.textContent=roomText(val);item.append(strong,span);invGrid.append(item)});
+ const items=pick(inventory,"itens");if(items!==undefined&&items!==null&&items!==""){const item=document.createElement("div");item.className="sheet-inventory-item sheet-inventory-wide";const strong=document.createElement("strong");strong.textContent="ITENS:";const span=document.createElement("span");span.textContent=roomText(items);item.append(strong,span);invGrid.append(item)}
+ [["AMZ.","amizade"],["DINHEIRO","dinheiro"]].forEach(([label,key])=>{const val=pick(inventory,key);if(val===undefined||val===null||val==="")return;const item=document.createElement("div");item.className="sheet-inventory-item";const strong=document.createElement("strong");strong.textContent=label+":";const span=document.createElement("span");span.textContent=key==="dinheiro"&&typeof val==="number"?val.toFixed(2).replace(".",","):roomText(val);item.append(strong,span);invGrid.append(item)});invSection.append(invGrid);
+ const skillSection=section("SKILL TABLE"),points=document.createElement("div");points.className="sheet-skill-points";["s","o","c","p"].forEach(key=>{const span=document.createElement("span");span.textContent=key.toUpperCase()+": "+roomText(pick(skills,key));points.append(span)});skillSection.append(points);
+ const table=document.createElement("table");table.className="sheet-skill-table";const head=document.createElement("tr");["NAT","APR","APD"].forEach(label=>{const th=document.createElement("th");th.textContent=label;head.append(th)});const thead=document.createElement("thead");thead.append(head);table.append(thead);const row=document.createElement("tr");["nat","apr","apd"].forEach(key=>{const td=document.createElement("td");td.textContent=roomText(pick(skills,key)||"");row.append(td)});const tbody=document.createElement("tbody");tbody.append(row);table.append(tbody);skillSection.append(table);
+ return root;
+}
 let campaignSheetRefreshInFlight=false;
 let tabletopTransmissionEnabled=true;
 let dvdAnimationFrame=null;
@@ -110,13 +134,32 @@ function applyTabletopTransmission(_enabled){
  startDvdAnimation();
 }
 async function refreshCampaignSheet(){
- if(!campaignId||campaignSheetRefreshInFlight)return;campaignSheetRefreshInFlight=true;try{const response=await fetch("/api/campaigns/"+encodeURIComponent(campaignId)+"/characters",{credentials:"same-origin"});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Não foi possível carregar sua ficha.");const characters=Array.isArray(payload.characters)?payload.characters:[];const isCampaignOwner=campaignInfo?.is_owner===true;const visibleCharacters=isCampaignOwner?characters.filter(character=>character.assigned_player_id===campaignUser.id):characters;$("campaignSheetData").replaceChildren();if(!visibleCharacters.length)$("campaignSheetStatus").textContent=isCampaignOwner?"Nenhuma ficha foi atribuída à sua conta nesta campanha. Atribua uma ficha a você pelo menu da campanha.":"Nenhuma ficha foi atribuída a esta conta nesta campanha.";else{for(const character of visibleCharacters){$("campaignSheetData").append(renderSheetValue(character.data,character.name))}$("campaignSheetStatus").textContent=visibleCharacters.length+" ficha(s) vinculada(s) · somente leitura · verificado "+new Date().toLocaleTimeString("pt-BR")}}catch(error){$("campaignSheetStatus").textContent=error.message}finally{campaignSheetRefreshInFlight=false}
+ if(!campaignId||campaignSheetRefreshInFlight)return;campaignSheetRefreshInFlight=true;try{const response=await fetch("/api/campaigns/"+encodeURIComponent(campaignId)+"/characters",{credentials:"same-origin"});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Não foi possível carregar sua ficha.");const characters=Array.isArray(payload.characters)?payload.characters:[];const isCampaignOwner=campaignInfo?.is_owner===true;const visibleCharacters=isCampaignOwner?characters.filter(character=>character.assigned_player_id===campaignUser.id):characters;$("campaignSheetData").replaceChildren();if(!visibleCharacters.length)$("campaignSheetStatus").textContent=isCampaignOwner?"Nenhuma ficha foi atribuída à sua conta nesta campanha. Atribua uma ficha a você pelo menu da campanha.":"Nenhuma ficha foi atribuída a esta conta nesta campanha.";else{for(const character of visibleCharacters){$("campaignSheetData").append(renderSheetValue(character.data,character.name,character.id))}$("campaignSheetStatus").textContent=visibleCharacters.length+" ficha(s) vinculada(s) · verificado "+new Date().toLocaleTimeString("pt-BR")}}catch(error){$("campaignSheetStatus").textContent=error.message}finally{campaignSheetRefreshInFlight=false}
+}
+
+let roomSkillPurchaseBusy=false;
+async function refreshRoomSkillPath(){
+ if(!campaignId)return;$("roomSkillPathStatus").textContent="Atualizando fichas e pontos...";
+ try{const response=await fetch("/api/campaigns/"+encodeURIComponent(campaignId)+"/characters",{credentials:"same-origin"}),payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Não foi possível carregar as fichas.");
+ const owned=(payload.characters||[]).filter(character=>character.assigned_player_id===campaignUser?.id);const host=$("roomSkillPathData");host.replaceChildren();
+ if(!owned.length){$("roomSkillPathStatus").textContent="Nenhuma ficha atribuída à sua conta nesta campanha.";return}
+ owned.forEach(character=>{const skills=character.data?.skills&&typeof character.data.skills==="object"?character.data.skills:{},card=document.createElement("section");card.className="sheet-card";const title=document.createElement("h3");title.className="sheet-name";title.textContent=character.data?.nome||character.name||"Personagem";card.append(title);
+ const points=document.createElement("div");points.className="sheet-skill-points";["s","o","c","p"].forEach(key=>{const item=document.createElement("span");item.textContent=key.toUpperCase()+": "+roomText(skills[key]);points.append(item)});card.append(points);
+ const shop=document.createElement("div");shop.className="sheet-skill-path";
+ Object.entries(roomSkillShop).forEach(([category,list])=>{const group=document.createElement("section");group.className="sheet-skill-category";const heading=document.createElement("h3");heading.textContent=category.toUpperCase();group.append(heading);const grid=document.createElement("div");grid.className="sheet-skill-grid";
+ list.forEach(skill=>{const item=document.createElement("div");item.className="sheet-skill-card";const name=document.createElement("strong");name.textContent=skill.nome;const cost=document.createElement("span");cost.className="sheet-skill-cost";cost.textContent="REQ.: "+roomSkillCost(skill.req);const current={s:roomNumber(skills.s),o:roomNumber(skills.o),c:roomNumber(skills.c),p:roomNumber(skills.p)};let canBuy=current.s>=skill.req.s&&current.o>=skill.req.o&&current.c>=skill.req.c&&current.p>=skill.req.p;if(skill.nome==="NERD")canBuy=canBuy&&current.c===0;if(skill.nome==="You Can't See Me!")canBuy=canBuy&&current.c===-8000;const btn=document.createElement("button");btn.type="button";btn.textContent="COMPRAR";btn.disabled=!canBuy||roomSkillPurchaseBusy;btn.addEventListener("click",()=>purchaseRoomSkill(character.id,skill.nome));item.append(name,cost,btn);grid.append(item)});group.append(grid);shop.append(group)});card.append(shop);host.append(card)});
+ $("roomSkillPathStatus").textContent="Selecione uma habilidade. A compra será salva na ficha atribuída à sua conta.";
+ }catch(error){$("roomSkillPathStatus").textContent=error.message||"Não foi possível carregar o Skill Path."}
+}
+async function purchaseRoomSkill(characterId,skillName){
+ if(roomSkillPurchaseBusy)return;roomSkillPurchaseBusy=true;$("roomSkillPathStatus").textContent="Validando compra no servidor...";
+ try{const response=await fetch("/api/characters/"+encodeURIComponent(characterId)+"/skills/purchase",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({skillName})}),payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Não foi possível comprar a habilidade.");$("roomSkillPathStatus").textContent=skillName+" comprada e adicionada a APR.";await refreshRoomSkillPath();await refreshCampaignSheet()}catch(error){$("roomSkillPathStatus").textContent=error.message||"Falha ao comprar habilidade."}finally{roomSkillPurchaseBusy=false}
 }
 function activateRoomTab(tabName){
- const allowed=new Set(["data","sheet","chat","tabletop"]);if(!allowed.has(tabName))return;
+ const allowed=new Set(["data","sheet","skillpath","chat","tabletop"]);if(!allowed.has(tabName))return;
  document.querySelectorAll("[data-room-tab]").forEach(button=>{const active=button.dataset.roomTab===tabName;button.classList.toggle("active",active);button.setAttribute("aria-selected",String(active));button.tabIndex=active?0:-1});
  document.querySelectorAll(".room-tab-pane").forEach(pane=>pane.classList.toggle("hidden",pane.id!=="roomPane"+tabName.charAt(0).toUpperCase()+tabName.slice(1)));
- if(tabName==="sheet"&&room)refreshCampaignSheet();
+ if(tabName==="sheet"&&room)refreshCampaignSheet();if(tabName==="skillpath"&&room)refreshRoomSkillPath();
 }
 $("roomTabs").addEventListener("click",event=>{const button=event.target.closest("[data-room-tab]");if(button)activateRoomTab(button.dataset.roomTab)});
 $("roomTabs").addEventListener("keydown",event=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;const tabs=Array.from(document.querySelectorAll("[data-room-tab]")).filter(button=>!button.hidden);const current=tabs.indexOf(document.activeElement);let next=current;if(event.key==="ArrowLeft")next=(current-1+tabs.length)%tabs.length;else if(event.key==="ArrowRight")next=(current+1)%tabs.length;else if(event.key==="Home")next=0;else next=tabs.length-1;event.preventDefault();tabs[next].focus();activateRoomTab(tabs[next].dataset.roomTab)});
