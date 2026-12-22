@@ -152,8 +152,8 @@ async function refreshRoomSkillPath(){
  }catch(error){$("roomSkillPathStatus").textContent=error.message||"Não foi possível carregar o Skill Path."}
 }
 async function purchaseRoomSkill(characterId,skillName){
- if(roomSkillPurchaseBusy)return;roomSkillPurchaseBusy=true;$("roomSkillPathStatus").textContent="Validando compra no servidor...";
- try{const response=await fetch("/api/characters/"+encodeURIComponent(characterId)+"/skills/purchase",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({skillName})}),payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Não foi possível comprar a habilidade.");$("roomSkillPathStatus").textContent=skillName+" comprada e adicionada a APR.";await refreshCampaignSheet()}catch(error){$("roomSkillPathStatus").textContent=error.message||"Falha ao comprar habilidade."}finally{roomSkillPurchaseBusy=false;if(document.getElementById("roomPaneSkillPath")&&!document.getElementById("roomPaneSkillPath").classList.contains("hidden"))await refreshRoomSkillPath()}
+ if(roomSkillPurchaseBusy)return;roomSkillPurchaseBusy=true;let purchased=false;$("roomSkillPathStatus").textContent="Validando compra no servidor...";
+ try{const response=await fetch("/api/characters/"+encodeURIComponent(characterId)+"/skills/purchase",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({skillName})}),payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Não foi possível comprar a habilidade.");purchased=true;$("roomSkillPathStatus").textContent=skillName+" comprada e adicionada a APR.";await refreshCampaignSheet()}catch(error){$("roomSkillPathStatus").textContent=error.message||"Falha ao comprar habilidade."}finally{roomSkillPurchaseBusy=false;if(purchased&&document.getElementById("roomPaneSkillPath")&&!document.getElementById("roomPaneSkillPath").classList.contains("hidden"))await refreshRoomSkillPath()}
 }
 function activateRoomTab(tabName){
  const allowed=new Set(["data","sheet","skillpath","chat","tabletop"]);if(!allowed.has(tabName))return;
