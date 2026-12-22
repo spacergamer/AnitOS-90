@@ -3442,6 +3442,14 @@ function registerAuthRoutes(app, express, db) {
     }
   });
 
+  app.patch("/api/characters/:id/attributes", requireAuth, async (req,res) => {
+    if(!hasOnlyKeys(req.body,["attributes"])||!isPlainObject(req.body.attributes))return sendError(res,400,"Informe um objeto de atributos válido.");
+    const allowed=new Set(["ATAQUE","DEFESA","AGILIDADE","INTELIGÊNCIA","NEUROPSICOLOGIA","OXIGÊNIO","TEMPERATURA","STAMINA","FORÇA","PRECISÃO","IMUNIDADE","REFLEXO","EQUILÍBRIO","PARKOUR","CARISMA","PERSUASÃO","FURTIVIDADE","PERCEPÇÃO","PILOTAGEM","MEDICINA","COZINHAR","QUÍMICA","ENGENHARIA","MECÂNICA","PSICOLOGIA","HACKING","INVESTIGAR","CORAGEM","SORTE"]);
+    const entries=Object.entries(req.body.attributes);if(entries.length>allowed.size||entries.some(([key,value])=>!allowed.has(key)||typeof value!=="string"||value.length>80))return sendError(res,400,"Os atributos enviados são inválidos.");
+    let client;try{client=await db.connect();await client.query("BEGIN");const character=await client.query("SELECT id,data FROM anitos_characters WHERE id=$1 AND owner_id=$2 FOR UPDATE",[req.params.id,req.user.id]);if(!character.rows[0]){await client.query("ROLLBACK");return sendError(res,403,"Somente o mestre da campanha pode editar os atributos desta ficha.");}
+      const data=character.rows[0].data&&typeof character.rows[0].data==="object"?character.rows[0].data:{};data.atributos=Object.fromEntries(entries.filter(([,value])=>value.trim()!==""));const updated=await client.query("UPDATE anitos_characters SET data=$1::jsonb,updated_at=now() WHERE id=$2 AND owner_id=$3 RETURNING id,data,updated_at",[JSON.stringify(data),req.params.id,req.user.id]);await client.query("COMMIT");res.json({character:updated.rows[0]});
+    }catch(error){try{await client?.query("ROLLBACK")}catch{}console.error("[characters] Falha ao salvar atributos:",error.message);sendError(res,500,"Não foi possível salvar os atributos no servidor.");}finally{client?.release();}
+  });
   app.patch("/api/characters/:id", requireAuth, async (req, res) => {
     if (!hasOnlyKeys(req.body, ["name", "data"]) || (!Object.hasOwn(req.body, "name") && !Object.hasOwn(req.body, "data")) || (req.body.name !== undefined && (typeof req.body.name !== "string" || req.body.name.trim().length < 1 || req.body.name.length > 100)) || (req.body.data !== undefined && !isPlainObject(req.body.data))) return sendError(res, 400, "Os dados enviados para a ficha são inválidos.");
     if (req.body.data !== undefined) { try { validateJsonTree(req.body.data, {maxDepth: 20, maxNodes: 12000, maxArrayLength: 1000, maxStringLength: 20000}); } catch (error) { return sendError(res, 400, error.message); } }
